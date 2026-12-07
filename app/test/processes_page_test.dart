@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
+import 'package:a_better_taskmanager/src/model/process_arrangement.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/processes_page.dart';
 import 'package:flutter/gestures.dart';
@@ -49,10 +51,16 @@ void main() {
     TestWidgetsFlutterBinding.instance.platformDispatcher.views.first.reset();
   });
 
-  Future<void> pumpPage(WidgetTester tester, {Locale? locale}) async {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    Locale? locale,
+    AppSettings? settings,
+  }) async {
     await tester.pumpWidget(
       localizedApp(
-        Scaffold(body: ProcessesPage(controller: controller)),
+        Scaffold(
+          body: ProcessesPage(controller: controller, settings: settings),
+        ),
         locale: locale ?? const Locale('en'),
       ),
     );
@@ -174,5 +182,23 @@ void main() {
     await pumpPage(tester, locale: const Locale('de'));
     expect(find.text('3 von 3 Prozessen'), findsOneWidget);
     expect(find.text('4,0 KB/s'), findsOneWidget);
+  });
+
+  testWidgets('remembers the view and sort order', (tester) async {
+    final settings = AppSettings.inMemory();
+    await pumpPage(tester, settings: settings);
+    await tester.tap(find.byKey(const Key('sort-memory')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('sort-memory')));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.account_tree));
+    await tester.pumpAndSettle();
+    expect(settings.sortKey, ProcessSortKey.memory);
+    expect(settings.sortDescending, isFalse);
+    expect(settings.processView, ProcessView.tree);
+
+    await tester.pumpWidget(const SizedBox());
+    await pumpPage(tester, settings: settings);
+    expect(_rowNames(tester), ['shell', 'editor', 'browser']);
   });
 }

@@ -21,7 +21,7 @@
   "sampleIntervalTaskManagerHint": "Windows-Taskmanager: standardmäßig 1000 ms, höchstens 500 ms",
   "navOverview": "Übersicht",
   "navProcesses": "Prozesse",
-  "searchProcessesHint": "Nach Name, Pfad oder PID suchen",
+  "searchProcessesHint": "Nach Name, Pfad oder PID suchen (Strg+F)",
   "processesShown": "{shown} von {total} Prozessen",
   "noProcessesMatch": "Kein Prozess passt zu „{query}“.",
   "columnName": "Name",
@@ -77,5 +77,6 @@
   "resultUnsupported": "Das wird auf diesem System nicht unterstützt.",
   "resultFailed": "Aktion für {name} fehlgeschlagen: {message}",
   "resultPrioritySet": "Priorität von {name} auf „{priority}“ gesetzt.",
-  "resultPathCopied": "Pfad kopiert."
+  "resultPathCopied": "Pfad kopiert.",
+  "pauseShortcutHint": "Diagramme anhalten oder fortsetzen (Leertaste)"
 }

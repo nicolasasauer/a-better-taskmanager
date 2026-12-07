@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../model/app_settings.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
 import '../model/process_arrangement.dart';
@@ -23,10 +24,18 @@ class ProcessesPage extends StatefulWidget {
     super.key,
     required this.controller,
     this.actions = const RustProcessActions(),
+    this.settings,
+    this.searchFocus,
   });
 
   final MonitorController controller;
   final ProcessActions actions;
+
+  /// Where view and sort order are remembered.
+  final AppSettings? settings;
+
+  /// Focus of the search field, so Ctrl+F can jump to it.
+  final FocusNode? searchFocus;
 
   @override
   State<ProcessesPage> createState() => _ProcessesPageState();
@@ -34,9 +43,10 @@ class ProcessesPage extends StatefulWidget {
 
 class _ProcessesPageState extends State<ProcessesPage> {
   final _search = TextEditingController();
-  ProcessSortKey _sortKey = ProcessSortKey.cpu;
-  bool _descending = true;
-  ProcessView _view = ProcessView.list;
+  late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
+  late ProcessSortKey _sortKey = _settings.sortKey;
+  late bool _descending = _settings.sortDescending;
+  late ProcessView _view = _settings.processView;
   final Set<String> _collapsed = {};
   final Set<String> _expandedGroups = {};
   bool _hovering = false;
@@ -62,6 +72,9 @@ class _ProcessesPageState extends State<ProcessesPage> {
         // Text columns ascending, numbers descending (biggest first).
         _descending = key != ProcessSortKey.name;
       }
+      _settings
+        ..sortKey = _sortKey
+        ..sortDescending = _descending;
       // An explicit sort always applies; while hovering, the new order is
       // frozen again right after it has been computed.
       _frozenOrder = null;
@@ -79,6 +92,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
   void _setView(ProcessView view) {
     setState(() {
       _view = view;
+      _settings.processView = view;
       _frozenOrder = null;
       _refreezeAfterSort = _hovering;
     });
@@ -188,6 +202,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
                     child: TextField(
                       key: const Key('process-search'),
                       controller: _search,
+                      focusNode: widget.searchFocus,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
                         prefixIcon: const Icon(Icons.search),

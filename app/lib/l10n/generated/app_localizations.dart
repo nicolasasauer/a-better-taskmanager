@@ -224,7 +224,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchProcessesHint.
   ///
   /// In en, this message translates to:
-  /// **'Search by name, path or PID'**
+  /// **'Search by name, path or PID (Ctrl+F)'**
   String get searchProcessesHint;
 
   /// No description provided for @processesShown.
@@ -562,6 +562,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Path copied.'**
   String get resultPathCopied;
+
+  /// No description provided for @pauseShortcutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause or resume the charts (Space)'**
+  String get pauseShortcutHint;
 }
 
 class _AppLocalizationsDelegate

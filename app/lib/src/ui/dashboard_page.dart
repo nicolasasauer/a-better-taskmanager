@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../model/app_settings.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_history.dart';
 import '../util/format.dart';
@@ -29,16 +32,22 @@ const chartRanges = [
 /// and scroll back, and click a moment to see which processes were busy.
 /// Shown inside [HomeShell], which provides the app bar.
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key, required this.controller});
+  const DashboardPage({super.key, required this.controller, this.settings});
 
   final MonitorController controller;
 
+  /// Where the chart time span is remembered.
+  final AppSettings? settings;
+
   @override
-  State<DashboardPage> createState() => _DashboardPageState();
+  State<DashboardPage> createState() => DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
-  Duration _range = chartRanges.first;
+class DashboardPageState extends State<DashboardPage> {
+  late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
+  late Duration _range = chartRanges.contains(_settings.chartRange)
+      ? _settings.chartRange!
+      : chartRanges.first;
 
   /// Right edge of the charts while paused; `null` means live.
   int? _endMs;
@@ -60,8 +69,12 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  void _togglePause(int newestMs) =>
-      setState(() => _endMs = _endMs == null ? newestMs : null);
+  /// Pauses the charts at the newest sample, or goes back to live.
+  void togglePause() {
+    final newest = controller.latest?.timestampMs;
+    if (newest == null) return;
+    setState(() => _endMs = _endMs == null ? newest : null);
+  }
 
   Widget _buildBody(BuildContext context) {
     final colors = ChartColors.of(context);
@@ -174,22 +187,31 @@ class _DashboardPageState extends State<DashboardPage> {
         const SizedBox(height: 16),
         _TimelineBar(
           range: _range,
-          onRange: (r) => setState(() => _range = r),
+          onRange: (r) => setState(() {
+            _range = r;
+            _settings.chartRange = r;
+          }),
           live: live,
           pausedAt: live ? null : clock(endMs),
-          onTogglePause: () => _togglePause(newestMs),
-          // While paused, the slider scrolls through the stored history.
-          slider: live || newestMs - oldestMs <= rangeMs
-              ? null
-              : Slider(
-                  key: const Key('timeline-slider'),
-                  min: (oldestMs + rangeMs).toDouble(),
-                  max: newestMs.toDouble(),
-                  value: endMs.clamp(oldestMs + rangeMs, newestMs).toDouble(),
-                  label: clock(endMs),
-                  semanticFormatterCallback: (v) => clock(v.round()),
-                  onChanged: (v) => setState(() => _endMs = v.round()),
-                ),
+          onTogglePause: togglePause,
+          // Always shown, so pausing doesn't shift the layout; dragging it
+          // pauses and scrolls back through the stored history.
+          slider: Slider(
+            key: const Key('timeline-slider'),
+            min: (oldestMs + rangeMs).toDouble(),
+            max: math.max(oldestMs + rangeMs, newestMs).toDouble(),
+            value: endMs
+                .clamp(
+                  oldestMs + rangeMs,
+                  math.max(oldestMs + rangeMs, newestMs),
+                )
+                .toDouble(),
+            label: clock(endMs),
+            semanticFormatterCallback: (v) => clock(v.round()),
+            onChanged: newestMs - oldestMs <= rangeMs
+                ? null
+                : (v) => setState(() => _endMs = v.round()),
+          ),
         ),
         const SizedBox(height: 16),
         _ChartCard(
@@ -253,54 +275,92 @@ class _TimelineBar extends StatelessWidget {
 
   /// Wall-clock time of the right chart edge while paused.
   final String? pausedAt;
-
   final VoidCallback onTogglePause;
-  final Widget? slider;
+  final Widget slider;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Wrap(
-      spacing: 12,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        SegmentedButton<Duration>(
-          key: const Key('chart-range'),
-          showSelectedIcon: false,
-          segments: [
-            for (final r in chartRanges)
-              ButtonSegment(
-                value: r,
-                label: Text(l10n.timeRangeMinutes(r.inMinutes)),
-              ),
-          ],
-          selected: {range},
-          onSelectionChanged: (s) => onRange(s.single),
-        ),
-        FilledButton.tonalIcon(
+    final text = Theme.of(context).textTheme;
+    final controls = [
+      SegmentedButton<Duration>(
+        key: const Key('chart-range'),
+        showSelectedIcon: false,
+        segments: [
+          for (final r in chartRanges)
+            ButtonSegment(
+              value: r,
+              label: Text(l10n.timeRangeMinutes(r.inMinutes)),
+            ),
+        ],
+        selected: {range},
+        onSelectionChanged: (s) => onRange(s.single),
+      ),
+      const SizedBox(width: 12, height: 8),
+      Tooltip(
+        message: l10n.pauseShortcutHint,
+        child: FilledButton.tonalIcon(
           key: const Key('pause-toggle'),
           onPressed: onTogglePause,
           icon: Icon(live ? Icons.pause : Icons.play_arrow),
-          label: Text(live ? l10n.pause : l10n.backToLive),
-        ),
-        if (pausedAt != null)
-          // Make clear that the app isn't frozen.
-          Row(
-            key: const Key('paused-banner'),
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.pause_circle_outline, size: 18),
-              const SizedBox(width: 6),
-              Text(l10n.pausedAt(pausedAt!)),
-            ],
+          // Sized for the longer label, so the slider beside it doesn't
+          // move when the label changes.
+          label: IndexedStack(
+            index: live ? 0 : 1,
+            alignment: AlignmentDirectional.centerStart,
+            children: [Text(l10n.pause), Text(l10n.backToLive)],
           ),
-        if (slider != null) SizedBox(width: 360, child: slider),
-        Text(
-          l10n.selectMomentHint,
-          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+    ];
+    // One status line whose text changes, so pausing doesn't move the
+    // charts below.
+    final status = Row(
+      children: [
+        Icon(
+          live ? Icons.touch_app_outlined : Icons.pause_circle_outline,
+          size: 18,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            pausedAt == null ? l10n.selectMomentHint : l10n.pausedAt(pausedAt!),
+            key: pausedAt == null ? null : const Key('paused-banner'),
+            // Same size in both states, so the charts below stay put.
+            style: pausedAt == null
+                ? text.bodySmall
+                : text.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 720;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (wide)
+              Row(
+                children: [
+                  ...controls,
+                  const SizedBox(width: 12),
+                  Expanded(child: slider),
+                ],
+              )
+            else ...[
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: controls,
+              ),
+              slider,
+            ],
+            const SizedBox(height: 4),
+            status,
+          ],
+        );
+      },
     );
   }
 }

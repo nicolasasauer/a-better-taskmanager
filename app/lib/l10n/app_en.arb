@@ -69,7 +69,7 @@
   "sampleIntervalTaskManagerHint": "Windows Task Manager: 1000 ms by default, 500 ms at most",
   "navOverview": "Overview",
   "navProcesses": "Processes",
-  "searchProcessesHint": "Search by name, path or PID",
+  "searchProcessesHint": "Search by name, path or PID (Ctrl+F)",
   "processesShown": "{shown} of {total} processes",
   "@processesShown": {
     "placeholders": {
@@ -284,5 +284,6 @@
       }
     }
   },
-  "resultPathCopied": "Path copied."
+  "resultPathCopied": "Path copied.",
+  "pauseShortcutHint": "Pause or resume the charts (Space)"
 }

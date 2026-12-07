@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,9 +35,11 @@ void main() {
   Widget shell({
     Locale locale = const Locale('en'),
     ValueChanged<Duration>? onIntervalChanged,
+    AppSettings? settings,
   }) => localizedApp(
     HomeShell(
       controller: controller,
+      settings: settings,
       sampleInterval: const Duration(milliseconds: 100),
       onSampleIntervalChanged: onIntervalChanged ?? (_) {},
     ),
@@ -136,7 +140,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('pause-toggle')));
     await tester.pumpAndSettle();
-    expect(find.text('Back to live'), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
     expect(find.byKey(const Key('paused-banner')), findsOneWidget);
 
     // Click the CPU chart at the spike: x maps time linearly over 5 minutes
@@ -164,18 +168,116 @@ void main() {
 
     await tester.tap(find.byKey(const Key('pause-toggle')));
     await tester.pumpAndSettle();
-    expect(find.text('Pause'), findsOneWidget);
+    expect(find.byIcon(Icons.pause), findsOneWidget);
   });
 
-  testWidgets('offers a slider to scroll back while paused', (tester) async {
+  testWidgets('keeps the layout in place when pausing', (tester) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(sample(t: t));
+    }
+    await tester.pumpAndSettle();
+    // Not enough history to scroll yet: the slider is shown but disabled.
+    final slider = find.byKey(const Key('timeline-slider'));
+    expect(tester.widget<Slider>(slider).onChanged, isNull);
+    final charts = find.byType(LiveAreaChart);
+    final before = [for (var i = 0; i < 3; i++) tester.getRect(charts.at(i))];
+
+    await tester.tap(find.byKey(const Key('pause-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+    expect([for (var i = 0; i < 3; i++) tester.getRect(charts.at(i))], before);
+  });
+
+  testWidgets('dragging the slider pauses and scrolls back', (tester) async {
     await tester.pumpWidget(shell());
     for (var t = 0; t <= 180000; t += 1000) {
       stream.add(sample(t: t));
     }
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('timeline-slider')), findsNothing);
-    await tester.tap(find.byKey(const Key('pause-toggle')));
+    final slider = find.byKey(const Key('timeline-slider'));
+    expect(tester.widget<Slider>(slider).onChanged, isNotNull);
+    expect(find.byIcon(Icons.pause), findsOneWidget);
+
+    await tester.drag(slider, const Offset(-200, 0));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('timeline-slider')), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+  });
+
+  testWidgets('Space pauses and resumes, but not on a focused button', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    stream.add(sample(t: 0));
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.pause), findsOneWidget);
+
+    // On a focused "1 min" button, Space selects it as usual.
+    await tester.tap(find.text('5 min'));
+    await tester.pumpAndSettle();
+    final oneMinute = find.descendant(
+      of: find.byKey(const Key('chart-range')),
+      matching: find.byType(TextButton),
+    );
+    Focus.of(tester.element(find.text('1 min'))).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(oneMinute, findsWidgets);
+    expect(find.byIcon(Icons.pause), findsOneWidget);
+  });
+
+  testWidgets('Ctrl+F opens the process search, Escape leaves it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    stream.add(
+      sample(t: 0, processes: [process(1, 'alpha'), process(2, 'beta')]),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    expect(field, findsOneWidget);
+    final editable = tester.widget<EditableText>(find.byType(EditableText));
+    expect(editable.focusNode.hasFocus, isTrue);
+
+    // Space types into the search instead of pausing.
+    await tester.enterText(field, 'al pha');
+    await tester.pumpAndSettle();
+    expect(editable.controller.text, 'al pha');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(editable.focusNode.hasFocus, isFalse);
+  });
+
+  testWidgets('remembers the chart time span', (tester) async {
+    final settings = AppSettings.inMemory();
+    await tester.pumpWidget(shell(settings: settings));
+    stream.add(sample(t: 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15 min'));
+    await tester.pumpAndSettle();
+    expect(settings.chartRange, const Duration(minutes: 15));
+
+    // A new window opens with the stored span.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(shell(settings: settings));
+    await tester.pumpAndSettle();
+    final range = tester.widget<SegmentedButton<Duration>>(
+      find.byKey(const Key('chart-range')),
+    );
+    expect(range.selected, {const Duration(minutes: 15)});
   });
 }

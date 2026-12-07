@@ -151,5 +151,13 @@
         "type": "String"
       }
     }
+  },
+  "pausedAt": "Paused at {time} – still recording",
+  "@pausedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

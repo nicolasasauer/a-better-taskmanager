@@ -181,4 +181,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get close => 'Close';
+
+  @override
+  String pausedAt(String time) {
+    return 'Paused at $time – still recording';
+  }
 }

@@ -182,4 +182,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get close => 'Schließen';
+
+  @override
+  String pausedAt(String time) {
+    return 'Pausiert um $time – Aufzeichnung läuft weiter';
+  }
 }

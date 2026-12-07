@@ -46,6 +46,10 @@ class _DashboardPageState extends State<DashboardPage> {
   /// Moment the user clicked on, for the top-processes panel.
   int? _selectedMs;
 
+  /// Which chart the moment was picked in; the details appear right below
+  /// it, so the clicked chart doesn't move away from the pointer.
+  _Chart? _selectedChart;
+
   MonitorController get controller => widget.controller;
 
   @override
@@ -84,9 +88,8 @@ class _DashboardPageState extends State<DashboardPage> {
               : l10n.minutesAgo(_range.inMinutes))
         : clock(endMs - rangeMs);
     final endLabel = live ? l10n.now : clock(endMs);
-    void select(int ms) => setState(() => _selectedMs = ms);
-
     Widget chart(
+      _Chart which,
       List<ChartPoint> points,
       Color color, {
       bool autoScale = false,
@@ -106,7 +109,10 @@ class _DashboardPageState extends State<DashboardPage> {
       startLabel: startLabel,
       endLabel: endLabel,
       selectedMs: _selectedMs,
-      onSelect: select,
+      onSelect: (ms) => setState(() {
+        _selectedMs = ms;
+        _selectedChart = which;
+      }),
       tooltipBuilder: (p) => l10n.tooltipValue(
         clock(p.timestampMs),
         tooltipValue?.call(p) ??
@@ -115,6 +121,18 @@ class _DashboardPageState extends State<DashboardPage> {
     );
 
     String rate(double v) => l10n.perSecond(formatBytes(v.round(), locale));
+
+    List<Widget> details(_Chart which) =>
+        _selectedMs == null || _selectedChart != which
+        ? const []
+        : [
+            const SizedBox(height: 8),
+            _TopProcessesCard(
+              history: controller.processHistory,
+              timestampMs: _selectedMs!,
+              onClose: () => setState(() => _selectedMs = null),
+            ),
+          ];
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -158,6 +176,7 @@ class _DashboardPageState extends State<DashboardPage> {
           range: _range,
           onRange: (r) => setState(() => _range = r),
           live: live,
+          pausedAt: live ? null : clock(endMs),
           onTogglePause: () => _togglePause(newestMs),
           // While paused, the slider scrolls through the stored history.
           slider: live || newestMs - oldestMs <= rangeMs
@@ -172,23 +191,17 @@ class _DashboardPageState extends State<DashboardPage> {
                   onChanged: (v) => setState(() => _endMs = v.round()),
                 ),
         ),
-        if (_selectedMs != null) ...[
-          const SizedBox(height: 16),
-          _TopProcessesCard(
-            history: controller.processHistory,
-            timestampMs: _selectedMs!,
-            onClose: () => setState(() => _selectedMs = null),
-          ),
-        ],
         const SizedBox(height: 16),
         _ChartCard(
           title: l10n.cpuUsageTitle,
-          child: chart(controller.cpu, colors.cpu),
+          child: chart(_Chart.cpu, controller.cpu, colors.cpu),
         ),
+        ...details(_Chart.cpu),
         const SizedBox(height: 16),
         _ChartCard(
           title: l10n.memoryUsageTitle,
           child: chart(
+            _Chart.memory,
             controller.memory,
             colors.memory,
             tooltipValue: (p) => formatBytes(
@@ -197,10 +210,12 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
           ),
         ),
+        ...details(_Chart.memory),
         const SizedBox(height: 16),
         _ChartCard(
           title: l10n.diskActivityTitle,
           child: chart(
+            _Chart.disk,
             controller.disk,
             colors.disk,
             autoScale: true,
@@ -210,12 +225,15 @@ class _DashboardPageState extends State<DashboardPage> {
                 l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
           ),
         ),
+        ...details(_Chart.disk),
         const SizedBox(height: 16),
         _CoreGrid(perCore: controller.smoothedCores, color: colors.cpu),
       ],
     );
   }
 }
+
+enum _Chart { cpu, memory, disk }
 
 /// Time span selector, pause/live toggle and (while paused) a slider to
 /// scroll back through the history.
@@ -224,6 +242,7 @@ class _TimelineBar extends StatelessWidget {
     required this.range,
     required this.onRange,
     required this.live,
+    required this.pausedAt,
     required this.onTogglePause,
     required this.slider,
   });
@@ -231,6 +250,10 @@ class _TimelineBar extends StatelessWidget {
   final Duration range;
   final ValueChanged<Duration> onRange;
   final bool live;
+
+  /// Wall-clock time of the right chart edge while paused.
+  final String? pausedAt;
+
   final VoidCallback onTogglePause;
   final Widget? slider;
 
@@ -261,6 +284,17 @@ class _TimelineBar extends StatelessWidget {
           icon: Icon(live ? Icons.pause : Icons.play_arrow),
           label: Text(live ? l10n.pause : l10n.backToLive),
         ),
+        if (pausedAt != null)
+          // Make clear that the app isn't frozen.
+          Row(
+            key: const Key('paused-banner'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.pause_circle_outline, size: 18),
+              const SizedBox(width: 6),
+              Text(l10n.pausedAt(pausedAt!)),
+            ],
+          ),
         if (slider != null) SizedBox(width: 360, child: slider),
         Text(
           l10n.selectMomentHint,

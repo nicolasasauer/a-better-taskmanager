@@ -47,5 +47,6 @@
   "diskActivityTitle": "Datenträgeraktivität (alle Prozesse)",
   "topProcessesAt": "Aktivste Prozesse um {time}",
   "noBusyProcesses": "Keine",
-  "close": "Schließen"
+  "close": "Schließen",
+  "pausedAt": "Pausiert um {time} – Aufzeichnung läuft weiter"
 }

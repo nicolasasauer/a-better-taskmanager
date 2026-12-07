@@ -137,6 +137,7 @@ void main() {
     await tester.tap(find.byKey(const Key('pause-toggle')));
     await tester.pumpAndSettle();
     expect(find.text('Back to live'), findsOneWidget);
+    expect(find.byKey(const Key('paused-banner')), findsOneWidget);
 
     // Click the CPU chart at the spike: x maps time linearly over 5 minutes
     // ending at 120 s, so 30 s is 30 % into the plot.
@@ -149,6 +150,9 @@ void main() {
     await tester.pumpAndSettle();
     final top = find.byKey(const Key('top-processes'));
     expect(top, findsOneWidget);
+    // The details open below the clicked chart, which stays in place.
+    expect(tester.getRect(find.byType(LiveAreaChart).first), chart);
+    expect(tester.getTopLeft(top).dy, greaterThan(chart.bottom));
     expect(
       find.descendant(of: top, matching: find.text('spike')),
       findsWidgets,

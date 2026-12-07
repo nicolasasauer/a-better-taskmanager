@@ -382,6 +382,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get close;
+
+  /// No description provided for @pausedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused at {time} – still recording'**
+  String pausedAt(String time);
 }
 
 class _AppLocalizationsDelegate

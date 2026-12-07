@@ -48,6 +48,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_box_autoadd_f_32(dynamic raw);
 
   @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  PagingSample dco_decode_box_autoadd_paging_sample(dynamic raw);
+
+  @protected
   ProcessPriority dco_decode_box_autoadd_process_priority(dynamic raw);
 
   @protected
@@ -78,6 +84,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double? dco_decode_opt_box_autoadd_f_32(dynamic raw);
 
   @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  PagingSample? dco_decode_opt_box_autoadd_paging_sample(dynamic raw);
+
+  @protected
   ProcessPriority? dco_decode_opt_box_autoadd_process_priority(dynamic raw);
 
   @protected
@@ -85,6 +97,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ProcessSample>? dco_decode_opt_list_process_sample(dynamic raw);
+
+  @protected
+  PagingSample dco_decode_paging_sample(dynamic raw);
 
   @protected
   ProcessPriority dco_decode_process_priority(dynamic raw);
@@ -128,6 +143,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_box_autoadd_f_32(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  PagingSample sse_decode_box_autoadd_paging_sample(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ProcessPriority sse_decode_box_autoadd_process_priority(
     SseDeserializer deserializer,
   );
@@ -162,6 +185,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  PagingSample? sse_decode_opt_box_autoadd_paging_sample(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ProcessPriority? sse_decode_opt_box_autoadd_process_priority(
     SseDeserializer deserializer,
   );
@@ -173,6 +204,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ProcessSample>? sse_decode_opt_list_process_sample(
     SseDeserializer deserializer,
   );
+
+  @protected
+  PagingSample sse_decode_paging_sample(SseDeserializer deserializer);
 
   @protected
   ProcessPriority sse_decode_process_priority(SseDeserializer deserializer);
@@ -220,6 +254,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_paging_sample(
+    PagingSample self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_process_priority(
     ProcessPriority self,
     SseSerializer serializer,
@@ -262,6 +308,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_paging_sample(
+    PagingSample? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_process_priority(
     ProcessPriority? self,
     SseSerializer serializer,
@@ -275,6 +333,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<ProcessSample>? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_paging_sample(PagingSample self, SseSerializer serializer);
 
   @protected
   void sse_encode_process_priority(

@@ -285,5 +285,60 @@
     }
   },
   "resultPathCopied": "Path copied.",
-  "pauseShortcutHint": "Pause or resume the charts (Space)"
+  "pauseShortcutHint": "Pause or resume the charts (Space)",
+  "memoryPressure": "Memory pressure",
+  "pressureRelaxed": "Relaxed",
+  "pressureTight": "Tight",
+  "pressureSwapping": "Swapping",
+  "pressureRelaxedHint": "Enough memory is available. A full cache is normal: the system hands cached memory to apps instantly when they need it.",
+  "pressureTightHint": "Little memory is left. If it runs out, the system starts moving memory to the disk and gets slower. Closing apps you don't need helps.",
+  "pressureSwappingHint": "Memory is full, so the system is moving data to the disk right now. This makes the PC noticeably slower. Closing apps you don't need helps.",
+  "swapUsage": "Swap: {used} of {total}",
+  "@swapUsage": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "pageFileUsage": "Page file: {used} of {total}",
+  "@pageFileUsage": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "noSwap": "No swap configured",
+  "noPageFile": "No page file",
+  "commitUsage": "Committed: {used} of {limit}",
+  "@commitUsage": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "commitHint": "Committed memory is what apps have reserved. When it reaches the limit (RAM + page file), apps can fail to start or crash.",
+  "pagingTitle": "Paging between memory and disk",
+  "pagingTooltip": "to disk {out} · back to memory {inBytes}",
+  "@pagingTooltip": {
+    "placeholders": {
+      "out": {
+        "type": "String"
+      },
+      "inBytes": {
+        "type": "String"
+      }
+    }
+  }
 }

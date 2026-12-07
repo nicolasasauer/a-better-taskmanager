@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/memory_pressure.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_history.dart';
+import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
 import 'live_area_chart.dart';
@@ -66,6 +68,57 @@ class DashboardPageState extends State<DashboardPage> {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) => _buildBody(context),
+    );
+  }
+
+  Widget _pressureTile(BuildContext context, SystemSample latest) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final windows = Theme.of(context).platform == TargetPlatform.windows;
+    final pressure = controller.memoryPressure;
+    final (icon, color, label, hint) = switch (pressure) {
+      MemoryPressure.relaxed => (
+        Icons.check_circle,
+        StatusColors.good,
+        l10n.pressureRelaxed,
+        l10n.pressureRelaxedHint,
+      ),
+      MemoryPressure.tight => (
+        Icons.warning_rounded,
+        StatusColors.warning,
+        l10n.pressureTight,
+        l10n.pressureTightHint,
+      ),
+      MemoryPressure.swapping => (
+        Icons.error,
+        StatusColors.critical,
+        l10n.pressureSwapping,
+        l10n.pressureSwappingHint,
+      ),
+    };
+    // Keep number and unit together when the narrow tile wraps.
+    String bytes(int b) => formatBytes(b, locale).replaceAll(' ', '\u00a0');
+    final swap = latest.swapTotalBytes <= 0
+        ? (windows ? l10n.noPageFile : l10n.noSwap)
+        : (windows ? l10n.pageFileUsage : l10n.swapUsage)(
+            bytes(latest.swapUsedBytes),
+            bytes(latest.swapTotalBytes),
+          );
+    final paging = controller.latestPaging;
+    final commitUsed = paging?.commitUsedBytes;
+    final commitLimit = paging?.commitLimitBytes;
+    final hasCommit = commitUsed != null && commitLimit != null;
+    return _StatTile(
+      key: const Key('stat-pressure'),
+      label: l10n.memoryPressure,
+      value: label,
+      valueIcon: Icon(icon, color: color),
+      compact: true,
+      detail: [
+        swap,
+        if (hasCommit) l10n.commitUsage(bytes(commitUsed), bytes(commitLimit)),
+      ].join('\n'),
+      tooltip: hasCommit ? '$hint\n\n${l10n.commitHint}' : hint,
     );
   }
 
@@ -173,6 +226,7 @@ class DashboardPageState extends State<DashboardPage> {
               ),
               color: colors.memory,
             ),
+            _pressureTile(context, latest),
             _StatTile(
               key: const Key('stat-processes'),
               label: l10n.processes,
@@ -233,6 +287,33 @@ class DashboardPageState extends State<DashboardPage> {
           ),
         ),
         ...details(_Chart.memory),
+        if (controller.latestPaging == null ||
+            controller.latestPaging!.pageOutBytesPerSec != null) ...[
+          const SizedBox(height: 16),
+          _ChartCard(
+            title: l10n.pagingTitle,
+            child: chart(
+              _Chart.paging,
+              controller.pagingChart,
+              colors.memory,
+              autoScale: true,
+              ceiling: niceBytesCeiling,
+              valueLabel: rate,
+              axisLabel: (v) =>
+                  l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
+              tooltipValue: (p) {
+                final paging = controller.pagingAt(p.timestampMs);
+                return paging == null
+                    ? rate(p.value)
+                    : l10n.pagingTooltip(
+                        rate(paging.outBytesPerSec.toDouble()),
+                        rate(paging.inBytesPerSec.toDouble()),
+                      );
+              },
+            ),
+          ),
+          ...details(_Chart.paging),
+        ],
         const SizedBox(height: 16),
         _ChartCard(
           title: l10n.diskActivityTitle,
@@ -255,7 +336,7 @@ class DashboardPageState extends State<DashboardPage> {
   }
 }
 
-enum _Chart { cpu, memory, disk }
+enum _Chart { cpu, memory, paging, disk }
 
 /// Time span selector, pause/live toggle and (while paused) a slider to
 /// scroll back through the history.
@@ -548,6 +629,9 @@ class _StatTile extends StatelessWidget {
     required this.value,
     this.detail,
     this.color,
+    this.valueIcon,
+    this.compact = false,
+    this.tooltip,
   });
 
   final String label;
@@ -557,10 +641,20 @@ class _StatTile extends StatelessWidget {
   /// Identity marker linking the tile to its chart.
   final Color? color;
 
+  /// Shown before the value, e.g. a status icon.
+  final Widget? valueIcon;
+
+  /// A smaller value style, for words instead of numbers.
+  final bool compact;
+
+  /// Plain-language explanation, shown on hover or long press.
+  final String? tooltip;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return ConstrainedBox(
+    final valueStyle = compact ? text.titleLarge : text.headlineMedium;
+    final tile = ConstrainedBox(
       constraints: const BoxConstraints.tightFor(width: 200)
           .copyWith(minHeight: 110, maxHeight: double.infinity),
       child: Card(
@@ -592,13 +686,28 @@ class _StatTile extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              Text(value, style: text.headlineMedium),
+              Row(
+                children: [
+                  if (valueIcon != null) ...[
+                    valueIcon!,
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(child: Text(value, style: valueStyle)),
+                ],
+              ),
               if (detail != null) Text(detail!, style: text.bodySmall),
             ],
           ),
         ),
       ),
     );
+    return tooltip == null
+        ? tile
+        : Tooltip(
+            message: tooltip,
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: tile,
+          );
   }
 }
 

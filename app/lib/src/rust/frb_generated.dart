@@ -443,6 +443,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_i_64(raw);
+  }
+
+  @protected
+  PagingSample dco_decode_box_autoadd_paging_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_paging_sample(raw);
+  }
+
+  @protected
   ProcessPriority dco_decode_box_autoadd_process_priority(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_process_priority(raw);
@@ -503,6 +515,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_i_64(raw);
+  }
+
+  @protected
+  PagingSample? dco_decode_opt_box_autoadd_paging_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_paging_sample(raw);
+  }
+
+  @protected
   ProcessPriority? dco_decode_opt_box_autoadd_process_priority(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_process_priority(raw);
@@ -518,6 +542,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<ProcessSample>? dco_decode_opt_list_process_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_list_process_sample(raw);
+  }
+
+  @protected
+  PagingSample dco_decode_paging_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return PagingSample(
+      pageInBytesPerSec: dco_decode_opt_box_autoadd_i_64(arr[0]),
+      pageOutBytesPerSec: dco_decode_opt_box_autoadd_i_64(arr[1]),
+      commitUsedBytes: dco_decode_opt_box_autoadd_i_64(arr[2]),
+      commitLimitBytes: dco_decode_opt_box_autoadd_i_64(arr[3]),
+    );
   }
 
   @protected
@@ -550,8 +588,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SystemSample dco_decode_system_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return SystemSample(
       timestampMs: dco_decode_i_64(arr[0]),
       cpuTotal: dco_decode_f_32(arr[1]),
@@ -562,6 +600,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       swapTotalBytes: dco_decode_i_64(arr[6]),
       processCount: dco_decode_u_32(arr[7]),
       processes: dco_decode_opt_list_process_sample(arr[8]),
+      paging: dco_decode_opt_box_autoadd_paging_sample(arr[9]),
     );
   }
 
@@ -630,6 +669,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   double sse_decode_box_autoadd_f_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_f_32(deserializer));
+  }
+
+  @protected
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_i_64(deserializer));
+  }
+
+  @protected
+  PagingSample sse_decode_box_autoadd_paging_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_paging_sample(deserializer));
   }
 
   @protected
@@ -715,6 +768,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_i_64(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PagingSample? sse_decode_opt_box_autoadd_paging_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_paging_sample(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   ProcessPriority? sse_decode_opt_box_autoadd_process_priority(
     SseDeserializer deserializer,
   ) {
@@ -749,6 +826,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     } else {
       return null;
     }
+  }
+
+  @protected
+  PagingSample sse_decode_paging_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_pageInBytesPerSec = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_pageOutBytesPerSec = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_commitUsedBytes = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_commitLimitBytes = sse_decode_opt_box_autoadd_i_64(deserializer);
+    return PagingSample(
+      pageInBytesPerSec: var_pageInBytesPerSec,
+      pageOutBytesPerSec: var_pageOutBytesPerSec,
+      commitUsedBytes: var_commitUsedBytes,
+      commitLimitBytes: var_commitLimitBytes,
+    );
   }
 
   @protected
@@ -797,6 +889,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_swapTotalBytes = sse_decode_i_64(deserializer);
     var var_processCount = sse_decode_u_32(deserializer);
     var var_processes = sse_decode_opt_list_process_sample(deserializer);
+    var var_paging = sse_decode_opt_box_autoadd_paging_sample(deserializer);
     return SystemSample(
       timestampMs: var_timestampMs,
       cpuTotal: var_cpuTotal,
@@ -807,6 +900,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       swapTotalBytes: var_swapTotalBytes,
       processCount: var_processCount,
       processes: var_processes,
+      paging: var_paging,
     );
   }
 
@@ -882,6 +976,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_f_32(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_paging_sample(
+    PagingSample self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_paging_sample(self, serializer);
   }
 
   @protected
@@ -970,6 +1082,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_i_64(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_paging_sample(
+    PagingSample? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_paging_sample(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_process_priority(
     ProcessPriority? self,
     SseSerializer serializer,
@@ -1003,6 +1141,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (self != null) {
       sse_encode_list_process_sample(self, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_paging_sample(PagingSample self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_i_64(self.pageInBytesPerSec, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.pageOutBytesPerSec, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.commitUsedBytes, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.commitLimitBytes, serializer);
   }
 
   @protected
@@ -1041,6 +1188,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.swapTotalBytes, serializer);
     sse_encode_u_32(self.processCount, serializer);
     sse_encode_opt_list_process_sample(self.processes, serializer);
+    sse_encode_opt_box_autoadd_paging_sample(self.paging, serializer);
   }
 
   @protected

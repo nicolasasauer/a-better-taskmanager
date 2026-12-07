@@ -38,6 +38,9 @@ pub struct SystemSnapshot {
     /// The full process list, present only on samples where it was
     /// refreshed (see [`crate::Collector::process_interval`]).
     pub processes: Option<Vec<crate::ProcessSnapshot>>,
+    /// Paging activity and commit charge, present on the same samples as
+    /// [`SystemSnapshot::processes`].
+    pub paging: Option<crate::PagingSnapshot>,
 }
 
 #[cfg(test)]

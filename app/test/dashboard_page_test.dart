@@ -5,6 +5,7 @@ import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -279,5 +280,82 @@ void main() {
       find.byKey(const Key('chart-range')),
     );
     expect(range.selected, {const Duration(minutes: 15)});
+  });
+
+  testWidgets('shows memory pressure with swap and commit details', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await tester.pumpWidget(shell());
+    const gb = 1 << 30;
+    for (var t = 0; t <= 3000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          used: 15 * gb,
+          swapUsed: 3 * gb,
+          swapTotal: 8 * gb,
+          paging: paging(
+            pageOut: 20 << 20,
+            commitUsed: 20 * gb,
+            commitLimit: 24 * gb,
+          ),
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    final tile = find.byKey(const Key('stat-pressure'));
+    expect(_inTile('stat-pressure', 'Swapping'), findsOneWidget);
+    expect(
+      find.descendant(of: tile, matching: find.byIcon(Icons.error)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: tile,
+        matching: find.textContaining('Page file: 3.0\u00a0GB of 8.0\u00a0GB'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: tile,
+        matching: find.textContaining(
+          'Committed: 20.0\u00a0GB of 24.0\u00a0GB',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Paging between memory and disk'), findsOneWidget);
+    final tooltip = tester.widget<Tooltip>(
+      find.descendant(of: tile, matching: find.byType(Tooltip)).first,
+    );
+    expect(tooltip.message, contains('moving data to the disk'));
+  });
+
+  testWidgets('memory pressure in German, relaxed, without swap', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell(locale: const Locale('de')));
+    stream.add(sample(t: 0, paging: paging()));
+    await tester.pumpAndSettle();
+    expect(_inTile('stat-pressure', 'Entspannt'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('stat-pressure')),
+        matching: find.textContaining('Kein Swap eingerichtet'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('hides the paging chart where the platform has no rates', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    stream.add(sample(t: 0, paging: paging(pageIn: null, pageOut: null)));
+    await tester.pumpAndSettle();
+    expect(find.text('Paging between memory and disk'), findsNothing);
   });
 }

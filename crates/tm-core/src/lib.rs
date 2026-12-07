@@ -6,11 +6,13 @@
 pub mod actions;
 mod collector;
 mod history;
+mod paging;
 mod process;
 mod snapshot;
 
 pub use collector::{Collector, CollectorError};
 pub use history::History;
+pub use paging::{PagingReader, PagingSnapshot};
 pub use process::ProcessSnapshot;
 pub use snapshot::{CpuSnapshot, MemorySnapshot, SystemSnapshot};
 

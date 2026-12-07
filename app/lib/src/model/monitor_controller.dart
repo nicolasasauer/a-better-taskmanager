@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../rust/api/monitor.dart';
+import 'memory_pressure.dart';
 import 'process_history.dart';
 import 'time_window.dart';
 
@@ -38,6 +39,10 @@ class MonitorController extends ChangeNotifier {
          window: retention,
          timestampMsOf: (p) => p.timestampMs,
        ),
+       _pagingPoints = TimeWindow(
+         window: retention,
+         timestampMsOf: (p) => p.timestampMs,
+       ),
        processHistory = ProcessHistory(retention: retention) {
     _subscription = samples.listen(_onSample, onError: _onError);
   }
@@ -48,6 +53,11 @@ class MonitorController extends ChangeNotifier {
   final TimeWindow<SystemSample> _history;
   final TimeWindow<ChartPoint> _cpuPoints;
   final TimeWindow<ChartPoint> _memoryPoints;
+  final TimeWindow<PagingPoint> _pagingPoints;
+
+  /// Paging-out rate is averaged over this span to classify the pressure,
+  /// so a single burst doesn't flip the state.
+  static const pressureSpan = Duration(seconds: 5);
 
   /// Past process lists, for "which process was busy then?".
   final ProcessHistory processHistory;
@@ -60,6 +70,10 @@ class MonitorController extends ChangeNotifier {
   List<ChartPoint> _cpu = const [];
   List<ChartPoint> _memory = const [];
   List<ChartPoint> _disk = const [];
+  List<PagingPoint> _paging = const [];
+  List<ChartPoint> _pagingChart = const [];
+  PagingSample? _latestPaging;
+  MemoryPressure _pressure = MemoryPressure.relaxed;
   List<double> _smoothedCores = const [];
   Object? _error;
 
@@ -72,6 +86,32 @@ class MonitorController extends ChangeNotifier {
   /// Combined disk read + write rate of all processes in bytes per second,
   /// one point per process list.
   List<ChartPoint> get disk => _disk;
+
+  /// Memory moved between RAM and the disk, one point per process list.
+  /// Empty where the platform doesn't report it.
+  List<PagingPoint> get paging => _paging;
+
+  /// [paging] as a chart series: in + out, in bytes per second.
+  List<ChartPoint> get pagingChart => _pagingChart;
+
+  /// Latest paging reading, including the commit charge.
+  PagingSample? get latestPaging => _latestPaging;
+
+  MemoryPressure get memoryPressure => _pressure;
+
+  /// The paging point closest to [timestampMs], for tooltips.
+  PagingPoint? pagingAt(int timestampMs) {
+    PagingPoint? best;
+    for (final p in _paging.reversed) {
+      if (best != null &&
+          (p.timestampMs - timestampMs).abs() >
+              (best.timestampMs - timestampMs).abs()) {
+        break;
+      }
+      best = p;
+    }
+    return best;
+  }
 
   /// Per-core usage, smoothed over roughly 300 ms (see [_smooth]).
   List<double> get smoothedCores => _smoothedCores;
@@ -104,7 +144,37 @@ class MonitorController extends ChangeNotifier {
       ];
       processes.value = list;
     }
+    final paging = sample.paging;
+    if (paging != null) {
+      _latestPaging = paging;
+      final pageIn = paging.pageInBytesPerSec;
+      final pageOut = paging.pageOutBytesPerSec;
+      if (pageIn != null || pageOut != null) {
+        _pagingPoints.add(
+          PagingPoint(sample.timestampMs, pageIn ?? 0, pageOut ?? 0),
+        );
+        _paging = _pagingPoints.toList();
+        _pagingChart = [
+          for (final p in _paging)
+            ChartPoint(p.timestampMs, p.totalBytesPerSec.toDouble()),
+        ];
+      }
+    }
+    _pressure = classifyMemoryPressure(
+      usedBytes: sample.memoryUsedBytes,
+      totalBytes: sample.memoryTotalBytes,
+      commitUsedBytes: _latestPaging?.commitUsedBytes,
+      commitLimitBytes: _latestPaging?.commitLimitBytes,
+      recentPageOutBytesPerSec: _recentPageOut(sample.timestampMs),
+    );
     notifyListeners();
+  }
+
+  double _recentPageOut(int nowMs) {
+    final from = nowMs - pressureSpan.inMilliseconds;
+    final recent = _paging.reversed.takeWhile((p) => p.timestampMs >= from);
+    if (recent.isEmpty) return 0;
+    return recent.fold(0, (sum, p) => sum + p.outBytesPerSec) / recent.length;
   }
 
   static SystemSample _withoutProcesses(SystemSample s) => SystemSample(
@@ -116,6 +186,7 @@ class MonitorController extends ChangeNotifier {
     swapUsedBytes: s.swapUsedBytes,
     swapTotalBytes: s.swapTotalBytes,
     processCount: s.processCount,
+    paging: s.paging,
   );
 
   void _onError(Object error) {

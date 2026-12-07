@@ -308,4 +308,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pauseShortcutHint => 'Pause or resume the charts (Space)';
+
+  @override
+  String get memoryPressure => 'Memory pressure';
+
+  @override
+  String get pressureRelaxed => 'Relaxed';
+
+  @override
+  String get pressureTight => 'Tight';
+
+  @override
+  String get pressureSwapping => 'Swapping';
+
+  @override
+  String get pressureRelaxedHint =>
+      'Enough memory is available. A full cache is normal: the system hands cached memory to apps instantly when they need it.';
+
+  @override
+  String get pressureTightHint =>
+      'Little memory is left. If it runs out, the system starts moving memory to the disk and gets slower. Closing apps you don\'t need helps.';
+
+  @override
+  String get pressureSwappingHint =>
+      'Memory is full, so the system is moving data to the disk right now. This makes the PC noticeably slower. Closing apps you don\'t need helps.';
+
+  @override
+  String swapUsage(String used, String total) {
+    return 'Swap: $used of $total';
+  }
+
+  @override
+  String pageFileUsage(String used, String total) {
+    return 'Page file: $used of $total';
+  }
+
+  @override
+  String get noSwap => 'No swap configured';
+
+  @override
+  String get noPageFile => 'No page file';
+
+  @override
+  String commitUsage(String used, String limit) {
+    return 'Committed: $used of $limit';
+  }
+
+  @override
+  String get commitHint =>
+      'Committed memory is what apps have reserved. When it reaches the limit (RAM + page file), apps can fail to start or crash.';
+
+  @override
+  String get pagingTitle => 'Paging between memory and disk';
+
+  @override
+  String pagingTooltip(String out, String inBytes) {
+    return 'to disk $out · back to memory $inBytes';
+  }
 }

@@ -312,4 +312,61 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get pauseShortcutHint =>
       'Diagramme anhalten oder fortsetzen (Leertaste)';
+
+  @override
+  String get memoryPressure => 'Speicherdruck';
+
+  @override
+  String get pressureRelaxed => 'Entspannt';
+
+  @override
+  String get pressureTight => 'Knapp';
+
+  @override
+  String get pressureSwapping => 'Lagert aus';
+
+  @override
+  String get pressureRelaxedHint =>
+      'Es ist genug Speicher frei. Ein voller Cache ist normal: Das System gibt zwischengespeicherten Speicher sofort an Apps ab, wenn sie ihn brauchen.';
+
+  @override
+  String get pressureTightHint =>
+      'Es ist nur noch wenig Speicher frei. Geht er aus, lagert das System Speicher auf den Datenträger aus und wird langsamer. Nicht benötigte Apps zu schließen hilft.';
+
+  @override
+  String get pressureSwappingHint =>
+      'Der Speicher ist voll, deshalb lagert das System gerade Daten auf den Datenträger aus. Das macht den PC spürbar langsamer. Nicht benötigte Apps zu schließen hilft.';
+
+  @override
+  String swapUsage(String used, String total) {
+    return 'Swap: $used von $total';
+  }
+
+  @override
+  String pageFileUsage(String used, String total) {
+    return 'Auslagerungsdatei: $used von $total';
+  }
+
+  @override
+  String get noSwap => 'Kein Swap eingerichtet';
+
+  @override
+  String get noPageFile => 'Keine Auslagerungsdatei';
+
+  @override
+  String commitUsage(String used, String limit) {
+    return 'Zugesichert: $used von $limit';
+  }
+
+  @override
+  String get commitHint =>
+      'Zugesicherter Speicher ist das, was Apps reserviert haben. Erreicht er die Grenze (RAM + Auslagerungsdatei), können Apps nicht mehr starten oder abstürzen.';
+
+  @override
+  String get pagingTitle => 'Auslagerung zwischen Speicher und Datenträger';
+
+  @override
+  String pagingTooltip(String out, String inBytes) {
+    return 'auf Datenträger $out · zurück in den Speicher $inBytes';
+  }
 }

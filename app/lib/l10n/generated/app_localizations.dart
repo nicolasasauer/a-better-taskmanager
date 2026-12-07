@@ -568,6 +568,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pause or resume the charts (Space)'**
   String get pauseShortcutHint;
+
+  /// No description provided for @memoryPressure.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory pressure'**
+  String get memoryPressure;
+
+  /// No description provided for @pressureRelaxed.
+  ///
+  /// In en, this message translates to:
+  /// **'Relaxed'**
+  String get pressureRelaxed;
+
+  /// No description provided for @pressureTight.
+  ///
+  /// In en, this message translates to:
+  /// **'Tight'**
+  String get pressureTight;
+
+  /// No description provided for @pressureSwapping.
+  ///
+  /// In en, this message translates to:
+  /// **'Swapping'**
+  String get pressureSwapping;
+
+  /// No description provided for @pressureRelaxedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enough memory is available. A full cache is normal: the system hands cached memory to apps instantly when they need it.'**
+  String get pressureRelaxedHint;
+
+  /// No description provided for @pressureTightHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Little memory is left. If it runs out, the system starts moving memory to the disk and gets slower. Closing apps you don\'t need helps.'**
+  String get pressureTightHint;
+
+  /// No description provided for @pressureSwappingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory is full, so the system is moving data to the disk right now. This makes the PC noticeably slower. Closing apps you don\'t need helps.'**
+  String get pressureSwappingHint;
+
+  /// No description provided for @swapUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap: {used} of {total}'**
+  String swapUsage(String used, String total);
+
+  /// No description provided for @pageFileUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page file: {used} of {total}'**
+  String pageFileUsage(String used, String total);
+
+  /// No description provided for @noSwap.
+  ///
+  /// In en, this message translates to:
+  /// **'No swap configured'**
+  String get noSwap;
+
+  /// No description provided for @noPageFile.
+  ///
+  /// In en, this message translates to:
+  /// **'No page file'**
+  String get noPageFile;
+
+  /// No description provided for @commitUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Committed: {used} of {limit}'**
+  String commitUsage(String used, String limit);
+
+  /// No description provided for @commitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Committed memory is what apps have reserved. When it reaches the limit (RAM + page file), apps can fail to start or crash.'**
+  String get commitHint;
+
+  /// No description provided for @pagingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paging between memory and disk'**
+  String get pagingTitle;
+
+  /// No description provided for @pagingTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'to disk {out} · back to memory {inBytes}'**
+  String pagingTooltip(String out, String inBytes);
 }
 
 class _AppLocalizationsDelegate

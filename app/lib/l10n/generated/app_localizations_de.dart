@@ -128,4 +128,24 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get sortingPausedTooltip =>
       'Solange der Mauszeiger über der Liste ist, bleibt die Reihenfolge stehen, damit Zeilen nicht springen. Die Werte aktualisieren sich weiter.';
+
+  @override
+  String get viewList => 'Liste';
+
+  @override
+  String get viewTree => 'Baum';
+
+  @override
+  String get viewApps => 'Apps';
+
+  @override
+  String get expand => 'Aufklappen';
+
+  @override
+  String get collapse => 'Zuklappen';
+
+  @override
+  String appGroupLabel(String name, int count) {
+    return '$name ($count)';
+  }
 }

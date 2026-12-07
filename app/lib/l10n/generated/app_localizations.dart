@@ -292,6 +292,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The order is kept while the pointer is over the list, so rows don\'t jump. Values keep updating.'**
   String get sortingPausedTooltip;
+
+  /// No description provided for @viewList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get viewList;
+
+  /// No description provided for @viewTree.
+  ///
+  /// In en, this message translates to:
+  /// **'Tree'**
+  String get viewTree;
+
+  /// No description provided for @viewApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps'**
+  String get viewApps;
+
+  /// No description provided for @expand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand'**
+  String get expand;
+
+  /// No description provided for @collapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse'**
+  String get collapse;
+
+  /// An application group: its name and the number of processes in it.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ({count})'**
+  String appGroupLabel(String name, int count);
 }
 
 class _AppLocalizationsDelegate

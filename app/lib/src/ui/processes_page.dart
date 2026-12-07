@@ -7,7 +7,8 @@ import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
 
-/// Searchable, sortable list of all processes.
+/// Searchable, sortable list of all processes, as a flat list, a process
+/// tree, or grouped by application.
 ///
 /// While the pointer is over the list, the row order is frozen (values keep
 /// updating), so rows don't jump away while the user is aiming at one.
@@ -24,10 +25,13 @@ class _ProcessesPageState extends State<ProcessesPage> {
   final _search = TextEditingController();
   ProcessSortKey _sortKey = ProcessSortKey.cpu;
   bool _descending = true;
+  ProcessView _view = ProcessView.list;
+  final Set<String> _collapsed = {};
+  final Set<String> _expandedGroups = {};
   bool _hovering = false;
-  List<int>? _frozenOrder;
+  List<String>? _frozenOrder;
   bool _refreezeAfterSort = false;
-  List<ProcessSample> _lastShown = const [];
+  List<ProcessRow> _lastShown = const [];
 
   @override
   void dispose() {
@@ -54,7 +58,25 @@ class _ProcessesPageState extends State<ProcessesPage> {
   void _setHovering(bool hovering) {
     setState(() {
       _hovering = hovering;
-      _frozenOrder = hovering ? [for (final p in _lastShown) p.pid] : null;
+      _frozenOrder = hovering ? [for (final r in _lastShown) r.key] : null;
+    });
+  }
+
+  void _setView(ProcessView view) {
+    setState(() {
+      _view = view;
+      _frozenOrder = null;
+      _refreezeAfterSort = _hovering;
+    });
+  }
+
+  void _toggle(ProcessRow row) {
+    setState(() {
+      if (row.isGroup) {
+        if (!_expandedGroups.remove(row.key)) _expandedGroups.add(row.key);
+      } else {
+        if (!_collapsed.remove(row.key)) _collapsed.add(row.key);
+      }
     });
   }
 
@@ -70,20 +92,25 @@ class _ProcessesPageState extends State<ProcessesPage> {
         if (processes == null) {
           return const Center(child: CircularProgressIndicator());
         }
-        final shown = arrangeProcesses(
+        final query = _search.text;
+        final shown = buildProcessRows(
           processes,
-          query: _search.text,
+          view: _view,
+          query: query,
           sortKey: _sortKey,
           descending: _descending,
           frozenOrder: _frozenOrder,
+          collapsed: _collapsed,
+          expandedGroups: _expandedGroups,
         );
         if (_refreezeAfterSort) {
-          _frozenOrder = [for (final p in shown) p.pid];
+          _frozenOrder = [for (final r in shown) r.key];
           _refreezeAfterSort = false;
         }
         _lastShown = shown;
         final showGpu = processes.any((p) => p.gpuPercent != null);
         final memoryTotal = widget.controller.latest?.memoryTotalBytes ?? 0;
+        final compact = MediaQuery.sizeOf(context).width < 720;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -106,10 +133,42 @@ class _ProcessesPageState extends State<ProcessesPage> {
                     ),
                   ),
                   const SizedBox(width: 16),
-                  Text(
-                    l10n.processesShown(shown.length, processes.length),
-                    style: Theme.of(context).textTheme.bodySmall,
+                  SegmentedButton<ProcessView>(
+                    key: const Key('process-view'),
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: ProcessView.list,
+                        icon: const Icon(Icons.view_list),
+                        label: compact ? null : Text(l10n.viewList),
+                        tooltip: compact ? l10n.viewList : null,
+                      ),
+                      ButtonSegment(
+                        value: ProcessView.tree,
+                        icon: const Icon(Icons.account_tree),
+                        label: compact ? null : Text(l10n.viewTree),
+                        tooltip: compact ? l10n.viewTree : null,
+                      ),
+                      ButtonSegment(
+                        value: ProcessView.apps,
+                        icon: const Icon(Icons.apps),
+                        label: compact ? null : Text(l10n.viewApps),
+                        tooltip: compact ? l10n.viewApps : null,
+                      ),
+                    ],
+                    selected: {_view},
+                    onSelectionChanged: (s) => _setView(s.single),
                   ),
+                  if (!compact) ...[
+                    const SizedBox(width: 16),
+                    Text(
+                      l10n.processesShown(
+                        processes.where((p) => matchesQuery(p, query)).length,
+                        processes.length,
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -132,9 +191,10 @@ class _ProcessesPageState extends State<ProcessesPage> {
                         itemCount: shown.length,
                         itemExtent: 36,
                         itemBuilder: (context, i) => _ProcessRow(
-                          process: shown[i],
+                          row: shown[i],
                           memoryTotal: memoryTotal,
                           showGpu: showGpu,
+                          onToggle: _toggle,
                         ),
                       ),
                     ),
@@ -153,6 +213,8 @@ class _Cols {
   static const memory = 120.0;
   static const disk = 112.0;
   static const gpu = 80.0;
+  static const indent = 16.0;
+  static const toggle = 28.0;
   static const padding = EdgeInsets.symmetric(horizontal: 16);
 }
 
@@ -214,6 +276,7 @@ class _HeaderRow extends StatelessWidget {
       padding: _Cols.padding,
       child: Row(
         children: [
+          const SizedBox(width: _Cols.toggle),
           cell(l10n.columnName, ProcessSortKey.name),
           if (frozen)
             Tooltip(
@@ -247,14 +310,16 @@ class _HeaderRow extends StatelessWidget {
 
 class _ProcessRow extends StatelessWidget {
   const _ProcessRow({
-    required this.process,
+    required this.row,
     required this.memoryTotal,
     required this.showGpu,
+    required this.onToggle,
   });
 
-  final ProcessSample process;
+  final ProcessRow row;
   final int memoryTotal;
   final bool showGpu;
+  final ValueChanged<ProcessRow> onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -262,38 +327,68 @@ class _ProcessRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final text = Theme.of(context).textTheme.bodyMedium;
-    final p = process;
-    final disk = diskBytesPerSec(p);
-    final gpu = p.gpuPercent;
+    final r = row;
+    final disk = r.diskBytesPerSec;
+    final gpu = r.gpuPercent;
+    final name = r.isGroup
+        ? l10n.appGroupLabel(r.label, r.childCount)
+        : r.label;
 
     return Tooltip(
-      message: p.exePath ?? p.name,
+      message: r.exePath ?? r.label,
       waitDuration: const Duration(milliseconds: 600),
       child: Padding(
         padding: _Cols.padding,
         child: Row(
           children: [
+            SizedBox(width: r.depth * _Cols.indent),
+            SizedBox(
+              width: _Cols.toggle,
+              child: r.expandable
+                  ? IconButton(
+                      key: Key('toggle-${r.key}'),
+                      iconSize: 18,
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      tooltip: r.expanded ? l10n.collapse : l10n.expand,
+                      onPressed: () => onToggle(r),
+                      icon: Icon(
+                        r.expanded ? Icons.expand_more : Icons.chevron_right,
+                      ),
+                    )
+                  : null,
+            ),
             Expanded(
-              child: Text(p.name, overflow: TextOverflow.ellipsis, style: text),
+              child: Text(
+                name,
+                overflow: TextOverflow.ellipsis,
+                style: r.isGroup
+                    ? text?.copyWith(fontWeight: FontWeight.w500)
+                    : text,
+              ),
             ),
             SizedBox(
               width: _Cols.pid,
-              child: Text('${p.pid}', textAlign: TextAlign.right, style: text),
+              child: Text(
+                r.pid?.toString() ?? '',
+                textAlign: TextAlign.right,
+                style: text,
+              ),
             ),
             SizedBox(
               width: _Cols.cpu,
               child: _BarCell(
-                fraction: p.cpuPercent / 100,
+                fraction: r.cpuPercent / 100,
                 color: colors.cpu,
-                label: formatPercentPrecise(p.cpuPercent, locale),
+                label: formatPercentPrecise(r.cpuPercent, locale),
               ),
             ),
             SizedBox(
               width: _Cols.memory,
               child: _BarCell(
-                fraction: memoryTotal == 0 ? 0 : p.memoryBytes / memoryTotal,
+                fraction: memoryTotal == 0 ? 0 : r.memoryBytes / memoryTotal,
                 color: colors.memory,
-                label: formatBytes(p.memoryBytes, locale),
+                label: formatBytes(r.memoryBytes, locale),
               ),
             ),
             SizedBox(

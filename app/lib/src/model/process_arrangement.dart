@@ -1,66 +1,329 @@
+import 'package:flutter/foundation.dart';
+
 import '../rust/api/monitor.dart';
 
 /// Columns the process list can be sorted by.
 enum ProcessSortKey { name, pid, cpu, memory, disk, gpu }
 
-/// Filters and sorts a process list.
-///
-/// [query] matches name, executable path or PID (case-insensitive).
-/// If [frozenOrder] is given (PIDs in display order), it takes precedence
-/// over sorting: known processes keep their position, new ones are appended
-/// in sorted order, and exited ones disappear. This stops rows from jumping
-/// while the user is pointing at the list.
-List<ProcessSample> arrangeProcesses(
-  List<ProcessSample> processes, {
-  String query = '',
-  ProcessSortKey sortKey = ProcessSortKey.cpu,
-  bool descending = true,
-  List<int>? frozenOrder,
-}) {
-  final q = query.trim().toLowerCase();
-  final filtered = q.isEmpty
-      ? List.of(processes)
-      : [
-          for (final p in processes)
-            if (p.name.toLowerCase().contains(q) ||
-                (p.exePath?.toLowerCase().contains(q) ?? false) ||
-                p.pid.toString() == q)
-              p,
-        ];
+/// How the process list is laid out.
+enum ProcessView {
+  /// One row per process.
+  list,
 
-  int compare(ProcessSample a, ProcessSample b) {
-    final c = switch (sortKey) {
-      ProcessSortKey.name => a.name.toLowerCase().compareTo(
-        b.name.toLowerCase(),
-      ),
-      ProcessSortKey.pid => a.pid.compareTo(b.pid),
-      ProcessSortKey.cpu => a.cpuPercent.compareTo(b.cpuPercent),
-      ProcessSortKey.memory => a.memoryBytes.compareTo(b.memoryBytes),
-      ProcessSortKey.disk => diskBytesPerSec(a).compareTo(diskBytesPerSec(b)),
-      ProcessSortKey.gpu => (a.gpuPercent ?? -1).compareTo(b.gpuPercent ?? -1),
-    };
-    // Stable tie-breaker so equal values don't shuffle between updates.
-    final result = c != 0 ? c : a.pid.compareTo(b.pid);
-    return descending ? -result : result;
-  }
+  /// Processes nested under their parent process.
+  tree,
 
-  filtered.sort(compare);
-  if (frozenOrder == null) return filtered;
-
-  final position = {
-    for (var i = 0; i < frozenOrder.length; i++) frozenOrder[i]: i,
-  };
-  final known = [
-    for (final p in filtered)
-      if (position.containsKey(p.pid)) p,
-  ]..sort((a, b) => position[a.pid]!.compareTo(position[b.pid]!));
-  final added = [
-    for (final p in filtered)
-      if (!position.containsKey(p.pid)) p,
-  ];
-  return [...known, ...added];
+  /// Processes of the same executable combined into one expandable row.
+  apps,
 }
+
+/// One visible row of the process list: a single process, or (in the apps
+/// view) a group of processes of the same application.
+@immutable
+class ProcessRow {
+  const ProcessRow({
+    required this.key,
+    required this.label,
+    required this.cpuPercent,
+    required this.memoryBytes,
+    required this.diskBytesPerSec,
+    this.process,
+    this.gpuPercent,
+    this.depth = 0,
+    this.childCount = 0,
+    this.expanded = false,
+  });
+
+  /// Stable identity across updates: `p:<pid>` for processes, `a:<app>` for
+  /// application groups.
+  final String key;
+  final String label;
+
+  /// The process this row shows, or `null` for an application group.
+  final ProcessSample? process;
+  final double cpuPercent;
+  final int memoryBytes;
+  final int diskBytesPerSec;
+  final double? gpuPercent;
+
+  /// Indentation level (tree view, group members).
+  final int depth;
+
+  /// Number of direct children (tree view) or members (application group).
+  final int childCount;
+  final bool expanded;
+
+  bool get isGroup => process == null;
+  bool get expandable => childCount > 0;
+  int? get pid => process?.pid;
+  String? get exePath => process?.exePath;
+}
+
+/// Row key of a single process.
+String processKey(int pid) => 'p:$pid';
 
 /// Combined disk read and write rate of a process.
 int diskBytesPerSec(ProcessSample p) =>
     p.diskReadBytesPerSec + p.diskWriteBytesPerSec;
+
+/// Whether [p] matches a search [query]: name, executable path or exact PID,
+/// case-insensitive. An empty query matches everything.
+bool matchesQuery(ProcessSample p, String query) {
+  final q = query.trim().toLowerCase();
+  return q.isEmpty ||
+      p.name.toLowerCase().contains(q) ||
+      (p.exePath?.toLowerCase().contains(q) ?? false) ||
+      p.pid.toString() == q;
+}
+
+/// Turns a process list into the rows to display.
+///
+/// - [query] matches name, executable path or PID (case-insensitive). In the
+///   tree view, ancestors of matches stay visible to keep the context; in the
+///   apps view, a group shows its matching members.
+/// - Rows are sorted by [sortKey]; in the tree view, siblings are sorted
+///   among themselves.
+/// - [frozenOrder] (row keys in their previous display order) takes
+///   precedence over sorting: known rows keep their relative position, new
+///   ones are appended after them (within their parent in the tree), and
+///   rows that disappeared are dropped. This stops rows from jumping while
+///   the user is pointing at the list.
+/// - [collapsed]: tree nodes the user collapsed (all expanded by default).
+/// - [expandedGroups]: app groups the user expanded (collapsed by default).
+List<ProcessRow> buildProcessRows(
+  List<ProcessSample> processes, {
+  ProcessView view = ProcessView.list,
+  String query = '',
+  ProcessSortKey sortKey = ProcessSortKey.cpu,
+  bool descending = true,
+  List<String>? frozenOrder,
+  Set<String> collapsed = const {},
+  Set<String> expandedGroups = const {},
+}) {
+  bool matches(ProcessSample p) => matchesQuery(p, query);
+
+  final position = frozenOrder == null
+      ? null
+      : {for (var i = 0; i < frozenOrder.length; i++) frozenOrder[i]: i};
+  void sortRows(List<ProcessRow> rows) =>
+      rows.sort(_comparator(sortKey, descending, position));
+
+  switch (view) {
+    case ProcessView.list:
+      final rows = [
+        for (final p in processes)
+          if (matches(p)) _processRow(p),
+      ];
+      sortRows(rows);
+      return rows;
+    case ProcessView.tree:
+      return _treeRows(processes, matches, sortRows, collapsed);
+    case ProcessView.apps:
+      return _appRows(processes, matches, sortRows, expandedGroups);
+  }
+}
+
+ProcessRow _processRow(
+  ProcessSample p, {
+  int depth = 0,
+  int childCount = 0,
+  bool expanded = false,
+}) => ProcessRow(
+  key: processKey(p.pid),
+  label: p.name,
+  process: p,
+  cpuPercent: p.cpuPercent,
+  memoryBytes: p.memoryBytes,
+  diskBytesPerSec: diskBytesPerSec(p),
+  gpuPercent: p.gpuPercent,
+  depth: depth,
+  childCount: childCount,
+  expanded: expanded,
+);
+
+Comparator<ProcessRow> _comparator(
+  ProcessSortKey sortKey,
+  bool descending,
+  Map<String, int>? frozen,
+) {
+  int byValue(ProcessRow a, ProcessRow b) {
+    final c = switch (sortKey) {
+      ProcessSortKey.name => a.label.toLowerCase().compareTo(
+        b.label.toLowerCase(),
+      ),
+      ProcessSortKey.pid => (a.pid ?? -1).compareTo(b.pid ?? -1),
+      ProcessSortKey.cpu => a.cpuPercent.compareTo(b.cpuPercent),
+      ProcessSortKey.memory => a.memoryBytes.compareTo(b.memoryBytes),
+      ProcessSortKey.disk => a.diskBytesPerSec.compareTo(b.diskBytesPerSec),
+      ProcessSortKey.gpu => (a.gpuPercent ?? -1).compareTo(b.gpuPercent ?? -1),
+    };
+    // Stable tie-breaker so equal values don't shuffle between updates.
+    final result = c != 0 ? c : _tieBreak(a, b);
+    return descending ? -result : result;
+  }
+
+  if (frozen == null) return byValue;
+  return (a, b) {
+    final pa = frozen[a.key];
+    final pb = frozen[b.key];
+    if (pa != null && pb != null) return pa.compareTo(pb);
+    if (pa != null) return -1;
+    if (pb != null) return 1;
+    return byValue(a, b);
+  };
+}
+
+int _tieBreak(ProcessRow a, ProcessRow b) {
+  final pa = a.pid;
+  final pb = b.pid;
+  if (pa != null && pb != null) return pa.compareTo(pb);
+  return a.key.compareTo(b.key);
+}
+
+/// Parent of [p] in [byPid], or `null` if it is a root. A parent that started
+/// after its child is a different process that reused the PID.
+int? _parentOf(ProcessSample p, Map<int, ProcessSample> byPid) {
+  final parentPid = p.parentPid;
+  if (parentPid == null || parentPid == p.pid) return null;
+  final parent = byPid[parentPid];
+  if (parent == null || parent.startTimeS > p.startTimeS) return null;
+  return parentPid;
+}
+
+List<ProcessRow> _treeRows(
+  List<ProcessSample> processes,
+  bool Function(ProcessSample) matches,
+  void Function(List<ProcessRow>) sortRows,
+  Set<String> collapsed,
+) {
+  final byPid = {for (final p in processes) p.pid: p};
+  final children = <int, List<ProcessSample>>{};
+  final roots = <ProcessSample>[];
+  for (final p in processes) {
+    final parent = _parentOf(p, byPid);
+    if (parent == null) {
+      roots.add(p);
+    } else {
+      (children[parent] ??= []).add(p);
+    }
+  }
+
+  // With a query, keep matches and their ancestors.
+  Set<int>? visible;
+  if (processes.any((p) => !matches(p))) {
+    visible = {};
+    for (final p in processes) {
+      if (!matches(p)) continue;
+      int? pid = p.pid;
+      while (pid != null && visible.add(pid)) {
+        pid = _parentOf(byPid[pid]!, byPid);
+      }
+    }
+  }
+
+  final rows = <ProcessRow>[];
+  final visited = <int>{};
+  void walk(List<ProcessSample> level, int depth) {
+    final levelRows =
+        [
+          for (final p in level)
+            if ((visible == null || visible.contains(p.pid)) &&
+                visited.add(p.pid))
+              p,
+        ].map((p) {
+          final kids = [
+            for (final c in children[p.pid] ?? const <ProcessSample>[])
+              if (visible == null || visible.contains(c.pid)) c,
+          ];
+          final key = processKey(p.pid);
+          return _processRow(
+            p,
+            depth: depth,
+            childCount: kids.length,
+            expanded: kids.isNotEmpty && !collapsed.contains(key),
+          );
+        }).toList();
+    sortRows(levelRows);
+    for (final row in levelRows) {
+      rows.add(row);
+      if (row.expanded) walk(children[row.pid!]!, depth + 1);
+    }
+  }
+
+  walk(roots, 0);
+  // Processes in a parent cycle have no root; show them at the top level.
+  final orphans = [
+    for (final p in processes)
+      if (!visited.contains(p.pid) &&
+          (visible == null || visible.contains(p.pid)) &&
+          !_hasVisitedAncestor(p, byPid, visited))
+        p,
+  ];
+  if (orphans.isNotEmpty) walk(orphans, 0);
+  return rows;
+}
+
+/// Whether a collapsed ancestor already accounts for [p].
+bool _hasVisitedAncestor(
+  ProcessSample p,
+  Map<int, ProcessSample> byPid,
+  Set<int> visited,
+) {
+  final seen = <int>{p.pid};
+  int? pid = _parentOf(p, byPid);
+  while (pid != null && seen.add(pid)) {
+    if (visited.contains(pid)) return true;
+    pid = _parentOf(byPid[pid]!, byPid);
+  }
+  return false;
+}
+
+/// Key that identifies the application a process belongs to.
+String appKeyOf(ProcessSample p) => 'a:${(p.exePath ?? p.name).toLowerCase()}';
+
+List<ProcessRow> _appRows(
+  List<ProcessSample> processes,
+  bool Function(ProcessSample) matches,
+  void Function(List<ProcessRow>) sortRows,
+  Set<String> expandedGroups,
+) {
+  final groups = <String, List<ProcessSample>>{};
+  for (final p in processes) {
+    if (matches(p)) (groups[appKeyOf(p)] ??= []).add(p);
+  }
+
+  final top = <ProcessRow>[];
+  for (final MapEntry(key: key, value: members) in groups.entries) {
+    if (members.length == 1) {
+      top.add(_processRow(members.single));
+      continue;
+    }
+    final gpus = members.map((p) => p.gpuPercent).whereType<double>();
+    top.add(
+      ProcessRow(
+        key: key,
+        label: members.first.name,
+        cpuPercent: members.fold(0, (sum, p) => sum + p.cpuPercent),
+        memoryBytes: members.fold(0, (sum, p) => sum + p.memoryBytes),
+        diskBytesPerSec: members.fold(0, (sum, p) => sum + diskBytesPerSec(p)),
+        gpuPercent: gpus.isEmpty ? null : gpus.fold<double>(0, (s, g) => s + g),
+        childCount: members.length,
+        expanded: expandedGroups.contains(key),
+      ),
+    );
+  }
+  sortRows(top);
+
+  final rows = <ProcessRow>[];
+  for (final row in top) {
+    rows.add(row);
+    if (row.isGroup && row.expanded) {
+      final members = [
+        for (final p in groups[row.key]!) _processRow(p, depth: 1),
+      ];
+      sortRows(members);
+      rows.addAll(members);
+    }
+  }
+  return rows;
+}

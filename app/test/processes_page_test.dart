@@ -120,6 +120,56 @@ void main() {
     expect(_rowNames(tester), ['daemon', 'browser', 'shell', 'editor']);
   });
 
+  testWidgets('shows a process tree that can be collapsed', (tester) async {
+    await tester.pumpWidget(
+      localizedApp(Scaffold(body: ProcessesPage(controller: controller))),
+    );
+    stream.add(
+      sample(
+        t: 1000,
+        processes: [
+          process(10, 'browser', cpu: 20),
+          process(20, 'editor', cpu: 50, parent: 10, start: 1),
+          process(30, 'shell', cpu: 1, parent: 10, start: 1),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tree'));
+    await tester.pumpAndSettle();
+    expect(_rowNames(tester), ['browser', 'editor', 'shell']);
+
+    await tester.tap(find.byKey(const Key('toggle-p:10')));
+    await tester.pumpAndSettle();
+    expect(_rowNames(tester), ['browser']);
+  });
+
+  testWidgets('groups processes by application', (tester) async {
+    await tester.pumpWidget(
+      localizedApp(Scaffold(body: ProcessesPage(controller: controller))),
+    );
+    stream.add(
+      sample(
+        t: 1000,
+        processes: [
+          process(10, 'browser', cpu: 20, exe: '/opt/browser'),
+          process(11, 'browser', cpu: 5, exe: '/opt/browser'),
+          process(20, 'editor', cpu: 50),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apps'));
+    await tester.pumpAndSettle();
+    expect(find.text('browser (2)'), findsOneWidget);
+    expect(find.text('25.0%'), findsOneWidget);
+    expect(_rowNames(tester), ['editor']);
+
+    await tester.tap(find.byKey(const Key('toggle-a:/opt/browser')));
+    await tester.pumpAndSettle();
+    expect(_rowNames(tester), ['editor', 'browser', 'browser']);
+  });
+
   testWidgets('renders in German', (tester) async {
     await pumpPage(tester, locale: const Locale('de'));
     expect(find.text('3 von 3 Prozessen'), findsOneWidget);

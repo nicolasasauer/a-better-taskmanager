@@ -142,7 +142,7 @@ Desktop-Extras: `window_manager`, `tray_manager`, `hotkey_manager`.
 ---
 
 ## 7. Offene Fragen
-- Soll das Tool Open Source werden (Lizenz)?
+- Lizenz wählen (Projekt soll perspektivisch Open Source werden, z. B. MIT/Apache-2.0 oder GPL-3.0)
 - Soll der privilegierte Agent standardmäßig installiert werden oder optional sein?
 - Remote nur im LAN oder auch über das Internet (Relay/Tailscale)?
 - Name / Branding?

@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import '../model/time_window.dart';
-import '../rust/api/monitor.dart';
+import '../model/monitor_controller.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
 import 'live_area_chart.dart';
@@ -21,184 +18,118 @@ const sampleIntervalOptions = [
 const recommendedSampleInterval = Duration(milliseconds: 100);
 
 /// Overview of system-wide CPU and memory usage with a fixed time window
-/// of history.
-class DashboardPage extends StatefulWidget {
-  const DashboardPage({
-    super.key,
-    required this.samples,
-    required this.sampleInterval,
-    required this.onSampleIntervalChanged,
-    this.window = const Duration(seconds: 60),
-  });
+/// of history. Shown inside [HomeShell], which provides the app bar.
+class DashboardPage extends StatelessWidget {
+  const DashboardPage({super.key, required this.controller});
 
-  final Stream<SystemSample> samples;
-
-  /// Interval the samples currently arrive at.
-  final Duration sampleInterval;
-  final ValueChanged<Duration> onSampleIntervalChanged;
-
-  /// Time span the charts cover.
-  final Duration window;
+  final MonitorController controller;
 
   @override
-  State<DashboardPage> createState() => _DashboardPageState();
-}
-
-class _DashboardPageState extends State<DashboardPage> {
-  late final TimeWindow<SystemSample> _history = TimeWindow(
-    window: widget.window,
-    timestampMsOf: (s) => s.timestampMs,
-  );
-  StreamSubscription<SystemSample>? _subscription;
-  Object? _error;
-
-  // Cached per sample so the chart painters only repaint on new data.
-  List<SystemSample> _samples = const [];
-  List<ChartPoint> _cpu = const [];
-  List<ChartPoint> _memory = const [];
-  List<double> _smoothedCores = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    _subscription = widget.samples.listen(
-      (sample) => setState(() => _onSample(sample)),
-      onError: (Object e) => setState(() => _error = e),
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => _buildBody(context),
     );
   }
 
-  @override
-  void dispose() {
-    _subscription?.cancel();
-    super.dispose();
-  }
-
-  void _onSample(SystemSample sample) {
-    _history.add(sample);
-    _samples = _history.toList();
-    _cpu = [for (final s in _samples) ChartPoint(s.timestampMs, s.cpuTotal)];
-    _memory = [
-      for (final s in _samples) ChartPoint(s.timestampMs, _memoryPercent(s)),
-    ];
-    _smoothedCores = _smooth(_smoothedCores, sample.cpuPerCore);
-  }
-
-  /// Exponential smoothing of per-core values. Per-core readings at short
-  /// intervals are coarse (few OS clock ticks per sample), so they are
-  /// smoothed over roughly 300 ms regardless of the interval.
-  List<double> _smooth(List<double> previous, List<double> current) {
-    if (previous.length != current.length) return List.of(current);
-    final ms = widget.sampleInterval.inMilliseconds;
-    final alpha = ms / (ms + 300);
-    return [
-      for (var i = 0; i < current.length; i++)
-        previous[i] + alpha * (current[i] - previous[i]),
-    ];
-  }
-
-  static double _memoryPercent(SystemSample s) => s.memoryTotalBytes == 0
-      ? 0
-      : s.memoryUsedBytes / s.memoryTotalBytes * 100;
-
   String _ago(AppLocalizations l10n, int timestampMs) {
-    final newest = _samples.isEmpty ? timestampMs : _samples.last.timestampMs;
+    final samples = controller.samples;
+    final newest = samples.isEmpty ? timestampMs : samples.last.timestampMs;
     final seconds = ((newest - timestampMs) / 1000).round();
     return seconds == 0 ? l10n.now : l10n.secondsAgo(seconds);
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildBody(BuildContext context) {
     final colors = ChartColors.of(context);
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final latest = _history.latest;
+    final latest = controller.latest;
+    final error = controller.error;
+    final cpu = controller.cpu;
+    final memory = controller.memory;
+    final samples = controller.samples;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.appTitle),
-        actions: [
-          _SampleIntervalMenu(
-            current: widget.sampleInterval,
-            onSelected: widget.onSampleIntervalChanged,
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: _error != null
-          ? _ErrorView(error: _error!)
-          : latest == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    _StatTile(
-                      key: const Key('stat-cpu'),
-                      label: l10n.cpu,
-                      value: formatPercent(latest.cpuTotal, locale),
-                      color: colors.cpu,
-                    ),
-                    _StatTile(
-                      key: const Key('stat-memory'),
-                      label: l10n.memory,
-                      value: formatPercent(_memoryPercent(latest), locale),
-                      detail: l10n.memoryUsedOfTotal(
-                        formatBytes(latest.memoryUsedBytes, locale),
-                        formatBytes(latest.memoryTotalBytes, locale),
-                      ),
-                      color: colors.memory,
-                    ),
-                    _StatTile(
-                      key: const Key('stat-processes'),
-                      label: l10n.processes,
-                      value: '${latest.processCount}',
-                    ),
-                    _StatTile(
-                      label: l10n.logicalCores,
-                      value: '${latest.cpuPerCore.length}',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _ChartCard(
-                  title: l10n.cpuUsageTitle,
-                  child: LiveAreaChart(
-                    points: _cpu,
-                    window: widget.window,
-                    color: colors.cpu,
-                    tooltipBuilder: (i) => l10n.tooltipValue(
-                      _ago(l10n, _cpu[i].timestampMs),
-                      formatPercent(_cpu[i].value, locale),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _ChartCard(
-                  title: l10n.memoryUsageTitle,
-                  child: LiveAreaChart(
-                    points: _memory,
-                    window: widget.window,
-                    color: colors.memory,
-                    tooltipBuilder: (i) => l10n.tooltipValue(
-                      _ago(l10n, _samples[i].timestampMs),
-                      formatBytes(_samples[i].memoryUsedBytes, locale),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _CoreGrid(perCore: _smoothedCores, color: colors.cpu),
-              ],
+    if (error != null) return ErrorView(error: error);
+    if (latest == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            _StatTile(
+              key: const Key('stat-cpu'),
+              label: l10n.cpu,
+              value: formatPercent(latest.cpuTotal, locale),
+              color: colors.cpu,
             ),
+            _StatTile(
+              key: const Key('stat-memory'),
+              label: l10n.memory,
+              value: formatPercent(
+                MonitorController.memoryPercent(latest),
+                locale,
+              ),
+              detail: l10n.memoryUsedOfTotal(
+                formatBytes(latest.memoryUsedBytes, locale),
+                formatBytes(latest.memoryTotalBytes, locale),
+              ),
+              color: colors.memory,
+            ),
+            _StatTile(
+              key: const Key('stat-processes'),
+              label: l10n.processes,
+              value: '${latest.processCount}',
+            ),
+            _StatTile(
+              label: l10n.logicalCores,
+              value: '${latest.cpuPerCore.length}',
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _ChartCard(
+          title: l10n.cpuUsageTitle,
+          child: LiveAreaChart(
+            points: cpu,
+            window: controller.window,
+            color: colors.cpu,
+            tooltipBuilder: (i) => l10n.tooltipValue(
+              _ago(l10n, cpu[i].timestampMs),
+              formatPercent(cpu[i].value, locale),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _ChartCard(
+          title: l10n.memoryUsageTitle,
+          child: LiveAreaChart(
+            points: memory,
+            window: controller.window,
+            color: colors.memory,
+            tooltipBuilder: (i) => l10n.tooltipValue(
+              _ago(l10n, samples[i].timestampMs),
+              formatBytes(samples[i].memoryUsedBytes, locale),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _CoreGrid(perCore: controller.smoothedCores, color: colors.cpu),
+      ],
     );
   }
 }
 
 /// App-bar menu to pick the sampling interval.
-class _SampleIntervalMenu extends StatelessWidget {
-  const _SampleIntervalMenu({required this.current, required this.onSelected});
+class SampleIntervalMenu extends StatelessWidget {
+  const SampleIntervalMenu({
+    super.key,
+    required this.current,
+    required this.onSelected,
+  });
 
   final Duration current;
   final ValueChanged<Duration> onSelected;
@@ -399,8 +330,9 @@ class _CoreGrid extends StatelessWidget {
   }
 }
 
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.error});
+/// Full-page message shown when system data can't be read.
+class ErrorView extends StatelessWidget {
+  const ErrorView({super.key, required this.error});
 
   final Object error;
 

@@ -3,17 +3,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../model/monitor_controller.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
-
-/// One point of a [LiveAreaChart]: a timestamp and a percentage (0–100).
-@immutable
-class ChartPoint {
-  const ChartPoint(this.timestampMs, this.value);
-
-  final int timestampMs;
-  final double value;
-}
 
 /// A single-series live area chart with a fixed 0–100 % y-axis and a time
 /// x-axis spanning [window].

@@ -5,10 +5,12 @@
 
 mod collector;
 mod history;
+mod process;
 mod snapshot;
 
 pub use collector::{Collector, CollectorError};
 pub use history::History;
+pub use process::ProcessSnapshot;
 pub use snapshot::{CpuSnapshot, MemorySnapshot, SystemSnapshot};
 
 use std::time::Duration;

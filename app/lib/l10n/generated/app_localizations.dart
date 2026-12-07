@@ -208,6 +208,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Windows Task Manager: 1000 ms by default, 500 ms at most'**
   String get sampleIntervalTaskManagerHint;
+
+  /// No description provided for @navOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get navOverview;
+
+  /// No description provided for @navProcesses.
+  ///
+  /// In en, this message translates to:
+  /// **'Processes'**
+  String get navProcesses;
+
+  /// No description provided for @searchProcessesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name, path or PID'**
+  String get searchProcessesHint;
+
+  /// No description provided for @processesShown.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total} processes'**
+  String processesShown(int shown, int total);
+
+  /// No description provided for @noProcessesMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No process matches “{query}”.'**
+  String noProcessesMatch(String query);
+
+  /// No description provided for @columnName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get columnName;
+
+  /// No description provided for @columnPid.
+  ///
+  /// In en, this message translates to:
+  /// **'PID'**
+  String get columnPid;
+
+  /// No description provided for @columnCpu.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU'**
+  String get columnCpu;
+
+  /// No description provided for @columnMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get columnMemory;
+
+  /// No description provided for @columnDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk'**
+  String get columnDisk;
+
+  /// No description provided for @columnGpu.
+  ///
+  /// In en, this message translates to:
+  /// **'GPU'**
+  String get columnGpu;
+
+  /// No description provided for @perSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}/s'**
+  String perSecond(String value);
+
+  /// No description provided for @sortingPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Order paused'**
+  String get sortingPaused;
+
+  /// No description provided for @sortingPausedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'The order is kept while the pointer is over the list, so rows don\'t jump. Values keep updating.'**
+  String get sortingPausedTooltip;
 }
 
 class _AppLocalizationsDelegate

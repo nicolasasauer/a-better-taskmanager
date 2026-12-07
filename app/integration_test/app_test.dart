@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:a_better_taskmanager/main.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/rust/frb_generated.dart';
@@ -30,6 +32,30 @@ void main() {
     }
     expect(find.byKey(const Key('stat-cpu')), findsOneWidget);
     expect(find.byKey(const Key('stat-processes')), findsOneWidget);
+
+    // The process page lists this very process.
+    await tester.tap(find.byIcon(Icons.list_alt_outlined));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.enterText(find.byKey(const Key('process-search')), '$pid');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('process-list')),
+        matching: find.text('$pid'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  test('the process list includes this process with sane values', () async {
+    final list = await watchSystem()
+        .map((s) => s.processes)
+        .firstWhere((p) => p != null);
+    final self = list!.singleWhere((p) => p.pid == pid);
+    expect(self.name, isNotEmpty);
+    expect(self.memoryBytes, greaterThan(0));
+    expect(self.cpuPercent, inInclusiveRange(0, 100));
+    expect(list.length, greaterThan(5));
   });
 
   test('Rust clamps the sampling interval to its minimum', () {

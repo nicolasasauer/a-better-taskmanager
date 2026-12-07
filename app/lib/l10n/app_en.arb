@@ -9,20 +9,100 @@
   "memoryUsageTitle": "Memory",
   "perCoreTitle": "Usage per core",
   "coreLabel": "#{index}",
-  "@coreLabel": {"placeholders": {"index": {"type": "int"}}},
+  "@coreLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "memoryUsedOfTotal": "{used} of {total}",
-  "@memoryUsedOfTotal": {"placeholders": {"used": {"type": "String"}, "total": {"type": "String"}}},
+  "@memoryUsedOfTotal": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "now": "now",
   "secondsAgo": "{seconds} s ago",
-  "@secondsAgo": {"placeholders": {"seconds": {"type": "int"}}},
+  "@secondsAgo": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "chartSemanticsLabel": "History of the last {seconds} seconds",
-  "@chartSemanticsLabel": {"placeholders": {"seconds": {"type": "int"}}},
+  "@chartSemanticsLabel": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "tooltipValue": "{time} · {value}",
-  "@tooltipValue": {"placeholders": {"time": {"type": "String"}, "value": {"type": "String"}}},
+  "@tooltipValue": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "errorReadingSystemData": "Could not read system data.",
   "sampleIntervalTooltip": "Update interval",
   "sampleIntervalOption": "Every {milliseconds} ms",
-  "@sampleIntervalOption": {"placeholders": {"milliseconds": {"type": "int"}}},
+  "@sampleIntervalOption": {
+    "placeholders": {
+      "milliseconds": {
+        "type": "int"
+      }
+    }
+  },
   "sampleIntervalRecommended": "recommended",
-  "sampleIntervalTaskManagerHint": "Windows Task Manager: 1000 ms by default, 500 ms at most"
+  "sampleIntervalTaskManagerHint": "Windows Task Manager: 1000 ms by default, 500 ms at most",
+  "navOverview": "Overview",
+  "navProcesses": "Processes",
+  "searchProcessesHint": "Search by name, path or PID",
+  "processesShown": "{shown} of {total} processes",
+  "@processesShown": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noProcessesMatch": "No process matches “{query}”.",
+  "@noProcessesMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "columnName": "Name",
+  "columnPid": "PID",
+  "columnCpu": "CPU",
+  "columnMemory": "Memory",
+  "columnDisk": "Disk",
+  "columnGpu": "GPU",
+  "perSecond": "{value}/s",
+  "@perSecond": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "sortingPaused": "Order paused",
+  "sortingPausedTooltip": "The order is kept while the pointer is over the list, so rows don't jump. Values keep updating."
 }

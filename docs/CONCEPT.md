@@ -61,6 +61,23 @@ Notes:
 - Linux: `/proc/<pid>/io` gives per-process `read_bytes`/`write_bytes` (real storage I/O); file-level
   attribution via fanotify or eBPF needs root.
 
+### 2.2.2 Memory pressure & swapping
+Goal: make it obvious when RAM runs out and the system starts moving memory to the SSD
+(Windows: page file, Linux: swap) – the moment a PC "suddenly gets slow".
+
+| Insight | Without admin | Source |
+|---|---|---|
+| Page file / swap **usage** (used vs. size) | Yes | Already collected (phase 0); shown on the dashboard in phase 1 |
+| **Commit charge** vs. commit limit (Windows) – how close the system is to "out of memory" | Yes | Performance counters / `GetPerformanceInfo` |
+| **Paging activity** – pages written to / read from the disk per second (the actual "swapping right now" signal; usage alone stays high long after the pressure is gone) | Yes | PDH `Memory\Pages Output/sec`, `Pages Input/sec`; Linux `/proc/vmstat` (`pswpout`, `pswpin`) |
+| **Memory compression** (Windows compresses memory before paging it out) | Yes | Size of the compressed store |
+| Which process is being paged (hard faults per process) | Approximate: page-fault counts per process (include soft faults) | Exact: ETW hard-fault events via the optional service |
+
+UI: a "memory pressure" state (relaxed / tight / swapping) with icon + label on the dashboard,
+a paging-activity line under the memory chart, and an event marker on the timeline when swapping starts.
+The disk chart marks how much of the disk activity is caused by paging, which ties into the spike
+drill-down of section 2.2.1.
+
 ### 2.3 Intelligence (phase 4)
 - **Anomaly detection**: "`SearchIndexer` uses 5× more disk than usual".
 - **Memory leak detection**: steadily growing private bytes → warning.
@@ -218,7 +235,7 @@ Desktop extras: `window_manager`, `tray_manager`, `hotkey_manager`.
 | Phase | Scope | Outcome |
 |---|---|---|
 | **0 – Scaffold** | Cargo workspace + Flutter project, `flutter_rust_bridge` wired up, CI for Windows/Linux | Live CPU/RAM charts fed by Rust |
-| **1 – MVP Windows/Linux** | Tiered sampling (100 ms), process list (incl. read/write rate per process, frozen order on hover) + tree, app grouping, ring buffer/timeline with per-process history and spike drill-down, end process/priority, UI localisation (English + German) | A usable task manager, with a better overview than the original |
+| **1 – MVP Windows/Linux** | Tiered sampling (100 ms), process list (incl. read/write rate per process, frozen order on hover) + tree, app grouping, ring buffer/timeline with per-process history and spike drill-down, swap usage + paging activity + memory-pressure indicator, end process/priority, UI localisation (English + German) | A usable task manager, with a better overview than the original |
 | **2 – Deep insights** | Optional privileged agent (ETW/eBPF), "Capabilities" page, network/disk/GPU per app, disk active time, per-file I/O, storage analyser (MFT + USN journal) with space history, RAM treemap, event markers, SQLite history | The "why" questions become answerable |
 | **3 – Remote & Android** | Agent as a server (TLS, QR-code pairing), Android app as viewer + basic local view | A well-rounded cross-platform product |
 | **4 – Intelligence** | "What's going on?" summary, anomalies, leak detection, rules/notifications, snapshot comparison | Unique selling point |

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:a_better_taskmanager/main.dart';
+import 'package:a_better_taskmanager/src/rust/api/actions.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/rust/frb_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,5 +76,37 @@ void main() {
     for (final s in samples) {
       expect(s.cpuTotal, inInclusiveRange(0, 100));
     }
+  });
+
+  test('ends a real process through the Rust core', () async {
+    final child = Platform.isWindows
+        ? await Process.start('powershell', [
+            '-NoProfile',
+            '-Command',
+            'Start-Sleep -Seconds 60',
+          ])
+        : await Process.start('sleep', ['60']);
+    // Find its start time in the process list, as the UI would.
+    final list = await watchSystem()
+        .map((s) => s.processes)
+        .where((p) => p != null && p.any((q) => q.pid == child.pid))
+        .first
+        .timeout(const Duration(seconds: 10));
+    final target = list!.singleWhere((p) => p.pid == child.pid);
+
+    final wrongStart = await endProcess(
+      pid: target.pid,
+      startTimeS: target.startTimeS + 1000,
+      tree: false,
+    );
+    expect(wrongStart.status, ActionStatus.changed);
+
+    final outcome = await endProcess(
+      pid: target.pid,
+      startTimeS: target.startTimeS,
+      tree: false,
+    );
+    expect(outcome.status, ActionStatus.done);
+    await child.exitCode.timeout(const Duration(seconds: 10));
   });
 }

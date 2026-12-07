@@ -159,5 +159,130 @@
         "type": "String"
       }
     }
-  }
+  },
+  "actionEndProcess": "End process",
+  "actionEndTree": "End process tree",
+  "actionEndGroup": "End all {count} processes",
+  "@actionEndGroup": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "actionPriority": "Priority",
+  "priorityLow": "Low",
+  "priorityBelowNormal": "Below normal",
+  "priorityNormal": "Normal",
+  "priorityAboveNormal": "Above normal",
+  "priorityHigh": "High",
+  "actionReveal": "Open file location",
+  "actionCopyPath": "Copy path",
+  "moreActions": "More actions",
+  "confirmEndTitle": "End “{name}” (PID {pid})?",
+  "@confirmEndTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "pid": {
+        "type": "int"
+      }
+    }
+  },
+  "confirmEndGroupTitle": "End all {count} “{name}” processes?",
+  "@confirmEndGroupTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmEndBody": "Unsaved data in this program will be lost.",
+  "confirmEndTreeBody": "This also ends {count, plural, =1{1 process} other{{count} processes}} it started.",
+  "@confirmEndTreeBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "criticalProcessWarning": "This is an essential system process. Ending it can crash or restart the computer.",
+  "ownProcessWarning": "This is a better taskmanager itself – the app will close.",
+  "cancel": "Cancel",
+  "resultEnded": "Ended {name}.",
+  "@resultEnded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resultEndedTree": "Ended {name} and the processes it started.",
+  "@resultEndedTree": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resultEndedCount": "Ended {count} processes.",
+  "@resultEndedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resultGone": "{name} had already exited.",
+  "@resultGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resultChanged": "{name} has exited and its process ID was reused by another process. Nothing was changed.",
+  "@resultChanged": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resultAccessDenied": "Access to {name} was denied: it belongs to another user or is protected. Administrator rights are needed.",
+  "@resultAccessDenied": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resultUnsupported": "This isn't supported on this system.",
+  "resultFailed": "Couldn't complete the action for {name}: {message}",
+  "@resultFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "resultPrioritySet": "Priority of {name} set to “{priority}”.",
+  "@resultPrioritySet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "priority": {
+        "type": "String"
+      }
+    }
+  },
+  "resultPathCopied": "Path copied."
 }

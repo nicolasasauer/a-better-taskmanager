@@ -186,4 +186,123 @@ class AppLocalizationsEn extends AppLocalizations {
   String pausedAt(String time) {
     return 'Paused at $time – still recording';
   }
+
+  @override
+  String get actionEndProcess => 'End process';
+
+  @override
+  String get actionEndTree => 'End process tree';
+
+  @override
+  String actionEndGroup(int count) {
+    return 'End all $count processes';
+  }
+
+  @override
+  String get actionPriority => 'Priority';
+
+  @override
+  String get priorityLow => 'Low';
+
+  @override
+  String get priorityBelowNormal => 'Below normal';
+
+  @override
+  String get priorityNormal => 'Normal';
+
+  @override
+  String get priorityAboveNormal => 'Above normal';
+
+  @override
+  String get priorityHigh => 'High';
+
+  @override
+  String get actionReveal => 'Open file location';
+
+  @override
+  String get actionCopyPath => 'Copy path';
+
+  @override
+  String get moreActions => 'More actions';
+
+  @override
+  String confirmEndTitle(String name, int pid) {
+    return 'End “$name” (PID $pid)?';
+  }
+
+  @override
+  String confirmEndGroupTitle(int count, String name) {
+    return 'End all $count “$name” processes?';
+  }
+
+  @override
+  String get confirmEndBody => 'Unsaved data in this program will be lost.';
+
+  @override
+  String confirmEndTreeBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count processes',
+      one: '1 process',
+    );
+    return 'This also ends $_temp0 it started.';
+  }
+
+  @override
+  String get criticalProcessWarning =>
+      'This is an essential system process. Ending it can crash or restart the computer.';
+
+  @override
+  String get ownProcessWarning =>
+      'This is a better taskmanager itself – the app will close.';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String resultEnded(String name) {
+    return 'Ended $name.';
+  }
+
+  @override
+  String resultEndedTree(String name) {
+    return 'Ended $name and the processes it started.';
+  }
+
+  @override
+  String resultEndedCount(int count) {
+    return 'Ended $count processes.';
+  }
+
+  @override
+  String resultGone(String name) {
+    return '$name had already exited.';
+  }
+
+  @override
+  String resultChanged(String name) {
+    return '$name has exited and its process ID was reused by another process. Nothing was changed.';
+  }
+
+  @override
+  String resultAccessDenied(String name) {
+    return 'Access to $name was denied: it belongs to another user or is protected. Administrator rights are needed.';
+  }
+
+  @override
+  String get resultUnsupported => 'This isn\'t supported on this system.';
+
+  @override
+  String resultFailed(String name, String message) {
+    return 'Couldn\'t complete the action for $name: $message';
+  }
+
+  @override
+  String resultPrioritySet(String name, String priority) {
+    return 'Priority of $name set to “$priority”.';
+  }
+
+  @override
+  String get resultPathCopied => 'Path copied.';
 }

@@ -388,6 +388,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paused at {time} – still recording'**
   String pausedAt(String time);
+
+  /// No description provided for @actionEndProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'End process'**
+  String get actionEndProcess;
+
+  /// No description provided for @actionEndTree.
+  ///
+  /// In en, this message translates to:
+  /// **'End process tree'**
+  String get actionEndTree;
+
+  /// No description provided for @actionEndGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'End all {count} processes'**
+  String actionEndGroup(int count);
+
+  /// No description provided for @actionPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority'**
+  String get actionPriority;
+
+  /// No description provided for @priorityLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get priorityLow;
+
+  /// No description provided for @priorityBelowNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Below normal'**
+  String get priorityBelowNormal;
+
+  /// No description provided for @priorityNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get priorityNormal;
+
+  /// No description provided for @priorityAboveNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Above normal'**
+  String get priorityAboveNormal;
+
+  /// No description provided for @priorityHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get priorityHigh;
+
+  /// No description provided for @actionReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Open file location'**
+  String get actionReveal;
+
+  /// No description provided for @actionCopyPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy path'**
+  String get actionCopyPath;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get moreActions;
+
+  /// No description provided for @confirmEndTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'End “{name}” (PID {pid})?'**
+  String confirmEndTitle(String name, int pid);
+
+  /// No description provided for @confirmEndGroupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'End all {count} “{name}” processes?'**
+  String confirmEndGroupTitle(int count, String name);
+
+  /// No description provided for @confirmEndBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved data in this program will be lost.'**
+  String get confirmEndBody;
+
+  /// No description provided for @confirmEndTreeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This also ends {count, plural, =1{1 process} other{{count} processes}} it started.'**
+  String confirmEndTreeBody(int count);
+
+  /// No description provided for @criticalProcessWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This is an essential system process. Ending it can crash or restart the computer.'**
+  String get criticalProcessWarning;
+
+  /// No description provided for @ownProcessWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a better taskmanager itself – the app will close.'**
+  String get ownProcessWarning;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @resultEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended {name}.'**
+  String resultEnded(String name);
+
+  /// No description provided for @resultEndedTree.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended {name} and the processes it started.'**
+  String resultEndedTree(String name);
+
+  /// No description provided for @resultEndedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended {count} processes.'**
+  String resultEndedCount(int count);
+
+  /// No description provided for @resultGone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} had already exited.'**
+  String resultGone(String name);
+
+  /// No description provided for @resultChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has exited and its process ID was reused by another process. Nothing was changed.'**
+  String resultChanged(String name);
+
+  /// No description provided for @resultAccessDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Access to {name} was denied: it belongs to another user or is protected. Administrator rights are needed.'**
+  String resultAccessDenied(String name);
+
+  /// No description provided for @resultUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn\'t supported on this system.'**
+  String get resultUnsupported;
+
+  /// No description provided for @resultFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t complete the action for {name}: {message}'**
+  String resultFailed(String name, String message);
+
+  /// No description provided for @resultPrioritySet.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority of {name} set to “{priority}”.'**
+  String resultPrioritySet(String name, String priority);
+
+  /// No description provided for @resultPathCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Path copied.'**
+  String get resultPathCopied;
 }
 
 class _AppLocalizationsDelegate

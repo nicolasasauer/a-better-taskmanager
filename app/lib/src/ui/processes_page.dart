@@ -1,21 +1,32 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/monitor_controller.dart';
+import '../model/process_actions.dart';
 import '../model/process_arrangement.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'process_menu.dart';
 
 /// Searchable, sortable list of all processes, as a flat list, a process
 /// tree, or grouped by application.
 ///
 /// While the pointer is over the list, the row order is frozen (values keep
 /// updating), so rows don't jump away while the user is aiming at one.
+///
+/// Actions on a process are offered on right-click, long-press, the "more"
+/// button at the end of each row, and the Delete key for the selected row.
 class ProcessesPage extends StatefulWidget {
-  const ProcessesPage({super.key, required this.controller});
+  const ProcessesPage({
+    super.key,
+    required this.controller,
+    this.actions = const RustProcessActions(),
+  });
 
   final MonitorController controller;
+  final ProcessActions actions;
 
   @override
   State<ProcessesPage> createState() => _ProcessesPageState();
@@ -32,10 +43,13 @@ class _ProcessesPageState extends State<ProcessesPage> {
   List<String>? _frozenOrder;
   bool _refreezeAfterSort = false;
   List<ProcessRow> _lastShown = const [];
+  String? _selectedKey;
+  final _listFocus = FocusNode(debugLabel: 'process-list');
 
   @override
   void dispose() {
     _search.dispose();
+    _listFocus.dispose();
     super.dispose();
   }
 
@@ -68,6 +82,57 @@ class _ProcessesPageState extends State<ProcessesPage> {
       _frozenOrder = null;
       _refreezeAfterSort = _hovering;
     });
+  }
+
+  void _select(ProcessRow row) {
+    setState(() => _selectedKey = row.key);
+    _listFocus.requestFocus();
+  }
+
+  Future<void> _openMenu(ProcessRow row, Offset position) async {
+    setState(() => _selectedKey = row.key);
+    await showProcessMenu(
+      context,
+      position: position,
+      row: row,
+      all: widget.controller.processes.value ?? const [],
+      actions: widget.actions,
+    );
+  }
+
+  /// Delete key: end the selected process (after confirmation).
+  Future<void> _endSelected() async {
+    final row = _lastShown.where((r) => r.key == _selectedKey).firstOrNull;
+    if (row == null) return;
+    final all = widget.controller.processes.value ?? const [];
+    final members = processesOf(row, all);
+    if (members.isEmpty) return;
+    final confirmed = await confirmEnd(
+      context,
+      members: members,
+      isGroup: row.isGroup,
+      descendants: 0,
+    );
+    if (!confirmed || !mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final outcomes = [for (final p in members) await widget.actions.end(p)];
+    final failed = outcomes
+        .where((o) => o.status != ActionStatus.done)
+        .firstOrNull;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            failed != null
+                ? outcomeMessage(l10n, failed, members.first.name)
+                : row.isGroup
+                ? l10n.resultEndedCount(outcomes.length)
+                : l10n.resultEnded(members.first.name),
+          ),
+        ),
+      );
   }
 
   void _toggle(ProcessRow row) {
@@ -186,15 +251,27 @@ class _ProcessesPageState extends State<ProcessesPage> {
                   : MouseRegion(
                       onEnter: (_) => _setHovering(true),
                       onExit: (_) => _setHovering(false),
-                      child: ListView.builder(
-                        key: const Key('process-list'),
-                        itemCount: shown.length,
-                        itemExtent: 36,
-                        itemBuilder: (context, i) => _ProcessRow(
-                          row: shown[i],
-                          memoryTotal: memoryTotal,
-                          showGpu: showGpu,
-                          onToggle: _toggle,
+                      child: CallbackShortcuts(
+                        bindings: {
+                          const SingleActivator(LogicalKeyboardKey.delete):
+                              _endSelected,
+                        },
+                        child: Focus(
+                          focusNode: _listFocus,
+                          child: ListView.builder(
+                            key: const Key('process-list'),
+                            itemCount: shown.length,
+                            itemExtent: 36,
+                            itemBuilder: (context, i) => _ProcessRow(
+                              row: shown[i],
+                              memoryTotal: memoryTotal,
+                              showGpu: showGpu,
+                              selected: shown[i].key == _selectedKey,
+                              onToggle: _toggle,
+                              onSelect: _select,
+                              onMenu: _openMenu,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -215,6 +292,7 @@ class _Cols {
   static const gpu = 80.0;
   static const indent = 16.0;
   static const toggle = 28.0;
+  static const menu = 36.0;
   static const padding = EdgeInsets.symmetric(horizontal: 16);
 }
 
@@ -302,6 +380,7 @@ class _HeaderRow extends StatelessWidget {
           cell(l10n.columnDisk, ProcessSortKey.disk, width: _Cols.disk),
           if (showGpu)
             cell(l10n.columnGpu, ProcessSortKey.gpu, width: _Cols.gpu),
+          const SizedBox(width: _Cols.menu),
         ],
       ),
     );
@@ -313,13 +392,19 @@ class _ProcessRow extends StatelessWidget {
     required this.row,
     required this.memoryTotal,
     required this.showGpu,
+    required this.selected,
     required this.onToggle,
+    required this.onSelect,
+    required this.onMenu,
   });
 
   final ProcessRow row;
   final int memoryTotal;
   final bool showGpu;
+  final bool selected;
   final ValueChanged<ProcessRow> onToggle;
+  final ValueChanged<ProcessRow> onSelect;
+  final void Function(ProcessRow row, Offset globalPosition) onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -334,81 +419,118 @@ class _ProcessRow extends StatelessWidget {
         ? l10n.appGroupLabel(r.label, r.childCount)
         : r.label;
 
-    return Tooltip(
-      message: r.exePath ?? r.label,
-      waitDuration: const Duration(milliseconds: 600),
-      child: Padding(
-        padding: _Cols.padding,
-        child: Row(
-          children: [
-            SizedBox(width: r.depth * _Cols.indent),
-            SizedBox(
-              width: _Cols.toggle,
-              child: r.expandable
-                  ? IconButton(
-                      key: Key('toggle-${r.key}'),
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      key: Key('row-${r.key}'),
+      color: selected ? scheme.secondaryContainer : Colors.transparent,
+      child: InkWell(
+        onTap: () => onSelect(r),
+        onSecondaryTapUp: (d) => onMenu(r, d.globalPosition),
+        onLongPress: () {
+          final box = context.findRenderObject()! as RenderBox;
+          onMenu(r, box.localToGlobal(box.size.centerLeft(Offset.zero)));
+        },
+        child: Tooltip(
+          message: r.exePath ?? r.label,
+          waitDuration: const Duration(milliseconds: 600),
+          child: Padding(
+            padding: _Cols.padding,
+            child: Row(
+              children: [
+                SizedBox(width: r.depth * _Cols.indent),
+                SizedBox(
+                  width: _Cols.toggle,
+                  child: r.expandable
+                      ? IconButton(
+                          key: Key('toggle-${r.key}'),
+                          iconSize: 18,
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          tooltip: r.expanded ? l10n.collapse : l10n.expand,
+                          onPressed: () => onToggle(r),
+                          icon: Icon(
+                            r.expanded
+                                ? Icons.expand_more
+                                : Icons.chevron_right,
+                          ),
+                        )
+                      : null,
+                ),
+                Expanded(
+                  child: Text(
+                    name,
+                    overflow: TextOverflow.ellipsis,
+                    style: r.isGroup
+                        ? text?.copyWith(fontWeight: FontWeight.w500)
+                        : text,
+                  ),
+                ),
+                SizedBox(
+                  width: _Cols.pid,
+                  child: Text(
+                    r.pid?.toString() ?? '',
+                    textAlign: TextAlign.right,
+                    style: text,
+                  ),
+                ),
+                SizedBox(
+                  width: _Cols.cpu,
+                  child: _BarCell(
+                    fraction: r.cpuPercent / 100,
+                    color: colors.cpu,
+                    label: formatPercentPrecise(r.cpuPercent, locale),
+                  ),
+                ),
+                SizedBox(
+                  width: _Cols.memory,
+                  child: _BarCell(
+                    fraction: memoryTotal == 0
+                        ? 0
+                        : r.memoryBytes / memoryTotal,
+                    color: colors.memory,
+                    label: formatBytes(r.memoryBytes, locale),
+                  ),
+                ),
+                SizedBox(
+                  width: _Cols.disk,
+                  child: Text(
+                    disk == 0 ? '–' : l10n.perSecond(formatBytes(disk, locale)),
+                    textAlign: TextAlign.right,
+                    style: text,
+                  ),
+                ),
+                if (showGpu)
+                  SizedBox(
+                    width: _Cols.gpu,
+                    child: Text(
+                      gpu == null ? '–' : formatPercentPrecise(gpu, locale),
+                      textAlign: TextAlign.right,
+                      style: text,
+                    ),
+                  ),
+                SizedBox(
+                  width: _Cols.menu,
+                  child: Builder(
+                    builder: (context) => IconButton(
+                      key: Key('row-menu-${r.key}'),
                       iconSize: 18,
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
-                      tooltip: r.expanded ? l10n.collapse : l10n.expand,
-                      onPressed: () => onToggle(r),
-                      icon: Icon(
-                        r.expanded ? Icons.expand_more : Icons.chevron_right,
-                      ),
-                    )
-                  : null,
-            ),
-            Expanded(
-              child: Text(
-                name,
-                overflow: TextOverflow.ellipsis,
-                style: r.isGroup
-                    ? text?.copyWith(fontWeight: FontWeight.w500)
-                    : text,
-              ),
-            ),
-            SizedBox(
-              width: _Cols.pid,
-              child: Text(
-                r.pid?.toString() ?? '',
-                textAlign: TextAlign.right,
-                style: text,
-              ),
-            ),
-            SizedBox(
-              width: _Cols.cpu,
-              child: _BarCell(
-                fraction: r.cpuPercent / 100,
-                color: colors.cpu,
-                label: formatPercentPrecise(r.cpuPercent, locale),
-              ),
-            ),
-            SizedBox(
-              width: _Cols.memory,
-              child: _BarCell(
-                fraction: memoryTotal == 0 ? 0 : r.memoryBytes / memoryTotal,
-                color: colors.memory,
-                label: formatBytes(r.memoryBytes, locale),
-              ),
-            ),
-            SizedBox(
-              width: _Cols.disk,
-              child: Text(
-                disk == 0 ? '–' : l10n.perSecond(formatBytes(disk, locale)),
-                textAlign: TextAlign.right,
-                style: text,
-              ),
-            ),
-            if (showGpu)
-              SizedBox(
-                width: _Cols.gpu,
-                child: Text(
-                  gpu == null ? '–' : formatPercentPrecise(gpu, locale),
-                  textAlign: TextAlign.right,
-                  style: text,
+                      tooltip: l10n.moreActions,
+                      icon: const Icon(Icons.more_vert),
+                      onPressed: () {
+                        final box = context.findRenderObject()! as RenderBox;
+                        onMenu(
+                          r,
+                          box.localToGlobal(box.size.center(Offset.zero)),
+                        );
+                      },
+                    ),
+                  ),
                 ),
-              ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );

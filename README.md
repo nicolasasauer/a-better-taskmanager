@@ -2,7 +2,7 @@
 
 Ein plattformübergreifender Taskmanager (Windows, Linux, Android), der nicht nur Zahlen zeigt, sondern erklärt, was auf dem Rechner passiert.
 
-Rust-Core + Flutter-UI. Details: [docs/KONZEPT.md](docs/KONZEPT.md)
+Rust-Core + Flutter-UI. Details: [docs/CONCEPT.md](docs/CONCEPT.md)
 
 > Status: Konzeptphase.
 

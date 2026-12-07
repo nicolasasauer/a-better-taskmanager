@@ -1,0 +1,226 @@
+# a-better-taskmanager – Concept
+
+> Goal: a task manager that doesn't just show numbers but **explains what is happening on your computer right now** –
+> with better charts, history instead of a snapshot, and clear answers to questions like
+> *"Why is my PC slow right now?"* or *"What has been eating my bandwidth for the last 10 minutes?"*
+
+---
+
+## 1. What's wrong with the Windows Task Manager?
+
+| Problem | Consequence | Our answer |
+|---|---|---|
+| Only a snapshot, the list keeps jumping | Spikes are gone before you see them | **Timeline with history** (rewind, pause) |
+| Processes instead of applications | 40× `chrome.exe`, 30× `svchost.exe` | **Grouping by app / service / container** |
+| Numbers without context | "87 % RAM" – is that bad? | **Assessment + explanation** ("high memory pressure, paging active") |
+| Network & GPU per process barely visible | Bandwidth hogs can't be found | **Every resource per app**, including connections |
+| No root-cause analysis | The user has to guess | **"What's going on?" view** with the top culprits |
+
+---
+
+## 2. Features
+
+### 2.1 Core (MVP)
+1. **"What's going on?" dashboard** – a start page that sums things up in one sentence + traffic light:
+   *"High CPU load from `Visual Studio Code` (3 processes, 62 %) for 2 min."*
+2. **Live charts** for CPU (total + per core), RAM, disk, network, GPU – smooth (≥ 10 fps), with hover values.
+3. **Stacked area charts per app**: not just "CPU 70 %", but *who* makes up those 70 % – over time.
+4. **Process tree with app grouping** (parent/child, services under `svchost` resolved, browser tabs where possible).
+5. **History / time travel**: ring buffer of the last 1–24 h, a timeline to scroll back, "pause".
+6. **Process details**: path, signature/publisher, command line, start time, threads, handles, open files, network connections, resource history.
+7. **Actions**: end process, end process tree, priority/affinity, suspend/resume, open folder, look up online.
+
+### 2.2 Deeper insights (phase 2)
+- **RAM treemap / Sankey**: how is memory split up? (apps, cache, kernel, compressed, standby, paging)
+- **Disk activity**: which file is being read/written by whom right now (live list + heatmap).
+- **Network view**: connections per app, remote host/country, bandwidth per app, optional map.
+- **GPU**: usage per engine (3D, video decode, compute) and VRAM per process.
+- **Temperatures, clock speeds, fans, battery/energy** (estimated energy use per app).
+- **Startup & services** with "impact on boot time".
+- **Event markers** on the timeline: process started/ended, spike, Windows Update, crash.
+
+### 2.3 Intelligence (phase 4)
+- **Anomaly detection**: "`SearchIndexer` uses 5× more disk than usual".
+- **Memory leak detection**: steadily growing private bytes → warning.
+- **Compare snapshots**: now vs. an hour ago / yesterday.
+- **Notifications & rules**: "If app X > 2 GB RAM → notify".
+- **"Can this process be trusted?"** – signature check, unusual path, no window, etc.
+- Optional: local explanations of well-known processes (knowledge base).
+
+### 2.4 Comfort
+- **Mini overlay / tray widget** (always on top, compact sparklines).
+- Keyboard first, search/filter everywhere (fuzzy search), freely configurable columns.
+- Dark/light theme, consistent colours: every app keeps its colour across all charts.
+- Export (CSV/JSON) and sharing a snapshot.
+
+---
+
+## 3. Platforms – realistic expectations
+
+| Platform | What works | Limitations |
+|---|---|---|
+| **Windows** | Everything (main target) | Per-process network & file I/O need **ETW** → admin rights; hence a separate background service |
+| **Linux** | Almost everything via `/proc`, `/sys`, netlink; optionally **eBPF** for network/disk per process | eBPF needs root/capabilities |
+| **Android** | Own memory, battery, system-wide values; app usage via `UsageStatsManager` (the user has to grant the permission manually) | **Since Android 7, other apps' processes are not visible** (`/proc` mounted with `hidepid`), and since Android 8 there is no `/proc/stat`. A full task manager is **not possible** without root. |
+
+**What this means for the overall concept:** Android is primarily a **remote control / remote viewer** for PCs and Linux machines
+("What is my gaming PC / my server doing right now?"), plus a reduced view of the device itself.
+That makes it a well-rounded product instead of half an Android version.
+
+---
+
+### 3.1 What works without admin rights – and what does the background service add?
+
+The background service (`tm-agent`) is **optional**. The app always makes visible which values are
+currently available and what the service would additionally unlock:
+- a **"Capabilities"** page with exactly this table, live for the current system (available / missing / why),
+- in affected views a subtle hint instead of empty columns, e.g. *"Bandwidth per app: available with the background service – What does that mean?"*,
+- installing and uninstalling the service with one click from within the app, explaining which rights it gets and why.
+
+Status: based on research and experience. Every row will be confirmed with a prototype on both platforms in phase 2.
+
+| Feature | Windows without admin | Windows with service | Linux without root | Linux with service |
+|---|---|---|---|---|
+| CPU, RAM, swap (total, per core) | ✅ | ✅ | ✅ | ✅ |
+| Process list with CPU/RAM per process | ✅ | ✅ | ✅ | ✅ |
+| Path & command line of **other users'/elevated** processes | ⚠️ partially | ✅ | ✅ mostly | ✅ |
+| Disk read/write per process (totals) | ✅ (own + most others) | ✅ all | ⚠️ own processes only | ✅ all |
+| **Which file** is being read/written by whom | ❌ | ✅ (ETW) | ❌ | ✅ (eBPF/fanotify) |
+| Total network per adapter | ✅ | ✅ | ✅ | ✅ |
+| Open connections per process (who talks to whom) | ✅ | ✅ | ⚠️ own processes only | ✅ all |
+| **Bandwidth per process** | ❌ | ✅ (ETW) | ❌ | ✅ (eBPF) |
+| GPU usage & VRAM per process | ✅ (performance counters) | ✅ | ⚠️ vendor-dependent, own processes only | ✅ vendor-dependent |
+| Temperatures, fans | ⚠️ few sensors only | ⚠️ more sensors¹ | ✅ (hwmon) | ✅ |
+| End own processes / priority | ✅ | ✅ | ✅ | ✅ |
+| End other users'/elevated processes, raise priority | ❌ | ✅ | ❌ | ✅ |
+| View services/startup items | ✅ | ✅ | ✅ | ✅ |
+| Start/stop services, change startup items | ❌ | ✅ | ⚠️ user services only | ✅ |
+| Record history while the app is closed | ❌ | ✅ | ❌ | ✅ |
+| Remote access (Android → PC) | ❌ | ✅ | ❌ | ✅ |
+
+¹ Full CPU/motherboard sensors on Windows need a kernel driver. Common drivers (e.g. WinRing0)
+are flagged as unsafe by antivirus software. Such a driver is therefore **not** included for now; the exception would be a safe, signed approach.
+
+**In short:** Without admin rights the task manager is already much better than the original (history,
+app grouping, charts, connections, GPU per app). The service additionally answers the deep "why" questions:
+*What is eating my bandwidth? Which file is being written right now?* Plus background recording and remote access.
+
+## 4. Architecture
+
+```
+┌──────────────────────── Flutter UI (Dart) ─────────────────────────┐
+│ Dashboard · Charts (CustomPainter) · Process tree · Detail views   │
+└──────────────▲─────────────────────────────────▲──────────────────┘
+               │ flutter_rust_bridge (streams)   │ WebSocket/gRPC (remote, TLS + pairing)
+┌──────────────┴─────────────────────────────────┴──────────────────┐
+│                       Rust core (crate `tm-core`)                  │
+│  Collector scheduler · Data model · Ring buffer · Aggregation      │
+│  Analysis (grouping, anomalies, "What's going on?") · History (SQLite)│
+├────────────────────── Platform backends (traits) ──────────────────┤
+│ Windows: NtQuerySystemInformation, PDH, ETW, D3DKMT/DXGI, WMI       │
+│ Linux:   /proc, /sys, netlink, hwmon, optional eBPF (aya)           │
+│ Android: limited (own values, UsageStats via JNI)                   │
+└────────────────────────────────────────────────────────────────────┘
+        ▲
+        │ (Windows/Linux) optional privileged service `tm-agent`
+        │ – runs as a service/systemd unit, provides ETW/eBPF data,
+        │   and doubles as the remote server for Android.
+```
+
+### Key design decisions
+- **Rust core as a standalone library** – UI-independent, testable, also usable as a CLI/headless agent.
+- **Separation of UI ↔ privileged agent**: the UI runs without admin rights; only the agent needs them (safer, no UAC prompt on every start).
+- **One data model for local & remote** – the UI doesn't know whether data comes from the local machine or over the network.
+- **Delta updates**: only send changes per tick to the UI (the process list can have 300+ entries).
+- **History**: high resolution in RAM (e.g. 1 s for 1 h), downsampled into SQLite (e.g. 1 min for 7 days).
+- **Keep our own footprint minimal**: target < 1 % CPU, < 100 MB RAM – a task manager that causes load itself isn't credible. Adaptive sampling rate (window minimised → less often).
+
+### Sampling rates
+
+The Windows Task Manager samples every **1 s** by default ("Normal"); its fastest setting ("High") is **0.5 s**,
+"Low" is 4 s. We sample faster, in tiers, because faster is not equally useful for every metric:
+
+| What | Interval | vs. Windows Task Manager default |
+|---|---|---|
+| CPU total, RAM, later disk/network totals | **100 ms (10 Hz)** | 10× faster |
+| CPU per core | 100 ms, displayed lightly smoothed | 10× faster |
+| Process list (enumeration is the expensive part) | 500 ms – 1 s | as fast as its fastest setting |
+| Chart rendering | 60 fps (interpolated) | – |
+
+- **History keeps the full resolution:** 1 h at 100 ms = 36,000 points per series, trivial in RAM. The 7-day
+  history is downsampled, keeping min/max/peak per bucket so short spikes don't disappear.
+- **User-adjustable:** 100 ms / 250 ms / 500 ms / 1 s, like the Task Manager's setting but finer.
+- **Why not faster than 100 ms?** Operating systems account CPU time in clock ticks (Linux: 10 ms, `CLK_TCK = 100`;
+  Windows: typically ~15.6 ms). At 100 ms a single core only gets ~6–10 ticks, so per-core values already come in
+  coarse steps; below that, charts mostly show quantisation noise. Totals over all cores stay fine-grained.
+- **Cost (measured on Linux, phase 0 collector):** ~2 ms per sample including process enumeration (~150 processes),
+  i.e. ~2 % of one core at 10 Hz (< 0.3 % of an 8-core machine). To be re-measured on Windows in phase 1.
+- **Phase 2 – high-resolution mode** via the background service: ETW CPU sampling (up to 1 kHz) to catch
+  millisecond-scale spikes that any regular polling misses.
+
+### Rust building blocks
+| Purpose | Crate |
+|---|---|
+| Basic metrics (CPU, RAM, disk, processes; recently also GPU) | `sysinfo` |
+| Windows APIs | `windows` (official Microsoft crate) |
+| ETW (network/file I/O per process) | `ferrisetw` |
+| Linux eBPF | `aya` |
+| Async/scheduling | `tokio` |
+| Persistence | `rusqlite` |
+| Remote | `tonic` (gRPC) or `axum` + WebSocket, `rustls` |
+| Flutter bridge | `flutter_rust_bridge` v2 |
+
+---
+
+## 5. Choice of framework
+
+**Chosen: Flutter + Rust via `flutter_rust_bridge`.**
+
+| Option | Pros | Cons |
+|---|---|---|
+| **Flutter + Rust** ✅ | One UI for Windows, Linux **and Android**; `CustomPainter` allows very fast custom charts; `flutter_rust_bridge` is mature and supports all target platforms; proven (e.g. RustDesk uses exactly this combination) | Larger binary (~30–80 MB), desktop details (tray, multiple windows) need plugins; debugging across the language boundary is a bit more cumbersome |
+| Tauri 2 + Rust | Very small binaries, web chart ecosystem (ECharts, uPlot) | Android support is younger; webview rendering of high-frequency charts with many data points is less predictable |
+| Slint / egui (pure Rust) | One language, very lightweight | Less polished UI options, weaker Android support, smaller ecosystem |
+
+**Charts in Flutter:** `fl_chart` for standard charts; for the high-frequency live charts and stacked
+areas, **custom `CustomPainter`s** are the better choice (full control, 60 fps even with many series).
+Desktop extras: `window_manager`, `tray_manager`, `hotkey_manager`.
+
+---
+
+## 6. Roadmap
+
+| Phase | Scope | Outcome |
+|---|---|---|
+| **0 – Scaffold** | Cargo workspace + Flutter project, `flutter_rust_bridge` wired up, CI for Windows/Linux | Live CPU/RAM charts fed by Rust |
+| **1 – MVP Windows/Linux** | Tiered sampling (100 ms), process list + tree, app grouping, ring buffer/timeline, end process/priority, UI localisation (English + German) | A usable task manager, with a better overview than the original |
+| **2 – Deep insights** | Optional privileged agent (ETW/eBPF), "Capabilities" page, network/disk/GPU per app, RAM treemap, event markers, SQLite history | The "why" questions become answerable |
+| **3 – Remote & Android** | Agent as a server (TLS, QR-code pairing), Android app as viewer + basic local view | A well-rounded cross-platform product |
+| **4 – Intelligence** | "What's going on?" summary, anomalies, leak detection, rules/notifications, snapshot comparison | Unique selling point |
+
+---
+
+## 7. Decisions
+
+| Date | Topic | Decision |
+|---|---|---|
+| 2026-12-07 | License | Open source, dual-licensed under MIT OR Apache-2.0 |
+| 2026-12-07 | Git workflow | Documentation goes directly to `main`; features and code only via pull requests |
+| 2026-12-07 | Language | **English first.** The UI is localisable (Flutter `gen-l10n`/ARB), English is the default, German is an optional second language. Code, commits, comments and documentation are in English. |
+| 2026-12-07 | Platforms | Windows, Linux, Android. No macOS for now (possible later if someone contributes it). |
+| 2026-12-07 | Background service | **Optional.** The app works fully without admin rights, with everything that is possible without them. The app shows transparently what the service adds (see section 3.1). |
+| 2026-12-07 | Sampling rate | **Tiered, faster than the Windows Task Manager:** system totals every 100 ms (10 Hz), process list every 0.5–1 s, adjustable by the user; high-resolution mode via the service in phase 2 (see "Sampling rates" in section 4). |
+
+## 8. Open questions
+
+**Before phase 2 (deep insights)**
+- **How long is history kept?** Proposal: 1 h at full resolution, 7 days downsampled, local only.
+
+**Before phase 3 (remote & Android)**
+- **Remote access on the LAN only, or also over the internet?** Recommendation: LAN first with QR-code pairing; internet via existing solutions (e.g. Tailscale), no relay server of our own.
+- **Android distribution:** Play Store, F-Droid, or APK only?
+
+**Before the public release**
+- **Name and branding** (currently a working title).
+- **Code signing on Windows** (certificate vs. distribution via winget/Microsoft Store).
+- **Telemetry:** recommendation: none.

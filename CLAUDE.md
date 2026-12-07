@@ -1,15 +1,17 @@
 # CLAUDE.md
 
-## Projekt
-a-better-taskmanager – plattformübergreifender Taskmanager (Windows, Linux, Android als Remote-Viewer)
-mit Rust-Core und Flutter-UI. Konzept: `docs/KONZEPT.md`.
-Open Source, lizenziert unter MIT OR Apache-2.0. Das Projekt ist öffentlich gedacht – keine privaten Daten, Secrets oder internen Pfade einchecken.
+## Project
+a-better-taskmanager – a cross-platform task manager (Windows, Linux, Android as a remote viewer)
+with a Rust core and a Flutter UI. Concept and decisions: `docs/CONCEPT.md`.
+Open source, licensed under MIT OR Apache-2.0. The repository is meant to be public – never commit
+private data, secrets or local paths.
 
-## Git-Workflow
-- **Dokumentation** (`docs/`, `README.md`, `CLAUDE.md`, andere reine Doku-Dateien) darf direkt auf `main` committet und gepusht werden.
-- **Features und Codeänderungen** kommen ausschließlich über Pull-Requests auf `main` – auf einem eigenen Branch entwickeln, dann PR öffnen.
-- Commit-Nachrichten auf Englisch.
+## Language
+- English first: code, comments, commits, documentation and the default UI language are English.
+- UI strings go through localisation (English default, German optional) – no hard-coded user-facing text.
+- Reply to people in the language they write in.
 
-## Kommunikation
-- Antworten an den Nutzer auf Deutsch.
-- Aufwandsschätzungen in Token und in % des wöchentlichen Claude-Pro-Nutzungslimits angeben.
+## Git workflow
+- **Documentation** (`docs/`, `README.md`, `CLAUDE.md`, other documentation-only files) may be committed and pushed directly to `main`.
+- **Features and code changes** go to `main` only via pull requests – develop on a separate branch, then open a PR.
+- Do not rewrite the history of `main`: it auto-closes open pull requests.

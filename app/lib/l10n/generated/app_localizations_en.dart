@@ -86,7 +86,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navProcesses => 'Processes';
 
   @override
-  String get searchProcessesHint => 'Search by name, path or PID';
+  String get searchProcessesHint => 'Search by name, path or PID (Ctrl+F)';
 
   @override
   String processesShown(int shown, int total) {
@@ -305,4 +305,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resultPathCopied => 'Path copied.';
+
+  @override
+  String get pauseShortcutHint => 'Pause or resume the charts (Space)';
 }

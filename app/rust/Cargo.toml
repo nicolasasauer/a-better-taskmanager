@@ -1,5 +1,5 @@
 [package]
-name = "rust_lib_a_better_taskmanager"
+name = "tm_bridge"
 version = "0.1.0"
 description = "Flutter bridge for a-better-taskmanager"
 edition.workspace = true

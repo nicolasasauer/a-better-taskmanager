@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../rust/api/monitor.dart';
+import 'process_history.dart';
 import 'time_window.dart';
 
 /// One point of a time series: a timestamp and a value.
@@ -15,7 +16,8 @@ class ChartPoint {
 }
 
 /// Subscribes to the sample stream once and keeps the derived state that
-/// all pages share: the history for the charts and the latest process list.
+/// all pages share: the history for the charts (system totals and process
+/// lists, see [retention]) and the latest process list.
 ///
 /// Listeners of the controller itself are notified on every sample (up to
 /// 10× per second); [processes] only changes when a new process list arrives
@@ -23,18 +25,32 @@ class ChartPoint {
 class MonitorController extends ChangeNotifier {
   MonitorController(
     Stream<SystemSample> samples, {
-    this.window = const Duration(seconds: 60),
+    this.retention = const Duration(minutes: 15),
   }) : _history = TimeWindow(
-         window: window,
+         window: retention,
          timestampMsOf: (s) => s.timestampMs,
-       ) {
+       ),
+       _cpuPoints = TimeWindow(
+         window: retention,
+         timestampMsOf: (p) => p.timestampMs,
+       ),
+       _memoryPoints = TimeWindow(
+         window: retention,
+         timestampMsOf: (p) => p.timestampMs,
+       ),
+       processHistory = ProcessHistory(retention: retention) {
     _subscription = samples.listen(_onSample, onError: _onError);
   }
 
-  /// Time span of the history.
-  final Duration window;
+  /// How far back the history goes.
+  final Duration retention;
 
   final TimeWindow<SystemSample> _history;
+  final TimeWindow<ChartPoint> _cpuPoints;
+  final TimeWindow<ChartPoint> _memoryPoints;
+
+  /// Past process lists, for "which process was busy then?".
+  final ProcessHistory processHistory;
   late final StreamSubscription<SystemSample> _subscription;
 
   /// Latest process list, or `null` until the first one arrives.
@@ -43,6 +59,7 @@ class MonitorController extends ChangeNotifier {
   List<SystemSample> _samples = const [];
   List<ChartPoint> _cpu = const [];
   List<ChartPoint> _memory = const [];
+  List<ChartPoint> _disk = const [];
   List<double> _smoothedCores = const [];
   Object? _error;
 
@@ -51,6 +68,10 @@ class MonitorController extends ChangeNotifier {
   SystemSample? get latest => _history.latest;
   List<ChartPoint> get cpu => _cpu;
   List<ChartPoint> get memory => _memory;
+
+  /// Combined disk read + write rate of all processes in bytes per second,
+  /// one point per process list.
+  List<ChartPoint> get disk => _disk;
 
   /// Per-core usage, smoothed over roughly 300 ms (see [_smooth]).
   List<double> get smoothedCores => _smoothedCores;
@@ -62,20 +83,40 @@ class MonitorController extends ChangeNotifier {
 
   void _onSample(SystemSample sample) {
     final previous = _history.latest;
-    _history.add(sample);
+    // Process lists are kept in compact form in [processHistory]; the
+    // system history doesn't hold on to them.
+    _history.add(sample.processes == null ? sample : _withoutProcesses(sample));
     _samples = _history.toList();
-    _cpu = [for (final s in _samples) ChartPoint(s.timestampMs, s.cpuTotal)];
-    _memory = [
-      for (final s in _samples) ChartPoint(s.timestampMs, memoryPercent(s)),
-    ];
+    _cpuPoints.add(ChartPoint(sample.timestampMs, sample.cpuTotal));
+    _memoryPoints.add(ChartPoint(sample.timestampMs, memoryPercent(sample)));
+    _cpu = _cpuPoints.toList();
+    _memory = _memoryPoints.toList();
     final intervalMs = previous == null
         ? 0
         : sample.timestampMs - previous.timestampMs;
     _smoothedCores = _smooth(_smoothedCores, sample.cpuPerCore, intervalMs);
     final list = sample.processes;
-    if (list != null) processes.value = list;
+    if (list != null) {
+      processHistory.add(sample.timestampMs, list);
+      _disk = [
+        for (final (t, bytes) in processHistory.diskTotals())
+          ChartPoint(t, bytes.toDouble()),
+      ];
+      processes.value = list;
+    }
     notifyListeners();
   }
+
+  static SystemSample _withoutProcesses(SystemSample s) => SystemSample(
+    timestampMs: s.timestampMs,
+    cpuTotal: s.cpuTotal,
+    cpuPerCore: s.cpuPerCore,
+    memoryUsedBytes: s.memoryUsedBytes,
+    memoryTotalBytes: s.memoryTotalBytes,
+    swapUsedBytes: s.swapUsedBytes,
+    swapTotalBytes: s.swapTotalBytes,
+    processCount: s.processCount,
+  );
 
   void _onError(Object error) {
     _error = error;

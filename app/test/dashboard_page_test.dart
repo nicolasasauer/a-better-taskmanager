@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
+import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -107,5 +108,74 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('process-list')), findsOneWidget);
     expect(find.text('init'), findsOneWidget);
+  });
+
+  testWidgets('pauses, scrolls back and shows the busiest processes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    bool spike(int t) => t >= 25000 && t <= 35000;
+    // Two minutes of history, one process list per second.
+    for (var t = 0; t <= 120000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          cpu: spike(t) ? 95 : 10,
+          processes: [
+            process(1, 'idle', cpu: 1, memory: 1 << 20),
+            if (spike(t)) process(2, 'spike', cpu: 90, memory: 2 << 20),
+          ],
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Disk activity (all processes)'), findsOneWidget);
+
+    await tester.tap(find.text('5 min'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('pause-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('Back to live'), findsOneWidget);
+    expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+
+    // Click the CPU chart at the spike: x maps time linearly over 5 minutes
+    // ending at 120 s, so 30 s is 30 % into the plot.
+    final chart = tester.getRect(find.byType(LiveAreaChart).first);
+    const left = 72.0, right = 8.0; // chart insets
+    final plotWidth = chart.width - left - right;
+    final x =
+        chart.left + left + plotWidth * (30000 - (120000 - 300000)) / 300000;
+    await tester.tapAt(Offset(x, chart.center.dy));
+    await tester.pumpAndSettle();
+    final top = find.byKey(const Key('top-processes'));
+    expect(top, findsOneWidget);
+    // The details open below the clicked chart, which stays in place.
+    expect(tester.getRect(find.byType(LiveAreaChart).first), chart);
+    expect(tester.getTopLeft(top).dy, greaterThan(chart.bottom));
+    expect(
+      find.descendant(of: top, matching: find.text('spike')),
+      findsWidgets,
+    );
+
+    await tester.tap(find.byKey(const Key('close-top-processes')));
+    await tester.pumpAndSettle();
+    expect(top, findsNothing);
+
+    await tester.tap(find.byKey(const Key('pause-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pause'), findsOneWidget);
+  });
+
+  testWidgets('offers a slider to scroll back while paused', (tester) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 180000; t += 1000) {
+      stream.add(sample(t: t));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('timeline-slider')), findsNothing);
+    await tester.tap(find.byKey(const Key('pause-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('timeline-slider')), findsOneWidget);
   });
 }

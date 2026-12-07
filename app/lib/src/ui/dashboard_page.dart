@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/monitor_controller.dart';
+import '../model/process_history.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
 import 'live_area_chart.dart';
@@ -17,12 +18,39 @@ const sampleIntervalOptions = [
 /// The interval we recommend (and use by default).
 const recommendedSampleInterval = Duration(milliseconds: 100);
 
-/// Overview of system-wide CPU and memory usage with a fixed time window
-/// of history. Shown inside [HomeShell], which provides the app bar.
-class DashboardPage extends StatelessWidget {
+/// Time spans the charts can show.
+const chartRanges = [
+  Duration(minutes: 1),
+  Duration(minutes: 5),
+  Duration(minutes: 15),
+];
+
+/// Overview of system-wide usage with a timeline: pick a time span, pause
+/// and scroll back, and click a moment to see which processes were busy.
+/// Shown inside [HomeShell], which provides the app bar.
+class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key, required this.controller});
 
   final MonitorController controller;
+
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  Duration _range = chartRanges.first;
+
+  /// Right edge of the charts while paused; `null` means live.
+  int? _endMs;
+
+  /// Moment the user clicked on, for the top-processes panel.
+  int? _selectedMs;
+
+  /// Which chart the moment was picked in; the details appear right below
+  /// it, so the clicked chart doesn't move away from the pointer.
+  _Chart? _selectedChart;
+
+  MonitorController get controller => widget.controller;
 
   @override
   Widget build(BuildContext context) {
@@ -32,12 +60,8 @@ class DashboardPage extends StatelessWidget {
     );
   }
 
-  String _ago(AppLocalizations l10n, int timestampMs) {
-    final samples = controller.samples;
-    final newest = samples.isEmpty ? timestampMs : samples.last.timestampMs;
-    final seconds = ((newest - timestampMs) / 1000).round();
-    return seconds == 0 ? l10n.now : l10n.secondsAgo(seconds);
-  }
+  void _togglePause(int newestMs) =>
+      setState(() => _endMs = _endMs == null ? newestMs : null);
 
   Widget _buildBody(BuildContext context) {
     final colors = ChartColors.of(context);
@@ -45,14 +69,71 @@ class DashboardPage extends StatelessWidget {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final latest = controller.latest;
     final error = controller.error;
-    final cpu = controller.cpu;
-    final memory = controller.memory;
-    final samples = controller.samples;
 
     if (error != null) return ErrorView(error: error);
     if (latest == null) {
       return const Center(child: CircularProgressIndicator());
     }
+
+    final samples = controller.samples;
+    final oldestMs = samples.first.timestampMs;
+    final newestMs = latest.timestampMs;
+    final rangeMs = _range.inMilliseconds;
+    final live = _endMs == null;
+    final endMs = (_endMs ?? newestMs).clamp(oldestMs, newestMs);
+    String clock(int ms) => formatClockTime(ms, locale);
+    final startLabel = live
+        ? (_range.inMinutes < 2
+              ? l10n.secondsAgo(_range.inSeconds)
+              : l10n.minutesAgo(_range.inMinutes))
+        : clock(endMs - rangeMs);
+    final endLabel = live ? l10n.now : clock(endMs);
+    Widget chart(
+      _Chart which,
+      List<ChartPoint> points,
+      Color color, {
+      bool autoScale = false,
+      double Function(double)? ceiling,
+      String Function(double)? valueLabel,
+      String Function(double)? axisLabel,
+      String Function(ChartPoint)? tooltipValue,
+    }) => LiveAreaChart(
+      points: points,
+      window: _range,
+      endMs: endMs,
+      color: color,
+      autoScale: autoScale,
+      ceiling: ceiling ?? niceCeiling,
+      valueLabel: valueLabel,
+      axisLabel: axisLabel,
+      startLabel: startLabel,
+      endLabel: endLabel,
+      selectedMs: _selectedMs,
+      onSelect: (ms) => setState(() {
+        _selectedMs = ms;
+        _selectedChart = which;
+      }),
+      tooltipBuilder: (p) => l10n.tooltipValue(
+        clock(p.timestampMs),
+        tooltipValue?.call(p) ??
+            (valueLabel ?? (v) => formatPercent(v, locale))(p.value),
+      ),
+    );
+
+    String rate(double v) => l10n.perSecond(formatBytes(v.round(), locale));
+
+    List<Widget> details(_Chart which) =>
+        _selectedMs == null || _selectedChart != which
+        ? const []
+        : [
+            const SizedBox(height: 8),
+            _TopProcessesCard(
+              history: controller.processHistory,
+              timestampMs: _selectedMs!,
+              onClose: () => setState(() => _selectedMs = null),
+            ),
+          ];
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -91,34 +172,257 @@ class DashboardPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
+        _TimelineBar(
+          range: _range,
+          onRange: (r) => setState(() => _range = r),
+          live: live,
+          pausedAt: live ? null : clock(endMs),
+          onTogglePause: () => _togglePause(newestMs),
+          // While paused, the slider scrolls through the stored history.
+          slider: live || newestMs - oldestMs <= rangeMs
+              ? null
+              : Slider(
+                  key: const Key('timeline-slider'),
+                  min: (oldestMs + rangeMs).toDouble(),
+                  max: newestMs.toDouble(),
+                  value: endMs.clamp(oldestMs + rangeMs, newestMs).toDouble(),
+                  label: clock(endMs),
+                  semanticFormatterCallback: (v) => clock(v.round()),
+                  onChanged: (v) => setState(() => _endMs = v.round()),
+                ),
+        ),
+        const SizedBox(height: 16),
         _ChartCard(
           title: l10n.cpuUsageTitle,
-          child: LiveAreaChart(
-            points: cpu,
-            window: controller.window,
-            color: colors.cpu,
-            tooltipBuilder: (i) => l10n.tooltipValue(
-              _ago(l10n, cpu[i].timestampMs),
-              formatPercent(cpu[i].value, locale),
-            ),
-          ),
+          child: chart(_Chart.cpu, controller.cpu, colors.cpu),
         ),
+        ...details(_Chart.cpu),
         const SizedBox(height: 16),
         _ChartCard(
           title: l10n.memoryUsageTitle,
-          child: LiveAreaChart(
-            points: memory,
-            window: controller.window,
-            color: colors.memory,
-            tooltipBuilder: (i) => l10n.tooltipValue(
-              _ago(l10n, samples[i].timestampMs),
-              formatBytes(samples[i].memoryUsedBytes, locale),
+          child: chart(
+            _Chart.memory,
+            controller.memory,
+            colors.memory,
+            tooltipValue: (p) => formatBytes(
+              (p.value / 100 * latest.memoryTotalBytes).round(),
+              locale,
             ),
           ),
         ),
+        ...details(_Chart.memory),
+        const SizedBox(height: 16),
+        _ChartCard(
+          title: l10n.diskActivityTitle,
+          child: chart(
+            _Chart.disk,
+            controller.disk,
+            colors.disk,
+            autoScale: true,
+            ceiling: niceBytesCeiling,
+            valueLabel: rate,
+            axisLabel: (v) =>
+                l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
+          ),
+        ),
+        ...details(_Chart.disk),
         const SizedBox(height: 16),
         _CoreGrid(perCore: controller.smoothedCores, color: colors.cpu),
       ],
+    );
+  }
+}
+
+enum _Chart { cpu, memory, disk }
+
+/// Time span selector, pause/live toggle and (while paused) a slider to
+/// scroll back through the history.
+class _TimelineBar extends StatelessWidget {
+  const _TimelineBar({
+    required this.range,
+    required this.onRange,
+    required this.live,
+    required this.pausedAt,
+    required this.onTogglePause,
+    required this.slider,
+  });
+
+  final Duration range;
+  final ValueChanged<Duration> onRange;
+  final bool live;
+
+  /// Wall-clock time of the right chart edge while paused.
+  final String? pausedAt;
+
+  final VoidCallback onTogglePause;
+  final Widget? slider;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SegmentedButton<Duration>(
+          key: const Key('chart-range'),
+          showSelectedIcon: false,
+          segments: [
+            for (final r in chartRanges)
+              ButtonSegment(
+                value: r,
+                label: Text(l10n.timeRangeMinutes(r.inMinutes)),
+              ),
+          ],
+          selected: {range},
+          onSelectionChanged: (s) => onRange(s.single),
+        ),
+        FilledButton.tonalIcon(
+          key: const Key('pause-toggle'),
+          onPressed: onTogglePause,
+          icon: Icon(live ? Icons.pause : Icons.play_arrow),
+          label: Text(live ? l10n.pause : l10n.backToLive),
+        ),
+        if (pausedAt != null)
+          // Make clear that the app isn't frozen.
+          Row(
+            key: const Key('paused-banner'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.pause_circle_outline, size: 18),
+              const SizedBox(width: 6),
+              Text(l10n.pausedAt(pausedAt!)),
+            ],
+          ),
+        if (slider != null) SizedBox(width: 360, child: slider),
+        Text(
+          l10n.selectMomentHint,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+}
+
+/// The busiest processes at a selected moment, per resource.
+class _TopProcessesCard extends StatelessWidget {
+  const _TopProcessesCard({
+    required this.history,
+    required this.timestampMs,
+    required this.onClose,
+  });
+
+  final ProcessHistory history;
+  final int timestampMs;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final colors = ChartColors.of(context);
+    final text = Theme.of(context).textTheme;
+
+    Widget column(
+      String title,
+      Color color,
+      ProcessMetric metric,
+      String Function(double) format,
+    ) {
+      final top = history.topAt(timestampMs, metric)?.$2 ?? const [];
+      return SizedBox(
+        width: 260,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(title, style: text.labelLarge),
+              ],
+            ),
+            const SizedBox(height: 4),
+            if (top.isEmpty) Text(l10n.noBusyProcesses, style: text.bodySmall),
+            for (final c in top)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        c.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodyMedium,
+                      ),
+                    ),
+                    Text(format(c.value), style: text.bodyMedium),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      key: const Key('top-processes'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.topProcessesAt(formatClockTime(timestampMs, locale)),
+                    style: text.titleMedium,
+                  ),
+                ),
+                IconButton(
+                  key: const Key('close-top-processes'),
+                  tooltip: l10n.close,
+                  onPressed: onClose,
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 24,
+              runSpacing: 12,
+              children: [
+                column(
+                  l10n.cpu,
+                  colors.cpu,
+                  ProcessMetric.cpu,
+                  (v) => formatPercentPrecise(v, locale),
+                ),
+                column(
+                  l10n.memory,
+                  colors.memory,
+                  ProcessMetric.memory,
+                  (v) => formatBytes(v.round(), locale),
+                ),
+                column(
+                  l10n.columnDisk,
+                  colors.disk,
+                  ProcessMetric.disk,
+                  (v) => l10n.perSecond(formatBytes(v.round(), locale)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

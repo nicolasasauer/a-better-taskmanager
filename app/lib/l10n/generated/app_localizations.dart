@@ -328,6 +328,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} ({count})'**
   String appGroupLabel(String name, int count);
+
+  /// No description provided for @minutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min ago'**
+  String minutesAgo(int minutes);
+
+  /// No description provided for @timeRangeMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String timeRangeMinutes(int minutes);
+
+  /// No description provided for @pause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get pause;
+
+  /// No description provided for @backToLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to live'**
+  String get backToLive;
+
+  /// No description provided for @selectMomentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click a chart to see which processes were busy at that moment.'**
+  String get selectMomentHint;
+
+  /// No description provided for @diskActivityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk activity (all processes)'**
+  String get diskActivityTitle;
+
+  /// No description provided for @topProcessesAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest processes at {time}'**
+  String topProcessesAt(String time);
+
+  /// No description provided for @noBusyProcesses.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get noBusyProcesses;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// No description provided for @pausedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused at {time} – still recording'**
+  String pausedAt(String time);
 }
 
 class _AppLocalizationsDelegate

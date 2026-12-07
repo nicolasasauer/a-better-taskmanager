@@ -121,5 +121,43 @@
         "type": "int"
       }
     }
+  },
+  "minutesAgo": "{minutes} min ago",
+  "timeRangeMinutes": "{minutes} min",
+  "pause": "Pause",
+  "backToLive": "Back to live",
+  "selectMomentHint": "Click a chart to see which processes were busy at that moment.",
+  "diskActivityTitle": "Disk activity (all processes)",
+  "topProcessesAt": "Busiest processes at {time}",
+  "noBusyProcesses": "None",
+  "close": "Close",
+  "@minutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "@timeRangeMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "@topProcessesAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pausedAt": "Paused at {time} – still recording",
+  "@pausedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

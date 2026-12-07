@@ -1,0 +1,65 @@
+/// CPU usage at one point in time, in percent (0–100).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CpuSnapshot {
+    /// Average usage over all logical cores.
+    pub total: f32,
+    /// Usage per logical core.
+    pub per_core: Vec<f32>,
+}
+
+/// Memory usage at one point in time, in bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MemorySnapshot {
+    pub used: u64,
+    pub total: u64,
+    pub swap_used: u64,
+    pub swap_total: u64,
+}
+
+impl MemorySnapshot {
+    /// Used memory in percent (0–100). Returns 0 if total is unknown.
+    pub fn used_percent(&self) -> f32 {
+        if self.total == 0 {
+            0.0
+        } else {
+            (self.used as f64 / self.total as f64 * 100.0) as f32
+        }
+    }
+}
+
+/// Everything collected during one sampling tick.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SystemSnapshot {
+    /// Milliseconds since the Unix epoch.
+    pub timestamp_ms: u64,
+    pub cpu: CpuSnapshot,
+    pub memory: MemorySnapshot,
+    pub process_count: usize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn used_percent_handles_zero_total() {
+        let m = MemorySnapshot {
+            used: 10,
+            total: 0,
+            swap_used: 0,
+            swap_total: 0,
+        };
+        assert_eq!(m.used_percent(), 0.0);
+    }
+
+    #[test]
+    fn used_percent_computes_ratio() {
+        let m = MemorySnapshot {
+            used: 25,
+            total: 100,
+            swap_used: 0,
+            swap_total: 0,
+        };
+        assert!((m.used_percent() - 25.0).abs() < f32::EPSILON);
+    }
+}

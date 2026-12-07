@@ -1,0 +1,19 @@
+[package]
+name = "tm_bridge"
+version = "0.1.0"
+description = "Flutter bridge for a-better-taskmanager"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+anyhow = "1"
+flutter_rust_bridge = "=2.13.0"
+tm-core = { path = "../../crates/tm-core" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

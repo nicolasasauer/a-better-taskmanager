@@ -1,44 +1,52 @@
 # a-better-taskmanager
 
-Ein plattformübergreifender Taskmanager (Windows, Linux, Android), der nicht nur Zahlen zeigt, sondern erklärt, was auf dem Rechner passiert.
+A cross-platform task manager (Windows, Linux, Android) that doesn't just show numbers but explains what your computer is actually doing.
 
-Rust-Core + Flutter-UI. Details: [docs/CONCEPT.md](docs/CONCEPT.md)
+Rust core + Flutter UI. Concept, roadmap and decisions: [docs/CONCEPT.md](docs/CONCEPT.md)
 
-> Status: Phase 0 – Grundgerüst mit Live-CPU- und RAM-Graphen.
+> Status: phase 0 done – scaffold with live CPU and RAM charts.
 
-## Aufbau
+## Layout
 
-| Pfad | Inhalt |
+| Path | Contents |
 |---|---|
-| `crates/tm-core/` | Rust-Kern: Messwerte sammeln, Verlauf, Datenmodell – UI-unabhängig |
-| `app/` | Flutter-App (Windows, Linux, Android) |
-| `app/rust/` | Brücken-Crate: stellt `tm-core` über `flutter_rust_bridge` für Dart bereit |
-| `app/lib/src/rust/` | Generierte Dart-Bindings (nicht von Hand bearbeiten) |
+| `crates/tm-core/` | Rust core: metric collection, history, data model – UI-independent |
+| `app/` | Flutter app (Windows, Linux, Android) |
+| `app/rust/` | Bridge crate `tm_bridge`: exposes `tm-core` to Dart via `flutter_rust_bridge` |
+| `app/lib/src/rust/` | Generated Dart bindings (do not edit by hand) |
 
-## Entwickeln
+## Development
 
-Voraussetzungen: [Rust](https://rustup.rs) (stable), [Flutter](https://docs.flutter.dev/get-started/install) (stable)
-und für Linux-Builds `clang cmake ninja-build pkg-config libgtk-3-dev`.
+Requirements: [Rust](https://rustup.rs) (stable), [Flutter](https://docs.flutter.dev/get-started/install) (stable),
+and for Linux builds `clang cmake ninja-build pkg-config libgtk-3-dev`.
 
 ```sh
-# App starten (baut die Rust-Bibliothek automatisch mit)
-cd app && flutter run -d linux        # bzw. -d windows
+# Run the app (builds the Rust library automatically)
+cd app && flutter run -d linux        # or -d windows
 
 # Tests
 cargo test --workspace
 cd app && flutter test
-cd app && flutter test integration_test -d linux   # echte Rust-Anbindung
+cd app && flutter test integration_test -d linux   # real Rust backend
 
-# Nach Änderungen an app/rust/src/api/: Bindings neu erzeugen
+# After changing app/rust/src/api/: regenerate the bindings
 cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
 cd app && flutter_rust_bridge_codegen generate
 ```
 
-## Lizenz
+## Contributing
 
-Lizenziert unter einer der folgenden Lizenzen, nach Wahl:
+Documentation changes may go directly to `main`; features and code changes go through pull requests.
+CI (formatting, lints, tests, builds) runs on Linux and Windows for every pull request.
+
+## License
+
+Licensed under either of
 
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
 - MIT License ([LICENSE-MIT](LICENSE-MIT))
 
-Sofern nicht ausdrücklich anders angegeben, wird jeder Beitrag, der zur Aufnahme in dieses Projekt eingereicht wird, wie oben doppelt lizenziert, ohne zusätzliche Bedingungen.
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project
+shall be dual licensed as above, without any additional terms or conditions.

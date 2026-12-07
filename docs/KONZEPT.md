@@ -69,6 +69,42 @@ Damit ergibt das Ganze ein rundes Produkt statt einer halben Android-Version.
 
 ---
 
+### 3.1 Was geht ohne Adminrechte – und was bringt der Hintergrunddienst?
+
+Der Hintergrunddienst (`tm-agent`) ist **optional**. Die App soll jederzeit sichtbar machen, welche Werte
+gerade verfügbar sind und was der Dienst zusätzlich freischalten würde:
+- eine Seite **„Fähigkeiten“** mit genau dieser Tabelle, live für das aktuelle System (verfügbar / fehlt / warum),
+- an betroffenen Ansichten ein dezenter Hinweis statt leerer Spalten, z. B. *„Bandbreite pro App: mit Hintergrunddienst verfügbar – Was bedeutet das?“*,
+- Installation und Deinstallation des Dienstes mit einem Klick aus der App, mit Erklärung, welche Rechte er bekommt und warum.
+
+Stand: Recherche und Erfahrungswerte. Jede Zeile wird in Phase 2 per Prototyp auf beiden Plattformen bestätigt.
+
+| Funktion | Windows ohne Admin | Windows mit Dienst | Linux ohne root | Linux mit Dienst |
+|---|---|---|---|---|
+| CPU, RAM, Auslagerung (gesamt, pro Kern) | ✅ | ✅ | ✅ | ✅ |
+| Prozessliste mit CPU/RAM pro Prozess | ✅ | ✅ | ✅ | ✅ |
+| Pfad & Kommandozeile **fremder/erhöhter** Prozesse | ⚠️ teilweise | ✅ | ✅ meist | ✅ |
+| Disk-Lesen/Schreiben pro Prozess (Summe) | ✅ (eigene + die meisten anderen) | ✅ alle | ⚠️ nur eigene Prozesse | ✅ alle |
+| **Welche Datei** wird von wem gelesen/geschrieben | ❌ | ✅ (ETW) | ❌ | ✅ (eBPF/fanotify) |
+| Netzwerk gesamt pro Adapter | ✅ | ✅ | ✅ | ✅ |
+| Offene Verbindungen pro Prozess (wer spricht mit wem) | ✅ | ✅ | ⚠️ nur eigene Prozesse | ✅ alle |
+| **Bandbreite pro Prozess** | ❌ | ✅ (ETW) | ❌ | ✅ (eBPF) |
+| GPU-Auslastung & VRAM pro Prozess | ✅ (Leistungsindikatoren) | ✅ | ⚠️ herstellerabhängig, nur eigene Prozesse | ✅ herstellerabhängig |
+| Temperaturen, Lüfter | ⚠️ nur wenige Sensoren | ⚠️ mehr Sensoren¹ | ✅ (hwmon) | ✅ |
+| Eigene Prozesse beenden / Priorität | ✅ | ✅ | ✅ | ✅ |
+| Fremde/erhöhte Prozesse beenden, Priorität erhöhen | ❌ | ✅ | ❌ | ✅ |
+| Dienste/Autostart ansehen | ✅ | ✅ | ✅ | ✅ |
+| Dienste starten/stoppen, Autostart ändern | ❌ | ✅ | ⚠️ nur Benutzer-Dienste | ✅ |
+| Verlauf auch bei geschlossener App aufzeichnen | ❌ | ✅ | ❌ | ✅ |
+| Fernzugriff (Android → PC) | ❌ | ✅ | ❌ | ✅ |
+
+¹ Volle CPU-/Mainboard-Sensoren brauchen unter Windows einen Kernel-Treiber. Verbreitete Treiber (z. B. WinRing0)
+werden von Virenscannern als unsicher markiert. Deshalb kommt so ein Treiber vorerst **nicht** mit; Ausnahme wäre ein sicherer, signierter Weg.
+
+**Kurz gesagt:** Ohne Adminrechte ist der Taskmanager bereits deutlich besser als das Original (Verlauf,
+App-Gruppierung, Graphen, Verbindungen, GPU pro App). Der Dienst beantwortet zusätzlich die tiefen „Warum“-Fragen:
+*Wer frisst meine Bandbreite? Welche Datei wird gerade beschrieben?* Dazu kommen Aufzeichnung im Hintergrund und Fernzugriff.
+
 ## 4. Architektur
 
 ```
@@ -149,11 +185,11 @@ Desktop-Extras: `window_manager`, `tray_manager`, `hotkey_manager`.
 | 2026-12-07 | Git-Workflow | Dokumentation direkt auf `main`, Features und Code nur per Pull-Request |
 | 2026-12-07 | Sprache | **Englisch zuerst.** Oberfläche ist übersetzbar (Flutter `gen-l10n`/ARB), Englisch ist Standard, Deutsch optional als zweite Sprache. Code, Commits und Kommentare auf Englisch. |
 | 2026-12-07 | Plattformen | Windows, Linux, Android. macOS vorerst nicht (später möglich, wenn jemand beiträgt). |
+| 2026-12-07 | Hintergrunddienst | **Optional.** Die App funktioniert ohne Adminrechte vollständig mit dem, was ohne Rechte geht. Die App zeigt transparent, was der Dienst zusätzlich bringt (siehe Abschnitt 3.1). |
 
 ## 8. Offene Fragen
 
 **Vor Phase 2 (tiefe Einblicke)**
-- **Privilegierter Hintergrunddienst: Pflicht oder optional?** Empfehlung: optional. Die App läuft ohne ihn und weist auf zusätzliche Details mit Dienst hin.
 - **Wie lange wird der Verlauf gespeichert?** Vorschlag: 1 h in voller Auflösung, 7 Tage verdichtet, nur lokal.
 
 **Vor Phase 3 (Remote & Android)**

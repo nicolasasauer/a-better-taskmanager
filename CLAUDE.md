@@ -3,7 +3,7 @@
 ## Projekt
 a-better-taskmanager – plattformübergreifender Taskmanager (Windows, Linux, Android als Remote-Viewer)
 mit Rust-Core und Flutter-UI. Konzept: `docs/KONZEPT.md`.
-Das Projekt soll perspektivisch Open Source werden – keine privaten Daten, Secrets oder internen Pfade einchecken.
+Open Source, lizenziert unter MIT OR Apache-2.0. Das Projekt ist öffentlich gedacht – keine privaten Daten, Secrets oder internen Pfade einchecken.
 
 ## Git-Workflow
 - **Dokumentation** (`docs/`, `README.md`, `CLAUDE.md`, andere reine Doku-Dateien) darf direkt auf `main` committet und gepusht werden.

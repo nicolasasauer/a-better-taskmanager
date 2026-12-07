@@ -15,6 +15,11 @@
 | Numbers without context | "87 % RAM" – is that bad? | **Assessment + explanation** ("high memory pressure, paging active") |
 | Network & GPU per process barely visible | Bandwidth hogs can't be found | **Every resource per app**, including connections |
 | No root-cause analysis | The user has to guess | **"What's going on?" view** with the top culprits |
+| "What was using my CPU/disk earlier?" | Windows keeps no per-process history; you only see what happens *now* | **Background recording** from login (tray) + timeline |
+| "Which process is locking this file?" | Deleting/moving fails with no hint why | **File lock lookup** (drop a file → holding processes) |
+| "Disk at 100 %, but no process stands out" | Users guess at drivers or hardware | **Explain the gap** (paging, system/driver I/O) |
+
+These rows come from recurring user complaints in forums and reviews (see section 9).
 
 ---
 
@@ -37,7 +42,13 @@
 - **GPU**: usage per engine (3D, video decode, compute) and VRAM per process.
 - **Temperatures, clock speeds, fans, battery/energy** (estimated energy use per app).
 - **Startup & services** with "impact on boot time".
-- **Event markers** on the timeline: process started/ended, spike, Windows Update, crash.
+- **Event markers** on the timeline: process started/ended, spike, crash, and the usual hidden causes
+  of periodic spikes – **scheduled tasks** (Task Scheduler history), **Defender scans**, **Windows Update**.
+- **"Who is locking this file?"**: drop a file or folder onto the app (or use the search) → the processes
+  holding open handles to it, with "end process" right there. Windows offers the Restart Manager API for this,
+  which needs no admin rights for the user's own processes.
+- **CPU breakdown**: user vs. kernel time per process, plus system-wide **DPC/ISR time** (driver load) –
+  answers "the system stutters, but no process is to blame".
 
 ### 2.2.1 Disk & storage insights
 Goal: answer *"the SSD was at 100 % for 10 s half a minute ago – who was that?"* and
@@ -52,6 +63,10 @@ scanning of the file system; event-driven wherever possible).
 | Which **file** is being written by whom | No | Yes (ETW file I/O on Windows, eBPF/fanotify on Linux) |
 | **Storage analyser** (which folders take how much space) | Slow fallback: a low-priority directory walk, started by the user only | Fast: read the NTFS **MFT** once (seconds, like WizTree), then keep it up to date incrementally from the **USN change journal** – Windows logs every file change there anyway, so we only read the new entries, no rescanning |
 | **Space history** ("what grew in the last day/week?") | Only between manual scans | Continuous, from USN journal deltas |
+
+When the disk is busy but no process accounts for it, the app **explains the gap** instead of showing an
+empty list: how much is paging (section 2.2.2), how much is attributed to the `System` process (drivers,
+file system, compression), and – with the service – what ETW attributes elsewhere.
 
 Notes:
 - Reading the MFT and the USN journal requires administrator rights – this is one of the main
@@ -73,6 +88,11 @@ Goal: make it obvious when RAM runs out and the system starts moving memory to t
 | **Memory compression** (Windows compresses memory before paging it out) | Yes | Size of the compressed store |
 | Which process is being paged (hard faults per process) | Approximate: page-fault counts per process (include soft faults) | Exact: ETW hard-fault events via the optional service |
 
+**RAM in plain language:** every memory figure gets a short explanation on hover, e.g.
+*"Cached: memory Windows keeps for speed and hands out instantly when needed – no reason to worry."*
+Warnings are based on commit charge vs. commit limit and paging activity, not on "in use %", because
+a full cache is normal and healthy.
+
 UI: a "memory pressure" state (relaxed / tight / swapping) with icon + label on the dashboard,
 a paging-activity line under the memory chart, and an event marker on the timeline when swapping starts.
 The disk chart marks how much of the disk activity is caused by paging, which ties into the spike
@@ -88,6 +108,9 @@ drill-down of section 2.2.1.
 
 ### 2.4 Comfort
 - **Mini overlay / tray widget** (always on top, compact sparklines).
+- **Background recording:** a lightweight tray mode (optionally started at login) keeps writing the history
+  while the window is closed, so "what happened at 14:32?" can be answered afterwards. Tight CPU/memory
+  budget; process list at a slow cadence while nobody is looking.
 - Keyboard first, search/filter everywhere (fuzzy search), freely configurable columns.
 - **Stable lists while pointing:** while the mouse is over the process list, the row order is frozen
   (values keep updating, a small "sorting paused" hint is shown), so rows don't jump away from the cursor.
@@ -267,3 +290,22 @@ Desktop extras: `window_manager`, `tray_manager`, `hotkey_manager`.
 - **Name and branding** (currently a working title).
 - **Code signing on Windows** (certificate vs. distribution via winget/Microsoft Store).
 - **Telemetry:** recommendation: none.
+
+## 9. Sources: what users miss in the Task Manager
+
+Collected 2026-12-07; complaints that recur across forums and reviews:
+- Flat list instead of a process tree, graphs limited to 60 s, no command line, minimal service details,
+  no way to find which process locks a file, "End task" that doesn't end:
+  [XDA – Process Explorer](https://www.xda-developers.com/windows-task-manager-is-fine-but-i-prefer-process-explorer/),
+  [XDA – System Informer](https://www.xda-developers.com/system-informer-task-manager-alternative/),
+  [MakeUseOf](https://www.makeuseof.com/swapped-task-manager-for-17-year-old-free-app-that-runs-circles-around-it/)
+- Kernel vs. user time and DPC/ISR hidden: [XDA – System Informer](https://www.xda-developers.com/system-informer-task-manager-alternative/)
+- No per-process history ("what was using my CPU earlier?"):
+  [Microsoft Q&A](https://learn.microsoft.com/en-us/answers/questions/3884075/how-do-i-identify-the-specific-program-causing-a-c),
+  [guide](https://protagonistlabs.app/guides/see-past-cpu-usage-windows/)
+- Periodic spikes from scheduled tasks, Defender, Windows Update: [Kleaner](https://kleaner.pro/en/blog/why-cpu-spikes-randomly)
+- Confusing memory figures (in use, cached, committed): [How-To Geek](https://www.howtogeek.com/how-ram-usage-really-works-in-windows/),
+  [HelpDeskGeek](https://helpdeskgeek.com/task-manager-ram-meaning-explained/)
+- "Disk at 100 %" without a visible culprit: [Tom's Guide](https://forums.tomsguide.com/threads/windows-10-disk-100.420711),
+  [Microsoft Q&A](https://learn.microsoft.com/en-us/answers/questions/2765161/task-manager-always-shows-100-disk-usage-how-to-ge)
+- No full image path: [AnandTech forums](https://forums.anandtech.com/threads/windows-7-task-manager-is-horribly-gimped.2032307)

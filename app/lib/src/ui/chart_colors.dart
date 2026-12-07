@@ -1,0 +1,57 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Chart colours, taken from a CVD-validated categorical palette.
+///
+/// Each metric keeps its slot everywhere in the app (colour follows the
+/// entity), with separate steps for light and dark surfaces.
+@immutable
+class ChartColors extends ThemeExtension<ChartColors> {
+  const ChartColors({
+    required this.surface,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.grid,
+    required this.cpu,
+    required this.memory,
+  });
+
+  final Color surface;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color grid;
+
+  /// Categorical slot 1.
+  final Color cpu;
+
+  /// Categorical slot 2.
+  final Color memory;
+
+  static const light = ChartColors(
+    surface: Color(0xFFFFFFFF),
+    textPrimary: Color(0xFF191919),
+    textSecondary: Color(0xFF666666),
+    grid: Color(0xFFE5E5E5),
+    cpu: Color(0xFF257DE0),
+    memory: Color(0xFFF47230),
+  );
+
+  static const dark = ChartColors(
+    surface: Color(0xFF191919),
+    textPrimary: Color(0xFFEFEFEF),
+    textSecondary: Color(0xFF9C9C9C),
+    grid: Color(0xFF333333),
+    cpu: Color(0xFF338CED),
+    memory: Color(0xFFE76624),
+  );
+
+  static ChartColors of(BuildContext context) =>
+      Theme.of(context).extension<ChartColors>() ??
+      (Theme.of(context).brightness == Brightness.dark ? dark : light);
+
+  @override
+  ChartColors copyWith() => this;
+
+  @override
+  ChartColors lerp(ChartColors? other, double t) =>
+      t < 0.5 || other == null ? this : other;
+}

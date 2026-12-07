@@ -1,0 +1,10 @@
+[package]
+name = "tm-core"
+version = "0.1.0"
+description = "Platform-independent metrics collection for a-better-taskmanager"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sysinfo = "0.40.5"

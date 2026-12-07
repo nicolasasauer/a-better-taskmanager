@@ -64,6 +64,14 @@ scanning of the file system; event-driven wherever possible).
 | **Storage analyser** (which folders take how much space) | Slow fallback: a low-priority directory walk, started by the user only | Fast: read the NTFS **MFT** once (seconds, like WizTree), then keep it up to date incrementally from the **USN change journal** – Windows logs every file change there anyway, so we only read the new entries, no rescanning |
 | **Space history** ("what grew in the last day/week?") | Only between manual scans | Continuous, from USN journal deltas |
 
+**Cleanup suggestions** (part of the storage analyser): point out space that can be freed without losing
+data – browser and app caches, temp folders, crash dumps, Windows Update leftovers, the recycle bin, and
+developer build folders (`target/`, `node_modules/`, `.dart_tool/`, `build/`) of projects that haven't been
+touched for a while. Combined with the space history this also answers *"which cache suddenly grew by 10 GB?"*.
+Rules: **suggestions only, never automatic deletion**; every item says what it is, why it is safe, and
+what happens after deleting it (e.g. "the browser rebuilds this cache; the first page loads are slower");
+deleting goes through the recycle bin where possible. Unknown or ambiguous folders are never offered.
+
 When the disk is busy but no process accounts for it, the app **explains the gap** instead of showing an
 empty list: how much is paging (section 2.2.2), how much is attributed to the `System` process (drivers,
 file system, compression), and – with the service – what ETW attributes elsewhere.

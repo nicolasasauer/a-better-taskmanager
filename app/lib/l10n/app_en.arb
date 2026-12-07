@@ -104,5 +104,22 @@
     }
   },
   "sortingPaused": "Order paused",
-  "sortingPausedTooltip": "The order is kept while the pointer is over the list, so rows don't jump. Values keep updating."
+  "sortingPausedTooltip": "The order is kept while the pointer is over the list, so rows don't jump. Values keep updating.",
+  "viewList": "List",
+  "viewTree": "Tree",
+  "viewApps": "Apps",
+  "expand": "Expand",
+  "collapse": "Collapse",
+  "appGroupLabel": "{name} ({count})",
+  "@appGroupLabel": {
+    "description": "An application group: its name and the number of processes in it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

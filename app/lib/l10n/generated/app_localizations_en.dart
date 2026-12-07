@@ -127,4 +127,24 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sortingPausedTooltip =>
       'The order is kept while the pointer is over the list, so rows don\'t jump. Values keep updating.';
+
+  @override
+  String get viewList => 'List';
+
+  @override
+  String get viewTree => 'Tree';
+
+  @override
+  String get viewApps => 'Apps';
+
+  @override
+  String get expand => 'Expand';
+
+  @override
+  String get collapse => 'Collapse';
+
+  @override
+  String appGroupLabel(String name, int count) {
+    return '$name ($count)';
+  }
 }

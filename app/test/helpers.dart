@@ -14,8 +14,11 @@ ProcessSample process(
   int write = 0,
   double? gpu,
   String? exe,
+  int? parent,
+  int start = 0,
 }) => ProcessSample(
   pid: pid,
+  parentPid: parent,
   name: name,
   exePath: exe,
   cpuPercent: cpu,
@@ -23,7 +26,7 @@ ProcessSample process(
   diskReadBytesPerSec: read,
   diskWriteBytesPerSec: write,
   gpuPercent: gpu,
-  startTimeS: 0,
+  startTimeS: start,
 );
 
 SystemSample sample({

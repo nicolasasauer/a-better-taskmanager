@@ -32,5 +32,11 @@
   "columnGpu": "GPU",
   "perSecond": "{value}/s",
   "sortingPaused": "Reihenfolge pausiert",
-  "sortingPausedTooltip": "Solange der Mauszeiger über der Liste ist, bleibt die Reihenfolge stehen, damit Zeilen nicht springen. Die Werte aktualisieren sich weiter."
+  "sortingPausedTooltip": "Solange der Mauszeiger über der Liste ist, bleibt die Reihenfolge stehen, damit Zeilen nicht springen. Die Werte aktualisieren sich weiter.",
+  "viewList": "Liste",
+  "viewTree": "Baum",
+  "viewApps": "Apps",
+  "expand": "Aufklappen",
+  "collapse": "Zuklappen",
+  "appGroupLabel": "{name} ({count})"
 }

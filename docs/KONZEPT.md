@@ -141,7 +141,27 @@ Desktop-Extras: `window_manager`, `tray_manager`, `hotkey_manager`.
 
 ---
 
-## 7. Offene Fragen
-- Soll der privilegierte Agent standardmäßig installiert werden oder optional sein?
-- Remote nur im LAN oder auch über das Internet (Relay/Tailscale)?
-- Name / Branding?
+## 7. Entscheidungen
+
+| Datum | Thema | Entscheidung |
+|---|---|---|
+| 2026-12-07 | Lizenz | Open Source, doppelt lizenziert unter MIT OR Apache-2.0 |
+| 2026-12-07 | Git-Workflow | Dokumentation direkt auf `main`, Features und Code nur per Pull-Request |
+| 2026-12-07 | Sprache | **Englisch zuerst.** Oberfläche ist übersetzbar (Flutter `gen-l10n`/ARB), Englisch ist Standard, Deutsch optional als zweite Sprache. Code, Commits und Kommentare auf Englisch. |
+| 2026-12-07 | Plattformen | Windows, Linux, Android. macOS vorerst nicht (später möglich, wenn jemand beiträgt). |
+
+## 8. Offene Fragen
+
+**Vor Phase 2 (tiefe Einblicke)**
+- **Privilegierter Hintergrunddienst: Pflicht oder optional?** Empfehlung: optional. Die App läuft ohne ihn und weist auf zusätzliche Details mit Dienst hin.
+- **Wie lange wird der Verlauf gespeichert?** Vorschlag: 1 h in voller Auflösung, 7 Tage verdichtet, nur lokal.
+
+**Vor Phase 3 (Remote & Android)**
+- **Remote nur im LAN oder auch über das Internet?** Empfehlung: zuerst LAN mit QR-Code-Pairing; Internet über bestehende Lösungen (z. B. Tailscale), kein eigener Relay-Server.
+- **Android-Vertrieb:** Play Store, F-Droid oder nur APK?
+
+**Vor dem öffentlichen Release**
+- **Name und Branding** (aktuell Arbeitstitel).
+- **Code-Signierung unter Windows** (Zertifikat vs. Vertrieb über winget/Microsoft Store).
+- **Telemetrie:** Empfehlung: keine.
+- **Sprache der Dokumentation:** README und Konzept auf Englisch umstellen, passend zu „Englisch zuerst“?

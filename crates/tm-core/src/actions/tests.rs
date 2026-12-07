@@ -70,9 +70,11 @@ fn reports_a_missing_process() {
 fn reads_and_lowers_priority() {
     let mut child = spawn_sleeper();
     let process = reference(child.id());
-    assert_eq!(priority(process), Ok(Priority::Normal));
-    set_priority(process, Priority::BelowNormal).unwrap();
-    assert_eq!(priority(process), Ok(Priority::BelowNormal));
+    // The starting priority is inherited (CI runners often run below
+    // normal), so only check that it can be read and then lowered.
+    priority(process).unwrap();
+    set_priority(process, Priority::Low).unwrap();
+    assert_eq!(priority(process), Ok(Priority::Low));
     child.kill().unwrap();
     child.wait().unwrap();
 }

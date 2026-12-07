@@ -187,4 +187,125 @@ class AppLocalizationsDe extends AppLocalizations {
   String pausedAt(String time) {
     return 'Pausiert um $time – Aufzeichnung läuft weiter';
   }
+
+  @override
+  String get actionEndProcess => 'Prozess beenden';
+
+  @override
+  String get actionEndTree => 'Prozessbaum beenden';
+
+  @override
+  String actionEndGroup(int count) {
+    return 'Alle $count Prozesse beenden';
+  }
+
+  @override
+  String get actionPriority => 'Priorität';
+
+  @override
+  String get priorityLow => 'Niedrig';
+
+  @override
+  String get priorityBelowNormal => 'Niedriger als normal';
+
+  @override
+  String get priorityNormal => 'Normal';
+
+  @override
+  String get priorityAboveNormal => 'Höher als normal';
+
+  @override
+  String get priorityHigh => 'Hoch';
+
+  @override
+  String get actionReveal => 'Dateispeicherort öffnen';
+
+  @override
+  String get actionCopyPath => 'Pfad kopieren';
+
+  @override
+  String get moreActions => 'Weitere Aktionen';
+
+  @override
+  String confirmEndTitle(String name, int pid) {
+    return '„$name“ (PID $pid) beenden?';
+  }
+
+  @override
+  String confirmEndGroupTitle(int count, String name) {
+    return 'Alle $count „$name“-Prozesse beenden?';
+  }
+
+  @override
+  String get confirmEndBody =>
+      'Nicht gespeicherte Daten in diesem Programm gehen verloren.';
+
+  @override
+  String confirmEndTreeBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'werden auch $count Prozesse beendet, die es gestartet hat',
+      one: 'wird auch 1 Prozess beendet, den es gestartet hat',
+    );
+    return 'Dabei $_temp0.';
+  }
+
+  @override
+  String get criticalProcessWarning =>
+      'Das ist ein wichtiger Systemprozess. Ihn zu beenden kann den Computer abstürzen lassen oder neu starten.';
+
+  @override
+  String get ownProcessWarning =>
+      'Das ist a better taskmanager selbst – die App wird geschlossen.';
+
+  @override
+  String get cancel => 'Abbrechen';
+
+  @override
+  String resultEnded(String name) {
+    return '$name wurde beendet.';
+  }
+
+  @override
+  String resultEndedTree(String name) {
+    return '$name und die davon gestarteten Prozesse wurden beendet.';
+  }
+
+  @override
+  String resultEndedCount(int count) {
+    return '$count Prozesse beendet.';
+  }
+
+  @override
+  String resultGone(String name) {
+    return '$name war bereits beendet.';
+  }
+
+  @override
+  String resultChanged(String name) {
+    return '$name wurde beendet und die Prozess-ID an einen anderen Prozess vergeben. Es wurde nichts geändert.';
+  }
+
+  @override
+  String resultAccessDenied(String name) {
+    return 'Zugriff auf $name verweigert: Der Prozess gehört einem anderen Benutzer oder ist geschützt. Dafür sind Administratorrechte nötig.';
+  }
+
+  @override
+  String get resultUnsupported =>
+      'Das wird auf diesem System nicht unterstützt.';
+
+  @override
+  String resultFailed(String name, String message) {
+    return 'Aktion für $name fehlgeschlagen: $message';
+  }
+
+  @override
+  String resultPrioritySet(String name, String priority) {
+    return 'Priorität von $name auf „$priority“ gesetzt.';
+  }
+
+  @override
+  String get resultPathCopied => 'Pfad kopiert.';
 }

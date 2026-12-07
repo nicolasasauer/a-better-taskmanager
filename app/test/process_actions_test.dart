@@ -1,0 +1,206 @@
+import 'dart:async';
+
+import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
+import 'package:a_better_taskmanager/src/model/process_actions.dart';
+import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/ui/processes_page.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers.dart';
+
+class FakeActions implements ProcessActions {
+  final calls = <String>[];
+  ActionStatus result = ActionStatus.done;
+  ProcessPriority current = ProcessPriority.normal;
+
+  ActionOutcome get _outcome => ActionOutcome(status: result);
+
+  @override
+  Future<ActionOutcome> end(ProcessSample p, {bool tree = false}) async {
+    calls.add('end ${p.pid}${tree ? ' tree' : ''}');
+    return _outcome;
+  }
+
+  @override
+  Future<ProcessPriority?> priority(ProcessSample p) async => current;
+
+  @override
+  Future<ActionOutcome> setPriority(
+    ProcessSample p,
+    ProcessPriority priority,
+  ) async {
+    calls.add('priority ${p.pid} ${priority.name}');
+    return _outcome;
+  }
+
+  @override
+  Future<ActionOutcome> reveal(String path) async {
+    calls.add('reveal $path');
+    return _outcome;
+  }
+}
+
+void main() {
+  late StreamController<SystemSample> stream;
+  late MonitorController controller;
+  late FakeActions actions;
+
+  setUp(() {
+    final view =
+        TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+    view.physicalSize = const Size(1200, 900);
+    view.devicePixelRatio = 1;
+    stream = StreamController<SystemSample>();
+    controller = MonitorController(stream.stream);
+    actions = FakeActions();
+  });
+  tearDown(() async {
+    controller.dispose();
+    await stream.close();
+    TestWidgetsFlutterBinding.instance.platformDispatcher.views.first.reset();
+  });
+
+  Future<void> pumpPage(
+    WidgetTester tester,
+    List<ProcessSample> processes,
+  ) async {
+    await tester.pumpWidget(
+      localizedApp(
+        Scaffold(
+          body: ProcessesPage(controller: controller, actions: actions),
+        ),
+      ),
+    );
+    stream.add(sample(t: 1000, processes: processes));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openMenu(WidgetTester tester, String key) async {
+    await tester.tap(find.byKey(Key('row-menu-$key')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('ends a process only after confirmation', (tester) async {
+    await pumpPage(tester, [process(20, 'editor', exe: '/usr/bin/editor')]);
+
+    await openMenu(tester, 'p:20');
+    await tester.tap(find.byKey(const Key('action-end')));
+    await tester.pumpAndSettle();
+    expect(find.text('End “editor” (PID 20)?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(actions.calls, isEmpty);
+
+    await openMenu(tester, 'p:20');
+    await tester.tap(find.byKey(const Key('action-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-end-button')));
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['end 20']);
+    expect(find.text('Ended editor.'), findsOneWidget);
+  });
+
+  testWidgets('offers the process tree when there are children', (
+    tester,
+  ) async {
+    await pumpPage(tester, [
+      process(10, 'shell'),
+      process(11, 'build', parent: 10, start: 1),
+      process(12, 'test', parent: 11, start: 2),
+    ]);
+    await openMenu(tester, 'p:12');
+    expect(find.byKey(const Key('action-end-tree')), findsNothing);
+    await tester.tapAt(const Offset(5, 5)); // close the menu
+    await tester.pumpAndSettle();
+
+    await openMenu(tester, 'p:10');
+    await tester.tap(find.byKey(const Key('action-end-tree')));
+    await tester.pumpAndSettle();
+    expect(find.text('This also ends 2 processes it started.'), findsOneWidget);
+    expect(find.text('End “shell” (PID 10)?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm-end-button')));
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['end 10 tree']);
+    expect(
+      find.text('Ended shell and the processes it started.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('warns before ending a system process', (tester) async {
+    await pumpPage(tester, [process(600, 'csrss.exe')]);
+    await openMenu(tester, 'p:600');
+    await tester.tap(find.byKey(const Key('action-end')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('essential system process'), findsOneWidget);
+  });
+
+  testWidgets('explains a refusal', (tester) async {
+    actions.result = ActionStatus.accessDenied;
+    await pumpPage(tester, [process(20, 'editor')]);
+    await openMenu(tester, 'p:20');
+    await tester.tap(find.byKey(const Key('action-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-end-button')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Access to editor was denied'), findsOneWidget);
+  });
+
+  testWidgets('shows and changes the priority', (tester) async {
+    actions.current = ProcessPriority.aboveNormal;
+    await pumpPage(tester, [process(20, 'editor')]);
+    await openMenu(tester, 'p:20');
+    final checked = tester.widget<CheckedPopupMenuItem<Object>>(
+      find.byKey(const Key('priority-aboveNormal')),
+    );
+    expect(checked.checked, isTrue);
+    await tester.tap(find.byKey(const Key('priority-belowNormal')));
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['priority 20 belowNormal']);
+    expect(
+      find.text('Priority of editor set to “Below normal”.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('opens the menu with a right click', (tester) async {
+    await pumpPage(tester, [process(20, 'editor', exe: '/usr/bin/editor')]);
+    await tester.tap(find.text('editor'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('action-reveal')));
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['reveal /usr/bin/editor']);
+  });
+
+  testWidgets('ends the selected process with the Delete key', (tester) async {
+    await pumpPage(tester, [process(20, 'editor'), process(30, 'shell')]);
+    await tester.tap(find.text('shell'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(find.text('End “shell” (PID 30)?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm-end-button')));
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['end 30']);
+  });
+
+  testWidgets('ends all processes of an app group', (tester) async {
+    await pumpPage(tester, [
+      process(10, 'browser', exe: '/opt/browser'),
+      process(11, 'browser', exe: '/opt/browser'),
+    ]);
+    await tester.tap(find.text('Apps'));
+    await tester.pumpAndSettle();
+    await openMenu(tester, 'a:/opt/browser');
+    await tester.tap(find.text('End all 2 processes'));
+    await tester.pumpAndSettle();
+    expect(find.text('End all 2 “browser” processes?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm-end-button')));
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['end 10', 'end 11']);
+    expect(find.text('Ended 2 processes.'), findsOneWidget);
+  });
+}

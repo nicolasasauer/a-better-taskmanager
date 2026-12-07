@@ -327,3 +327,31 @@ List<ProcessRow> _appRows(
   }
   return rows;
 }
+
+/// Number of processes started by [pid], directly or indirectly.
+int countDescendants(List<ProcessSample> processes, int pid) {
+  final byPid = {for (final p in processes) p.pid: p};
+  final children = <int, List<int>>{};
+  for (final p in processes) {
+    final parent = _parentOf(p, byPid);
+    if (parent != null) (children[parent] ??= []).add(p.pid);
+  }
+  final seen = <int>{pid};
+  final stack = [pid];
+  while (stack.isNotEmpty) {
+    for (final child in children[stack.removeLast()] ?? const <int>[]) {
+      if (seen.add(child)) stack.add(child);
+    }
+  }
+  return seen.length - 1;
+}
+
+/// The processes behind [row]: the process itself, or a group's members.
+List<ProcessSample> processesOf(ProcessRow row, List<ProcessSample> all) {
+  final p = row.process;
+  if (p != null) return [p];
+  return [
+    for (final q in all)
+      if (appKeyOf(q) == row.key) q,
+  ];
+}

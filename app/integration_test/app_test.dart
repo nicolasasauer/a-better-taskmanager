@@ -10,8 +10,15 @@ void main() {
   setUpAll(() async => RustLib.init());
 
   testWidgets('shows live CPU usage collected by Rust', (tester) async {
+    final interval = Duration(milliseconds: setSampleInterval(intervalMs: 100));
     await tester.pumpWidget(
-      TaskManagerApp(samples: watchSystem(intervalMs: 250)),
+      TaskManagerApp(
+        samples: watchSystem(),
+        initialSampleInterval: interval,
+        setSampleInterval: (d) => Duration(
+          milliseconds: setSampleInterval(intervalMs: d.inMilliseconds),
+        ),
+      ),
     );
     // Wait for the first samples to arrive from the Rust collector.
     for (
@@ -22,6 +29,25 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
     }
     expect(find.byKey(const Key('stat-cpu')), findsOneWidget);
-    expect(find.text('CPU-Auslastung'), findsOneWidget);
+    expect(find.byKey(const Key('stat-processes')), findsOneWidget);
+  });
+
+  test('Rust clamps the sampling interval to its minimum', () {
+    expect(minSampleIntervalMs(), 100);
+    expect(setSampleInterval(intervalMs: 10), 100);
+    expect(setSampleInterval(intervalMs: 500), 500);
+    expect(sampleIntervalMs(), 500);
+    setSampleInterval(intervalMs: 100);
+  });
+
+  test('Rust delivers samples at roughly 100 ms', () async {
+    setSampleInterval(intervalMs: 100);
+    final samples = await watchSystem().take(11).toList();
+    final spanMs = samples.last.timestampMs - samples.first.timestampMs;
+    // 10 intervals of 100 ms; allow generous slack for slow CI machines.
+    expect(spanMs, inInclusiveRange(800, 2000));
+    for (final s in samples) {
+      expect(s.cpuTotal, inInclusiveRange(0, 100));
+    }
   });
 }

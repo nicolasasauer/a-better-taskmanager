@@ -1,0 +1,22 @@
+{
+  "@@locale": "de",
+  "appTitle": "a better taskmanager",
+  "cpu": "CPU",
+  "memory": "Arbeitsspeicher",
+  "processes": "Prozesse",
+  "logicalCores": "Logische Kerne",
+  "cpuUsageTitle": "CPU-Auslastung",
+  "memoryUsageTitle": "Arbeitsspeicher",
+  "perCoreTitle": "Auslastung pro Kern",
+  "coreLabel": "#{index}",
+  "memoryUsedOfTotal": "{used} von {total}",
+  "now": "jetzt",
+  "secondsAgo": "vor {seconds} s",
+  "chartSemanticsLabel": "Verlauf der letzten {seconds} Sekunden",
+  "tooltipValue": "{time} · {value}",
+  "errorReadingSystemData": "Systemdaten konnten nicht gelesen werden.",
+  "sampleIntervalTooltip": "Aktualisierungsintervall",
+  "sampleIntervalOption": "Alle {milliseconds} ms",
+  "sampleIntervalRecommended": "empfohlen",
+  "sampleIntervalTaskManagerHint": "Windows-Taskmanager: standardmäßig 1000 ms, höchstens 500 ms"
+}

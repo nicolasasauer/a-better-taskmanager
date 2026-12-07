@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 656343718;
+  int get rustContentHash => 1817263375;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -83,7 +83,13 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 abstract class RustLibApi extends BaseApi {
   Future<void> crateApiAppInitApp();
 
-  Stream<SystemSample> crateApiMonitorWatchSystem({required int intervalMs});
+  int crateApiMonitorMinSampleIntervalMs();
+
+  int crateApiMonitorSampleIntervalMs();
+
+  int crateApiMonitorSetSampleInterval({required int intervalMs});
+
+  Stream<SystemSample> crateApiMonitorWatchSystem();
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -122,19 +128,88 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "init_app", argNames: []);
 
   @override
-  Stream<SystemSample> crateApiMonitorWatchSystem({required int intervalMs}) {
+  int crateApiMonitorMinSampleIntervalMs() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiMonitorMinSampleIntervalMsConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMonitorMinSampleIntervalMsConstMeta =>
+      const TaskConstMeta(debugName: "min_sample_interval_ms", argNames: []);
+
+  @override
+  int crateApiMonitorSampleIntervalMs() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiMonitorSampleIntervalMsConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMonitorSampleIntervalMsConstMeta =>
+      const TaskConstMeta(debugName: "sample_interval_ms", argNames: []);
+
+  @override
+  int crateApiMonitorSetSampleInterval({required int intervalMs}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(intervalMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiMonitorSetSampleIntervalConstMeta,
+        argValues: [intervalMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMonitorSetSampleIntervalConstMeta =>
+      const TaskConstMeta(
+        debugName: "set_sample_interval",
+        argNames: ["intervalMs"],
+      );
+
+  @override
+  Stream<SystemSample> crateApiMonitorWatchSystem() {
     final sink = RustStreamSink<SystemSample>();
     unawaited(
       handler.executeNormal(
         NormalTask(
           callFfi: (port_) {
             final serializer = SseSerializer(generalizedFrbRustBinding);
-            sse_encode_u_32(intervalMs, serializer);
             sse_encode_StreamSink_system_sample_Sse(sink, serializer);
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 2,
+              funcId: 5,
               port: port_,
             );
           },
@@ -143,7 +218,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             decodeErrorData: sse_decode_AnyhowException,
           ),
           constMeta: kCrateApiMonitorWatchSystemConstMeta,
-          argValues: [intervalMs, sink],
+          argValues: [sink],
           apiImpl: this,
         ),
       ),
@@ -151,10 +226,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return sink.stream;
   }
 
-  TaskConstMeta get kCrateApiMonitorWatchSystemConstMeta => const TaskConstMeta(
-    debugName: "watch_system",
-    argNames: ["intervalMs", "sink"],
-  );
+  TaskConstMeta get kCrateApiMonitorWatchSystemConstMeta =>
+      const TaskConstMeta(debugName: "watch_system", argNames: ["sink"]);
 
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {

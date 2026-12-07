@@ -2,50 +2,67 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../model/sample_history.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../model/time_window.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
 import 'live_area_chart.dart';
 
-/// Overview of system-wide CPU and memory usage with a 60-second history.
+/// Sampling intervals offered to the user.
+const sampleIntervalOptions = [
+  Duration(milliseconds: 100),
+  Duration(milliseconds: 250),
+  Duration(milliseconds: 500),
+  Duration(seconds: 1),
+];
+
+/// The interval we recommend (and use by default).
+const recommendedSampleInterval = Duration(milliseconds: 100);
+
+/// Overview of system-wide CPU and memory usage with a fixed time window
+/// of history.
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
     super.key,
     required this.samples,
     required this.sampleInterval,
-    this.historyLength = 120,
+    required this.onSampleIntervalChanged,
+    this.window = const Duration(seconds: 60),
   });
 
   final Stream<SystemSample> samples;
+
+  /// Interval the samples currently arrive at.
   final Duration sampleInterval;
-  final int historyLength;
+  final ValueChanged<Duration> onSampleIntervalChanged;
+
+  /// Time span the charts cover.
+  final Duration window;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  late final SampleHistory<SystemSample> _history = SampleHistory(
-    widget.historyLength,
+  late final TimeWindow<SystemSample> _history = TimeWindow(
+    window: widget.window,
+    timestampMsOf: (s) => s.timestampMs,
   );
   StreamSubscription<SystemSample>? _subscription;
   Object? _error;
 
   // Cached per sample so the chart painters only repaint on new data.
-  List<double> _cpu = const [];
-  List<double> _memory = const [];
+  List<SystemSample> _samples = const [];
+  List<ChartPoint> _cpu = const [];
+  List<ChartPoint> _memory = const [];
+  List<double> _smoothedCores = const [];
 
   @override
   void initState() {
     super.initState();
     _subscription = widget.samples.listen(
-      (sample) => setState(() {
-        _history.add(sample);
-        final all = _history.toList();
-        _cpu = [for (final s in all) s.cpuTotal];
-        _memory = [for (final s in all) _memoryPercent(s)];
-      }),
+      (sample) => setState(() => _onSample(sample)),
       onError: (Object e) => setState(() => _error = e),
     );
   }
@@ -56,24 +73,57 @@ class _DashboardPageState extends State<DashboardPage> {
     super.dispose();
   }
 
+  void _onSample(SystemSample sample) {
+    _history.add(sample);
+    _samples = _history.toList();
+    _cpu = [for (final s in _samples) ChartPoint(s.timestampMs, s.cpuTotal)];
+    _memory = [
+      for (final s in _samples) ChartPoint(s.timestampMs, _memoryPercent(s)),
+    ];
+    _smoothedCores = _smooth(_smoothedCores, sample.cpuPerCore);
+  }
+
+  /// Exponential smoothing of per-core values. Per-core readings at short
+  /// intervals are coarse (few OS clock ticks per sample), so they are
+  /// smoothed over roughly 300 ms regardless of the interval.
+  List<double> _smooth(List<double> previous, List<double> current) {
+    if (previous.length != current.length) return List.of(current);
+    final ms = widget.sampleInterval.inMilliseconds;
+    final alpha = ms / (ms + 300);
+    return [
+      for (var i = 0; i < current.length; i++)
+        previous[i] + alpha * (current[i] - previous[i]),
+    ];
+  }
+
   static double _memoryPercent(SystemSample s) => s.memoryTotalBytes == 0
       ? 0
       : s.memoryUsedBytes / s.memoryTotalBytes * 100;
 
-  String _ago(int index) {
-    final samplesAgo = _history.length - 1 - index;
-    final seconds = (samplesAgo * widget.sampleInterval.inMilliseconds / 1000)
-        .round();
-    return seconds == 0 ? 'jetzt' : 'vor $seconds s';
+  String _ago(AppLocalizations l10n, int timestampMs) {
+    final newest = _samples.isEmpty ? timestampMs : _samples.last.timestampMs;
+    final seconds = ((newest - timestampMs) / 1000).round();
+    return seconds == 0 ? l10n.now : l10n.secondsAgo(seconds);
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = ChartColors.of(context);
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
     final latest = _history.latest;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('a better taskmanager')),
+      appBar: AppBar(
+        title: Text(l10n.appTitle),
+        actions: [
+          _SampleIntervalMenu(
+            current: widget.sampleInterval,
+            onSelected: widget.onSampleIntervalChanged,
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: _error != null
           ? _ErrorView(error: _error!)
           : latest == null
@@ -87,60 +137,111 @@ class _DashboardPageState extends State<DashboardPage> {
                   children: [
                     _StatTile(
                       key: const Key('stat-cpu'),
-                      label: 'CPU',
-                      value: formatPercent(latest.cpuTotal),
+                      label: l10n.cpu,
+                      value: formatPercent(latest.cpuTotal, locale),
                       color: colors.cpu,
                     ),
                     _StatTile(
                       key: const Key('stat-memory'),
-                      label: 'Arbeitsspeicher',
-                      value: formatPercent(_memoryPercent(latest)),
-                      detail:
-                          '${formatBytes(latest.memoryUsedBytes)} von '
-                          '${formatBytes(latest.memoryTotalBytes)}',
+                      label: l10n.memory,
+                      value: formatPercent(_memoryPercent(latest), locale),
+                      detail: l10n.memoryUsedOfTotal(
+                        formatBytes(latest.memoryUsedBytes, locale),
+                        formatBytes(latest.memoryTotalBytes, locale),
+                      ),
                       color: colors.memory,
                     ),
                     _StatTile(
-                      label: 'Prozesse',
+                      key: const Key('stat-processes'),
+                      label: l10n.processes,
                       value: '${latest.processCount}',
                     ),
                     _StatTile(
-                      label: 'Logische Kerne',
+                      label: l10n.logicalCores,
                       value: '${latest.cpuPerCore.length}',
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 _ChartCard(
-                  title: 'CPU-Auslastung',
+                  title: l10n.cpuUsageTitle,
                   child: LiveAreaChart(
-                    values: _cpu,
-                    capacity: widget.historyLength,
+                    points: _cpu,
+                    window: widget.window,
                     color: colors.cpu,
-                    sampleInterval: widget.sampleInterval,
-                    tooltipBuilder: (i) =>
-                        '${_ago(i)} · ${formatPercent(_cpu[i])}',
+                    tooltipBuilder: (i) => l10n.tooltipValue(
+                      _ago(l10n, _cpu[i].timestampMs),
+                      formatPercent(_cpu[i].value, locale),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 _ChartCard(
-                  title: 'Arbeitsspeicher',
+                  title: l10n.memoryUsageTitle,
                   child: LiveAreaChart(
-                    values: _memory,
-                    capacity: widget.historyLength,
+                    points: _memory,
+                    window: widget.window,
                     color: colors.memory,
-                    sampleInterval: widget.sampleInterval,
-                    tooltipBuilder: (i) {
-                      final s = _history.toList()[i];
-                      return '${_ago(i)} · '
-                          '${formatBytes(s.memoryUsedBytes)}';
-                    },
+                    tooltipBuilder: (i) => l10n.tooltipValue(
+                      _ago(l10n, _samples[i].timestampMs),
+                      formatBytes(_samples[i].memoryUsedBytes, locale),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                _CoreGrid(perCore: latest.cpuPerCore, color: colors.cpu),
+                _CoreGrid(perCore: _smoothedCores, color: colors.cpu),
               ],
             ),
+    );
+  }
+}
+
+/// App-bar menu to pick the sampling interval.
+class _SampleIntervalMenu extends StatelessWidget {
+  const _SampleIntervalMenu({required this.current, required this.onSelected});
+
+  final Duration current;
+  final ValueChanged<Duration> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return PopupMenuButton<Duration>(
+      key: const Key('sample-interval-menu'),
+      tooltip: l10n.sampleIntervalTooltip,
+      initialValue: current,
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        for (final option in sampleIntervalOptions)
+          PopupMenuItem(
+            value: option,
+            child: Text(
+              option == recommendedSampleInterval
+                  ? '${l10n.sampleIntervalOption(option.inMilliseconds)} '
+                        '(${l10n.sampleIntervalRecommended})'
+                  : l10n.sampleIntervalOption(option.inMilliseconds),
+            ),
+          ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          enabled: false,
+          child: Text(
+            l10n.sampleIntervalTaskManagerHint,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.speed),
+            const SizedBox(width: 4),
+            Text('${current.inMilliseconds} ms'),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -241,13 +342,15 @@ class _CoreGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = ChartColors.of(context);
     final text = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Auslastung pro Kern', style: text.titleMedium),
+            Text(l10n.perCoreTitle, style: text.titleMedium),
             const SizedBox(height: 8),
             Wrap(
               spacing: 16,
@@ -260,7 +363,10 @@ class _CoreGrid extends StatelessWidget {
                       children: [
                         SizedBox(
                           width: 44,
-                          child: Text('#$i', style: text.labelSmall),
+                          child: Text(
+                            l10n.coreLabel(i),
+                            style: text.labelSmall,
+                          ),
                         ),
                         Expanded(
                           child: ClipRRect(
@@ -276,7 +382,7 @@ class _CoreGrid extends StatelessWidget {
                         SizedBox(
                           width: 44,
                           child: Text(
-                            formatPercent(perCore[i]),
+                            formatPercent(perCore[i], locale),
                             textAlign: TextAlign.right,
                             style: text.labelSmall,
                           ),
@@ -308,7 +414,7 @@ class _ErrorView extends StatelessWidget {
           children: [
             const Icon(Icons.error_outline, size: 48),
             const SizedBox(height: 12),
-            const Text('Systemdaten konnten nicht gelesen werden.'),
+            Text(AppLocalizations.of(context).errorReadingSystemData),
             const SizedBox(height: 4),
             Text('$error', style: Theme.of(context).textTheme.bodySmall),
           ],

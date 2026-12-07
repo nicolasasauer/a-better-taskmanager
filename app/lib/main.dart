@@ -1,25 +1,49 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n/generated/app_localizations.dart';
 import 'src/rust/api/monitor.dart';
 import 'src/rust/frb_generated.dart';
 import 'src/ui/chart_colors.dart';
 import 'src/ui/dashboard_page.dart';
 
-const sampleInterval = Duration(milliseconds: 500);
-
 Future<void> main() async {
   await RustLib.init();
+  final initial = Duration(
+    milliseconds: setSampleInterval(
+      intervalMs: recommendedSampleInterval.inMilliseconds,
+    ),
+  );
   runApp(
     TaskManagerApp(
-      samples: watchSystem(intervalMs: sampleInterval.inMilliseconds),
+      samples: watchSystem(),
+      initialSampleInterval: initial,
+      setSampleInterval: (d) => Duration(
+        milliseconds: setSampleInterval(intervalMs: d.inMilliseconds),
+      ),
     ),
   );
 }
 
-class TaskManagerApp extends StatelessWidget {
-  const TaskManagerApp({super.key, required this.samples});
+class TaskManagerApp extends StatefulWidget {
+  const TaskManagerApp({
+    super.key,
+    required this.samples,
+    required this.initialSampleInterval,
+    required this.setSampleInterval,
+  });
 
   final Stream<SystemSample> samples;
+  final Duration initialSampleInterval;
+
+  /// Applies a new sampling interval and returns the one actually used.
+  final Duration Function(Duration requested) setSampleInterval;
+
+  @override
+  State<TaskManagerApp> createState() => _TaskManagerAppState();
+}
+
+class _TaskManagerAppState extends State<TaskManagerApp> {
+  late Duration _sampleInterval = widget.initialSampleInterval;
 
   static ThemeData _theme(Brightness brightness, ChartColors chart) =>
       ThemeData(
@@ -38,12 +62,20 @@ class TaskManagerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'a better taskmanager',
+      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.system,
       theme: _theme(Brightness.light, ChartColors.light),
       darkTheme: _theme(Brightness.dark, ChartColors.dark),
-      home: DashboardPage(samples: samples, sampleInterval: sampleInterval),
+      home: DashboardPage(
+        samples: widget.samples,
+        sampleInterval: _sampleInterval,
+        onSampleIntervalChanged: (requested) => setState(
+          () => _sampleInterval = widget.setSampleInterval(requested),
+        ),
+      ),
     );
   }
 }

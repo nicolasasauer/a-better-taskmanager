@@ -147,4 +147,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String appGroupLabel(String name, int count) {
     return '$name ($count)';
   }
+
+  @override
+  String minutesAgo(int minutes) {
+    return '$minutes min ago';
+  }
+
+  @override
+  String timeRangeMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get pause => 'Pause';
+
+  @override
+  String get backToLive => 'Back to live';
+
+  @override
+  String get selectMomentHint =>
+      'Click a chart to see which processes were busy at that moment.';
+
+  @override
+  String get diskActivityTitle => 'Disk activity (all processes)';
+
+  @override
+  String topProcessesAt(String time) {
+    return 'Busiest processes at $time';
+  }
+
+  @override
+  String get noBusyProcesses => 'None';
+
+  @override
+  String get close => 'Close';
 }

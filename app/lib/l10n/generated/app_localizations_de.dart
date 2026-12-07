@@ -148,4 +148,38 @@ class AppLocalizationsDe extends AppLocalizations {
   String appGroupLabel(String name, int count) {
     return '$name ($count)';
   }
+
+  @override
+  String minutesAgo(int minutes) {
+    return 'vor $minutes min';
+  }
+
+  @override
+  String timeRangeMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get pause => 'Pausieren';
+
+  @override
+  String get backToLive => 'Zurück zu live';
+
+  @override
+  String get selectMomentHint =>
+      'Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren.';
+
+  @override
+  String get diskActivityTitle => 'Datenträgeraktivität (alle Prozesse)';
+
+  @override
+  String topProcessesAt(String time) {
+    return 'Aktivste Prozesse um $time';
+  }
+
+  @override
+  String get noBusyProcesses => 'Keine';
+
+  @override
+  String get close => 'Schließen';
 }

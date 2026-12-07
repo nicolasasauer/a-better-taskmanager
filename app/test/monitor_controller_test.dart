@@ -27,6 +27,8 @@ void main() {
     expect(controller.memory.last.value, 25);
     expect(controller.processes.value!.single.name, 'b');
     expect(controller.latest!.timestampMs, 1200);
+    expect(controller.processHistory.length, 2);
+    expect(controller.disk.map((p) => p.timestampMs), [1000, 1200]);
 
     controller.dispose();
     await stream.close();
@@ -36,7 +38,7 @@ void main() {
     final stream = StreamController<SystemSample>();
     final controller = MonitorController(
       stream.stream,
-      window: const Duration(seconds: 1),
+      retention: const Duration(seconds: 1),
     );
     stream
       ..add(sample(t: 0))

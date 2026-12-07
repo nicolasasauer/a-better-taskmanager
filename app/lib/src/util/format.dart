@@ -32,3 +32,9 @@ String formatPercentPrecise(double percent, String locale) =>
       locale: locale,
       decimalDigits: 1,
     ).format(percent / 100);
+
+/// Formats an epoch timestamp as a local wall-clock time with seconds,
+/// following [locale] (e.g. `2:32:05 PM` / `14:32:05`).
+String formatClockTime(int timestampMs, String locale) =>
+    DateFormat.Hms(locale)
+        .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));

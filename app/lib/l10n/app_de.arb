@@ -38,5 +38,14 @@
   "viewApps": "Apps",
   "expand": "Aufklappen",
   "collapse": "Zuklappen",
-  "appGroupLabel": "{name} ({count})"
+  "appGroupLabel": "{name} ({count})",
+  "minutesAgo": "vor {minutes} min",
+  "timeRangeMinutes": "{minutes} min",
+  "pause": "Pausieren",
+  "backToLive": "Zurück zu live",
+  "selectMomentHint": "Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren.",
+  "diskActivityTitle": "Datenträgeraktivität (alle Prozesse)",
+  "topProcessesAt": "Aktivste Prozesse um {time}",
+  "noBusyProcesses": "Keine",
+  "close": "Schließen"
 }

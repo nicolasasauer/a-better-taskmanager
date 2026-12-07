@@ -1,0 +1,62 @@
+import 'package:a_better_taskmanager/src/model/process_history.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers.dart';
+
+void main() {
+  ProcessHistory history() =>
+      ProcessHistory(retention: const Duration(seconds: 10))
+        ..add(1000, [
+          process(1, 'idle', cpu: 1, memory: 100),
+          process(2, 'build', cpu: 80, memory: 900, write: 50 << 20),
+          process(3, 'browser', cpu: 10, memory: 2000, read: 1 << 20),
+        ])
+        ..add(2000, [
+          process(1, 'idle', cpu: 2, memory: 100),
+          process(3, 'browser', cpu: 30, memory: 2100),
+        ]);
+
+  test('finds the busiest processes of the list covering a moment', () {
+    final h = history();
+    // 900 ms lies in the interval measured by the list taken at 1000 ms.
+    final (at, cpu) = h.topAt(900, ProcessMetric.cpu)!;
+    expect(at, 1000);
+    expect([for (final c in cpu) c.name], ['build', 'browser', 'idle']);
+    expect(cpu.first.value, 80);
+
+    final (_, later) = h.topAt(1500, ProcessMetric.cpu)!;
+    expect([for (final c in later) c.name], ['browser', 'idle']);
+  });
+
+  test('ranks memory and disk, leaving out idle processes', () {
+    final h = history();
+    final (_, memory) = h.topAt(1000, ProcessMetric.memory, count: 2)!;
+    expect([for (final c in memory) c.pid], [3, 2]);
+    final (_, disk) = h.topAt(1000, ProcessMetric.disk)!;
+    expect([for (final c in disk) c.name], ['build', 'browser']);
+    expect(disk.first.value, 50 << 20);
+  });
+
+  test('uses the newest list for moments after it', () {
+    final (at, _) = history().topAt(99999, ProcessMetric.cpu)!;
+    expect(at, 2000);
+  });
+
+  test('sums disk rates per list', () {
+    expect(history().diskTotals(), [(1000, (50 << 20) + (1 << 20)), (2000, 0)]);
+  });
+
+  test('drops lists older than the retention', () {
+    final h = history()..add(11500, [process(4, 'new')]);
+    expect(h.length, 2);
+    expect(h.topAt(0, ProcessMetric.cpu)!.$1, 2000);
+  });
+
+  test('is empty without lists', () {
+    expect(
+      ProcessHistory(retention: const Duration(minutes: 1))
+          .topAt(0, ProcessMetric.cpu),
+      isNull,
+    );
+  });
+}

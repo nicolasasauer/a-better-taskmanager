@@ -13,6 +13,7 @@ class ChartColors extends ThemeExtension<ChartColors> {
     required this.grid,
     required this.cpu,
     required this.memory,
+    required this.disk,
   });
 
   final Color surface;
@@ -26,6 +27,9 @@ class ChartColors extends ThemeExtension<ChartColors> {
   /// Categorical slot 2.
   final Color memory;
 
+  /// Categorical slot 3 (aqua): disk.
+  final Color disk;
+
   static const light = ChartColors(
     surface: Color(0xFFFFFFFF),
     textPrimary: Color(0xFF191919),
@@ -33,6 +37,7 @@ class ChartColors extends ThemeExtension<ChartColors> {
     grid: Color(0xFFE5E5E5),
     cpu: Color(0xFF257DE0),
     memory: Color(0xFFF47230),
+    disk: Color(0xFF00B894),
   );
 
   static const dark = ChartColors(
@@ -42,6 +47,7 @@ class ChartColors extends ThemeExtension<ChartColors> {
     grid: Color(0xFF333333),
     cpu: Color(0xFF338CED),
     memory: Color(0xFFE76624),
+    disk: Color(0xFF00A888),
   );
 
   static ChartColors of(BuildContext context) =>

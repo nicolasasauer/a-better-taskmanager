@@ -11,6 +11,19 @@ pub use collector::{Collector, CollectorError};
 pub use history::History;
 pub use snapshot::{CpuSnapshot, MemorySnapshot, SystemSnapshot};
 
-/// Shortest sensible interval between two [`Collector::sample`] calls.
-/// Shorter intervals yield inaccurate CPU usage values.
-pub const MIN_SAMPLE_INTERVAL: std::time::Duration = sysinfo::MINIMUM_CPU_UPDATE_INTERVAL;
+use std::time::Duration;
+
+/// Shortest supported interval between two [`Collector::sample`] calls.
+///
+/// Operating systems account CPU time in clock ticks (Linux: 10 ms,
+/// Windows: typically ~15.6 ms). Below ~100 ms a single core only sees a
+/// handful of ticks per sample, so values degrade into quantisation noise.
+/// This is deliberately lower than `sysinfo`'s conservative 200 ms default.
+pub const MIN_SAMPLE_INTERVAL: Duration = Duration::from_millis(100);
+
+/// Default interval for system-wide metrics (CPU, memory).
+pub const DEFAULT_SAMPLE_INTERVAL: Duration = Duration::from_millis(100);
+
+/// Default interval for refreshing the process list, which is the most
+/// expensive part of a sample.
+pub const DEFAULT_PROCESS_INTERVAL: Duration = Duration::from_secs(1);

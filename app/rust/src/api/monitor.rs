@@ -1,6 +1,7 @@
 //! Live system metrics for the Flutter UI.
 
-use std::time::Duration;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use tm_core::{Collector, SystemSnapshot};
 
@@ -40,17 +41,55 @@ fn to_i64(v: u64) -> i64 {
     i64::try_from(v).unwrap_or(i64::MAX)
 }
 
-/// Streams a [`SystemSample`] every `interval_ms` milliseconds until the Dart
-/// side cancels the subscription. Intervals below the collector's minimum
-/// are raised to that minimum.
-pub fn watch_system(interval_ms: u32, sink: StreamSink<SystemSample>) -> anyhow::Result<()> {
-    let interval = Duration::from_millis(interval_ms.into()).max(tm_core::MIN_SAMPLE_INTERVAL);
+/// Current sampling interval in milliseconds, shared by all running watchers
+/// so it can be changed while a stream is active.
+static SAMPLE_INTERVAL_MS: AtomicU32 = AtomicU32::new(millis(tm_core::DEFAULT_SAMPLE_INTERVAL));
+
+const fn millis(d: Duration) -> u32 {
+    d.as_millis() as u32
+}
+
+/// Shortest interval accepted by [`set_sample_interval`].
+#[flutter_rust_bridge::frb(sync)]
+pub fn min_sample_interval_ms() -> u32 {
+    millis(tm_core::MIN_SAMPLE_INTERVAL)
+}
+
+/// Current sampling interval in milliseconds.
+#[flutter_rust_bridge::frb(sync)]
+pub fn sample_interval_ms() -> u32 {
+    SAMPLE_INTERVAL_MS.load(Ordering::Relaxed)
+}
+
+/// Changes the sampling interval of all running streams, effective from the
+/// next tick. Values below [`min_sample_interval_ms`] are raised to it.
+/// Returns the interval actually used.
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_sample_interval(interval_ms: u32) -> u32 {
+    let ms = interval_ms.max(min_sample_interval_ms());
+    SAMPLE_INTERVAL_MS.store(ms, Ordering::Relaxed);
+    ms
+}
+
+/// Streams a [`SystemSample`] at the current sampling interval (see
+/// [`set_sample_interval`]) until the Dart side cancels the subscription.
+///
+/// Ticks are scheduled at a fixed rate, so the time a sample takes does not
+/// accumulate as drift.
+pub fn watch_system(sink: StreamSink<SystemSample>) -> anyhow::Result<()> {
     let mut collector = Collector::new()?;
     std::thread::Builder::new()
         .name("tm-collector".into())
         .spawn(move || {
+            let mut next = Instant::now();
             loop {
-                std::thread::sleep(interval);
+                next += Duration::from_millis(sample_interval_ms().into());
+                let now = Instant::now();
+                if next > now {
+                    std::thread::sleep(next - now);
+                } else {
+                    next = now; // We fell behind (e.g. system suspend): don't burst.
+                }
                 if sink.add(collector.sample().into()).is_err() {
                     break; // Dart side has gone away.
                 }

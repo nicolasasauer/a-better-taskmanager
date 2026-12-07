@@ -7,14 +7,30 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `to_i64`
+// These functions are ignored because they are not marked as `pub`: `millis`, `to_i64`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
-/// Streams a [`SystemSample`] every `interval_ms` milliseconds until the Dart
-/// side cancels the subscription. Intervals below the collector's minimum
-/// are raised to that minimum.
-Stream<SystemSample> watchSystem({required int intervalMs}) =>
-    RustLib.instance.api.crateApiMonitorWatchSystem(intervalMs: intervalMs);
+/// Shortest interval accepted by [`set_sample_interval`].
+int minSampleIntervalMs() =>
+    RustLib.instance.api.crateApiMonitorMinSampleIntervalMs();
+
+/// Current sampling interval in milliseconds.
+int sampleIntervalMs() =>
+    RustLib.instance.api.crateApiMonitorSampleIntervalMs();
+
+/// Changes the sampling interval of all running streams, effective from the
+/// next tick. Values below [`min_sample_interval_ms`] are raised to it.
+/// Returns the interval actually used.
+int setSampleInterval({required int intervalMs}) => RustLib.instance.api
+    .crateApiMonitorSetSampleInterval(intervalMs: intervalMs);
+
+/// Streams a [`SystemSample`] at the current sampling interval (see
+/// [`set_sample_interval`]) until the Dart side cancels the subscription.
+///
+/// Ticks are scheduled at a fixed rate, so the time a sample takes does not
+/// accumulate as drift.
+Stream<SystemSample> watchSystem() =>
+    RustLib.instance.api.crateApiMonitorWatchSystem();
 
 /// One sample of system-wide metrics, as sent to Dart.
 class SystemSample {

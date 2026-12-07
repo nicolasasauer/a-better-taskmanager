@@ -2,31 +2,42 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+import '../util/format.dart';
 import 'chart_colors.dart';
 
-/// A single-series live area chart with a fixed 0–100 % y-axis.
+/// One point of a [LiveAreaChart]: a timestamp and a percentage (0–100).
+@immutable
+class ChartPoint {
+  const ChartPoint(this.timestampMs, this.value);
+
+  final int timestampMs;
+  final double value;
+}
+
+/// A single-series live area chart with a fixed 0–100 % y-axis and a time
+/// x-axis spanning [window].
 ///
-/// The newest value sits at the right edge; older values scroll left.
-/// Hovering shows a crosshair and a tooltip with the exact value.
+/// The newest point sits at the right edge; older points scroll left. The
+/// x position follows each point's timestamp, so the chart keeps covering
+/// the same time span when the sampling interval changes. Hovering shows a
+/// crosshair and a tooltip with the exact value.
 class LiveAreaChart extends StatefulWidget {
   const LiveAreaChart({
     super.key,
-    required this.values,
-    required this.capacity,
+    required this.points,
+    required this.window,
     required this.color,
-    required this.sampleInterval,
     this.tooltipBuilder,
   });
 
-  /// Percent values (0–100), oldest first.
-  final List<double> values;
-
-  /// Number of samples the x-axis spans.
-  final int capacity;
+  /// Points ordered from oldest to newest.
+  final List<ChartPoint> points;
+  final Duration window;
   final Color color;
-  final Duration sampleInterval;
 
-  /// Text for the tooltip at [index] in [values]. Defaults to `NN %`.
+  /// Text for the tooltip at [index] in [points]. Defaults to the
+  /// formatted time and percentage.
   final String Function(int index)? tooltipBuilder;
 
   @override
@@ -41,16 +52,23 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
   @override
   Widget build(BuildContext context) {
     final colors = ChartColors.of(context);
-    final spanSeconds =
-        (widget.sampleInterval.inMilliseconds * (widget.capacity - 1)) ~/ 1000;
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final spanSeconds = widget.window.inSeconds;
+    final points = widget.points;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
-        final geometry = _ChartGeometry(size, _insets, widget.capacity);
+        final geometry = _ChartGeometry(
+          size,
+          _insets,
+          window: widget.window,
+          newestMs: points.isEmpty ? 0 : points.last.timestampMs,
+        );
         final hoverIndex = _hoverX == null
             ? null
-            : geometry.indexAt(_hoverX!, widget.values.length);
+            : geometry.indexAt(_hoverX!, points);
 
         return MouseRegion(
           onHover: (e) => setState(() => _hoverX = e.localPosition.dx),
@@ -59,35 +77,33 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
             clipBehavior: Clip.none,
             children: [
               Semantics(
-                label: 'Verlauf der letzten $spanSeconds Sekunden',
-                value: widget.values.isEmpty
+                label: l10n.chartSemanticsLabel(spanSeconds),
+                value: points.isEmpty
                     ? null
-                    : '${widget.values.last.round()} Prozent',
+                    : formatPercent(points.last.value, locale),
                 child: CustomPaint(
                   size: size,
                   painter: _AreaChartPainter(
-                    values: widget.values,
+                    points: points,
                     geometry: geometry,
                     color: widget.color,
                     colors: colors,
                     hoverIndex: hoverIndex,
-                    spanLabel: 'vor $spanSeconds s',
+                    startLabel: l10n.secondsAgo(spanSeconds),
+                    endLabel: l10n.now,
+                    yLabel: (p) => formatPercent(p.toDouble(), locale),
                     textStyle: Theme.of(context).textTheme.labelSmall!,
                   ),
                 ),
               ),
               if (hoverIndex != null)
                 _Tooltip(
-                  anchor: geometry.pointFor(
-                    hoverIndex,
-                    widget.values.length,
-                    widget.values[hoverIndex],
-                  ),
+                  anchor: geometry.pointFor(points[hoverIndex]),
                   bounds: size,
                   colors: colors,
                   text:
                       widget.tooltipBuilder?.call(hoverIndex) ??
-                      '${widget.values[hoverIndex].round()} %',
+                      formatPercent(points[hoverIndex].value, locale),
                 ),
             ],
           ),
@@ -97,56 +113,76 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
   }
 }
 
-/// Maps samples to pixel positions.
+/// Maps points to pixel positions: the newest timestamp is the right edge,
+/// `newest - window` the left edge.
 class _ChartGeometry {
-  _ChartGeometry(this.size, EdgeInsets insets, this.capacity)
-    : plot = Rect.fromLTRB(
-        insets.left,
-        insets.top,
-        math.max(insets.left, size.width - insets.right),
-        math.max(insets.top, size.height - insets.bottom),
-      );
+  _ChartGeometry(
+    this.size,
+    EdgeInsets insets, {
+    required this.window,
+    required this.newestMs,
+  }) : plot = Rect.fromLTRB(
+         insets.left,
+         insets.top,
+         math.max(insets.left, size.width - insets.right),
+         math.max(insets.top, size.height - insets.bottom),
+       );
 
   final Size size;
   final Rect plot;
-  final int capacity;
+  final Duration window;
+  final int newestMs;
 
-  double get _step => capacity <= 1 ? 0 : plot.width / (capacity - 1);
-
-  /// Values are right-aligned: the newest sample sits at the right edge.
-  double xFor(int index, int count) => plot.right - (count - 1 - index) * _step;
+  double xFor(int timestampMs) {
+    final windowMs = window.inMilliseconds;
+    if (windowMs <= 0) return plot.right;
+    return plot.right - (newestMs - timestampMs) / windowMs * plot.width;
+  }
 
   double yFor(double percent) =>
       plot.bottom - (percent.clamp(0, 100) / 100) * plot.height;
 
-  Offset pointFor(int index, int count, double percent) =>
-      Offset(xFor(index, count), yFor(percent));
+  Offset pointFor(ChartPoint p) => Offset(xFor(p.timestampMs), yFor(p.value));
 
-  int? indexAt(double x, int count) {
-    if (count == 0 || _step == 0) return count == 0 ? null : count - 1;
-    final fromRight = ((plot.right - x) / _step).round();
-    final index = count - 1 - fromRight;
-    return index.clamp(0, count - 1);
+  /// Index of the point closest to [x] horizontally.
+  int? indexAt(double x, List<ChartPoint> points) {
+    if (points.isEmpty) return null;
+    var best = points.length - 1;
+    var bestDistance = double.infinity;
+    for (var i = points.length - 1; i >= 0; i--) {
+      final d = (xFor(points[i].timestampMs) - x).abs();
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = i;
+      } else if (xFor(points[i].timestampMs) < x) {
+        break; // Points only get further away from here on.
+      }
+    }
+    return best;
   }
 }
 
 class _AreaChartPainter extends CustomPainter {
   _AreaChartPainter({
-    required this.values,
+    required this.points,
     required this.geometry,
     required this.color,
     required this.colors,
     required this.hoverIndex,
-    required this.spanLabel,
+    required this.startLabel,
+    required this.endLabel,
+    required this.yLabel,
     required this.textStyle,
   });
 
-  final List<double> values;
+  final List<ChartPoint> points;
   final _ChartGeometry geometry;
   final Color color;
   final ChartColors colors;
   final int? hoverIndex;
-  final String spanLabel;
+  final String startLabel;
+  final String endLabel;
+  final String Function(int percent) yLabel;
   final TextStyle textStyle;
 
   @override
@@ -163,7 +199,7 @@ class _AreaChartPainter extends CustomPainter {
       canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), gridPaint);
       _drawText(
         canvas,
-        '$percent %',
+        yLabel(percent),
         labelStyle,
         Offset(plot.left - 6, y),
         Alignment.centerRight,
@@ -171,33 +207,33 @@ class _AreaChartPainter extends CustomPainter {
     }
     _drawText(
       canvas,
-      spanLabel,
+      startLabel,
       labelStyle,
       Offset(plot.left, plot.bottom + 4),
       Alignment.topLeft,
     );
     _drawText(
       canvas,
-      'jetzt',
+      endLabel,
       labelStyle,
       Offset(plot.right, plot.bottom + 4),
       Alignment.topRight,
     );
 
-    if (values.isEmpty) return;
+    if (points.isEmpty) return;
 
-    final n = values.length;
+    final n = points.length;
     final line = Path();
     for (var i = 0; i < n; i++) {
-      final p = geometry.pointFor(i, n, values[i]);
+      final p = geometry.pointFor(points[i]);
       i == 0 ? line.moveTo(p.dx, p.dy) : line.lineTo(p.dx, p.dy);
     }
 
     canvas.save();
     canvas.clipRect(plot.inflate(2));
     final area = Path.from(line)
-      ..lineTo(geometry.xFor(n - 1, n), plot.bottom)
-      ..lineTo(geometry.xFor(0, n), plot.bottom)
+      ..lineTo(geometry.xFor(points.last.timestampMs), plot.bottom)
+      ..lineTo(geometry.xFor(points.first.timestampMs), plot.bottom)
       ..close();
     canvas.drawPath(
       area,
@@ -223,7 +259,7 @@ class _AreaChartPainter extends CustomPainter {
     canvas.restore();
 
     final marked = hoverIndex ?? n - 1;
-    final p = geometry.pointFor(marked, n, values[marked]);
+    final p = geometry.pointFor(points[marked]);
     if (hoverIndex != null) {
       canvas.drawLine(
         Offset(p.dx, plot.top),
@@ -256,11 +292,13 @@ class _AreaChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_AreaChartPainter old) =>
-      !identical(old.values, values) ||
+      !identical(old.points, points) ||
       old.hoverIndex != hoverIndex ||
       old.color != color ||
       old.colors != colors ||
-      old.geometry.size != geometry.size;
+      old.geometry.size != geometry.size ||
+      old.startLabel != startLabel ||
+      old.endLabel != endLabel;
 }
 
 class _Tooltip extends StatelessWidget {

@@ -1,0 +1,53 @@
+import 'dart:typed_data';
+
+import 'package:a_better_taskmanager/l10n/generated/app_localizations.dart';
+import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/ui/chart_colors.dart';
+import 'package:material_ui/material_ui.dart';
+
+ProcessSample process(
+  int pid,
+  String name, {
+  double cpu = 0,
+  int memory = 0,
+  int read = 0,
+  int write = 0,
+  double? gpu,
+  String? exe,
+}) => ProcessSample(
+  pid: pid,
+  name: name,
+  exePath: exe,
+  cpuPercent: cpu,
+  memoryBytes: memory,
+  diskReadBytesPerSec: read,
+  diskWriteBytesPerSec: write,
+  gpuPercent: gpu,
+  startTimeS: 0,
+);
+
+SystemSample sample({
+  required int t,
+  double cpu = 42,
+  int used = 4 << 30,
+  List<ProcessSample>? processes,
+}) => SystemSample(
+  timestampMs: t,
+  cpuTotal: cpu,
+  cpuPerCore: Float32List.fromList([10, 90]),
+  memoryUsedBytes: used,
+  memoryTotalBytes: 16 << 30,
+  swapUsedBytes: 0,
+  swapTotalBytes: 0,
+  processCount: processes?.length ?? 123,
+  processes: processes,
+);
+
+Widget localizedApp(Widget home, {Locale locale = const Locale('en')}) =>
+    MaterialApp(
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: ThemeData(extensions: const [ChartColors.light]),
+      home: home,
+    );

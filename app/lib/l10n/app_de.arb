@@ -18,5 +18,19 @@
   "sampleIntervalTooltip": "Aktualisierungsintervall",
   "sampleIntervalOption": "Alle {milliseconds} ms",
   "sampleIntervalRecommended": "empfohlen",
-  "sampleIntervalTaskManagerHint": "Windows-Taskmanager: standardmäßig 1000 ms, höchstens 500 ms"
+  "sampleIntervalTaskManagerHint": "Windows-Taskmanager: standardmäßig 1000 ms, höchstens 500 ms",
+  "navOverview": "Übersicht",
+  "navProcesses": "Prozesse",
+  "searchProcessesHint": "Nach Name, Pfad oder PID suchen",
+  "processesShown": "{shown} von {total} Prozessen",
+  "noProcessesMatch": "Kein Prozess passt zu „{query}“.",
+  "columnName": "Name",
+  "columnPid": "PID",
+  "columnCpu": "CPU",
+  "columnMemory": "Arbeitsspeicher",
+  "columnDisk": "Datenträger",
+  "columnGpu": "GPU",
+  "perSecond": "{value}/s",
+  "sortingPaused": "Reihenfolge pausiert",
+  "sortingPausedTooltip": "Solange der Mauszeiger über der Liste ist, bleibt die Reihenfolge stehen, damit Zeilen nicht springen. Die Werte aktualisieren sich weiter."
 }

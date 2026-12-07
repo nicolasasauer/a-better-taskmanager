@@ -275,6 +275,94 @@ impl SseDecode for Vec<u8> {
     }
 }
 
+impl SseDecode for Vec<crate::api::monitor::ProcessSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::monitor::ProcessSample>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Option<String> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<String>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<f32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<f32>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u32>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<Vec<crate::api::monitor::ProcessSample>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<Vec<crate::api::monitor::ProcessSample>>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for crate::api::monitor::ProcessSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_pid = <u32>::sse_decode(deserializer);
+        let mut var_parentPid = <Option<u32>>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_exePath = <Option<String>>::sse_decode(deserializer);
+        let mut var_cpuPercent = <f32>::sse_decode(deserializer);
+        let mut var_memoryBytes = <i64>::sse_decode(deserializer);
+        let mut var_diskReadBytesPerSec = <i64>::sse_decode(deserializer);
+        let mut var_diskWriteBytesPerSec = <i64>::sse_decode(deserializer);
+        let mut var_gpuPercent = <Option<f32>>::sse_decode(deserializer);
+        let mut var_startTimeS = <i64>::sse_decode(deserializer);
+        return crate::api::monitor::ProcessSample {
+            pid: var_pid,
+            parent_pid: var_parentPid,
+            name: var_name,
+            exe_path: var_exePath,
+            cpu_percent: var_cpuPercent,
+            memory_bytes: var_memoryBytes,
+            disk_read_bytes_per_sec: var_diskReadBytesPerSec,
+            disk_write_bytes_per_sec: var_diskWriteBytesPerSec,
+            gpu_percent: var_gpuPercent,
+            start_time_s: var_startTimeS,
+        };
+    }
+}
+
 impl SseDecode for crate::api::monitor::SystemSample {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -286,6 +374,8 @@ impl SseDecode for crate::api::monitor::SystemSample {
         let mut var_swapUsedBytes = <i64>::sse_decode(deserializer);
         let mut var_swapTotalBytes = <i64>::sse_decode(deserializer);
         let mut var_processCount = <u32>::sse_decode(deserializer);
+        let mut var_processes =
+            <Option<Vec<crate::api::monitor::ProcessSample>>>::sse_decode(deserializer);
         return crate::api::monitor::SystemSample {
             timestamp_ms: var_timestampMs,
             cpu_total: var_cpuTotal,
@@ -295,6 +385,7 @@ impl SseDecode for crate::api::monitor::SystemSample {
             swap_used_bytes: var_swapUsedBytes,
             swap_total_bytes: var_swapTotalBytes,
             process_count: var_processCount,
+            processes: var_processes,
         };
     }
 }
@@ -365,6 +456,35 @@ fn pde_ffi_dispatcher_sync_impl(
 // Section: rust2dart
 
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::ProcessSample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.pid.into_into_dart().into_dart(),
+            self.parent_pid.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.exe_path.into_into_dart().into_dart(),
+            self.cpu_percent.into_into_dart().into_dart(),
+            self.memory_bytes.into_into_dart().into_dart(),
+            self.disk_read_bytes_per_sec.into_into_dart().into_dart(),
+            self.disk_write_bytes_per_sec.into_into_dart().into_dart(),
+            self.gpu_percent.into_into_dart().into_dart(),
+            self.start_time_s.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::ProcessSample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::ProcessSample>
+    for crate::api::monitor::ProcessSample
+{
+    fn into_into_dart(self) -> crate::api::monitor::ProcessSample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::monitor::SystemSample {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -376,6 +496,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::monitor::SystemSample {
             self.swap_used_bytes.into_into_dart().into_dart(),
             self.swap_total_bytes.into_into_dart().into_dart(),
             self.process_count.into_into_dart().into_dart(),
+            self.processes.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -449,6 +570,72 @@ impl SseEncode for Vec<u8> {
     }
 }
 
+impl SseEncode for Vec<crate::api::monitor::ProcessSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::monitor::ProcessSample>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<String> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <String>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<f32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <f32>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u32>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<Vec<crate::api::monitor::ProcessSample>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<crate::api::monitor::ProcessSample>>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for crate::api::monitor::ProcessSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.pid, serializer);
+        <Option<u32>>::sse_encode(self.parent_pid, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <Option<String>>::sse_encode(self.exe_path, serializer);
+        <f32>::sse_encode(self.cpu_percent, serializer);
+        <i64>::sse_encode(self.memory_bytes, serializer);
+        <i64>::sse_encode(self.disk_read_bytes_per_sec, serializer);
+        <i64>::sse_encode(self.disk_write_bytes_per_sec, serializer);
+        <Option<f32>>::sse_encode(self.gpu_percent, serializer);
+        <i64>::sse_encode(self.start_time_s, serializer);
+    }
+}
+
 impl SseEncode for crate::api::monitor::SystemSample {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -460,6 +647,7 @@ impl SseEncode for crate::api::monitor::SystemSample {
         <i64>::sse_encode(self.swap_used_bytes, serializer);
         <i64>::sse_encode(self.swap_total_bytes, serializer);
         <u32>::sse_encode(self.process_count, serializer);
+        <Option<Vec<crate::api::monitor::ProcessSample>>>::sse_encode(self.processes, serializer);
     }
 }
 

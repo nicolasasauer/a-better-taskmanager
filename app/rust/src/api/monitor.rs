@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use tm_core::{Collector, SystemSnapshot};
+use tm_core::{Collector, ProcessSnapshot, SystemSnapshot};
 
 use crate::frb_generated::StreamSink;
 
@@ -20,6 +20,43 @@ pub struct SystemSample {
     pub swap_used_bytes: i64,
     pub swap_total_bytes: i64,
     pub process_count: u32,
+    /// Full process list; only present on samples where it was refreshed
+    /// (about once per second), `None` otherwise.
+    pub processes: Option<Vec<ProcessSample>>,
+}
+
+/// One process, as sent to Dart.
+pub struct ProcessSample {
+    pub pid: u32,
+    pub parent_pid: Option<u32>,
+    pub name: String,
+    pub exe_path: Option<String>,
+    /// Share of the whole machine's CPU, 0–100.
+    pub cpu_percent: f32,
+    pub memory_bytes: i64,
+    pub disk_read_bytes_per_sec: i64,
+    pub disk_write_bytes_per_sec: i64,
+    /// GPU usage 0–100 where the platform reports it per process.
+    pub gpu_percent: Option<f32>,
+    /// Seconds since the Unix epoch.
+    pub start_time_s: i64,
+}
+
+impl From<ProcessSnapshot> for ProcessSample {
+    fn from(p: ProcessSnapshot) -> Self {
+        Self {
+            pid: p.pid,
+            parent_pid: p.parent_pid,
+            name: p.name,
+            exe_path: p.exe_path,
+            cpu_percent: p.cpu_percent,
+            memory_bytes: to_i64(p.memory_bytes),
+            disk_read_bytes_per_sec: to_i64(p.disk_read_bytes_per_sec),
+            disk_write_bytes_per_sec: to_i64(p.disk_write_bytes_per_sec),
+            gpu_percent: p.gpu_percent,
+            start_time_s: to_i64(p.start_time_s),
+        }
+    }
 }
 
 impl From<SystemSnapshot> for SystemSample {
@@ -33,6 +70,9 @@ impl From<SystemSnapshot> for SystemSample {
             swap_used_bytes: to_i64(s.memory.swap_used),
             swap_total_bytes: to_i64(s.memory.swap_total),
             process_count: u32::try_from(s.process_count).unwrap_or(u32::MAX),
+            processes: s
+                .processes
+                .map(|list| list.into_iter().map(Into::into).collect()),
         }
     }
 }

@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `millis`, `to_i64`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
 
 /// Shortest interval accepted by [`set_sample_interval`].
 int minSampleIntervalMs() =>
@@ -32,6 +32,68 @@ int setSampleInterval({required int intervalMs}) => RustLib.instance.api
 Stream<SystemSample> watchSystem() =>
     RustLib.instance.api.crateApiMonitorWatchSystem();
 
+/// One process, as sent to Dart.
+class ProcessSample {
+  final int pid;
+  final int? parentPid;
+  final String name;
+  final String? exePath;
+
+  /// Share of the whole machine's CPU, 0–100.
+  final double cpuPercent;
+  final PlatformInt64 memoryBytes;
+  final PlatformInt64 diskReadBytesPerSec;
+  final PlatformInt64 diskWriteBytesPerSec;
+
+  /// GPU usage 0–100 where the platform reports it per process.
+  final double? gpuPercent;
+
+  /// Seconds since the Unix epoch.
+  final PlatformInt64 startTimeS;
+
+  const ProcessSample({
+    required this.pid,
+    this.parentPid,
+    required this.name,
+    this.exePath,
+    required this.cpuPercent,
+    required this.memoryBytes,
+    required this.diskReadBytesPerSec,
+    required this.diskWriteBytesPerSec,
+    this.gpuPercent,
+    required this.startTimeS,
+  });
+
+  @override
+  int get hashCode =>
+      pid.hashCode ^
+      parentPid.hashCode ^
+      name.hashCode ^
+      exePath.hashCode ^
+      cpuPercent.hashCode ^
+      memoryBytes.hashCode ^
+      diskReadBytesPerSec.hashCode ^
+      diskWriteBytesPerSec.hashCode ^
+      gpuPercent.hashCode ^
+      startTimeS.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProcessSample &&
+          runtimeType == other.runtimeType &&
+          pid == other.pid &&
+          parentPid == other.parentPid &&
+          name == other.name &&
+          exePath == other.exePath &&
+          cpuPercent == other.cpuPercent &&
+          memoryBytes == other.memoryBytes &&
+          diskReadBytesPerSec == other.diskReadBytesPerSec &&
+          diskWriteBytesPerSec == other.diskWriteBytesPerSec &&
+          gpuPercent == other.gpuPercent &&
+          startTimeS == other.startTimeS;
+}
+
 /// One sample of system-wide metrics, as sent to Dart.
 class SystemSample {
   /// Milliseconds since the Unix epoch.
@@ -48,6 +110,10 @@ class SystemSample {
   final PlatformInt64 swapTotalBytes;
   final int processCount;
 
+  /// Full process list; only present on samples where it was refreshed
+  /// (about once per second), `None` otherwise.
+  final List<ProcessSample>? processes;
+
   const SystemSample({
     required this.timestampMs,
     required this.cpuTotal,
@@ -57,6 +123,7 @@ class SystemSample {
     required this.swapUsedBytes,
     required this.swapTotalBytes,
     required this.processCount,
+    this.processes,
   });
 
   @override
@@ -68,7 +135,8 @@ class SystemSample {
       memoryTotalBytes.hashCode ^
       swapUsedBytes.hashCode ^
       swapTotalBytes.hashCode ^
-      processCount.hashCode;
+      processCount.hashCode ^
+      processes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -82,5 +150,6 @@ class SystemSample {
           memoryTotalBytes == other.memoryTotalBytes &&
           swapUsedBytes == other.swapUsedBytes &&
           swapTotalBytes == other.swapTotalBytes &&
-          processCount == other.processCount;
+          processCount == other.processCount &&
+          processes == other.processes;
 }

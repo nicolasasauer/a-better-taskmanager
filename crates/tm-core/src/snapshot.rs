@@ -35,6 +35,9 @@ pub struct SystemSnapshot {
     pub cpu: CpuSnapshot,
     pub memory: MemorySnapshot,
     pub process_count: usize,
+    /// The full process list, present only on samples where it was
+    /// refreshed (see [`crate::Collector::process_interval`]).
+    pub processes: Option<Vec<crate::ProcessSnapshot>>,
 }
 
 #[cfg(test)]

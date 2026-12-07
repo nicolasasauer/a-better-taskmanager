@@ -1,0 +1,128 @@
+import 'dart:async';
+
+import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
+import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/ui/processes_page.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers.dart';
+
+List<ProcessSample> _list({double editorCpu = 50}) => [
+  process(10, 'browser', cpu: 20, memory: 2 << 30),
+  process(20, 'editor', cpu: editorCpu, memory: 1 << 30, write: 4096),
+  process(30, 'shell', cpu: 1, memory: 8 << 20),
+];
+
+/// Names of the visible rows, top to bottom.
+List<String> _rowNames(WidgetTester tester) {
+  final names = {'browser', 'editor', 'shell', 'daemon'};
+  final texts = tester
+      .widgetList<Text>(
+        find.descendant(
+          of: find.byKey(const Key('process-list')),
+          matching: find.byType(Text),
+        ),
+      )
+      .map((t) => t.data)
+      .whereType<String>()
+      .where(names.contains);
+  return texts.toList();
+}
+
+void main() {
+  late StreamController<SystemSample> stream;
+  late MonitorController controller;
+
+  setUp(() {
+    final view =
+        TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+    view.physicalSize = const Size(1200, 900);
+    view.devicePixelRatio = 1;
+    stream = StreamController<SystemSample>();
+    controller = MonitorController(stream.stream);
+  });
+  tearDown(() async {
+    controller.dispose();
+    await stream.close();
+    TestWidgetsFlutterBinding.instance.platformDispatcher.views.first.reset();
+  });
+
+  Future<void> pumpPage(WidgetTester tester, {Locale? locale}) async {
+    await tester.pumpWidget(
+      localizedApp(
+        Scaffold(body: ProcessesPage(controller: controller)),
+        locale: locale ?? const Locale('en'),
+      ),
+    );
+    stream.add(sample(t: 1000, processes: _list()));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('lists processes sorted by CPU', (tester) async {
+    await pumpPage(tester);
+    expect(_rowNames(tester), ['editor', 'browser', 'shell']);
+    expect(find.text('3 of 3 processes'), findsOneWidget);
+    expect(find.text('4.0 KB/s'), findsOneWidget);
+  });
+
+  testWidgets('sorts by a column and toggles the direction', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('sort-memory')));
+    await tester.pump();
+    expect(_rowNames(tester), ['browser', 'editor', 'shell']);
+    await tester.tap(find.byKey(const Key('sort-memory')));
+    await tester.pump();
+    expect(_rowNames(tester), ['shell', 'editor', 'browser']);
+    await tester.tap(find.byKey(const Key('sort-name')));
+    await tester.pump();
+    expect(_rowNames(tester), ['browser', 'editor', 'shell']);
+  });
+
+  testWidgets('filters by search text', (tester) async {
+    await pumpPage(tester);
+    await tester.enterText(find.byKey(const Key('process-search')), 'ed');
+    await tester.pump();
+    expect(_rowNames(tester), ['editor']);
+    expect(find.text('1 of 3 processes'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('process-search')), 'zzz');
+    await tester.pump();
+    expect(find.text('No process matches “zzz”.'), findsOneWidget);
+  });
+
+  testWidgets('freezes the order while the pointer is over the list', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byKey(const Key('process-list'))));
+    await tester.pump();
+    expect(find.byKey(const Key('sorting-paused')), findsOneWidget);
+
+    // The editor drops to almost no CPU and a new process appears: the
+    // known rows stay where they are, the new one is appended.
+    stream.add(
+      sample(
+        t: 2000,
+        processes: [..._list(editorCpu: 0.1), process(40, 'daemon', cpu: 90)],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_rowNames(tester), ['editor', 'browser', 'shell', 'daemon']);
+
+    await mouse.moveTo(const Offset(5, 5));
+    await tester.pump();
+    expect(find.byKey(const Key('sorting-paused')), findsNothing);
+    expect(_rowNames(tester), ['daemon', 'browser', 'shell', 'editor']);
+  });
+
+  testWidgets('renders in German', (tester) async {
+    await pumpPage(tester, locale: const Locale('de'));
+    expect(find.text('3 von 3 Prozessen'), findsOneWidget);
+    expect(find.text('4,0 KB/s'), findsOneWidget);
+  });
+}

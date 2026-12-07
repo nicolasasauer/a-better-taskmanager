@@ -2,9 +2,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sysinfo::{
     CpuRefreshKind, MemoryRefreshKind, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System,
+    UpdateKind,
 };
 
-use crate::{CpuSnapshot, MemorySnapshot, SystemSnapshot};
+use crate::process::is_listed;
+use crate::{CpuSnapshot, MemorySnapshot, ProcessSnapshot, SystemSnapshot};
 
 /// Samples system metrics.
 ///
@@ -53,15 +55,7 @@ impl Collector {
         let processes_due = self
             .last_process_refresh
             .is_none_or(|t| t.elapsed() >= self.process_interval);
-        if processes_due {
-            self.system.refresh_processes_specifics(
-                ProcessesToUpdate::All,
-                true,
-                ProcessRefreshKind::nothing(),
-            );
-            self.last_process_refresh = Some(Instant::now());
-        }
-
+        let processes = processes_due.then(|| self.refresh_processes());
         let cpu = CpuSnapshot {
             total: self.system.global_cpu_usage(),
             per_core: self.system.cpus().iter().map(|c| c.usage()).collect(),
@@ -77,8 +71,38 @@ impl Collector {
             timestamp_ms: now_ms(),
             cpu,
             memory,
-            process_count: self.system.processes().len(),
+            process_count: self
+                .system
+                .processes()
+                .values()
+                .filter(|p| is_listed(p))
+                .count(),
+            processes,
         }
+    }
+
+    fn refresh_processes(&mut self) -> Vec<ProcessSnapshot> {
+        self.system.refresh_processes_specifics(
+            ProcessesToUpdate::All,
+            true,
+            ProcessRefreshKind::nothing()
+                .with_cpu()
+                .with_memory()
+                .with_disk_usage()
+                .with_gpu_usage()
+                .with_exe(UpdateKind::OnlyIfNotSet),
+        );
+        let now = Instant::now();
+        let elapsed = self.last_process_refresh.map(|t| now - t);
+        self.last_process_refresh = Some(now);
+
+        let cpu_count = self.system.cpus().len();
+        self.system
+            .processes()
+            .values()
+            .filter(|p| is_listed(p))
+            .map(|p| ProcessSnapshot::from_sysinfo(p, cpu_count, elapsed))
+            .collect()
     }
 }
 
@@ -139,12 +163,36 @@ mod tests {
         c.set_process_interval(Duration::from_secs(3600));
         let first = c.sample();
         assert!(first.process_count > 0, "first sample refreshes processes");
+        assert!(first.processes.is_some());
         let refreshed_at = c.last_process_refresh;
-        c.sample();
+        let second = c.sample();
         assert_eq!(c.last_process_refresh, refreshed_at, "not due yet");
+        assert!(second.processes.is_none());
 
         c.set_process_interval(Duration::ZERO);
-        c.sample();
+        let third = c.sample();
         assert_ne!(c.last_process_refresh, refreshed_at, "due again");
+        assert!(third.processes.is_some());
+    }
+
+    #[test]
+    fn process_list_contains_this_process() {
+        let mut c = Collector::new().expect("collector should initialise");
+        c.set_process_interval(Duration::ZERO);
+        c.sample();
+        std::thread::sleep(crate::MIN_SAMPLE_INTERVAL);
+        let s = c.sample();
+        let list = s.processes.expect("process list refreshed");
+        assert_eq!(list.len(), s.process_count);
+
+        let me = list
+            .iter()
+            .find(|p| p.pid == std::process::id())
+            .expect("own process is listed");
+        assert!(!me.name.is_empty());
+        assert!(me.memory_bytes > 0);
+        assert!((0.0..=100.0).contains(&me.cpu_percent));
+        assert!(me.start_time_s > 0);
+        assert!(list.iter().all(|p| (0.0..=100.0).contains(&p.cpu_percent)));
     }
 }

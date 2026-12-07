@@ -250,6 +250,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double dco_decode_box_autoadd_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
   double dco_decode_f_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
@@ -274,11 +286,61 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ProcessSample> dco_decode_list_process_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_process_sample).toList();
+  }
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_String(raw);
+  }
+
+  @protected
+  double? dco_decode_opt_box_autoadd_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_f_32(raw);
+  }
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  List<ProcessSample>? dco_decode_opt_list_process_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_process_sample(raw);
+  }
+
+  @protected
+  ProcessSample dco_decode_process_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    return ProcessSample(
+      pid: dco_decode_u_32(arr[0]),
+      parentPid: dco_decode_opt_box_autoadd_u_32(arr[1]),
+      name: dco_decode_String(arr[2]),
+      exePath: dco_decode_opt_String(arr[3]),
+      cpuPercent: dco_decode_f_32(arr[4]),
+      memoryBytes: dco_decode_i_64(arr[5]),
+      diskReadBytesPerSec: dco_decode_i_64(arr[6]),
+      diskWriteBytesPerSec: dco_decode_i_64(arr[7]),
+      gpuPercent: dco_decode_opt_box_autoadd_f_32(arr[8]),
+      startTimeS: dco_decode_i_64(arr[9]),
+    );
+  }
+
+  @protected
   SystemSample dco_decode_system_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return SystemSample(
       timestampMs: dco_decode_i_64(arr[0]),
       cpuTotal: dco_decode_f_32(arr[1]),
@@ -288,6 +350,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       swapUsedBytes: dco_decode_i_64(arr[5]),
       swapTotalBytes: dco_decode_i_64(arr[6]),
       processCount: dco_decode_u_32(arr[7]),
+      processes: dco_decode_opt_list_process_sample(arr[8]),
     );
   }
 
@@ -332,6 +395,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double sse_decode_box_autoadd_f_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_f_32(deserializer));
+  }
+
+  @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
   double sse_decode_f_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat32();
@@ -358,6 +433,93 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ProcessSample> sse_decode_list_process_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ProcessSample>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_process_sample(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_f_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<ProcessSample>? sse_decode_opt_list_process_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_process_sample(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  ProcessSample sse_decode_process_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_pid = sse_decode_u_32(deserializer);
+    var var_parentPid = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_exePath = sse_decode_opt_String(deserializer);
+    var var_cpuPercent = sse_decode_f_32(deserializer);
+    var var_memoryBytes = sse_decode_i_64(deserializer);
+    var var_diskReadBytesPerSec = sse_decode_i_64(deserializer);
+    var var_diskWriteBytesPerSec = sse_decode_i_64(deserializer);
+    var var_gpuPercent = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_startTimeS = sse_decode_i_64(deserializer);
+    return ProcessSample(
+      pid: var_pid,
+      parentPid: var_parentPid,
+      name: var_name,
+      exePath: var_exePath,
+      cpuPercent: var_cpuPercent,
+      memoryBytes: var_memoryBytes,
+      diskReadBytesPerSec: var_diskReadBytesPerSec,
+      diskWriteBytesPerSec: var_diskWriteBytesPerSec,
+      gpuPercent: var_gpuPercent,
+      startTimeS: var_startTimeS,
+    );
+  }
+
+  @protected
   SystemSample sse_decode_system_sample(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_timestampMs = sse_decode_i_64(deserializer);
@@ -368,6 +530,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_swapUsedBytes = sse_decode_i_64(deserializer);
     var var_swapTotalBytes = sse_decode_i_64(deserializer);
     var var_processCount = sse_decode_u_32(deserializer);
+    var var_processes = sse_decode_opt_list_process_sample(deserializer);
     return SystemSample(
       timestampMs: var_timestampMs,
       cpuTotal: var_cpuTotal,
@@ -377,6 +540,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       swapUsedBytes: var_swapUsedBytes,
       swapTotalBytes: var_swapTotalBytes,
       processCount: var_processCount,
+      processes: var_processes,
     );
   }
 
@@ -442,6 +606,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_32(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self, serializer);
+  }
+
+  @protected
   void sse_encode_f_32(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putFloat32(self);
@@ -474,6 +650,76 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_process_sample(
+    List<ProcessSample> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_process_sample(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_f_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_process_sample(
+    List<ProcessSample>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_process_sample(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_process_sample(ProcessSample self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.pid, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.parentPid, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_opt_String(self.exePath, serializer);
+    sse_encode_f_32(self.cpuPercent, serializer);
+    sse_encode_i_64(self.memoryBytes, serializer);
+    sse_encode_i_64(self.diskReadBytesPerSec, serializer);
+    sse_encode_i_64(self.diskWriteBytesPerSec, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.gpuPercent, serializer);
+    sse_encode_i_64(self.startTimeS, serializer);
+  }
+
+  @protected
   void sse_encode_system_sample(SystemSample self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_64(self.timestampMs, serializer);
@@ -484,6 +730,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.swapUsedBytes, serializer);
     sse_encode_i_64(self.swapTotalBytes, serializer);
     sse_encode_u_32(self.processCount, serializer);
+    sse_encode_opt_list_process_sample(self.processes, serializer);
   }
 
   @protected

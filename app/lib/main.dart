@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'src/rust/api/monitor.dart';
 import 'src/rust/frb_generated.dart';
+import 'src/model/monitor_controller.dart';
 import 'src/ui/chart_colors.dart';
 import 'src/ui/dashboard_page.dart';
+import 'src/ui/home_shell.dart';
 
 Future<void> main() async {
   await RustLib.init();
@@ -44,6 +46,13 @@ class TaskManagerApp extends StatefulWidget {
 
 class _TaskManagerAppState extends State<TaskManagerApp> {
   late Duration _sampleInterval = widget.initialSampleInterval;
+  late final MonitorController _controller = MonitorController(widget.samples);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   static ThemeData _theme(Brightness brightness, ChartColors chart) =>
       ThemeData(
@@ -69,8 +78,8 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
       themeMode: ThemeMode.system,
       theme: _theme(Brightness.light, ChartColors.light),
       darkTheme: _theme(Brightness.dark, ChartColors.dark),
-      home: DashboardPage(
-        samples: widget.samples,
+      home: HomeShell(
+        controller: _controller,
         sampleInterval: _sampleInterval,
         onSampleIntervalChanged: (requested) => setState(
           () => _sampleInterval = widget.setSampleInterval(requested),

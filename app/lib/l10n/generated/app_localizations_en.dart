@@ -78,4 +78,53 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sampleIntervalTaskManagerHint =>
       'Windows Task Manager: 1000 ms by default, 500 ms at most';
+
+  @override
+  String get navOverview => 'Overview';
+
+  @override
+  String get navProcesses => 'Processes';
+
+  @override
+  String get searchProcessesHint => 'Search by name, path or PID';
+
+  @override
+  String processesShown(int shown, int total) {
+    return '$shown of $total processes';
+  }
+
+  @override
+  String noProcessesMatch(String query) {
+    return 'No process matches “$query”.';
+  }
+
+  @override
+  String get columnName => 'Name';
+
+  @override
+  String get columnPid => 'PID';
+
+  @override
+  String get columnCpu => 'CPU';
+
+  @override
+  String get columnMemory => 'Memory';
+
+  @override
+  String get columnDisk => 'Disk';
+
+  @override
+  String get columnGpu => 'GPU';
+
+  @override
+  String perSecond(String value) {
+    return '$value/s';
+  }
+
+  @override
+  String get sortingPaused => 'Order paused';
+
+  @override
+  String get sortingPausedTooltip =>
+      'The order is kept while the pointer is over the list, so rows don\'t jump. Values keep updating.';
 }

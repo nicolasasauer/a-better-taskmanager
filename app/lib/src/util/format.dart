@@ -24,3 +24,11 @@ String formatBytes(int bytes, String locale, {int decimals = 1}) {
 /// conventions, e.g. `42%` in English and `42 %` in German.
 String formatPercent(double percent, String locale) =>
     NumberFormat.percentPattern(locale).format(percent / 100);
+
+/// Formats a percentage (0–100) with one decimal, for small per-process
+/// values (e.g. `0.3%` / `0,3 %`).
+String formatPercentPrecise(double percent, String locale) =>
+    NumberFormat.decimalPercentPattern(
+      locale: locale,
+      decimalDigits: 1,
+    ).format(percent / 100);

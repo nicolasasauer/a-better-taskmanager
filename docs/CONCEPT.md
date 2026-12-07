@@ -128,6 +128,24 @@ drill-down of section 2.2.1.
 
 ---
 
+### 2.5 Usability principles
+Usability is a feature, not polish. Every change is checked against these rules:
+
+1. **Nothing moves under the pointer.** Lists freeze their order while hovered; details open next to
+   or below what was clicked, never above it; showing or hiding hints must not shift the layout.
+2. **State is always visible.** Paused, frozen order, filtered list, missing admin rights – the UI says
+   so in words, with an icon, so the app never looks broken or frozen.
+3. **Explain, don't just show numbers.** Units everywhere, plain-language tooltips for technical
+   terms (commit charge, cached memory), and an assessment where it helps ("normal", "tight").
+4. **Simple first, details on demand.** The default views answer the common question; deeper data
+   is one click away (expand, drill-down), not in the way.
+5. **Safe actions.** Destructive actions (end process, delete files) name exactly what will happen,
+   ask for confirmation where data can be lost, and are never automatic.
+6. **Keyboard and screen readers.** Every action is reachable by keyboard; controls and charts carry
+   semantic labels; colour is never the only signal (icons, labels, position).
+7. **Remember choices.** View mode, sort order, time span and similar settings survive a restart.
+8. **Works small and large.** Layouts adapt to narrow windows and phones (compact controls, no overflow).
+
 ## 3. Platforms – realistic expectations
 
 | Platform | What works | Limitations |

@@ -11,6 +11,11 @@ private data, secrets or local paths.
 - UI strings go through localisation (English default, German optional) – no hard-coded user-facing text.
 - Reply to people in the language they write in.
 
+## Usability
+- Usability ("Bedienbarkeit") is a first-class requirement. Follow the usability principles in
+  `docs/CONCEPT.md` (section 2.5) for every UI change, and check new UI with a rendered screenshot
+  (nothing jumps, state is visible, works in English and German, light and dark, narrow and wide).
+
 ## Git workflow
 - **Documentation** (`docs/`, `README.md`, `CLAUDE.md`, other documentation-only files) may be committed and pushed directly to `main`.
 - **Features and code changes** go to `main` only via pull requests – develop on a separate branch, then open a PR.

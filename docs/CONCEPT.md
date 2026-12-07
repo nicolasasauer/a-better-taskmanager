@@ -39,6 +39,28 @@
 - **Startup & services** with "impact on boot time".
 - **Event markers** on the timeline: process started/ended, spike, Windows Update, crash.
 
+### 2.2.1 Disk & storage insights
+Goal: answer *"the SSD was at 100 % for 10 s half a minute ago – who was that?"* and
+*"what has been eating my disk space?"* – **without our tool loading the disk itself** (no periodic
+scanning of the file system; event-driven wherever possible).
+
+| Insight | Without admin | With the optional service |
+|---|---|---|
+| Read/write rate per process | Yes, from the process I/O counters – **approximate on Windows**, since they count all I/O (file, network, pipes, devices) | Exact disk bytes per process via **ETW** (disk/file I/O events) |
+| Disk busy time ("active time %") per drive | Yes, via performance counters (PDH) / `/proc/diskstats` | – |
+| Per-process I/O history + **spike drill-down** | Yes: click a spike in the disk chart → top processes at that moment (from the history ring buffer) | More precise attribution |
+| Which **file** is being written by whom | No | Yes (ETW file I/O on Windows, eBPF/fanotify on Linux) |
+| **Storage analyser** (which folders take how much space) | Slow fallback: a low-priority directory walk, started by the user only | Fast: read the NTFS **MFT** once (seconds, like WizTree), then keep it up to date incrementally from the **USN change journal** – Windows logs every file change there anyway, so we only read the new entries, no rescanning |
+| **Space history** ("what grew in the last day/week?") | Only between manual scans | Continuous, from USN journal deltas |
+
+Notes:
+- Reading the MFT and the USN journal requires administrator rights – this is one of the main
+  reasons for the optional service, and the Capabilities page (section 3.1) says so.
+- The USN journal has a fixed size and wraps; if we were offline for too long, the service detects the
+  gap (journal ID / first USN) and falls back to a fresh MFT read.
+- Linux: `/proc/<pid>/io` gives per-process `read_bytes`/`write_bytes` (real storage I/O); file-level
+  attribution via fanotify or eBPF needs root.
+
 ### 2.3 Intelligence (phase 4)
 - **Anomaly detection**: "`SearchIndexer` uses 5× more disk than usual".
 - **Memory leak detection**: steadily growing private bytes → warning.
@@ -50,6 +72,9 @@
 ### 2.4 Comfort
 - **Mini overlay / tray widget** (always on top, compact sparklines).
 - Keyboard first, search/filter everywhere (fuzzy search), freely configurable columns.
+- **Stable lists while pointing:** while the mouse is over the process list, the row order is frozen
+  (values keep updating, a small "sorting paused" hint is shown), so rows don't jump away from the cursor.
+  An explicit click on a column header still re-sorts.
 - Dark/light theme, consistent colours: every app keeps its colour across all charts.
 - Export (CSV/JSON) and sharing a snapshot.
 
@@ -193,8 +218,8 @@ Desktop extras: `window_manager`, `tray_manager`, `hotkey_manager`.
 | Phase | Scope | Outcome |
 |---|---|---|
 | **0 – Scaffold** | Cargo workspace + Flutter project, `flutter_rust_bridge` wired up, CI for Windows/Linux | Live CPU/RAM charts fed by Rust |
-| **1 – MVP Windows/Linux** | Tiered sampling (100 ms), process list + tree, app grouping, ring buffer/timeline, end process/priority, UI localisation (English + German) | A usable task manager, with a better overview than the original |
-| **2 – Deep insights** | Optional privileged agent (ETW/eBPF), "Capabilities" page, network/disk/GPU per app, RAM treemap, event markers, SQLite history | The "why" questions become answerable |
+| **1 – MVP Windows/Linux** | Tiered sampling (100 ms), process list (incl. read/write rate per process, frozen order on hover) + tree, app grouping, ring buffer/timeline with per-process history and spike drill-down, end process/priority, UI localisation (English + German) | A usable task manager, with a better overview than the original |
+| **2 – Deep insights** | Optional privileged agent (ETW/eBPF), "Capabilities" page, network/disk/GPU per app, disk active time, per-file I/O, storage analyser (MFT + USN journal) with space history, RAM treemap, event markers, SQLite history | The "why" questions become answerable |
 | **3 – Remote & Android** | Agent as a server (TLS, QR-code pairing), Android app as viewer + basic local view | A well-rounded cross-platform product |
 | **4 – Intelligence** | "What's going on?" summary, anomalies, leak detection, rules/notifications, snapshot comparison | Unique selling point |
 
@@ -209,6 +234,7 @@ Desktop extras: `window_manager`, `tray_manager`, `hotkey_manager`.
 | 2026-12-07 | Language | **English first.** The UI is localisable (Flutter `gen-l10n`/ARB), English is the default, German is an optional second language. Code, commits, comments and documentation are in English. |
 | 2026-12-07 | Platforms | Windows, Linux, Android. No macOS for now (possible later if someone contributes it). |
 | 2026-12-07 | Background service | **Optional.** The app works fully without admin rights, with everything that is possible without them. The app shows transparently what the service adds (see section 3.1). |
+| 2026-12-07 | Disk & storage | Per-process I/O rates and spike drill-down without admin (phase 1); exact per-file I/O and the storage analyser (MFT + USN change journal, event-driven, no rescanning) in the optional service (phase 2). See section 2.2.1. |
 | 2026-12-07 | Sampling rate | **Tiered, faster than the Windows Task Manager:** system totals every 100 ms (10 Hz), process list every 0.5–1 s, adjustable by the user; high-resolution mode via the service in phase 2 (see "Sampling rates" in section 4). |
 
 ## 8. Open questions

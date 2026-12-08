@@ -7,6 +7,7 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api/actions.dart';
+import 'api/agent.dart';
 import 'api/capabilities.dart';
 import 'api/connections.dart';
 import 'api/file_locks.dart';
@@ -50,6 +51,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ActionStatus dco_decode_action_status(dynamic raw);
+
+  @protected
+  AgentActionResult dco_decode_agent_action_result(dynamic raw);
+
+  @protected
+  AgentActionStatus dco_decode_agent_action_status(dynamic raw);
+
+  @protected
+  AgentInfo dco_decode_agent_info(dynamic raw);
+
+  @protected
+  AgentRunState dco_decode_agent_run_state(dynamic raw);
 
   @protected
   bool dco_decode_bool(dynamic raw);
@@ -342,6 +355,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ActionStatus sse_decode_action_status(SseDeserializer deserializer);
+
+  @protected
+  AgentActionResult sse_decode_agent_action_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AgentActionStatus sse_decode_agent_action_status(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AgentInfo sse_decode_agent_info(SseDeserializer deserializer);
+
+  @protected
+  AgentRunState sse_decode_agent_run_state(SseDeserializer deserializer);
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
@@ -685,6 +714,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_action_status(ActionStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_agent_action_result(
+    AgentActionResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_agent_action_status(
+    AgentActionStatus self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_agent_info(AgentInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_agent_run_state(AgentRunState self, SseSerializer serializer);
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);

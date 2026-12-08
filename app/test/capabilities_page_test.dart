@@ -45,6 +45,32 @@ class FakeCapabilities implements CapabilitySource {
   CapabilityReport report;
   int reads = 0;
   Completer<void>? gate;
+  AgentInfo agent = AgentInfo(state: AgentRunState.notInstalled, bundled: true);
+  AgentActionStatus next = AgentActionStatus.done;
+  final actions = <String>[];
+
+  @override
+  AgentInfo agentInfo() => agent;
+
+  @override
+  Future<AgentActionResult> installAgent() async {
+    actions.add('install');
+    if (next == AgentActionStatus.done) {
+      agent = AgentInfo(
+        state: AgentRunState.running,
+        version: '0.1.0',
+        bundled: true,
+      );
+    }
+    return AgentActionResult(status: next, message: 'exit code 1');
+  }
+
+  @override
+  Future<AgentActionResult> uninstallAgent() async {
+    actions.add('uninstall');
+    agent = AgentInfo(state: AgentRunState.notInstalled, bundled: true);
+    return AgentActionResult(status: next);
+  }
 
   @override
   Future<CapabilityReport> read() async {
@@ -70,7 +96,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       localizedApp(
-        CapabilitiesPage(source: source, windows: windows),
+        CapabilitiesPage(
+          source: source,
+          windows: windows,
+          startDelay: Duration.zero,
+        ),
         locale: locale,
       ),
     );
@@ -90,7 +120,7 @@ void main() {
     expect(find.text('Not available · Needs root rights.'), findsOne);
     expect(
       find.text(
-        'Not available · Needs the optional background service – planned, not available yet.',
+        "Not available · Needs the optional background service, which isn't installed.",
       ),
       findsOne,
     );
@@ -140,6 +170,54 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
+  testWidgets('installs the background service and shows it running', (
+    tester,
+  ) async {
+    await pumpPage(tester, windows: true);
+    expect(find.text('Not installed'), findsOne);
+    await tester.tap(find.byKey(const Key('agent-install')));
+    await tester.pumpAndSettle();
+    expect(source.actions, ['install']);
+    expect(find.text('Running'), findsOne);
+    expect(source.reads, 2, reason: 'checked again afterwards');
+    expect(find.byKey(const Key('agent-install')), findsNothing);
+    expect(find.byKey(const Key('agent-remove')), findsOne);
+  });
+
+  testWidgets('removing asks first; a declined prompt is explained', (
+    tester,
+  ) async {
+    source.agent = AgentInfo(state: AgentRunState.stopped, bundled: true);
+    await pumpPage(tester, locale: const Locale('de'));
+    expect(find.text('Installiert, läuft aber nicht'), findsOne);
+    await tester.tap(find.byKey(const Key('agent-remove')));
+    await tester.pumpAndSettle();
+    expect(find.text('Hintergrunddienst entfernen?'), findsOne);
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+    expect(source.actions, isEmpty);
+
+    source.next = AgentActionStatus.declined;
+    await tester.tap(find.byKey(const Key('agent-install')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Nichts geändert – die Anfrage nach mehr Rechten wurde abgelehnt.',
+      ),
+      findsOne,
+    );
+  });
+
+  testWidgets('a build without the service says so', (tester) async {
+    source.agent = AgentInfo(state: AgentRunState.notInstalled, bundled: false);
+    await pumpPage(tester);
+    expect(find.byKey(const Key('agent-not-bundled')), findsOne);
+    final install = tester.widget<FilledButton>(
+      find.byKey(const Key('agent-install')),
+    );
+    expect(install.onPressed, isNull);
+  });
+
   testWidgets('fits a phone in German', (tester) async {
     await pumpPage(
       tester,
@@ -147,6 +225,7 @@ void main() {
       size: const Size(360, 800),
     );
     expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(find.byKey(const Key('cap-summary')), 200);
     expect(
       find.text('1 verfügbar · 1 teilweise · 2 nicht verfügbar'),
       findsOne,

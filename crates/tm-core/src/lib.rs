@@ -4,6 +4,7 @@
 //! plain data types that any frontend (Flutter, CLI, remote agent) can use.
 
 pub mod actions;
+pub mod agent;
 mod capabilities;
 pub mod cleanup;
 mod collector;

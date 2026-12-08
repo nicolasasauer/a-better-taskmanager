@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `i64_of`, `record_sample`, `recorder`, `retention`, `u64_of`, `with_reader`
+// These functions are ignored because they are not marked as `pub`: `close_agent_history`, `i64_of`, `record_sample`, `recorder`, `retention`, `u64_of`, `with_agent`, `with_reader`
 
 /// Opens (or creates) the history database in `directory` and starts
 /// recording every sample. Replaces a history opened before.

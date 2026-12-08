@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -879932497;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1400305772;
 
 // Section: executor
 
@@ -47,6 +47,35 @@ flutter_rust_bridge::frb_generated_default_handler!();
 
 // Section: wire_funcs
 
+fn wire__crate__api__agent__agent_info_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "agent_info",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::agent::agent_info())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__storage__cancel_storage_scan_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -507,6 +536,38 @@ fn wire__crate__api__app__init_app_impl(
                     let output_ok = Ok::<_, ()>({
                         crate::api::app::init_app();
                     })?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__agent__install_agent_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "install_agent",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::agent::install_agent())?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1197,6 +1258,38 @@ fn wire__crate__api__storage__storage_largest_files_impl(
         },
     )
 }
+fn wire__crate__api__agent__uninstall_agent_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "uninstall_agent",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::agent::uninstall_agent())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__monitor__watch_system_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1302,6 +1395,61 @@ impl SseDecode for crate::api::actions::ActionStatus {
     }
 }
 
+impl SseDecode for crate::api::agent::AgentActionResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_status = <crate::api::agent::AgentActionStatus>::sse_decode(deserializer);
+        let mut var_message = <Option<String>>::sse_decode(deserializer);
+        return crate::api::agent::AgentActionResult {
+            status: var_status,
+            message: var_message,
+        };
+    }
+}
+
+impl SseDecode for crate::api::agent::AgentActionStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::agent::AgentActionStatus::Done,
+            1 => crate::api::agent::AgentActionStatus::Declined,
+            2 => crate::api::agent::AgentActionStatus::NotBundled,
+            3 => crate::api::agent::AgentActionStatus::Failed,
+            _ => unreachable!("Invalid variant for AgentActionStatus: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::agent::AgentInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_state = <crate::api::agent::AgentRunState>::sse_decode(deserializer);
+        let mut var_version = <Option<String>>::sse_decode(deserializer);
+        let mut var_startedMs = <Option<i64>>::sse_decode(deserializer);
+        let mut var_bundled = <bool>::sse_decode(deserializer);
+        return crate::api::agent::AgentInfo {
+            state: var_state,
+            version: var_version,
+            started_ms: var_startedMs,
+            bundled: var_bundled,
+        };
+    }
+}
+
+impl SseDecode for crate::api::agent::AgentRunState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::agent::AgentRunState::NotInstalled,
+            1 => crate::api::agent::AgentRunState::Stopped,
+            2 => crate::api::agent::AgentRunState::Running,
+            _ => unreachable!("Invalid variant for AgentRunState: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1365,6 +1513,8 @@ impl SseDecode for crate::api::capabilities::CapabilityReason {
             6 => crate::api::capabilities::CapabilityReason::NoGpu,
             7 => crate::api::capabilities::CapabilityReason::NoServiceManager,
             8 => crate::api::capabilities::CapabilityReason::NeedsService,
+            9 => crate::api::capabilities::CapabilityReason::ServiceStopped,
+            10 => crate::api::capabilities::CapabilityReason::Planned,
             _ => unreachable!("Invalid variant for CapabilityReason: {}", inner),
         };
     }
@@ -2581,55 +2731,57 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        1 => wire__crate__api__storage__cancel_storage_scan_impl(port, ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__history__clear_history_impl(port, ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__history__close_history_impl(port, ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__services__control_service_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__actions__end_process_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__file_locks__find_file_users_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__history__history_events_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__history__history_oldest_ms_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__history__history_points_impl(port, ptr, rust_vec_len, data_len),
-        11 => {
+        2 => wire__crate__api__storage__cancel_storage_scan_impl(port, ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__history__clear_history_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__history__close_history_impl(port, ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__services__control_service_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__actions__end_process_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__file_locks__find_file_users_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__history__history_events_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__history__history_oldest_ms_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__history__history_points_impl(port, ptr, rust_vec_len, data_len),
+        12 => {
             wire__crate__api__history__history_processes_at_impl(port, ptr, rust_vec_len, data_len)
         }
-        12 => wire__crate__api__history__history_size_bytes_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__app__init_app_impl(port, ptr, rust_vec_len, data_len),
-        14 => {
+        13 => wire__crate__api__history__history_size_bytes_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__app__init_app_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__agent__install_agent_impl(port, ptr, rust_vec_len, data_len),
+        16 => {
             wire__crate__api__connections__list_connections_impl(port, ptr, rust_vec_len, data_len)
         }
-        15 => wire__crate__api__services__list_services_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__startup__list_startup_items_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__history__open_history_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__actions__process_priority_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__capabilities__read_capabilities_impl(
+        17 => wire__crate__api__services__list_services_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__startup__list_startup_items_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__history__open_history_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__actions__process_priority_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__capabilities__read_capabilities_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        22 => {
+        24 => {
             wire__crate__api__history__record_history_events_impl(port, ptr, rust_vec_len, data_len)
         }
-        23 => wire__crate__api__actions__reveal_in_file_manager_impl(
+        25 => wire__crate__api__actions__reveal_in_file_manager_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        25 => {
+        27 => {
             wire__crate__api__history__set_history_retention_impl(port, ptr, rust_vec_len, data_len)
         }
-        26 => {
+        28 => {
             wire__crate__api__actions__set_process_priority_impl(port, ptr, rust_vec_len, data_len)
         }
-        28 => {
+        30 => {
             wire__crate__api__startup__set_startup_enabled_impl(port, ptr, rust_vec_len, data_len)
         }
-        29 => wire__crate__api__storage__start_storage_scan_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__storage__storage_clean_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__storage__storage_cleanup_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__storage__start_storage_scan_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__storage__storage_clean_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__storage__storage_cleanup_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__agent__uninstall_agent_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2642,13 +2794,14 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        6 => wire__crate__api__history__estimate_history_bytes_impl(ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__storage__list_volumes_impl(ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__monitor__min_sample_interval_ms_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__monitor__sample_interval_ms_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__storage__storage_folder_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__storage__storage_largest_files_impl(ptr, rust_vec_len, data_len),
+        1 => wire__crate__api__agent__agent_info_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__history__estimate_history_bytes_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__storage__list_volumes_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__monitor__min_sample_interval_ms_impl(ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__monitor__sample_interval_ms_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__storage__storage_folder_impl(ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__storage__storage_largest_files_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2698,6 +2851,92 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::actions::ActionStatus>
     for crate::api::actions::ActionStatus
 {
     fn into_into_dart(self) -> crate::api::actions::ActionStatus {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::agent::AgentActionResult {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.status.into_into_dart().into_dart(),
+            self.message.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::agent::AgentActionResult
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::agent::AgentActionResult>
+    for crate::api::agent::AgentActionResult
+{
+    fn into_into_dart(self) -> crate::api::agent::AgentActionResult {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::agent::AgentActionStatus {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Done => 0.into_dart(),
+            Self::Declined => 1.into_dart(),
+            Self::NotBundled => 2.into_dart(),
+            Self::Failed => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::agent::AgentActionStatus
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::agent::AgentActionStatus>
+    for crate::api::agent::AgentActionStatus
+{
+    fn into_into_dart(self) -> crate::api::agent::AgentActionStatus {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::agent::AgentInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.state.into_into_dart().into_dart(),
+            self.version.into_into_dart().into_dart(),
+            self.started_ms.into_into_dart().into_dart(),
+            self.bundled.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::agent::AgentInfo {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::agent::AgentInfo>
+    for crate::api::agent::AgentInfo
+{
+    fn into_into_dart(self) -> crate::api::agent::AgentInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::agent::AgentRunState {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::NotInstalled => 0.into_dart(),
+            Self::Stopped => 1.into_dart(),
+            Self::Running => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::agent::AgentRunState
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::agent::AgentRunState>
+    for crate::api::agent::AgentRunState
+{
+    fn into_into_dart(self) -> crate::api::agent::AgentRunState {
         self
     }
 }
@@ -2772,6 +3011,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityReaso
             Self::NoGpu => 6.into_dart(),
             Self::NoServiceManager => 7.into_dart(),
             Self::NeedsService => 8.into_dart(),
+            Self::ServiceStopped => 9.into_dart(),
+            Self::Planned => 10.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -3801,6 +4042,59 @@ impl SseEncode for crate::api::actions::ActionStatus {
     }
 }
 
+impl SseEncode for crate::api::agent::AgentActionResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::agent::AgentActionStatus>::sse_encode(self.status, serializer);
+        <Option<String>>::sse_encode(self.message, serializer);
+    }
+}
+
+impl SseEncode for crate::api::agent::AgentActionStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::agent::AgentActionStatus::Done => 0,
+                crate::api::agent::AgentActionStatus::Declined => 1,
+                crate::api::agent::AgentActionStatus::NotBundled => 2,
+                crate::api::agent::AgentActionStatus::Failed => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::agent::AgentInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::agent::AgentRunState>::sse_encode(self.state, serializer);
+        <Option<String>>::sse_encode(self.version, serializer);
+        <Option<i64>>::sse_encode(self.started_ms, serializer);
+        <bool>::sse_encode(self.bundled, serializer);
+    }
+}
+
+impl SseEncode for crate::api::agent::AgentRunState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::agent::AgentRunState::NotInstalled => 0,
+                crate::api::agent::AgentRunState::Stopped => 1,
+                crate::api::agent::AgentRunState::Running => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3862,6 +4156,8 @@ impl SseEncode for crate::api::capabilities::CapabilityReason {
                 crate::api::capabilities::CapabilityReason::NoGpu => 6,
                 crate::api::capabilities::CapabilityReason::NoServiceManager => 7,
                 crate::api::capabilities::CapabilityReason::NeedsService => 8,
+                crate::api::capabilities::CapabilityReason::ServiceStopped => 9,
+                crate::api::capabilities::CapabilityReason::Planned => 10,
                 _ => {
                     unimplemented!("");
                 }

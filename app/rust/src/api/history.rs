@@ -143,6 +143,32 @@ fn with_reader<T>(f: impl FnOnce(&HistoryStore) -> anyhow::Result<T>) -> anyhow:
     }
 }
 
+/// The background service's history, read-only; opened on first use and
+/// kept, as the service may be installed while the app runs.
+static AGENT_READER: Mutex<Option<HistoryStore>> = Mutex::new(None);
+
+/// Runs `f` on the service's history, if there is one.
+fn with_agent<T>(f: impl FnOnce(&HistoryStore) -> Option<T>) -> Option<T> {
+    let mut slot = AGENT_READER.lock().ok()?;
+    if slot.is_none() {
+        let dir = tm_core::agent::history_dir(&tm_core::agent::data_dir());
+        *slot = HistoryStore::open_read_only(&dir).ok();
+    }
+    let result = f(slot.as_ref()?);
+    if result.is_none() {
+        // Uninstalled meanwhile, or not readable: try afresh next time.
+        *slot = None;
+    }
+    result
+}
+
+/// Closes the service's history, e.g. before it is uninstalled.
+pub(crate) fn close_agent_history() {
+    if let Ok(mut slot) = AGENT_READER.lock() {
+        *slot = None;
+    }
+}
+
 fn u64_of(v: i64) -> u64 {
     u64::try_from(v).unwrap_or(0)
 }
@@ -191,31 +217,48 @@ pub fn history_points(
     to_ms: i64,
     max_points: u32,
 ) -> anyhow::Result<Vec<HistoryPointSample>> {
-    with_reader(|store| {
-        let opt = |v: Option<u64>| v.map(i64_of);
-        Ok(store
-            .points(u64_of(from_ms), u64_of(to_ms), max_points)?
-            .into_iter()
-            .map(|p| HistoryPointSample {
-                timestamp_ms: i64_of(p.timestamp_ms),
-                cpu_avg: p.cpu_avg,
-                cpu_max: p.cpu_max,
-                memory_used_avg: i64_of(p.memory_used_avg),
-                memory_used_max: i64_of(p.memory_used_max),
-                memory_total: i64_of(p.memory_total),
-                page_out_avg: opt(p.page_out_avg),
-                page_out_max: opt(p.page_out_max),
-                disk_active_avg: p.disk_active_avg,
-                disk_active_max: p.disk_active_max,
-                disk_avg: opt(p.disk_avg),
-                disk_max: opt(p.disk_max),
-                net_avg: opt(p.net_avg),
-                net_max: opt(p.net_max),
-                gpu_avg: p.gpu_avg,
-                gpu_max: p.gpu_max,
-            })
-            .collect())
-    })
+    let (from, to) = (u64_of(from_ms), u64_of(to_ms));
+    let own = with_reader(|store| Ok(store.points(from, to, max_points)?));
+    // Where the app wasn't running, the background service may have
+    // recorded. Both use the same spans, so they merge by start time.
+    let service = with_agent(|store| store.points(from, to, max_points).ok());
+    let mut points = match (own, service) {
+        (Ok(own), None) => own,
+        (Ok(mut own), Some(service)) => {
+            let have: std::collections::HashSet<u64> = own.iter().map(|p| p.timestamp_ms).collect();
+            own.extend(
+                service
+                    .into_iter()
+                    .filter(|p| !have.contains(&p.timestamp_ms)),
+            );
+            own
+        }
+        (Err(_), Some(service)) => service,
+        (Err(e), None) => return Err(e),
+    };
+    points.sort_by_key(|p| p.timestamp_ms);
+    let opt = |v: Option<u64>| v.map(i64_of);
+    Ok(points
+        .into_iter()
+        .map(|p| HistoryPointSample {
+            timestamp_ms: i64_of(p.timestamp_ms),
+            cpu_avg: p.cpu_avg,
+            cpu_max: p.cpu_max,
+            memory_used_avg: i64_of(p.memory_used_avg),
+            memory_used_max: i64_of(p.memory_used_max),
+            memory_total: i64_of(p.memory_total),
+            page_out_avg: opt(p.page_out_avg),
+            page_out_max: opt(p.page_out_max),
+            disk_active_avg: p.disk_active_avg,
+            disk_active_max: p.disk_active_max,
+            disk_avg: opt(p.disk_avg),
+            disk_max: opt(p.disk_max),
+            net_avg: opt(p.net_avg),
+            net_max: opt(p.net_max),
+            gpu_avg: p.gpu_avg,
+            gpu_max: p.gpu_max,
+        })
+        .collect())
 }
 
 /// The processes stored for the moment closest to `timestamp_ms` (within
@@ -224,23 +267,29 @@ pub fn history_processes_at(
     timestamp_ms: i64,
     tolerance_ms: u32,
 ) -> anyhow::Result<Vec<HistoryProcess>> {
-    with_reader(|store| {
-        Ok(store
-            .processes_at(
-                u64_of(timestamp_ms),
-                Duration::from_millis(tolerance_ms.into()),
-            )?
-            .into_iter()
-            .map(|p| HistoryProcess {
-                pid: p.pid,
-                name: p.name,
-                cpu: p.cpu,
-                memory: i64_of(p.memory),
-                disk: i64_of(p.disk),
-                gpu: p.gpu,
-            })
-            .collect())
-    })
+    let (ts, tolerance) = (
+        u64_of(timestamp_ms),
+        Duration::from_millis(tolerance_ms.into()),
+    );
+    let own = with_reader(|store| Ok(store.processes_at(ts, tolerance)?));
+    let list = match own {
+        Ok(list) if !list.is_empty() => list,
+        own => match with_agent(|store| store.processes_at(ts, tolerance).ok()) {
+            Some(list) => list,
+            None => own?,
+        },
+    };
+    Ok(list
+        .into_iter()
+        .map(|p| HistoryProcess {
+            pid: p.pid,
+            name: p.name,
+            cpu: p.cpu,
+            memory: i64_of(p.memory),
+            disk: i64_of(p.disk),
+            gpu: p.gpu,
+        })
+        .collect())
 }
 
 /// Stored events between `from_ms` and `to_ms`, oldest first.
@@ -263,5 +312,14 @@ pub fn history_events(from_ms: i64, to_ms: i64) -> anyhow::Result<Vec<HistoryEve
 
 /// Timestamp of the oldest stored data, if any.
 pub fn history_oldest_ms() -> anyhow::Result<Option<i64>> {
-    with_reader(|store| Ok(store.oldest_ms()?.map(i64_of)))
+    let own = with_reader(|store| Ok(store.oldest_ms()?));
+    let service = with_agent(|store| store.oldest_ms().ok()).flatten();
+    let oldest = match own {
+        Ok(own) => own.into_iter().chain(service).min(),
+        Err(e) => match service {
+            Some(ts) => Some(ts),
+            None => return Err(e),
+        },
+    };
+    Ok(oldest.map(i64_of))
 }

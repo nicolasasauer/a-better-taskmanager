@@ -1321,7 +1321,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String capElevateHint(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
       'windows': 'Start the app as administrator (right-click, then “Run as administrator”) to unlock the features that need it.',
-      'other': 'Root rights unlock the features that need them. Running the whole app as root is not recommended – the planned background service will do that more safely.',
+      'other': 'Root rights unlock the features that need them. Running the whole app as root is not recommended.',
     });
     return '$_temp0';
   }
@@ -1392,7 +1392,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get capReasonNeedsService =>
-      'Needs the optional background service – planned, not available yet.';
+      'Needs the optional background service, which isn\'t installed.';
 
   @override
   String get capSystemTotals => 'CPU, memory and swap totals';
@@ -1619,4 +1619,62 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cleanupFailed => 'Couldn\'t clean this up.';
+
+  @override
+  String get capReasonServiceStopped =>
+      'The background service is installed but not running.';
+
+  @override
+  String get capReasonPlanned =>
+      'Planned for a later version of the background service.';
+
+  @override
+  String get agentTitle => 'Background service';
+
+  @override
+  String agentExplain(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Records the system history while the app is closed, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.',
+      'other': 'Records the system history while the app is closed, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get agentRunning => 'Running';
+
+  @override
+  String get agentStopped => 'Installed, but not running';
+
+  @override
+  String get agentNotInstalled => 'Not installed';
+
+  @override
+  String get agentInstall => 'Install';
+
+  @override
+  String get agentReinstall => 'Start again';
+
+  @override
+  String get agentRemove => 'Remove';
+
+  @override
+  String get agentNotBundled =>
+      'This build doesn\'t include the background service.';
+
+  @override
+  String get agentDeclined =>
+      'Nothing changed – the request for more rights was declined.';
+
+  @override
+  String agentFailed(String message) {
+    return 'That didn\'t work: $message';
+  }
+
+  @override
+  String get agentRemoveTitle => 'Remove the background service?';
+
+  @override
+  String get agentRemoveBody =>
+      'It stops, and the history it recorded is deleted. The history the app records while it\'s open stays.';
 }

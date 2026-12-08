@@ -65,6 +65,39 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build ${{ matrix.target }} --release
+      - name: Add the background service to the build
+        shell: bash
+        run: |
+          cargo build --release -p tm-agent
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp ../target/release/tm-agent.exe build/windows/x64/runner/Release/
+          else
+            cp ../target/release/tm-agent build/linux/x64/release/bundle/
+          fi
+      - name: Background service (install, record, uninstall)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            agent=build/windows/x64/runner/Release/tm-agent.exe
+            # Git Bash keeps the Windows spelling of the variable.
+            data="$(cygpath -u "$ProgramData")/a-better-taskmanager"
+            sudo=""
+          else
+            agent=build/linux/x64/release/bundle/tm-agent
+            data=/var/lib/a-better-taskmanager
+            sudo=sudo
+          fi
+          $sudo "$agent" install
+          sleep 5
+          if [ "$RUNNER_OS" = Windows ]; then
+            sc.exe query a-better-taskmanager-agent
+          else
+            systemctl status --no-pager a-better-taskmanager-agent
+          fi
+          cat "$data/agent.status"
+          test -f "$data/history/history.sqlite3"
+          $sudo "$agent" uninstall
+          test ! -e "$data"
       - name: Upload Windows build
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4

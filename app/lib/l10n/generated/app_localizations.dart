@@ -2048,7 +2048,7 @@ abstract class AppLocalizations {
   /// No description provided for @capElevateHint.
   ///
   /// In en, this message translates to:
-  /// **'{os, select, windows{Start the app as administrator (right-click, then “Run as administrator”) to unlock the features that need it.} other{Root rights unlock the features that need them. Running the whole app as root is not recommended – the planned background service will do that more safely.}}'**
+  /// **'{os, select, windows{Start the app as administrator (right-click, then “Run as administrator”) to unlock the features that need it.} other{Root rights unlock the features that need them. Running the whole app as root is not recommended.}}'**
   String capElevateHint(String os);
 
   /// No description provided for @capSummary.
@@ -2126,7 +2126,7 @@ abstract class AppLocalizations {
   /// No description provided for @capReasonNeedsService.
   ///
   /// In en, this message translates to:
-  /// **'Needs the optional background service – planned, not available yet.'**
+  /// **'Needs the optional background service, which isn\'t installed.'**
   String get capReasonNeedsService;
 
   /// No description provided for @capSystemTotals.
@@ -2488,6 +2488,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t clean this up.'**
   String get cleanupFailed;
+
+  /// No description provided for @capReasonServiceStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'The background service is installed but not running.'**
+  String get capReasonServiceStopped;
+
+  /// No description provided for @capReasonPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned for a later version of the background service.'**
+  String get capReasonPlanned;
+
+  /// No description provided for @agentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background service'**
+  String get agentTitle;
+
+  /// No description provided for @agentExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Records the system history while the app is closed, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.} other{Records the system history while the app is closed, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.}}'**
+  String agentExplain(String os);
+
+  /// No description provided for @agentRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get agentRunning;
+
+  /// No description provided for @agentStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed, but not running'**
+  String get agentStopped;
+
+  /// No description provided for @agentNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get agentNotInstalled;
+
+  /// No description provided for @agentInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get agentInstall;
+
+  /// No description provided for @agentReinstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Start again'**
+  String get agentReinstall;
+
+  /// No description provided for @agentRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get agentRemove;
+
+  /// No description provided for @agentNotBundled.
+  ///
+  /// In en, this message translates to:
+  /// **'This build doesn\'t include the background service.'**
+  String get agentNotBundled;
+
+  /// No description provided for @agentDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing changed – the request for more rights was declined.'**
+  String get agentDeclined;
+
+  /// No description provided for @agentFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t work: {message}'**
+  String agentFailed(String message);
+
+  /// No description provided for @agentRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the background service?'**
+  String get agentRemoveTitle;
+
+  /// No description provided for @agentRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It stops, and the history it recorded is deleted. The history the app records while it\'s open stays.'**
+  String get agentRemoveBody;
 }
 
 class _AppLocalizationsDelegate

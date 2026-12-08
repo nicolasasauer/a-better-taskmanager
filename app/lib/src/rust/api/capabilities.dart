@@ -69,6 +69,8 @@ enum CapabilityReason {
   noGpu,
   noServiceManager,
   needsService,
+  serviceStopped,
+  planned,
 }
 
 class CapabilityReport {

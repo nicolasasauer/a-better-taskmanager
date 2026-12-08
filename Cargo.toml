@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/tm-core", "app/rust"]
+members = ["crates/tm-core", "crates/tm-agent", "app/rust"]
 
 [workspace.package]
 edition = "2021"

@@ -1,0 +1,20 @@
+[package]
+name = "tm-agent"
+version = "0.1.0"
+description = "Optional background service of a-better-taskmanager: records the history while the app is closed"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+tm-core = { path = "../tm-core" }
+
+[dev-dependencies]
+tempfile = "3"
+
+[target."cfg(windows)".dependencies]
+windows-service = "0.8"
+
+[target."cfg(unix)".dependencies]
+libc = "0.2"

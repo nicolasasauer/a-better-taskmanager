@@ -1243,7 +1243,7 @@
       }
     }
   },
-  "capElevateHint": "{os, select, windows{Start the app as administrator (right-click, then “Run as administrator”) to unlock the features that need it.} other{Root rights unlock the features that need them. Running the whole app as root is not recommended – the planned background service will do that more safely.}}",
+  "capElevateHint": "{os, select, windows{Start the app as administrator (right-click, then “Run as administrator”) to unlock the features that need it.} other{Root rights unlock the features that need them. Running the whole app as root is not recommended.}}",
   "@capElevateHint": {
     "placeholders": {
       "os": {
@@ -1293,7 +1293,7 @@
   "capReasonDriverDependent": "Depends on the graphics driver; not every driver reports usage per process.",
   "capReasonNoGpu": "No supported graphics card found.",
   "capReasonNoServiceManager": "No service manager found on this system.",
-  "capReasonNeedsService": "Needs the optional background service – planned, not available yet.",
+  "capReasonNeedsService": "Needs the optional background service, which isn't installed.",
   "capSystemTotals": "CPU, memory and swap totals",
   "capProcessList": "Process list with CPU and memory",
   "capOtherProcessDetails": "Path and command line of other users' processes",
@@ -1421,5 +1421,34 @@
   "cleanupGone": "Already gone.",
   "cleanupDenied": "Not allowed – this needs more rights.",
   "cleanupOutdated": "This result is no longer current – analyze again.",
-  "cleanupFailed": "Couldn't clean this up."
+  "cleanupFailed": "Couldn't clean this up.",
+  "capReasonServiceStopped": "The background service is installed but not running.",
+  "capReasonPlanned": "Planned for a later version of the background service.",
+  "agentTitle": "Background service",
+  "agentExplain": "{os, select, windows{Records the system history while the app is closed, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.} other{Records the system history while the app is closed, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.}}",
+  "@agentExplain": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "agentRunning": "Running",
+  "agentStopped": "Installed, but not running",
+  "agentNotInstalled": "Not installed",
+  "agentInstall": "Install",
+  "agentReinstall": "Start again",
+  "agentRemove": "Remove",
+  "agentNotBundled": "This build doesn't include the background service.",
+  "agentDeclined": "Nothing changed – the request for more rights was declined.",
+  "agentFailed": "That didn't work: {message}",
+  "@agentFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "agentRemoveTitle": "Remove the background service?",
+  "agentRemoveBody": "It stops, and the history it recorded is deleted. The history the app records while it's open stays."
 }

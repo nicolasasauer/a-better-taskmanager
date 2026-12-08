@@ -49,6 +49,11 @@ Future<List<SpacePointInfo>> volumeSpace({
 Stream<ScanUpdate> startStorageScan({required String path}) =>
     RustLib.instance.api.crateApiStorageStartStorageScan(path: path);
 
+/// Opens stored analysis `id` again, as if it had just finished: its
+/// folders (the larger ones) and largest files. `None` when it is gone.
+Future<ScanUpdate?> openStoredAnalysis({required PlatformInt64 id}) =>
+    RustLib.instance.api.crateApiStorageOpenStoredAnalysis(id: id);
+
 /// Stops a running scan; it ends with a [ScanUpdateKind::Done] that is
 /// marked as cancelled.
 Future<void> cancelStorageScan() =>
@@ -500,6 +505,9 @@ class ScanUpdate {
   final PlatformInt64 durationMs;
   final String? error;
 
+  /// For a stored analysis opened again: when it was made.
+  final PlatformInt64? storedAtMs;
+
   const ScanUpdate({
     required this.kind,
     required this.files,
@@ -510,6 +518,7 @@ class ScanUpdate {
     required this.cancelled,
     required this.durationMs,
     this.error,
+    this.storedAtMs,
   });
 
   @override
@@ -522,7 +531,8 @@ class ScanUpdate {
       generation.hashCode ^
       cancelled.hashCode ^
       durationMs.hashCode ^
-      error.hashCode;
+      error.hashCode ^
+      storedAtMs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -537,7 +547,8 @@ class ScanUpdate {
           generation == other.generation &&
           cancelled == other.cancelled &&
           durationMs == other.durationMs &&
-          error == other.error;
+          error == other.error &&
+          storedAtMs == other.storedAtMs;
 }
 
 enum ScanUpdateKind {

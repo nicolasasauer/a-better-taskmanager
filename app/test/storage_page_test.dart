@@ -35,6 +35,7 @@ ScanUpdate update(
   int generation = 0,
   bool cancelled = false,
   String? error,
+  int? storedAtMs,
 }) => ScanUpdate(
   kind: kind,
   files: files,
@@ -45,6 +46,7 @@ ScanUpdate update(
   cancelled: cancelled,
   durationMs: 2500,
   error: error,
+  storedAtMs: storedAtMs,
 );
 
 FolderChild child(int id, String name, int size, {int files = 1}) =>
@@ -144,6 +146,25 @@ class FakeStorage implements StorageSource {
   void setAutoScan(int everyHours) => autoScan.add(everyHours);
 
   final fileWatch = <bool>[];
+  final opened = <int>[];
+
+  @override
+  Future<ScanUpdate?> openAnalysis(int id) async {
+    opened.add(id);
+    final at = analysesOf.values
+        .expand((l) => l)
+        .where((a) => a.id == id)
+        .firstOrNull
+        ?.atMs;
+    return at == null
+        ? null
+        : update(
+            ScanUpdateKind.done,
+            generation: generation,
+            files: 120,
+            storedAtMs: at,
+          );
+  }
 
   @override
   Future<List<String>> setFileWatch(bool enabled) async {
@@ -639,6 +660,55 @@ void main() {
     expect(parentOf(r'C:\Users\me\a.iso'), r'C:\Users\me');
   });
 
+  testWidgets('a stored analysis opens without reading the drive again', (
+    tester,
+  ) async {
+    source
+      ..analysed = {'/': nowMs - hourMs}
+      ..analysesOf = {
+        '/': [
+          AnalysisInfo(id: 7, atMs: nowMs - hourMs, totalBytes: 312 * gb),
+          AnalysisInfo(id: 5, atMs: nowMs - 25 * hourMs, totalBytes: 300 * gb),
+        ],
+      };
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('storage-show-/')));
+    await tester.pumpAndSettle();
+    expect(source.scans, isEmpty, reason: 'nothing read again');
+    expect(source.opened, [7]);
+    expect(find.byKey(const Key('storage-stored-note')), findsOneWidget);
+    expect(
+      find.textContaining('Saved analysis from Dec 8 11:00'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('storage-trail')), findsOneWidget);
+
+    // Every stored analysis can be chosen.
+    await tester.tap(find.byKey(const Key('storage-analysis-pick')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dec 7 11:00 · 300.0 GB').last);
+    await tester.pumpAndSettle();
+    expect(source.opened, [7, 5]);
+    expect(
+      find.textContaining('Saved analysis from Dec 7 11:00'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a fresh analysis lists the stored ones, itself the newest', (
+    tester,
+  ) async {
+    source.analysesOf = {
+      '/': [AnalysisInfo(id: 9, atMs: nowMs, totalBytes: 312 * gb)],
+    };
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await finish(tester);
+    expect(find.byKey(const Key('storage-stored-note')), findsNothing);
+    expect(find.text('Dec 8 12:00 · 312.0 GB (newest)'), findsOneWidget);
+  });
+
   testWidgets('an unchanged drive says so', (tester) async {
     source.spaceOf = {
       '/': [spacePoint(100, 300), spacePoint(1, 300)],
@@ -953,6 +1023,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('thumbnails'), findsOneWidget);
+  });
+
+  testWidgets('an analysis goes on while another page is shown', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final stream = StreamController<SystemSample>();
+    final controller = MonitorController(stream.stream);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      localizedApp(
+        HomeShell(
+          controller: controller,
+          sampleInterval: const Duration(seconds: 1),
+          onSampleIntervalChanged: (_) {},
+          storageSource: source,
+        ),
+      ),
+    );
+    stream.add(sample(t: 0, processes: [process(1, 'init')]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Storage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    // To the overview (which has no live panel) and back.
+    await tester.tap(find.byTooltip('Overview'));
+    await tester.pumpAndSettle();
+    expect(source.cancels, 0);
+    await finish(tester);
+    await tester.tap(find.byTooltip('Storage'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('storage-summary')), findsOneWidget);
   });
 
   testWidgets('a phone reaches the other pages through "More"', (tester) async {

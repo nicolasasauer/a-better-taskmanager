@@ -3970,6 +3970,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs.'**
   String get storageWatchFilesHint;
+
+  /// No description provided for @storageShowAnalysis.
+  ///
+  /// In en, this message translates to:
+  /// **'Show analysis'**
+  String get storageShowAnalysis;
+
+  /// No description provided for @storageSummaryStored.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} in {files} files'**
+  String storageSummaryStored(String size, String files);
+
+  /// No description provided for @storageAnalysisOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Analysis'**
+  String get storageAnalysisOf;
+
+  /// No description provided for @storageAnalysisNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get storageAnalysisNow;
+
+  /// No description provided for @storageAnalysisNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} · {size} (newest)'**
+  String storageAnalysisNewest(String time, String size);
+
+  /// No description provided for @storageStoredNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved analysis from {time} – shown without reading the drive again. It kept the folders of 16 MB or more; smaller ones are summed up in their parent folder. Analyse again for every detail.'**
+  String storageStoredNote(String time);
+
+  /// No description provided for @storageSmallerHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Files and smaller folders'**
+  String get storageSmallerHere;
 }
 
 class _AppLocalizationsDelegate

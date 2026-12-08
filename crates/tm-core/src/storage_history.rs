@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 
-use crate::storage::{RecentFile, StorageScan};
+use crate::storage::{DirNode, LargeFile, RecentFile, StorageScan};
 
 /// File name of the database, next to the metrics history.
 pub const DATABASE_FILE: &str = "storage.sqlite3";
@@ -154,6 +154,12 @@ CREATE TABLE IF NOT EXISTS space (
     free INTEGER NOT NULL,
     PRIMARY KEY (volume, at_ms)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS largest (
+    scan INTEGER NOT NULL REFERENCES scans (id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    PRIMARY KEY (scan, path)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS files (
     root TEXT NOT NULL,
     path TEXT NOT NULL,
@@ -213,6 +219,15 @@ impl StorageHistory {
         conn.busy_timeout(Duration::from_secs(2))?;
         conn.execute_batch("PRAGMA auto_vacuum = INCREMENTAL; PRAGMA foreign_keys = ON;")?;
         conn.execute_batch(SCHEMA)?;
+        // Older databases kept no file counts per folder.
+        let has_files: bool = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('folders') WHERE name = 'files'",
+            [],
+            |r| r.get::<_, i64>(0).map(|n| n > 0),
+        )?;
+        if !has_files {
+            conn.execute_batch("ALTER TABLE folders ADD COLUMN files INTEGER;")?;
+        }
         Ok(Self {
             conn,
             thinned_hour: 0,
@@ -246,11 +261,18 @@ impl StorageHistory {
         )?;
         let id = tx.last_insert_rowid();
         {
-            let mut insert = tx
-                .prepare("INSERT OR IGNORE INTO folders (scan, path, bytes) VALUES (?1, ?2, ?3)")?;
+            let mut insert = tx.prepare(
+                "INSERT OR IGNORE INTO folders (scan, path, bytes, files) VALUES (?1, ?2, ?3, ?4)",
+            )?;
             for i in big {
                 let path = scan.path_of(i).to_string_lossy().into_owned();
-                insert.execute(params![id, path, i64_of(scan.nodes[i].size)])?;
+                let n = &scan.nodes[i];
+                insert.execute(params![id, path, i64_of(n.size), i64_of(n.files)])?;
+            }
+            let mut largest = tx
+                .prepare("INSERT OR IGNORE INTO largest (scan, path, bytes) VALUES (?1, ?2, ?3)")?;
+            for f in &scan.largest_files {
+                largest.execute(params![id, f.path, i64_of(f.size)])?;
             }
         }
         let stored: Vec<(i64, u64)> = {
@@ -321,6 +343,106 @@ impl StorageHistory {
             .prepare("SELECT path, bytes FROM folders WHERE scan = ?1")?;
         let rows = stmt.query_map([id], |r| Ok((r.get(0)?, u64_of(r.get(1)?))))?;
         rows.collect()
+    }
+
+    /// A stored analysis as a folder tree, to look at again without
+    /// reading the drive: the kept folders (see [`MIN_FOLDER_BYTES`]) with
+    /// their sizes; what smaller folders hold is part of their parent's own
+    /// size. File counts are 0 where an older analysis kept none.
+    pub fn stored_scan(&self, id: i64) -> rusqlite::Result<Option<(ScanSummary, StorageScan)>> {
+        let Some(summary) = self.summary(id)? else {
+            return Ok(None);
+        };
+        let mut rows: Vec<(String, u64, u64)> = {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT path, bytes, files FROM folders WHERE scan = ?1")?;
+            let rows = stmt.query_map([id], |r| {
+                Ok((
+                    r.get(0)?,
+                    u64_of(r.get(1)?),
+                    r.get::<_, Option<i64>>(2)?.map_or(0, u64_of),
+                ))
+            })?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        // Parents before their children.
+        rows.sort_by_key(|(path, ..)| Path::new(path).components().count());
+        let root = Path::new(&summary.root);
+        let empty = |name: String, parent: Option<usize>| DirNode {
+            name,
+            parent,
+            size: 0,
+            own_size: 0,
+            files: 0,
+            own_files: 0,
+            children: Vec::new(),
+            unreadable: 0,
+        };
+        let mut nodes = vec![DirNode {
+            size: summary.total_bytes,
+            files: summary.files,
+            ..empty(summary.root.clone(), None)
+        }];
+        let mut index: std::collections::HashMap<std::path::PathBuf, usize> = Default::default();
+        for (path, bytes, files) in rows {
+            let Ok(rel) = Path::new(&path).strip_prefix(root) else {
+                continue;
+            };
+            let parts: Vec<_> = rel.components().collect();
+            let (mut parent, mut at) = (0, std::path::PathBuf::new());
+            for part in &parts {
+                at.push(part);
+                parent = match index.get(&at) {
+                    Some(&i) => i,
+                    None => {
+                        let i = nodes.len();
+                        let name = part.as_os_str().to_string_lossy().into_owned();
+                        nodes.push(empty(name, Some(parent)));
+                        nodes[parent].children.push(i);
+                        index.insert(at.clone(), i);
+                        i
+                    }
+                };
+            }
+            if parent != 0 {
+                nodes[parent].size = bytes;
+                nodes[parent].files = files;
+            }
+        }
+        // Children come after their parent: sum up from the leaves where a
+        // folder in between wasn't kept, then what is left is the folder's own.
+        for i in (0..nodes.len()).rev() {
+            let (size, files) = nodes[i].children.iter().fold((0u64, 0u64), |(s, f), &c| {
+                (s + nodes[c].size, f + nodes[c].files)
+            });
+            let n = &mut nodes[i];
+            if n.size == 0 {
+                n.size = size;
+                n.files = files;
+            }
+            n.own_size = n.size.saturating_sub(size);
+            n.own_files = n.files.saturating_sub(files);
+        }
+        let largest_files = {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT path, bytes FROM largest WHERE scan = ?1 ORDER BY bytes DESC")?;
+            let rows = stmt.query_map([id], |r| {
+                Ok(LargeFile {
+                    path: r.get(0)?,
+                    size: u64_of(r.get(1)?),
+                })
+            })?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        let scan = StorageScan {
+            root_path: summary.root.clone(),
+            nodes,
+            largest_files,
+            ..Default::default()
+        };
+        Ok(Some((summary, scan)))
     }
 
     /// What changed in `root` between its analysis `before` (default: the
@@ -499,7 +621,8 @@ impl StorageHistory {
     /// level.
     pub fn clear(&mut self) -> rusqlite::Result<()> {
         self.conn.execute_batch(
-            "DELETE FROM folders; DELETE FROM scans; DELETE FROM space; DELETE FROM files;
+            "DELETE FROM folders; DELETE FROM largest; DELETE FROM scans; DELETE FROM space;
+             DELETE FROM files;
              PRAGMA incremental_vacuum;",
         )
     }
@@ -745,6 +868,55 @@ mod tests {
         assert_eq!(h.space_series("C:", 0, later, 1000).unwrap().len(), 1);
         h.clear().unwrap();
         assert!(h.space_series("C:", 0, later, 1000).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_stored_analysis_can_be_looked_at_again() {
+        let mut h = StorageHistory::open_in_memory().unwrap();
+        let mut nodes = vec![
+            node("home", None, 600 * MB, vec![1, 3, 4]),
+            node("a", Some(0), 300 * MB, vec![2]),
+            node("b", Some(1), 200 * MB, vec![]),
+            node("c", Some(0), 100 * MB, vec![]),
+            node("tiny", Some(0), MB, vec![]),
+        ];
+        for (n, files) in nodes.iter_mut().zip([50, 30, 20, 10, 5]) {
+            n.files = files;
+        }
+        let mut first = scan("/home", nodes);
+        first.largest_files = vec![LargeFile {
+            size: 150 * MB,
+            path: format!("/home{0}a{0}b{0}x.iso", sep()),
+        }];
+        let id = h.save(&first, 1_000).unwrap().unwrap();
+
+        let (summary, back) = h.stored_scan(id).unwrap().unwrap();
+        assert_eq!(summary.at_ms, 1_000);
+        assert_eq!(back.root_path, "/home");
+        let root = &back.nodes[0];
+        assert_eq!((root.size, root.files), (600 * MB, 50));
+        let names: Vec<_> = back
+            .children(0)
+            .iter()
+            .map(|&c| back.nodes[c].name.clone())
+            .collect();
+        // The tiny folder wasn't kept: it is part of the root's own size.
+        assert_eq!(names, ["a", "c"]);
+        assert_eq!(root.own_size, 200 * MB);
+        assert_eq!(root.own_files, 10);
+        let a = back.children(0)[0];
+        assert_eq!(back.nodes[a].own_size, 100 * MB);
+        let b = back.nodes[a].children[0];
+        assert_eq!(
+            (back.nodes[b].name.as_str(), back.nodes[b].size),
+            ("b", 200 * MB)
+        );
+        assert_eq!(
+            back.path_of(b),
+            std::path::Path::new("/home").join("a").join("b")
+        );
+        assert_eq!(back.largest_files, first.largest_files);
+        assert!(h.stored_scan(id + 1).unwrap().is_none());
     }
 
     #[test]

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1317984460;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -792055596;
 
 // Section: executor
 
@@ -1071,6 +1071,39 @@ fn wire__crate__api__actions__open_in_browser_impl(
             move |context| {
                 transform_result_sse::<_, ()>((move || {
                     let output_ok = Ok::<_, ()>(crate::api::actions::open_in_browser(api_url))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__storage__open_stored_analysis_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "open_stored_analysis",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_id = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::storage::open_stored_analysis(api_id))?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -3396,6 +3429,17 @@ impl SseDecode for Option<crate::api::actions::ProcessPriority> {
     }
 }
 
+impl SseDecode for Option<crate::api::storage::ScanUpdate> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::storage::ScanUpdate>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::storage::StorageChangesInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3692,6 +3736,7 @@ impl SseDecode for crate::api::storage::ScanUpdate {
         let mut var_cancelled = <bool>::sse_decode(deserializer);
         let mut var_durationMs = <i64>::sse_decode(deserializer);
         let mut var_error = <Option<String>>::sse_decode(deserializer);
+        let mut var_storedAtMs = <Option<i64>>::sse_decode(deserializer);
         return crate::api::storage::ScanUpdate {
             kind: var_kind,
             files: var_files,
@@ -3702,6 +3747,7 @@ impl SseDecode for crate::api::storage::ScanUpdate {
             cancelled: var_cancelled,
             duration_ms: var_durationMs,
             error: var_error,
+            stored_at_ms: var_storedAtMs,
         };
     }
 }
@@ -4046,60 +4092,63 @@ fn pde_ffi_dispatcher_primary_impl(
         25 => wire__crate__api__startup__list_startup_items_impl(port, ptr, rust_vec_len, data_len),
         29 => wire__crate__api__history__open_history_impl(port, ptr, rust_vec_len, data_len),
         30 => wire__crate__api__actions__open_in_browser_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__actions__process_affinity_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__icons__process_icon_impl(port, ptr, rust_vec_len, data_len),
-        33 => {
+        31 => {
+            wire__crate__api__storage__open_stored_analysis_impl(port, ptr, rust_vec_len, data_len)
+        }
+        32 => wire__crate__api__actions__process_affinity_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__icons__process_icon_impl(port, ptr, rust_vec_len, data_len),
+        34 => {
             wire__crate__api__process_details__process_info_impl(port, ptr, rust_vec_len, data_len)
         }
-        34 => wire__crate__api__actions__process_priority_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__process_details__process_thread_cpus_impl(
+        35 => wire__crate__api__actions__process_priority_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__process_details__process_thread_cpus_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        36 => wire__crate__api__capabilities__read_capabilities_impl(
+        37 => wire__crate__api__capabilities__read_capabilities_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        37 => wire__crate__api__storage__recent_files_impl(port, ptr, rust_vec_len, data_len),
-        38 => {
+        38 => wire__crate__api__storage__recent_files_impl(port, ptr, rust_vec_len, data_len),
+        39 => {
             wire__crate__api__history__record_history_events_impl(port, ptr, rust_vec_len, data_len)
         }
-        39 => {
+        40 => {
             wire__crate__api__mcp__remember_mcp_history_dir_impl(port, ptr, rust_vec_len, data_len)
         }
-        40 => wire__crate__api__actions__reveal_in_file_manager_impl(
+        41 => wire__crate__api__actions__reveal_in_file_manager_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__storage__set_file_watch_impl(port, ptr, rust_vec_len, data_len),
-        44 => {
+        44 => wire__crate__api__storage__set_file_watch_impl(port, ptr, rust_vec_len, data_len),
+        45 => {
             wire__crate__api__history__set_history_retention_impl(port, ptr, rust_vec_len, data_len)
         }
-        45 => wire__crate__api__mcp__set_mcp_settings_impl(port, ptr, rust_vec_len, data_len),
-        46 => {
+        46 => wire__crate__api__mcp__set_mcp_settings_impl(port, ptr, rust_vec_len, data_len),
+        47 => {
             wire__crate__api__actions__set_process_affinity_impl(port, ptr, rust_vec_len, data_len)
         }
-        47 => {
+        48 => {
             wire__crate__api__actions__set_process_priority_impl(port, ptr, rust_vec_len, data_len)
         }
-        49 => {
+        50 => {
             wire__crate__api__startup__set_startup_enabled_impl(port, ptr, rust_vec_len, data_len)
         }
-        50 => wire__crate__api__storage__start_storage_scan_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__storage__storage_changes_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__storage__storage_clean_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__storage__storage_cleanup_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__actions__suspend_process_impl(port, ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__storage__take_file_activity_impl(port, ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__agent__uninstall_agent_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__storage__volume_space_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__storage__start_storage_scan_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__storage__storage_changes_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__storage__storage_clean_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__storage__storage_cleanup_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__actions__suspend_process_impl(port, ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__storage__take_file_activity_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__agent__uninstall_agent_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__storage__volume_space_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4119,11 +4168,11 @@ fn pde_ffi_dispatcher_sync_impl(
         26 => wire__crate__api__storage__list_volumes_impl(ptr, rust_vec_len, data_len),
         27 => wire__crate__api__mcp__mcp_settings_impl(ptr, rust_vec_len, data_len),
         28 => wire__crate__api__monitor__min_sample_interval_ms_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__monitor__sample_interval_ms_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__storage__set_auto_scan_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__storage__storage_folder_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__storage__storage_largest_files_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__monitor__sample_interval_ms_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__storage__set_auto_scan_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__storage__storage_folder_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__storage__storage_largest_files_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5283,6 +5332,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::storage::ScanUpdate {
             self.cancelled.into_into_dart().into_dart(),
             self.duration_ms.into_into_dart().into_dart(),
             self.error.into_into_dart().into_dart(),
+            self.stored_at_ms.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6670,6 +6720,16 @@ impl SseEncode for Option<crate::api::actions::ProcessPriority> {
     }
 }
 
+impl SseEncode for Option<crate::api::storage::ScanUpdate> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::storage::ScanUpdate>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::storage::StorageChangesInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6898,6 +6958,7 @@ impl SseEncode for crate::api::storage::ScanUpdate {
         <bool>::sse_encode(self.cancelled, serializer);
         <i64>::sse_encode(self.duration_ms, serializer);
         <Option<String>>::sse_encode(self.error, serializer);
+        <Option<i64>>::sse_encode(self.stored_at_ms, serializer);
     }
 }
 

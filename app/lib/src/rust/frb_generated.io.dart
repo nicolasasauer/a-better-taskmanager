@@ -90,6 +90,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProcessPriority dco_decode_box_autoadd_process_priority(dynamic raw);
 
   @protected
+  ScanUpdate dco_decode_box_autoadd_scan_update(dynamic raw);
+
+  @protected
   StorageChangesInfo dco_decode_box_autoadd_storage_changes_info(dynamic raw);
 
   @protected
@@ -321,6 +324,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProcessPriority? dco_decode_opt_box_autoadd_process_priority(dynamic raw);
 
   @protected
+  ScanUpdate? dco_decode_opt_box_autoadd_scan_update(dynamic raw);
+
+  @protected
   StorageChangesInfo? dco_decode_opt_box_autoadd_storage_changes_info(
     dynamic raw,
   );
@@ -504,6 +510,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProcessPriority sse_decode_box_autoadd_process_priority(
     SseDeserializer deserializer,
   );
+
+  @protected
+  ScanUpdate sse_decode_box_autoadd_scan_update(SseDeserializer deserializer);
 
   @protected
   StorageChangesInfo sse_decode_box_autoadd_storage_changes_info(
@@ -791,6 +800,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ScanUpdate? sse_decode_opt_box_autoadd_scan_update(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   StorageChangesInfo? sse_decode_opt_box_autoadd_storage_changes_info(
     SseDeserializer deserializer,
   );
@@ -1010,6 +1024,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_process_priority(
     ProcessPriority self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_scan_update(
+    ScanUpdate self,
     SseSerializer serializer,
   );
 
@@ -1397,6 +1417,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_process_priority(
     ProcessPriority? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_scan_update(
+    ScanUpdate? self,
     SseSerializer serializer,
   );
 

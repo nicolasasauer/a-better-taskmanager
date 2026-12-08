@@ -299,6 +299,8 @@ pub struct ScanUpdate {
     pub cancelled: bool,
     pub duration_ms: i64,
     pub error: Option<String>,
+    /// For a stored analysis opened again: when it was made.
+    pub stored_at_ms: Option<i64>,
 }
 
 impl ScanUpdate {
@@ -313,6 +315,7 @@ impl ScanUpdate {
             cancelled: false,
             duration_ms: 0,
             error: None,
+            stored_at_ms: None,
         }
     }
 }
@@ -372,6 +375,25 @@ pub fn start_storage_scan(path: String, sink: StreamSink<ScanUpdate>) -> anyhow:
             let _ = sink.add(update);
         })?;
     Ok(())
+}
+
+/// Opens stored analysis `id` again, as if it had just finished: its
+/// folders (the larger ones) and largest files. `None` when it is gone.
+pub fn open_stored_analysis(id: i64) -> Option<ScanUpdate> {
+    let (summary, scan) = {
+        let guard = HISTORY.lock().unwrap();
+        guard.as_ref()?.stored_scan(id).ok()??
+    };
+    let update = ScanUpdate {
+        files: i(summary.files),
+        folders: scan.nodes.len() as i64,
+        bytes: i(summary.total_bytes),
+        generation: GENERATION.fetch_add(1, Ordering::Relaxed) + 1,
+        stored_at_ms: Some(i(summary.at_ms)),
+        ..ScanUpdate::of(ScanUpdateKind::Done)
+    };
+    *SCAN.lock().unwrap() = Some(scan);
+    Some(update)
 }
 
 /// Stops a running scan; it ends with a [ScanUpdateKind::Done] that is

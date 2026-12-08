@@ -2523,4 +2523,31 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get storageWatchFilesHint =>
       'The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs.';
+
+  @override
+  String get storageShowAnalysis => 'Show analysis';
+
+  @override
+  String storageSummaryStored(String size, String files) {
+    return '$size in $files files';
+  }
+
+  @override
+  String get storageAnalysisOf => 'Analysis';
+
+  @override
+  String get storageAnalysisNow => 'Just now';
+
+  @override
+  String storageAnalysisNewest(String time, String size) {
+    return '$time · $size (newest)';
+  }
+
+  @override
+  String storageStoredNote(String time) {
+    return 'Saved analysis from $time – shown without reading the drive again. It kept the folders of 16 MB or more; smaller ones are summed up in their parent folder. Analyse again for every detail.';
+  }
+
+  @override
+  String get storageSmallerHere => 'Files and smaller folders';
 }

@@ -1864,5 +1864,42 @@
         "type": "String"
       }
     }
+  },
+  "aboutTooltip": "About a better taskmanager",
+  "@aboutTooltip": {
+    "description": "Tooltip of the app icon and title"
+  },
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "description": "About dialog",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutVersionBuild": "Version {version} (build {build})",
+  "@aboutVersionBuild": {
+    "description": "About dialog",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutLicense": "Free software under the MIT or Apache 2.0 licence, at your choice.",
+  "@aboutLicense": {
+    "description": "About dialog"
+  },
+  "aboutDescription": "A task manager that explains what your computer is doing.",
+  "@aboutDescription": {
+    "description": "About dialog"
+  },
+  "aboutSource": "Source code on GitHub",
+  "@aboutSource": {
+    "description": "About dialog: link"
   }
 }

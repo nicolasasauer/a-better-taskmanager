@@ -51,6 +51,7 @@ pub fn connections() -> Vec<Connection> {
     imp::connections()
 }
 
+#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
 fn remote_or_none(addr: SocketAddr) -> Option<SocketAddr> {
     (!addr.ip().is_unspecified() || addr.port() != 0).then_some(addr)
 }

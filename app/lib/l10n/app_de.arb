@@ -488,5 +488,11 @@
   "coresWindowsHint": "Auf welchen Kernen ein Prozess läuft, verrät Windows nur mit Administrator-Rechten; gezeigt sind die Kerne, die er nutzen darf.",
   "coreUse": "Kern {n}: {percent}",
   "coreAllowed": "Kern {n}: erlaubt",
-  "coreNotAllowed": "Kern {n}: nicht erlaubt"
+  "coreNotAllowed": "Kern {n}: nicht erlaubt",
+  "aboutTooltip": "Über a better taskmanager",
+  "aboutVersion": "Version {version}",
+  "aboutVersionBuild": "Version {version} (Build {build})",
+  "aboutLicense": "Freie Software unter der MIT- oder Apache-2.0-Lizenz, nach deiner Wahl.",
+  "aboutDescription": "Ein Taskmanager, der erklärt, was dein Computer gerade tut.",
+  "aboutSource": "Quellcode auf GitHub"
 }

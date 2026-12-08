@@ -3028,6 +3028,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Core {n}: not allowed'**
   String coreNotAllowed(String n);
+
+  /// Tooltip of the app icon and title
+  ///
+  /// In en, this message translates to:
+  /// **'About a better taskmanager'**
+  String get aboutTooltip;
+
+  /// About dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String aboutVersion(String version);
+
+  /// About dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} (build {build})'**
+  String aboutVersionBuild(String version, String build);
+
+  /// About dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Free software under the MIT or Apache 2.0 licence, at your choice.'**
+  String get aboutLicense;
+
+  /// About dialog
+  ///
+  /// In en, this message translates to:
+  /// **'A task manager that explains what your computer is doing.'**
+  String get aboutDescription;
+
+  /// About dialog: link
+  ///
+  /// In en, this message translates to:
+  /// **'Source code on GitHub'**
+  String get aboutSource;
 }
 
 class _AppLocalizationsDelegate

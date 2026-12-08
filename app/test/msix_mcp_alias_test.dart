@@ -17,9 +17,12 @@ const _manifest = '''
 void main() {
   test('gives the app an alias that starts the server, no second app', () {
     final out = addMcpAlias(_manifest);
-    expect(out, contains('xmlns:uap5="http://schemas.microsoft.com/'));
+    expect(
+      out,
+      contains('<uap3:Extension Category="windows.appExecutionAlias"'),
+    );
     expect(out, contains('Executable="tm-mcp.exe"'));
-    expect(out, contains('<uap5:ExecutionAlias Alias="tm-mcp.exe"/>'));
+    expect(out, contains('<desktop:ExecutionAlias Alias="tm-mcp.exe"/>'));
     expect(out, contains('desktop4:Subsystem="console"'));
     // The Store refuses hidden ("headless") applications.
     expect(out, isNot(contains('AppListEntry="none"')));
@@ -42,7 +45,7 @@ void main() {
     final out = addMcpAlias(withAlias);
     expect('<Extensions>'.allMatches(out), hasLength(1));
     expect(out, contains('windows.protocol'));
-    expect(out, contains('<uap5:ExecutionAlias Alias="tm-mcp.exe"/>'));
+    expect(out, contains('<desktop:ExecutionAlias Alias="tm-mcp.exe"/>'));
   });
 
   test('running it twice changes nothing', () {

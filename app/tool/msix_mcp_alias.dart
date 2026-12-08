@@ -1,6 +1,6 @@
 // Gives the MSIX the command `tm-mcp` for the MCP server (tm-mcp.exe), so
 // an AI assistant can start it from anywhere. The alias belongs to the app
-// itself but starts tm-mcp.exe (as Windows Terminal does with `wt`): the
+// itself but starts tm-mcp.exe (declared as Windows Terminal declares `wt`): the
 // Store refuses a second, hidden ("headless") application. The msix package
 // can only give the main program an alias, so the release workflow runs
 // this between `msix:build` and `msix:pack`:
@@ -16,7 +16,8 @@ import 'dart:io';
 /// The command assistants run.
 const mcpAlias = 'tm-mcp.exe';
 
-const _uap5 = 'http://schemas.microsoft.com/appx/manifest/uap/windows10/5';
+const _uap3 = 'http://schemas.microsoft.com/appx/manifest/uap/windows10/3';
+const _desktop = 'http://schemas.microsoft.com/appx/manifest/desktop/windows10';
 const _desktop4 =
     'http://schemas.microsoft.com/appx/manifest/desktop/windows10/4';
 
@@ -33,11 +34,11 @@ String addMcpAlias(String manifest) {
   // A console program: the assistant talks to it over stdin and stdout.
   const extension =
       '''
-          <uap5:Extension Category="windows.appExecutionAlias" Executable="$mcpAlias" EntryPoint="Windows.FullTrustApplication">
-            <uap5:AppExecutionAlias desktop4:Subsystem="console">
-              <uap5:ExecutionAlias Alias="$mcpAlias"/>
-            </uap5:AppExecutionAlias>
-          </uap5:Extension>''';
+          <uap3:Extension Category="windows.appExecutionAlias" Executable="$mcpAlias" EntryPoint="Windows.FullTrustApplication">
+            <uap3:AppExecutionAlias desktop4:Subsystem="console">
+              <desktop:ExecutionAlias Alias="$mcpAlias"/>
+            </uap3:AppExecutionAlias>
+          </uap3:Extension>''';
   final extensions = out.indexOf('<Extensions>', app);
   if (extensions >= 0 && extensions < appEnd) {
     final at = extensions + '<Extensions>'.length;
@@ -47,7 +48,11 @@ String addMcpAlias(String manifest) {
         '${out.substring(0, appEnd)}  <Extensions>\n$extension\n'
         '        </Extensions>\n      ${out.substring(appEnd)}';
   }
-  for (final (prefix, uri) in [('uap5', _uap5), ('desktop4', _desktop4)]) {
+  for (final (prefix, uri) in [
+    ('uap3', _uap3),
+    ('desktop', _desktop),
+    ('desktop4', _desktop4),
+  ]) {
     if (!out.contains('xmlns:$prefix=')) {
       out = out.replaceFirst('<Package ', '<Package xmlns:$prefix="$uri" ');
     }

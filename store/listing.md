@@ -6,6 +6,21 @@ The text of the Store listing, in English (default) and German. Keep both in ste
 Limits (Partner Center): description up to 10,000 characters, each feature up to 200, up to 20 features,
 up to 7 search terms, screenshot captions up to 200, "What's new" up to 1,500.
 
+## Written for conversion
+
+The Store shows the first two or three lines of the description and the first screenshots before anyone clicks
+"See more". So:
+
+- **The first sentence names the problem everyone has had** (the PC was slow, and by the time the Task Manager
+  is open, it isn't any more) and the second one the answer (rewind to that moment). No feature lists up there.
+- **Trust comes early:** free, no ads, no account, no telemetry, open source – the usual worries about a tool
+  that sees every process.
+- **Features are benefits first, details second,** ordered by how many people care: what slowed the PC down,
+  apps instead of process lists, plain words, then the power-user tools.
+- **Screenshot captions say what you get, not what you see.** The first screenshot is the one with the most pull;
+  the order below puts the unique feature (history with explanations) first.
+- **Search terms are the words people type,** not our feature names.
+
 ## English (en-us)
 
 ### Product name
@@ -14,52 +29,69 @@ A Better Taskmanager
 
 ### Short description
 
-See what your computer is doing – and why. A task manager with history, app grouping and plain-language explanations.
+Your PC was slow a minute ago – find out why. A free task manager with history, plain-language explanations and apps instead of process lists.
 
 ### Description
 
-Your PC was slow a minute ago, and now everything looks fine? A Better Taskmanager keeps a history, so you can
-go back to that moment and see which app caused it.
+Your PC was slow a minute ago, and by the time you open the Task Manager, everything looks fine again? A Better
+Taskmanager keeps a history. Click the spike, and see which app caused it.
 
-It shows apps instead of forty copies of the same browser process, explains in plain words what is going on
-(memory pressure, a busy drive, a virus scan, an update), and keeps the list still while you point at it, so
-nothing jumps away from your mouse.
+Free, no ads, no account, no telemetry – and open source.
 
-Everything runs on your computer. There is no account and no telemetry; the history is stored in a local
-database and never sent anywhere. No administrator rights are needed for the everyday features.
+WHAT SLOWED MY PC DOWN?
+The charts go back minutes, hours or days. Click any moment to see which processes were busy then. Markers name
+the usual hidden causes: a virus scan, Windows Update, the search indexer, a crash, a drive at its limit, memory
+running out.
 
-A Better Taskmanager is open source (MIT or Apache-2.0):
-https://github.com/nicolasasauer/a-better-taskmanager
+APPS, NOT FORTY COPIES OF THE SAME PROCESS
+One entry for your browser instead of forty, with its icon. Or a tree, or a plain list. And while you point at the
+list, it stays still – nothing jumps away from your mouse.
+
+IN PLAIN WORDS
+"Memory is full, so Windows is moving data to the disk right now – this makes the PC slower" instead of a bare
+87 %. Charts explain what they show where it isn't obvious.
+
+EVERYTHING ELSE YOU WENT LOOKING FOR
+Which program is locking that file. What starts with Windows. Which services run. What fills your drive, with
+safe cleanup suggestions (files go to the Recycle Bin). Who uses the network, the GPU, the disk – per process.
+Who published and signed a program, checked offline.
+
+PRIVATE BY DESIGN
+Everything runs on your computer. The history stays in a local database and is never sent anywhere. The app only
+goes online when you ask it to look something up. No administrator rights needed for everyday use.
+
+Open source under MIT or Apache-2.0: https://github.com/nicolasasauer/a-better-taskmanager
 
 ### Features
 
-1. History instead of a snapshot: rewind to the moment your PC got slow and see which processes were busy then.
-2. Apps instead of 40 × browser.exe: processes are grouped by app, or shown as a tree or a plain list.
-3. Live charts for CPU, memory, disk, network, GPU, paging and swap, sampled up to ten times a second.
-4. Events mark CPU spikes, busy drives, swapping, started and ended programs, virus scans and updates.
+1. Find out what slowed your PC down: rewind the charts and click any moment to see the busiest processes then.
+2. Hidden causes named on the charts: virus scans, Windows Update, indexing, crashes, swapping, a drive at its limit.
+3. Apps instead of 40 × browser.exe – grouped with icons, or as a tree or a plain list.
+4. Lists that stay still while you point at them, and charts that hold still under the mouse.
 5. Memory pressure in plain words, with page file, commit charge and what is not in RAM.
-6. Process details: program file, command line, signature, CPU cores used, network connections and more.
-7. Suspend, resume, end a process or a whole app; set priority and CPU cores.
-8. Find out which program is locking a file, and free it.
-9. Startup programs and services, with what they slow down.
-10. Storage analysis with cleanup suggestions; files go to the Recycle Bin, never deleted directly.
-11. Stable lists: the order stays put while you point at it; charts hold still while the mouse is on them.
-12. English and German, light and dark, works in narrow windows too.
-13. No account, no telemetry, no administrator rights needed.
+6. Live charts for CPU, memory, disk, network and GPU, up to ten times a second.
+7. Who is locking a file – and free it.
+8. What fills your drive, what grew since last time, and safe cleanup to the Recycle Bin.
+9. Startup programs and services – switch off what slows down starting up.
+10. Process details: command line, publisher and signature (checked offline), CPU cores, connections.
+11. Suspend, resume or end a process or a whole app; set priority and CPU cores.
+12. Free, no ads, no account, no telemetry, open source. No admin rights needed.
+13. Dark and light, English and German, works in narrow windows too.
 
 ### Search terms
 
-task manager, process explorer, cpu usage, memory usage, system monitor, resource monitor, performance
+task manager, process explorer, system monitor, resource monitor, cpu usage, ram usage, why is my pc slow
 
-### Screenshot captions
+### Screenshots (order and captions)
 
-- `1-overview-dark.png`: Live charts with events: see when your PC got busy, and why.
-- `2-overview-light.png`: Light and dark, following your Windows setting.
-- `3-process-details.png`: Process details: program file, command line, CPU cores and actions in one place.
+1. `1-overview-dark.png`: See what your PC was doing a minute ago – markers name the cause.
+2. `3-process-details.png`: Who is behind a process: program, publisher, command line, cores – in one place.
+3. `2-overview-light.png`: Every resource at a glance, in dark or light.
 
 ### What's new (first release)
 
-First release in the Microsoft Store.
+First release in the Microsoft Store: history with explanations, apps instead of process lists, file locks,
+startup programs, services and storage cleanup.
 
 ### Copyright and trademark
 
@@ -78,52 +110,69 @@ A Better Taskmanager
 
 ### Kurzbeschreibung
 
-Sieh, was dein Computer gerade tut – und warum. Ein Task-Manager mit Verlauf, Gruppierung nach Apps und Erklärungen in klaren Worten.
+Dein PC war vor einer Minute langsam – finde heraus, warum. Ein kostenloser Task-Manager mit Verlauf, Erklärungen in klaren Worten und Apps statt Prozesslisten.
 
 ### Beschreibung
 
-Dein PC war vor einer Minute langsam, und jetzt sieht alles normal aus? A Better Taskmanager zeichnet einen
-Verlauf auf. So kannst du zu genau diesem Moment zurückspringen und sehen, welche App es war.
+Dein PC war vor einer Minute langsam, und sobald der Task-Manager offen ist, sieht alles wieder normal aus?
+A Better Taskmanager zeichnet einen Verlauf auf. Klick auf die Spitze und sieh, welche App es war.
 
-Er zeigt Apps statt vierzig Kopien desselben Browser-Prozesses, erklärt in klaren Worten, was los ist
-(Speicherdruck, ein ausgelastetes Laufwerk, ein Virenscan, ein Update), und hält die Liste still, solange du
-mit der Maus darauf zeigst – nichts springt dir mehr weg.
+Kostenlos, ohne Werbung, ohne Konto, ohne Telemetrie – und Open Source.
 
-Alles läuft auf deinem Computer. Es gibt kein Konto und keine Telemetrie; der Verlauf liegt in einer lokalen
-Datenbank und wird nirgendwohin gesendet. Für die alltäglichen Funktionen sind keine Administratorrechte nötig.
+WAS HAT MEINEN PC AUSGEBREMST?
+Die Diagramme reichen Minuten, Stunden oder Tage zurück. Klick auf einen beliebigen Moment und sieh, welche
+Prozesse damals aktiv waren. Markierungen nennen die üblichen versteckten Ursachen: ein Virenscan, Windows Update,
+die Suchindizierung, ein Absturz, ein Laufwerk am Limit, knapper Arbeitsspeicher.
 
-A Better Taskmanager ist Open Source (MIT oder Apache-2.0):
-https://github.com/nicolasasauer/a-better-taskmanager
+APPS STATT VIERZIG KOPIEN DESSELBEN PROZESSES
+Ein Eintrag für deinen Browser statt vierzig, mit Symbol. Oder als Baum, oder als einfache Liste. Und solange du
+auf die Liste zeigst, bleibt sie still – nichts springt dir mehr unter der Maus weg.
+
+IN KLAREN WORTEN
+„Der Arbeitsspeicher ist voll, Windows lagert gerade Daten auf den Datenträger aus – das macht den PC langsamer“
+statt nur 87 %. Wo es nicht offensichtlich ist, erklären die Diagramme, was sie zeigen.
+
+ALLES, WONACH DU SONST GESUCHT HAST
+Welches Programm eine Datei sperrt. Was mit Windows startet. Welche Dienste laufen. Was dein Laufwerk füllt, mit
+sicheren Aufräumvorschlägen (Dateien wandern in den Papierkorb). Wer Netzwerk, GPU und Datenträger nutzt – pro
+Prozess. Wer ein Programm herausgegeben und signiert hat, offline geprüft.
+
+PRIVAT VON ANFANG AN
+Alles läuft auf deinem Computer. Der Verlauf liegt in einer lokalen Datenbank und wird nirgendwohin gesendet. Die
+App geht nur online, wenn du sie etwas nachschlagen lässt. Für den Alltag sind keine Administratorrechte nötig.
+
+Open Source unter MIT oder Apache-2.0: https://github.com/nicolasasauer/a-better-taskmanager
 
 ### Funktionen
 
-1. Verlauf statt Momentaufnahme: zurückspulen zum Moment, in dem der PC langsam wurde, und sehen, welche Prozesse damals aktiv waren.
-2. Apps statt 40 × browser.exe: Prozesse nach App gruppiert, als Baum oder als einfache Liste.
-3. Live-Diagramme für CPU, Arbeitsspeicher, Datenträger, Netzwerk, GPU, Auslagerung und Swap, bis zu zehnmal pro Sekunde.
-4. Ereignisse markieren CPU-Spitzen, ausgelastete Laufwerke, Auslagern, gestartete und beendete Programme, Virenscans und Updates.
+1. Herausfinden, was den PC ausgebremst hat: Diagramme zurückspulen und auf einen Moment klicken – die aktivsten Prozesse von damals.
+2. Versteckte Ursachen direkt im Diagramm: Virenscans, Windows Update, Indizierung, Abstürze, Auslagern, ein Laufwerk am Limit.
+3. Apps statt 40 × browser.exe – gruppiert mit Symbolen, als Baum oder als einfache Liste.
+4. Listen, die stillhalten, solange du darauf zeigst, und Diagramme, die unter der Maus anhalten.
 5. Speicherdruck in klaren Worten, mit Auslagerungsdatei, zugesichertem Speicher und dem, was nicht im RAM liegt.
-6. Prozessdetails: Programmdatei, Befehlszeile, Signatur, genutzte CPU-Kerne, Netzwerkverbindungen und mehr.
-7. Prozesse oder ganze Apps anhalten, fortsetzen und beenden; Priorität und CPU-Kerne festlegen.
-8. Herausfinden, welches Programm eine Datei sperrt, und sie freigeben.
-9. Autostart-Programme und Dienste, mit dem, was sie verlangsamen.
-10. Speicheranalyse mit Aufräumvorschlägen; Dateien wandern in den Papierkorb, nichts wird direkt gelöscht.
-11. Ruhige Listen: Die Reihenfolge bleibt stehen, solange du darauf zeigst; Diagramme halten an, solange die Maus darauf ist.
-12. Deutsch und Englisch, hell und dunkel, auch in schmalen Fenstern.
-13. Kein Konto, keine Telemetrie, keine Administratorrechte nötig.
+6. Live-Diagramme für CPU, Arbeitsspeicher, Datenträger, Netzwerk und GPU, bis zu zehnmal pro Sekunde.
+7. Wer eine Datei sperrt – und sie freigeben.
+8. Was dein Laufwerk füllt, was seit dem letzten Mal gewachsen ist, und sicheres Aufräumen in den Papierkorb.
+9. Autostart-Programme und Dienste – abschalten, was den Start ausbremst.
+10. Prozessdetails: Befehlszeile, Herausgeber und Signatur (offline geprüft), CPU-Kerne, Verbindungen.
+11. Prozesse oder ganze Apps anhalten, fortsetzen oder beenden; Priorität und CPU-Kerne festlegen.
+12. Kostenlos, ohne Werbung, ohne Konto, ohne Telemetrie, Open Source. Keine Administratorrechte nötig.
+13. Dunkel und hell, Deutsch und Englisch, auch in schmalen Fenstern.
 
 ### Suchbegriffe
 
-Task-Manager, Prozess-Explorer, CPU-Auslastung, Arbeitsspeicher, Systemmonitor, Ressourcenmonitor, Leistung
+Task-Manager, Taskmanager, Prozess-Explorer, Systemmonitor, Ressourcenmonitor, CPU-Auslastung, PC langsam
 
-### Bildunterschriften
+### Screenshots (Reihenfolge und Bildunterschriften)
 
-- `1-overview-dark.png`: Live-Diagramme mit Ereignissen: sehen, wann der PC ausgelastet war – und warum.
-- `2-overview-light.png`: Hell und dunkel, passend zur Windows-Einstellung.
-- `3-process-details.png`: Prozessdetails: Programmdatei, Befehlszeile, CPU-Kerne und Aktionen an einem Ort.
+1. `1-overview-dark.png`: Sieh, was dein PC vor einer Minute getan hat – Markierungen nennen die Ursache.
+2. `3-process-details.png`: Wer hinter einem Prozess steckt: Programm, Herausgeber, Befehlszeile, Kerne – an einem Ort.
+3. `2-overview-light.png`: Alle Ressourcen auf einen Blick, dunkel oder hell.
 
 ### Neuigkeiten (erstes Release)
 
-Erste Version im Microsoft Store.
+Erste Version im Microsoft Store: Verlauf mit Erklärungen, Apps statt Prozesslisten, Dateisperren, Autostart,
+Dienste und Aufräumen.
 
 ### Copyright und Marken
 

@@ -1036,6 +1036,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other'**
   String get gpuEngineOther;
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'Events'**
+  String get eventsTitle;
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'Notable moments in the time span shown: load spikes, programs that started or ended, and background work such as virus scans or updates. They are also marked in the charts. Click one to see what was busy then.'**
+  String get eventsHint;
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing notable in this time span'**
+  String get eventsNone;
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 event} other{{count} events}}'**
+  String eventsCount(int count);
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'CPU at {percent} – mostly {process}'**
+  String eventCpuSpike(String percent, String process);
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'{drive} fully busy'**
+  String eventDiskBusy(String drive);
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'Memory short – swapping to disk began'**
+  String get eventSwapping;
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'{process} started'**
+  String eventProcessStarted(String process);
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'{process} ended'**
+  String eventProcessEnded(String process);
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'Virus scan ({process})'**
+  String eventAntivirusScan(String process);
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'System update ({process})'**
+  String eventSystemUpdate(String process);
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'Search indexing ({process})'**
+  String eventSearchIndexing(String process);
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'Maintenance task ({process})'**
+  String eventMaintenance(String process);
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'A program crashed – error report by {process}'**
+  String eventCrashReport(String process);
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'Show this moment'**
+  String get eventShowHint;
 }
 
 class _AppLocalizationsDelegate

@@ -138,7 +138,7 @@ void main() {
       );
     }
     await tester.pumpAndSettle();
-    expect(find.text('Disk activity (all processes)'), findsOneWidget);
+    expect(find.text('CPU usage'), findsOneWidget);
 
     await tester.tap(find.text('5 min'));
     await tester.pumpAndSettle();
@@ -174,6 +174,83 @@ void main() {
     await tester.tap(find.byKey(const Key('pause-toggle')));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.pause), findsOneWidget);
+  });
+
+  testWidgets('lists events and jumps to one', (tester) async {
+    await tester.pumpWidget(shell());
+    bool spike(int t) => t >= 25000 && t <= 35000;
+    for (var t = 0; t <= 60000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          cpu: spike(t) ? 95 : 10,
+          processes: [
+            process(1, 'idle', cpu: 1, memory: 1 << 20),
+            if (spike(t)) process(2, 'compiler', cpu: 90, memory: 2 << 20),
+          ],
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    final events = find.byKey(const Key('events'));
+    Finder inEvents(String text) =>
+        find.descendant(of: events, matching: find.text(text));
+    expect(inEvents('3 events'), findsOneWidget);
+    expect(inEvents('compiler ended'), findsOneWidget);
+    expect(inEvents('CPU at 95% – mostly compiler'), findsOneWidget);
+    expect(inEvents('compiler started'), findsOneWidget);
+    // Newest first.
+    expect(
+      tester.getTopLeft(inEvents('compiler ended')).dy,
+      lessThan(tester.getTopLeft(inEvents('compiler started')).dy),
+    );
+    // Marked in the charts too.
+    expect(
+      tester.widget<LiveAreaChart>(find.byType(LiveAreaChart).first).markers,
+      hasLength(3),
+    );
+
+    await tester.tap(inEvents('CPU at 95% – mostly compiler'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+    final top = find.byKey(const Key('top-processes'));
+    expect(top, findsOneWidget);
+    expect(
+      find.descendant(of: top, matching: find.text('compiler')),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('events card keeps its height; German', (tester) async {
+    await tester.pumpWidget(shell(locale: const Locale('de')));
+    stream.add(sample(t: 0, processes: [process(1, 'idle')]));
+    await tester.pumpAndSettle();
+    final events = find.byKey(const Key('events'));
+    expect(
+      find.descendant(
+        of: events,
+        matching: find.text('Nichts Auffälliges in diesem Zeitraum'),
+      ),
+      findsOneWidget,
+    );
+    final empty = tester.getSize(events);
+    stream.add(
+      sample(
+        t: 1000,
+        processes: [
+          process(1, 'idle'),
+          process(3, 'MsMpEng.exe', cpu: 40),
+          process(4, 'WerFault.exe'),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Virenscan (MsMpEng.exe)'), findsOneWidget);
+    expect(
+      find.text('Ein Programm ist abgestürzt – Fehlerbericht von WerFault.exe'),
+      findsOneWidget,
+    );
+    expect(tester.getSize(events), empty, reason: 'nothing below moves');
   });
 
   testWidgets('keeps the layout in place when pausing', (tester) async {

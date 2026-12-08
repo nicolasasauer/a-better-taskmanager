@@ -601,5 +601,118 @@
   "gpuEngineOther": "Other",
   "@gpuEngineOther": {
     "description": "Dashboard: GPU"
+  },
+  "eventsTitle": "Events",
+  "@eventsTitle": {
+    "description": "Dashboard: events"
+  },
+  "eventsHint": "Notable moments in the time span shown: load spikes, programs that started or ended, and background work such as virus scans or updates. They are also marked in the charts. Click one to see what was busy then.",
+  "@eventsHint": {
+    "description": "Dashboard: events"
+  },
+  "eventsNone": "Nothing notable in this time span",
+  "@eventsNone": {
+    "description": "Dashboard: events"
+  },
+  "eventsCount": "{count, plural, =1{1 event} other{{count} events}}",
+  "@eventsCount": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventCpuSpike": "CPU at {percent} – mostly {process}",
+  "@eventCpuSpike": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "process": {
+        "type": "String"
+      }
+    }
+  },
+  "eventDiskBusy": "{drive} fully busy",
+  "@eventDiskBusy": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "drive": {
+        "type": "String"
+      }
+    }
+  },
+  "eventSwapping": "Memory short – swapping to disk began",
+  "@eventSwapping": {
+    "description": "Dashboard: events"
+  },
+  "eventProcessStarted": "{process} started",
+  "@eventProcessStarted": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "process": {
+        "type": "String"
+      }
+    }
+  },
+  "eventProcessEnded": "{process} ended",
+  "@eventProcessEnded": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "process": {
+        "type": "String"
+      }
+    }
+  },
+  "eventAntivirusScan": "Virus scan ({process})",
+  "@eventAntivirusScan": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "process": {
+        "type": "String"
+      }
+    }
+  },
+  "eventSystemUpdate": "System update ({process})",
+  "@eventSystemUpdate": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "process": {
+        "type": "String"
+      }
+    }
+  },
+  "eventSearchIndexing": "Search indexing ({process})",
+  "@eventSearchIndexing": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "process": {
+        "type": "String"
+      }
+    }
+  },
+  "eventMaintenance": "Maintenance task ({process})",
+  "@eventMaintenance": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "process": {
+        "type": "String"
+      }
+    }
+  },
+  "eventCrashReport": "A program crashed – error report by {process}",
+  "@eventCrashReport": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "process": {
+        "type": "String"
+      }
+    }
+  },
+  "eventShowHint": "Show this moment",
+  "@eventShowHint": {
+    "description": "Dashboard: events"
   }
 }

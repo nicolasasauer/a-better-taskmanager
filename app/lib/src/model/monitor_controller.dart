@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../rust/api/monitor.dart';
 import 'devices.dart';
+import 'events.dart';
 import 'memory_pressure.dart';
 import 'process_history.dart';
 import 'time_window.dart';
@@ -99,6 +100,9 @@ class MonitorController extends ChangeNotifier {
   List<GpuPoint> _gpu = const [];
   List<ChartPoint> _gpuChart = const [];
   List<GpuSample>? _latestGpus;
+  final _detector = EventDetector();
+  List<MonitorEvent> _events = const [];
+  int? _lastProcessListMs;
   List<double> _smoothedCores = const [];
   Object? _error;
 
@@ -162,6 +166,10 @@ class MonitorController extends ChangeNotifier {
   List<GpuSample>? get latestGpus => _latestGpus;
   GpuPoint? gpuAt(int timestampMs) =>
       nearest(_gpu, timestampMs, (p) => p.timestampMs);
+
+  /// Notable moments (spikes, programs started and ended, background
+  /// work), oldest first, within [retention].
+  List<MonitorEvent> get events => _events;
 
   /// Per-core usage, smoothed over roughly 300 ms (see [_smooth]).
   List<double> get smoothedCores => _smoothedCores;
@@ -248,7 +256,38 @@ class MonitorController extends ChangeNotifier {
       commitLimitBytes: _latestPaging?.commitLimitBytes,
       recentPageOutBytesPerSec: _recentPageOut(sample.timestampMs),
     );
+    if (list != null) _detectEvents(sample, list);
     notifyListeners();
+  }
+
+  void _detectEvents(SystemSample sample, List<ProcessSample> list) {
+    final since = _lastProcessListMs ?? sample.timestampMs;
+    _lastProcessListMs = sample.timestampMs;
+    // Average CPU since the previous list, so a single 100 ms reading
+    // neither makes nor hides a spike.
+    final recent = _cpu.reversed
+        .takeWhile((p) => p.timestampMs > since)
+        .map((p) => p.value)
+        .toList();
+    final cpu = recent.isEmpty
+        ? sample.cpuTotal
+        : recent.reduce((a, b) => a + b) / recent.length;
+    final found = _detector.add(
+      sample.timestampMs,
+      list,
+      cpuPercent: cpu,
+      drive: sample.drives == null || _drive.isEmpty ? null : _drive.last,
+      pressure: _pressure,
+    );
+    final oldest = sample.timestampMs - retention.inMilliseconds;
+    if (found.isEmpty &&
+        (_events.isEmpty || _events.first.timestampMs >= oldest)) {
+      return;
+    }
+    _events = [
+      for (final e in [..._events, ...found])
+        if (e.timestampMs >= oldest) e,
+    ]..sort((a, b) => a.timestampMs.compareTo(b.timestampMs));
   }
 
   double _recentPageOut(int nowMs) {

@@ -87,12 +87,16 @@ class _StoragePageState extends State<StoragePage> {
   void initState() {
     super.initState();
     // Off is the default in the core too.
-    if (_settings.dailyScan) widget.source.setDailyScan(true);
+    final every = _settings.autoScan.hours;
+    if (every > 0) widget.source.setAutoScan(every);
   }
 
   /// The shown span and each drive's fill level in it (by mount point).
   (int, int) _span = (0, 0);
   Map<String, List<SpacePointInfo>> _space = const {};
+
+  /// What grew on each drive since the start of the shown span.
+  Map<String, StorageChangesInfo?> _changes = const {};
 
   void _readVolumes() {
     final volumes = _volumes = widget.source.volumes();
@@ -109,13 +113,19 @@ class _StoragePageState extends State<StoragePage> {
     final to = widget.now();
     final from = to - _range.length.inMilliseconds;
     final loaded = <String, List<SpacePointInfo>>{};
+    final changes = <String, StorageChangesInfo?>{};
     for (final v in volumes) {
       loaded[v.mountPoint] = await widget.source.space(v.mountPoint, from, to);
+      changes[v.mountPoint] = await widget.source.driveChanges(
+        v.mountPoint,
+        from,
+      );
     }
     if (!mounted) return;
     setState(() {
       _span = (from, to);
       _space = loaded;
+      _changes = changes;
     });
   }
 
@@ -251,12 +261,13 @@ class _StoragePageState extends State<StoragePage> {
           volume: v,
           onAnalyze: () => _start(v.mountPoint),
           space: _space[v.mountPoint],
+          changes: _changes[v.mountPoint],
           fromMs: _span.$1,
           toMs: _span.$2,
           lastAnalysis: _lastAnalysis[v.mountPoint],
           analysing: _dailyRunning == v.mountPoint,
         ),
-      if (volumes.isNotEmpty) _dailyScanSwitch(context),
+      if (volumes.isNotEmpty) _autoScanChooser(context),
       const SizedBox(height: 8),
       Align(
         alignment: AlignmentDirectional.centerStart,
@@ -270,18 +281,47 @@ class _StoragePageState extends State<StoragePage> {
     ];
   }
 
-  Widget _dailyScanSwitch(BuildContext context) {
+  Widget _autoScanChooser(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return SwitchListTile(
-      key: const Key('storage-daily-scan'),
-      contentPadding: const EdgeInsetsDirectional.only(start: 12, end: 4),
-      title: Text(l10n.storageDailyScan),
-      subtitle: Text(l10n.storageDailyScanHint),
-      value: _settings.dailyScan,
-      onChanged: (on) {
-        setState(() => _settings.dailyScan = on);
-        widget.source.setDailyScan(on);
-      },
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.storageAutoScan, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 6),
+          SegmentedButton<AutoScan>(
+            key: const Key('storage-auto-scan'),
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: [
+              for (final a in AutoScan.values)
+                ButtonSegment(
+                  value: a,
+                  label: Text(switch (a) {
+                    AutoScan.off => l10n.storageAutoScanOff,
+                    AutoScan.hourly => l10n.storageAutoScanHourly,
+                    AutoScan.sixHours => l10n.storageAutoScanSixHours,
+                    AutoScan.daily => l10n.storageAutoScanDaily,
+                  }, key: Key('storage-auto-scan-${a.name}')),
+                ),
+            ],
+            selected: {_settings.autoScan},
+            onSelectionChanged: (s) {
+              setState(() => _settings.autoScan = s.first);
+              widget.source.setAutoScan(s.first.hours);
+            },
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.storageAutoScanHint,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -655,7 +695,12 @@ class _VolumeCard extends StatelessWidget {
     required this.toMs,
     required this.lastAnalysis,
     required this.analysing,
+    required this.changes,
   });
+
+  /// What grew since the start of the shown span; `null` while read or
+  /// without an analysis.
+  final StorageChangesInfo? changes;
 
   final VolumeInfo volume;
 
@@ -769,6 +814,11 @@ class _VolumeCard extends StatelessWidget {
                             toMs: toMs,
                           ),
                   ),
+                  _Growth(
+                    changes: changes,
+                    analysed: lastAnalysis != null,
+                    root: volume.mountPoint,
+                  ),
                 ],
               ),
             ),
@@ -878,6 +928,129 @@ class _SizeRow extends StatelessWidget {
                     ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The folders that grew most on a drive between two stored analyses,
+/// without reading it again.
+class _Growth extends StatelessWidget {
+  const _Growth({
+    required this.changes,
+    required this.analysed,
+    required this.root,
+  });
+
+  final StorageChangesInfo? changes;
+  final bool analysed;
+  final String root;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final locale = Localizations.localeOf(context).toString();
+    final secondary = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    String signed(int b) =>
+        b < 0 ? '−${formatBytes(-b, locale)}' : '+${formatBytes(b, locale)}';
+    final info = changes;
+    final before = info?.beforeMs;
+    if (info == null || before == null) {
+      if (!analysed) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          l10n.storageGrowthLater,
+          key: Key('storage-growth-later-$root'),
+          style: secondary,
+        ),
+      );
+    }
+    final grown = [
+      for (final c in info.changes)
+        if (c.delta > 0) c,
+    ];
+    return Column(
+      key: Key('storage-growth-$root'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        Text(
+          l10n.storageGrowthSince(
+            formatDateTime(before, locale),
+            formatDateTime(info.afterMs, locale),
+            signed(info.afterTotal - info.beforeTotal),
+          ),
+          style: theme.textTheme.labelLarge,
+        ),
+        if (grown.isEmpty)
+          Text(
+            l10n.storageChangesNone(formatBytes(32 << 20, locale)),
+            style: secondary,
+          ),
+        for (final c in grown.take(3))
+          Tooltip(
+            message: c.path,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Icon(Icons.trending_up, size: 16, color: scheme.primary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _shortPath(c.path),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  if (c.before == null) _tag(context, l10n.storageChangeNew),
+                  if (c.isCache) _tag(context, l10n.storageChangeCache),
+                  const SizedBox(width: 6),
+                  Text(
+                    signed(c.delta),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// The last two parts of a path, which usually name it best.
+  static String _shortPath(String path) {
+    final parts = path.split(RegExp(r'[/\\]'))..removeWhere((p) => p.isEmpty);
+    if (parts.length <= 2) return path;
+    // Keep the separator the path itself uses, not the platform's.
+    final sep = path.contains('\\') && !path.contains('/') ? '\\' : '/';
+    return '…$sep${parts.sublist(parts.length - 2).join(sep)}';
+  }
+
+  static Widget _tag(BuildContext context, String text) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      margin: const EdgeInsetsDirectional.only(start: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: scheme.onSecondaryContainer,
         ),
       ),
     );

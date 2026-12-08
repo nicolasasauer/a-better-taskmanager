@@ -26,7 +26,7 @@ const INTERVAL: Duration = Duration::from_secs(1);
 
 /// How often the drives' fill level is checked (it is written only when
 /// due or changed, see `tm_core::storage_history`).
-const SPACE_CHECK: Duration = Duration::from_secs(60);
+const SPACE_CHECK: Duration = Duration::from_secs(5);
 
 fn record_space(space: &mut tm_core::storage_history::StorageHistory) {
     let volumes: Vec<(String, u64, u64)> = tm_core::storage::volumes()

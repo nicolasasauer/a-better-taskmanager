@@ -122,10 +122,12 @@ class AppSettings extends ChangeNotifier {
       _enum(_eventsShownKey, EventsShown.values, EventsShown.all);
   set eventsShown(EventsShown value) => _set(_eventsShownKey, value.name);
 
-  /// Whether the fixed drives are analysed daily in the background (off
-  /// until the user turns it on).
-  bool get dailyScan => _store.read(_dailyScanKey) == 'true';
-  set dailyScan(bool value) => _set(_dailyScanKey, '$value');
+  /// How often the fixed drives are analysed in the background (off until
+  /// the user chooses).
+  AutoScan get autoScan => _store.read(_dailyScanKey) == 'true'
+      ? AutoScan.daily
+      : _enum(_dailyScanKey, AutoScan.values, AutoScan.off);
+  set autoScan(AutoScan value) => _set(_dailyScanKey, value.name);
 
   /// Whether the live panel with small charts is shown beside the pages.
   bool get livePanel => _store.read(_livePanelKey) != 'false';
@@ -182,4 +184,17 @@ enum EventsShown {
 
   /// No track and no markers (the list of events stays).
   off,
+}
+
+/// How often the fixed drives are analysed in the background.
+enum AutoScan {
+  off(0),
+  hourly(1),
+  sixHours(6),
+  daily(24);
+
+  const AutoScan(this.hours);
+
+  /// 0: never.
+  final int hours;
 }

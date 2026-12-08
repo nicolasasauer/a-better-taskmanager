@@ -6,9 +6,10 @@
 //! of a folder with an earlier one shows where space was added or freed.
 //! Only folder paths and sizes are stored, never file names or contents.
 //!
-//! It also keeps how full each drive was over time ([`SpacePoint`]): one
-//! row per drive every [`SPACE_EVERY`], sooner when the free space changed
-//! by [`SPACE_CHANGE`] of the drive, for [`KEEP_SPACE`].
+//! It also keeps how full each drive was over time ([`SpacePoint`]): a row
+//! whenever the free space changed by [`SPACE_CHANGE`], at least every
+//! [`SPACE_EVERY`]; after a day thinned to one per minute, after
+//! [`SPACE_FINE`] to one per [`SPACE_EVERY`], kept for [`KEEP_SPACE`].
 
 use std::path::Path;
 use std::time::Duration;
@@ -26,14 +27,26 @@ pub const MIN_FOLDER_BYTES: u64 = 16 << 20;
 /// At most this many folders per summary, the largest first.
 pub const MAX_FOLDERS: usize = 4000;
 
-/// Summaries kept per scanned folder; older ones are dropped.
-pub const KEEP_SCANS: usize = 30;
+/// Every summary of a folder from this long before its newest is kept…
+pub const KEEP_ALL_SCANS: Duration = Duration::from_secs(2 * 24 * 3600);
+
+/// …of older ones, the last of each day, up to this age…
+pub const KEEP_DAILY_SCANS: Duration = Duration::from_secs(90 * 24 * 3600);
+
+/// …and never more than this many per folder.
+pub const KEEP_SCANS: usize = 200;
 
 /// A drive's used space is written at least this often…
 pub const SPACE_EVERY: Duration = Duration::from_secs(10 * 60);
 
-/// …and sooner when its free space changed by this share of the drive.
-pub const SPACE_CHANGE: f64 = 0.01;
+/// …and sooner when its free space changed by this many bytes.
+pub const SPACE_CHANGE: u64 = 16 << 20;
+
+/// Fill levels newer than this keep their full resolution…
+pub const SPACE_FULL: Duration = Duration::from_secs(24 * 3600);
+
+/// …up to this age one per minute, then one per [`SPACE_EVERY`].
+pub const SPACE_FINE: Duration = Duration::from_secs(30 * 24 * 3600);
 
 /// How long a drive's used space is kept.
 pub const KEEP_SPACE: Duration = Duration::from_secs(366 * 24 * 3600);
@@ -106,6 +119,8 @@ pub struct StorageChanges {
 
 pub struct StorageHistory {
     conn: Connection,
+    /// The hour the fill levels were last thinned in.
+    thinned_hour: u64,
 }
 
 const SCHEMA: &str = "
@@ -166,7 +181,10 @@ impl StorageHistory {
         )?;
         conn.busy_timeout(Duration::from_secs(2))?;
         conn.query_row("SELECT COUNT(*) FROM space", [], |_| Ok(()))?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            thinned_hour: 0,
+        })
     }
 
     /// A database that lives only in memory (tests).
@@ -178,11 +196,14 @@ impl StorageHistory {
         conn.busy_timeout(Duration::from_secs(2))?;
         conn.execute_batch("PRAGMA auto_vacuum = INCREMENTAL; PRAGMA foreign_keys = ON;")?;
         conn.execute_batch(SCHEMA)?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            thinned_hour: 0,
+        })
     }
 
     /// Keeps the summary of a complete `scan`, finished at `at_ms`, and
-    /// drops the oldest summaries of that folder beyond [`KEEP_SCANS`].
+    /// thins the older summaries of that folder (see [`KEEP_ALL_SCANS`]).
     /// Returns the new summary's id. A cancelled scan is not kept: its sizes
     /// are too small.
     pub fn save(&mut self, scan: &StorageScan, at_ms: u64) -> rusqlite::Result<Option<i64>> {
@@ -215,11 +236,18 @@ impl StorageHistory {
                 insert.execute(params![id, path, i64_of(scan.nodes[i].size)])?;
             }
         }
-        tx.execute(
-            "DELETE FROM scans WHERE root = ?1 AND id NOT IN
-               (SELECT id FROM scans WHERE root = ?1 ORDER BY at_ms DESC LIMIT ?2)",
-            params![scan.root_path, KEEP_SCANS as i64],
-        )?;
+        let stored: Vec<(i64, u64)> = {
+            let mut stmt =
+                tx.prepare("SELECT id, at_ms FROM scans WHERE root = ?1 ORDER BY at_ms DESC")?;
+            let rows = stmt.query_map([&scan.root_path], |r| Ok((r.get(0)?, u64_of(r.get(1)?))))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        {
+            let mut delete = tx.prepare("DELETE FROM scans WHERE id = ?1")?;
+            for id in scans_to_drop(&stored) {
+                delete.execute([id])?;
+            }
+        }
         tx.commit()?;
         let _ = self.conn.execute_batch("PRAGMA incremental_vacuum;");
         Ok(Some(id))
@@ -346,7 +374,7 @@ impl StorageHistory {
                         at_ms.saturating_sub(when) >= SPACE_EVERY.as_millis() as u64
                             || at_ms < when
                             || t != *total
-                            || f.abs_diff(*free) as f64 >= *total as f64 * SPACE_CHANGE
+                            || f.abs_diff(*free) >= SPACE_CHANGE
                     }
                 };
                 if due {
@@ -361,34 +389,56 @@ impl StorageHistory {
             }
             let cutoff = at_ms.saturating_sub(KEEP_SPACE.as_millis() as u64);
             tx.execute("DELETE FROM space WHERE at_ms < ?1", [i64_of(cutoff)])?;
+            // Thin once an hour: the newest row of each minute after a day,
+            // of each SPACE_EVERY after SPACE_FINE.
+            if at_ms / 3_600_000 != self.thinned_hour {
+                self.thinned_hour = at_ms / 3_600_000;
+                let full = i64_of(at_ms.saturating_sub(SPACE_FULL.as_millis() as u64));
+                let fine = i64_of(at_ms.saturating_sub(SPACE_FINE.as_millis() as u64));
+                let thin = "DELETE FROM space WHERE at_ms >= ?1 AND at_ms < ?2
+                    AND (volume, at_ms) NOT IN (
+                        SELECT volume, MAX(at_ms) FROM space WHERE at_ms >= ?1 AND at_ms < ?2
+                        GROUP BY volume, at_ms / ?3)";
+                tx.execute(thin, params![fine, full, 60_000])?;
+                tx.execute(thin, params![0, fine, SPACE_EVERY.as_millis() as i64])?;
+            }
         }
         tx.commit()?;
         Ok(written)
     }
 
-    /// How full `volume` was from `from_ms` to `to_ms`, oldest first; with
-    /// the last value before `from_ms`, so a line can start at the left edge.
+    /// How full `volume` was from `from_ms` to `to_ms`, oldest first, at
+    /// most about `max_points` (the last value of each span); with the last
+    /// value before `from_ms`, so a line can start at the left edge.
     pub fn space_series(
         &self,
         volume: &str,
         from_ms: u64,
         to_ms: u64,
+        max_points: u32,
     ) -> rusqlite::Result<Vec<SpacePoint>> {
+        let span = (to_ms.saturating_sub(from_ms) / u64::from(max_points.max(1))).max(1);
         let mut stmt = self.conn.prepare_cached(
             "SELECT at_ms, total, free FROM (
                  SELECT * FROM (SELECT * FROM space WHERE volume = ?1 AND at_ms < ?2
                                 ORDER BY at_ms DESC LIMIT 1)
                  UNION ALL
                  SELECT * FROM space WHERE volume = ?1 AND at_ms >= ?2 AND at_ms <= ?3
+                   AND at_ms IN (SELECT MAX(at_ms) FROM space
+                                 WHERE volume = ?1 AND at_ms >= ?2 AND at_ms <= ?3
+                                 GROUP BY (at_ms - ?2) / ?4)
              ) ORDER BY at_ms",
         )?;
-        let rows = stmt.query_map(params![volume, i64_of(from_ms), i64_of(to_ms)], |r| {
-            Ok(SpacePoint {
-                at_ms: u64_of(r.get(0)?),
-                total_bytes: u64_of(r.get(1)?),
-                free_bytes: u64_of(r.get(2)?),
-            })
-        })?;
+        let rows = stmt.query_map(
+            params![volume, i64_of(from_ms), i64_of(to_ms), i64_of(span)],
+            |r| {
+                Ok(SpacePoint {
+                    at_ms: u64_of(r.get(0)?),
+                    total_bytes: u64_of(r.get(1)?),
+                    free_bytes: u64_of(r.get(2)?),
+                })
+            },
+        )?;
         rows.collect()
     }
 
@@ -399,6 +449,32 @@ impl StorageHistory {
              PRAGMA incremental_vacuum;",
         )
     }
+}
+
+/// Which of a folder's summaries (id, time; the newest first) to drop: all
+/// are kept from [`KEEP_ALL_SCANS`] before the newest, older ones only as
+/// the last of their day up to [`KEEP_DAILY_SCANS`], and at most
+/// [`KEEP_SCANS`].
+fn scans_to_drop(stored: &[(i64, u64)]) -> Vec<i64> {
+    let Some(&(_, newest)) = stored.first() else {
+        return Vec::new();
+    };
+    const DAY: u64 = 24 * 3600 * 1000;
+    let mut days = std::collections::HashSet::new();
+    let mut kept = 0;
+    let mut drop = Vec::new();
+    for &(id, at) in stored {
+        let age = newest.saturating_sub(at);
+        let keep = kept < KEEP_SCANS
+            && (age < KEEP_ALL_SCANS.as_millis() as u64
+                || (age < KEEP_DAILY_SCANS.as_millis() as u64 && days.insert(at / DAY)));
+        if keep {
+            kept += 1;
+        } else {
+            drop.push(id);
+        }
+    }
+    drop
 }
 
 /// Whether `child` lies inside `parent`.
@@ -518,10 +594,51 @@ mod tests {
         assert_eq!(h.record_space(2 * MIN, &vol(48 * GB)).unwrap(), 1);
         // Unchanged, but due.
         assert_eq!(h.record_space(12 * MIN, &vol(48 * GB)).unwrap(), 1);
-        let series = h.space_series("C:", 0, 60 * MIN).unwrap();
+        let series = h.space_series("C:", 0, 60 * MIN, 1000).unwrap();
         let used: Vec<u64> = series.iter().map(|p| p.used_bytes() / GB).collect();
         assert_eq!(used, vec![50, 52, 52]);
-        assert!(h.space_series("D:", 0, 60 * MIN).unwrap().is_empty());
+        assert!(h.space_series("D:", 0, 60 * MIN, 1000).unwrap().is_empty());
+    }
+
+    #[test]
+    fn fill_levels_are_thinned_with_age() {
+        let mut h = StorageHistory::open_in_memory().unwrap();
+        const SEC: u64 = 1000;
+        // Two days of a copy: 20 MB more every 30 seconds.
+        let mut free = 900 * GB;
+        let mut t = 0;
+        while t < 48 * 60 * MIN {
+            free -= 20 * MB;
+            h.record_space(t, &[("C:".to_owned(), 1024 * GB, free)])
+                .unwrap();
+            t += 30 * SEC;
+        }
+        let day = 24 * 60 * MIN;
+        let count =
+            |from: u64, to: u64| h.space_series("C:", from, to, u32::MAX).unwrap().len() - 1;
+        // The last day in full (every 30 s), the day before one per minute
+        // (thinned at each full hour, so its last hour not yet).
+        assert_eq!(count(day + MIN, 2 * day - MIN), 2877);
+        assert!(count(MIN, day - 61 * MIN) <= 23 * 60);
+        // A chart asks for few points.
+        assert!(h.space_series("C:", 0, 2 * day, 300).unwrap().len() <= 302);
+    }
+
+    #[test]
+    fn older_summaries_are_kept_one_per_day() {
+        const H: u64 = 3600 * 1000;
+        // Hourly for 5 days, newest first.
+        let stored: Vec<(i64, u64)> = (0..120).rev().map(|h| (h as i64, h * H)).collect();
+        let drop = scans_to_drop(&stored);
+        let kept: Vec<u64> = stored
+            .iter()
+            .filter(|(id, _)| !drop.contains(id))
+            .map(|(_, at)| at / H)
+            .collect();
+        // The last two days in full (hours 72..=119), then the last of each
+        // earlier day.
+        assert_eq!(kept.len(), 48 + 3);
+        assert_eq!(&kept[48..], &[71, 47, 23]);
     }
 
     #[test]
@@ -531,7 +648,7 @@ mod tests {
         h.record_space(20 * MIN, &vol(40 * GB)).unwrap();
         h.record_space(40 * MIN, &vol(30 * GB)).unwrap();
         let at: Vec<u64> = h
-            .space_series("C:", 30 * MIN, 60 * MIN)
+            .space_series("C:", 30 * MIN, 60 * MIN, 1000)
             .unwrap()
             .iter()
             .map(|p| p.at_ms / MIN)
@@ -548,7 +665,7 @@ mod tests {
         let mut writer = StorageHistory::open(&dir).unwrap();
         writer.record_space(0, &vol(60 * GB)).unwrap();
         let reader = StorageHistory::open_read_only(&dir).unwrap();
-        assert_eq!(reader.space_series("C:", 0, MIN).unwrap().len(), 1);
+        assert_eq!(reader.space_series("C:", 0, MIN, 1000).unwrap().len(), 1);
         drop((reader, writer));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -559,9 +676,9 @@ mod tests {
         h.record_space(0, &vol(60 * GB)).unwrap();
         let later = KEEP_SPACE.as_millis() as u64 + MIN;
         h.record_space(later, &vol(60 * GB)).unwrap();
-        assert_eq!(h.space_series("C:", 0, later).unwrap().len(), 1);
+        assert_eq!(h.space_series("C:", 0, later, 1000).unwrap().len(), 1);
         h.clear().unwrap();
-        assert!(h.space_series("C:", 0, later).unwrap().is_empty());
+        assert!(h.space_series("C:", 0, later, 1000).unwrap().is_empty());
     }
 
     #[test]

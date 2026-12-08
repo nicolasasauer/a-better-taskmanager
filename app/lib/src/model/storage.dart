@@ -51,10 +51,20 @@ abstract interface class StorageSource {
 
   /// How full the drive at [mountPoint] was between [fromMs] and [toMs],
   /// oldest first; empty without a history.
-  Future<List<SpacePointInfo>> space(String mountPoint, int fromMs, int toMs);
+  Future<List<SpacePointInfo>> space(
+    String mountPoint,
+    int fromMs,
+    int toMs, {
+    int maxPoints = 600,
+  });
 
-  /// Turns the daily background analysis of the fixed drives on or off.
-  void setDailyScan(bool enabled);
+  /// How often the fixed drives are analysed in the background, in hours
+  /// (0: never).
+  void setAutoScan(int everyHours);
+
+  /// What changed on [root] between the analysis before [sinceMs] (or the
+  /// oldest kept) and its newest one; `null` without an analysis.
+  Future<StorageChangesInfo?> driveChanges(String root, int sinceMs);
 
   /// The drive the daily analysis reads right now, if any.
   String? dailyScanRunning();
@@ -97,11 +107,24 @@ class RustStorageSource implements StorageSource {
       rust.storageChanges(generation: generation);
 
   @override
-  Future<List<SpacePointInfo>> space(String mountPoint, int fromMs, int toMs) =>
-      rust.volumeSpace(mountPoint: mountPoint, fromMs: fromMs, toMs: toMs);
+  Future<List<SpacePointInfo>> space(
+    String mountPoint,
+    int fromMs,
+    int toMs, {
+    int maxPoints = 600,
+  }) => rust.volumeSpace(
+    mountPoint: mountPoint,
+    fromMs: fromMs,
+    toMs: toMs,
+    maxPoints: maxPoints,
+  );
 
   @override
-  void setDailyScan(bool enabled) => rust.setDailyScan(enabled: enabled);
+  void setAutoScan(int everyHours) => rust.setAutoScan(everyHours: everyHours);
+
+  @override
+  Future<StorageChangesInfo?> driveChanges(String root, int sinceMs) =>
+      rust.driveChanges(root: root, sinceMs: sinceMs, limit: 3);
 
   @override
   String? dailyScanRunning() => rust.dailyScanRunning();

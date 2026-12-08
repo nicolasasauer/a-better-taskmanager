@@ -3707,18 +3707,6 @@ abstract class AppLocalizations {
   /// **'Used space went from {from} to {to} since {time}'**
   String storageSpaceSemantics(String from, String to, String time);
 
-  /// No description provided for @storageDailyScan.
-  ///
-  /// In en, this message translates to:
-  /// **'Analyse fixed drives daily'**
-  String get storageDailyScan;
-
-  /// No description provided for @storageDailyScanHint.
-  ///
-  /// In en, this message translates to:
-  /// **'In the background, only while the computer is idle and plugged in, at the lowest priority – so the next analysis shows what grew since the day before.'**
-  String get storageDailyScanHint;
-
   /// No description provided for @storageAnalysingNow.
   ///
   /// In en, this message translates to:
@@ -3730,6 +3718,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Last analysed {time}'**
   String storageAnalysedAt(String time);
+
+  /// No description provided for @storageAutoScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyse fixed drives in the background'**
+  String get storageAutoScan;
+
+  /// No description provided for @storageAutoScanOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get storageAutoScanOff;
+
+  /// No description provided for @storageAutoScanHourly.
+  ///
+  /// In en, this message translates to:
+  /// **'Hourly'**
+  String get storageAutoScanHourly;
+
+  /// No description provided for @storageAutoScanSixHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Every 6 h'**
+  String get storageAutoScanSixHours;
+
+  /// No description provided for @storageAutoScanDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get storageAutoScanDaily;
+
+  /// No description provided for @storageAutoScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only while the computer is idle and plugged in, at the lowest priority. Each analysis is kept, so you see which folders grew and when.'**
+  String get storageAutoScanHint;
+
+  /// No description provided for @storageGrowthSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders {from} → {to}: {change}'**
+  String storageGrowthSince(String from, String to, String change);
+
+  /// No description provided for @storageGrowthLater.
+  ///
+  /// In en, this message translates to:
+  /// **'After the next analysis, the folders that grew show here.'**
+  String get storageGrowthLater;
 }
 
 class _AppLocalizationsDelegate

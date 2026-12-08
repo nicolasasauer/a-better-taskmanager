@@ -7,18 +7,18 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `clear_storage_history`, `close_storage_history`, `cpu_avg`, `daily_scans`, `i`, `note_load`, `now_ms`, `of`, `open_storage_history`, `record_volume_space`
+// These functions are ignored because they are not marked as `pub`: `changes_info`, `clear_storage_history`, `close_storage_history`, `cpu_avg`, `daily_scans`, `i`, `note_load`, `now_ms`, `of`, `open_storage_history`, `record_volume_space`
 
 /// The drives (Windows) or mounted file systems (Linux) worth analysing.
 List<VolumeInfo> listVolumes() =>
     RustLib.instance.api.crateApiStorageListVolumes();
 
-/// Turns the daily analysis of the fixed drives on or off. While on, a
-/// drive not analysed for a day is read in the background – only when the
+/// How often the fixed drives are analysed in the background, in hours
+/// (0: never). A drive not analysed for that long is read – only when the
 /// computer is idle and not on battery, at background priority, stopping
 /// as soon as other work needs the computer or an analysis is started.
-void setDailyScan({required bool enabled}) =>
-    RustLib.instance.api.crateApiStorageSetDailyScan(enabled: enabled);
+void setAutoScan({required int everyHours}) =>
+    RustLib.instance.api.crateApiStorageSetAutoScan(everyHours: everyHours);
 
 /// The drive the daily analysis is reading right now, if any.
 String? dailyScanRunning() =>
@@ -35,10 +35,12 @@ Future<List<SpacePointInfo>> volumeSpace({
   required String mountPoint,
   required PlatformInt64 fromMs,
   required PlatformInt64 toMs,
+  required int maxPoints,
 }) => RustLib.instance.api.crateApiStorageVolumeSpace(
   mountPoint: mountPoint,
   fromMs: fromMs,
   toMs: toMs,
+  maxPoints: maxPoints,
 );
 
 /// Analyses `path` in a background thread at low priority and streams its
@@ -83,6 +85,19 @@ Future<CleanOutcome> storageClean({
 /// folder; `None` when that scan has been replaced or no history is open.
 Future<StorageChangesInfo?> storageChanges({required int generation}) =>
     RustLib.instance.api.crateApiStorageStorageChanges(generation: generation);
+
+/// What changed on the drive (or folder) `root` between the analysis
+/// before `since_ms` (or the oldest kept) and its newest one – without
+/// reading it again. `None` without at least one analysis.
+Future<StorageChangesInfo?> driveChanges({
+  required String root,
+  required PlatformInt64 sinceMs,
+  required int limit,
+}) => RustLib.instance.api.crateApiStorageDriveChanges(
+  root: root,
+  sinceMs: sinceMs,
+  limit: limit,
+);
 
 class CleanOutcome {
   final CleanStatus status;
@@ -456,6 +471,9 @@ class StorageChangesInfo {
 
   /// The analysis compared with; `None` for the first one.
   final PlatformInt64? beforeMs;
+
+  /// The newer analysis (0 without one).
+  final PlatformInt64 afterMs;
   final PlatformInt64 beforeTotal;
   final PlatformInt64 afterTotal;
   final List<StorageChangeInfo> changes;
@@ -463,6 +481,7 @@ class StorageChangesInfo {
   const StorageChangesInfo({
     required this.scans,
     this.beforeMs,
+    required this.afterMs,
     required this.beforeTotal,
     required this.afterTotal,
     required this.changes,
@@ -472,6 +491,7 @@ class StorageChangesInfo {
   int get hashCode =>
       scans.hashCode ^
       beforeMs.hashCode ^
+      afterMs.hashCode ^
       beforeTotal.hashCode ^
       afterTotal.hashCode ^
       changes.hashCode;
@@ -483,6 +503,7 @@ class StorageChangesInfo {
           runtimeType == other.runtimeType &&
           scans == other.scans &&
           beforeMs == other.beforeMs &&
+          afterMs == other.afterMs &&
           beforeTotal == other.beforeTotal &&
           afterTotal == other.afterTotal &&
           changes == other.changes;

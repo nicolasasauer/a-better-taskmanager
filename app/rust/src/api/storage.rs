@@ -81,13 +81,13 @@ pub fn list_volumes() -> Vec<VolumeInfo> {
 static SPACE_CHECKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static SPACE_BUSY: AtomicBool = AtomicBool::new(false);
 
-/// Notes how full each drive is, at most once a minute, off the caller's
+/// Notes how full each drive is, at most every 5 seconds, off the caller's
 /// thread (a network drive can take a while to answer). Called with every
 /// sample while the history is open.
 pub(crate) fn record_volume_space() {
     let now = now_ms();
     let last = SPACE_CHECKED.load(Ordering::Relaxed);
-    if now.saturating_sub(last) < 60_000 || HISTORY.lock().unwrap().is_none() {
+    if now.saturating_sub(last) < 5_000 || HISTORY.lock().unwrap().is_none() {
         return;
     }
     if SPACE_BUSY.swap(true, Ordering::AcqRel) {
@@ -114,7 +114,8 @@ pub(crate) fn record_volume_space() {
 /// Average system CPU usage of the last minute or so (f32 bits), kept up
 /// by [note_load] with every sample.
 static CPU_AVG: AtomicU32 = AtomicU32::new(0);
-static DAILY_ON: AtomicBool = AtomicBool::new(false);
+/// How often each fixed drive is analysed, in hours; 0: never.
+static DAILY_EVERY: AtomicU32 = AtomicU32::new(0);
 static DAILY_STARTED: AtomicBool = AtomicBool::new(false);
 /// The drive the daily analysis is reading now.
 static DAILY_RUNNING: Mutex<Option<String>> = Mutex::new(None);
@@ -130,14 +131,14 @@ pub(crate) fn note_load(cpu_percent: f32) {
     CPU_AVG.store(avg.to_bits(), Ordering::Relaxed);
 }
 
-/// Turns the daily analysis of the fixed drives on or off. While on, a
-/// drive not analysed for a day is read in the background – only when the
+/// How often the fixed drives are analysed in the background, in hours
+/// (0: never). A drive not analysed for that long is read – only when the
 /// computer is idle and not on battery, at background priority, stopping
 /// as soon as other work needs the computer or an analysis is started.
 #[flutter_rust_bridge::frb(sync)]
-pub fn set_daily_scan(enabled: bool) {
-    DAILY_ON.store(enabled, Ordering::Relaxed);
-    if enabled && !DAILY_STARTED.swap(true, Ordering::AcqRel) {
+pub fn set_auto_scan(every_hours: u32) {
+    DAILY_EVERY.store(every_hours, Ordering::Relaxed);
+    if every_hours > 0 && !DAILY_STARTED.swap(true, Ordering::AcqRel) {
         let started = std::thread::Builder::new()
             .name("tm-daily-scan".into())
             .spawn(daily_scans);
@@ -162,27 +163,30 @@ pub fn last_analysis_ms(root: String) -> Option<i64> {
 }
 
 fn daily_scans() {
-    use tm_core::daily_scan::{next_root, on_battery, BUSY_CPU, IDLE_CPU};
+    use tm_core::daily_scan::{drive_asleep, next_root, on_battery, BUSY_CPU, IDLE_CPU};
     // Give the app time to settle (and the load average to fill) first.
     let mut wait = std::time::Duration::from_secs(5 * 60);
     loop {
         std::thread::sleep(wait);
         wait = std::time::Duration::from_secs(60);
         let user_scan = CANCEL.lock().unwrap().is_some();
-        if !DAILY_ON.load(Ordering::Relaxed)
-            || user_scan
-            || cpu_avg() >= IDLE_CPU
-            || on_battery() == Some(true)
-        {
+        let every = DAILY_EVERY.load(Ordering::Relaxed);
+        if every == 0 || user_scan || cpu_avg() >= IDLE_CPU || on_battery() == Some(true) {
             continue;
         }
         let root = {
             let guard = HISTORY.lock().unwrap();
             let Some(h) = guard.as_ref() else { continue };
+            // A sleeping hard disk isn't woken; it is read once it runs.
+            let awake: Vec<_> = tm_core::storage::volumes()
+                .into_iter()
+                .filter(|v| drive_asleep(&v.mount_point) != Some(true))
+                .collect();
             next_root(
-                &tm_core::storage::volumes(),
+                &awake,
                 |r| h.scans(r).ok()?.iter().map(|s| s.at_ms).max(),
                 now_ms(),
+                std::time::Duration::from_secs(u64::from(every) * 3600),
             )
         };
         let Some(root) = root else {
@@ -193,7 +197,7 @@ fn daily_scans() {
         let cancel = AtomicBool::new(false);
         let mut checked = std::time::Instant::now();
         let result = tm_core::storage::scan(Path::new(&root), &cancel, |_| {
-            let busy = !DAILY_ON.load(Ordering::Relaxed)
+            let busy = DAILY_EVERY.load(Ordering::Relaxed) == 0
                 || CANCEL.lock().unwrap().is_some()
                 || cpu_avg() > BUSY_CPU;
             // Asking for the battery may start a process (macOS): rarely.
@@ -229,19 +233,27 @@ pub struct SpacePointInfo {
 /// How full the drive at `mount_point` was between `from_ms` and `to_ms`,
 /// oldest first (with the value just before `from_ms`). Empty without a
 /// history.
-pub fn volume_space(mount_point: String, from_ms: i64, to_ms: i64) -> Vec<SpacePointInfo> {
+pub fn volume_space(
+    mount_point: String,
+    from_ms: i64,
+    to_ms: i64,
+    max_points: u32,
+) -> Vec<SpacePointInfo> {
     let u = |v: i64| u64::try_from(v).unwrap_or(0);
     let (from, to) = (u(from_ms), u(to_ms));
     let mut points = HISTORY
         .lock()
         .unwrap()
         .as_ref()
-        .and_then(|h| h.space_series(&mount_point, from, to).ok())
+        .and_then(|h| h.space_series(&mount_point, from, to, max_points).ok())
         .unwrap_or_default();
     // While the app was closed, the background service may have noted it.
     let service = tm_core::agent::history_dir(&tm_core::agent::data_dir());
     if let Ok(h) = StorageHistory::open_read_only(&service) {
-        points.extend(h.space_series(&mount_point, from, to).unwrap_or_default());
+        points.extend(
+            h.space_series(&mount_point, from, to, max_points)
+                .unwrap_or_default(),
+        );
         points.sort_by_key(|p| p.at_ms);
         // Each source starts with its value before the span: keep only the
         // latest of those.
@@ -595,6 +607,8 @@ pub struct StorageChangesInfo {
     pub scans: u32,
     /// The analysis compared with; `None` for the first one.
     pub before_ms: Option<i64>,
+    /// The newer analysis (0 without one).
+    pub after_ms: i64,
     pub before_total: i64,
     pub after_total: i64,
     pub changes: Vec<StorageChangeInfo>,
@@ -618,20 +632,54 @@ pub fn storage_changes(generation: u32) -> Option<StorageChangesInfo> {
         )
     };
     let guard = HISTORY.lock().unwrap();
+    changes_info(guard.as_ref()?, &root, None, total, 50)
+}
+
+/// What changed on the drive (or folder) `root` between the analysis
+/// before `since_ms` (or the oldest kept) and its newest one – without
+/// reading it again. `None` without at least one analysis.
+pub fn drive_changes(root: String, since_ms: i64, limit: u32) -> Option<StorageChangesInfo> {
+    let guard = HISTORY.lock().unwrap();
     let history = guard.as_ref()?;
-    let scans = history.scans(&root).ok()?.len() as u32;
-    let changes = history.changes(&root, None, MIN_CHANGE, 50).ok()?;
+    let scans = history.scans(&root).ok()?;
+    let newest = scans.first()?;
+    let since = u64::try_from(since_ms).unwrap_or(0);
+    let before = scans
+        .iter()
+        .skip(1)
+        .find(|s| s.at_ms <= since)
+        .or_else(|| scans.last().filter(|s| s.id != newest.id))
+        .map(|s| s.id);
+    if before.is_none() {
+        return changes_info(history, &root, None, newest.total_bytes, limit as usize);
+    }
+    changes_info(history, &root, before, newest.total_bytes, limit as usize)
+}
+
+fn changes_info(
+    history: &StorageHistory,
+    root: &str,
+    before: Option<i64>,
+    total: u64,
+    limit: usize,
+) -> Option<StorageChangesInfo> {
+    let scans = history.scans(root).ok()?;
+    let count = scans.len() as u32;
+    let after_ms = scans.first().map_or(0, |s| i(s.at_ms));
+    let changes = history.changes(root, before, MIN_CHANGE, limit).ok()?;
     Some(match changes {
         None => StorageChangesInfo {
-            scans,
+            scans: count,
             before_ms: None,
+            after_ms,
             before_total: 0,
             after_total: i(total),
             changes: Vec::new(),
         },
         Some(c) => StorageChangesInfo {
-            scans,
+            scans: count,
             before_ms: Some(i(c.before.at_ms)),
+            after_ms: i(c.after.at_ms),
             before_total: i(c.before.total_bytes),
             after_total: i(c.after.total_bytes),
             changes: c

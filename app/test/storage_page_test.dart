@@ -89,7 +89,12 @@ class FakeStorage implements StorageSource {
   final spaceAsked = <(String, int, int)>[];
 
   @override
-  Future<List<SpacePointInfo>> space(String mountPoint, int fromMs, int toMs) {
+  Future<List<SpacePointInfo>> space(
+    String mountPoint,
+    int fromMs,
+    int toMs, {
+    int maxPoints = 600,
+  }) {
     spaceAsked.add((mountPoint, fromMs, toMs));
     // Like the store: the last value before the span, then those in it.
     final all = spaceOf[mountPoint] ?? const <SpacePointInfo>[];
@@ -100,12 +105,22 @@ class FakeStorage implements StorageSource {
     ]);
   }
 
-  final dailyScan = <bool>[];
+  final autoScan = <int>[];
   String? dailyRunning;
   Map<String, int> analysed = {};
 
+  /// What [driveChanges] answers per drive; the asked times are noted.
+  Map<String, StorageChangesInfo> driveChangesOf = {};
+  final driveChangesAsked = <(String, int)>[];
+
   @override
-  void setDailyScan(bool enabled) => dailyScan.add(enabled);
+  void setAutoScan(int everyHours) => autoScan.add(everyHours);
+
+  @override
+  Future<StorageChangesInfo?> driveChanges(String root, int sinceMs) {
+    driveChangesAsked.add((root, sinceMs));
+    return Future.value(driveChangesOf[root]);
+  }
 
   @override
   String? dailyScanRunning() => dailyRunning;
@@ -229,6 +244,7 @@ class FakeStorage implements StorageSource {
   StorageChangesInfo? changesInfo = StorageChangesInfo(
     scans: 2,
     beforeMs: DateTime(2026, 12, 1, 9, 30).millisecondsSinceEpoch,
+    afterMs: 0,
     beforeTotal: 600 * mb,
     afterTotal: 1000 * mb,
     changes: [
@@ -365,23 +381,78 @@ void main() {
         ..analysed = {'/': nowMs - 9 * hourMs}
         ..dailyRunning = '/media/usb';
       await pumpPage(tester);
-      expect(source.dailyScan, isEmpty);
+      expect(source.autoScan, isEmpty);
       expect(find.text('Last analysed Dec 8 03:00'), findsOneWidget);
       expect(find.text('Being analysed in the background …'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.byKey(const Key('storage-daily-scan')),
+        find.byKey(const Key('storage-auto-scan-hourly')),
         100,
       );
-      await tester.tap(find.byKey(const Key('storage-daily-scan')));
+      await tester.tap(find.byKey(const Key('storage-auto-scan-hourly')));
       await tester.pump();
-      expect(source.dailyScan, [true]);
-      final switchTile = tester.widget<SwitchListTile>(
-        find.byKey(const Key('storage-daily-scan')),
-      );
-      expect(switchTile.value, isTrue);
+      expect(source.autoScan, [1]);
+      await tester.tap(find.byKey(const Key('storage-auto-scan-off')));
+      await tester.pump();
+      expect(source.autoScan, [1, 0]);
     },
   );
+
+  testWidgets('a drive card tells which folders grew in the shown span', (
+    tester,
+  ) async {
+    source
+      ..analysed = {'/': nowMs - hourMs, '/media/usb': nowMs - hourMs}
+      ..driveChangesOf = {
+        '/': StorageChangesInfo(
+          scans: 5,
+          beforeMs: nowMs - 6 * 24 * hourMs,
+          afterMs: nowMs - hourMs,
+          beforeTotal: 300 * gb,
+          afterTotal: 312 * gb,
+          changes: [
+            StorageChangeInfo(
+              path: '/home/me/.cache/thumbnails',
+              after: 3 * gb,
+              delta: 3 * gb,
+              isCache: true,
+            ),
+            StorageChangeInfo(
+              path: '/home/me/Downloads/iso',
+              before: 1 * gb,
+              after: 9 * gb,
+              delta: 8 * gb,
+              isCache: false,
+            ),
+            StorageChangeInfo(
+              path: '/home/me/old',
+              before: 2 * gb,
+              delta: -2 * gb,
+              isCache: false,
+            ),
+          ],
+        ),
+      };
+    await pumpPage(tester);
+    // Compared from the start of the shown week.
+    expect(source.driveChangesAsked.first, ('/', nowMs - 7 * 24 * hourMs));
+    final growth = find.byKey(const Key('storage-growth-/'));
+    expect(growth, findsOneWidget);
+    expect(
+      find.descendant(of: growth, matching: find.textContaining('+12.0 GB')),
+      findsOneWidget,
+    );
+    // Only what grew, the cache marked.
+    expect(find.text('…/.cache/thumbnails'), findsOneWidget);
+    expect(find.text('cache'), findsOneWidget);
+    expect(find.text('…/Downloads/iso'), findsOneWidget);
+    expect(find.text('…/me/old'), findsNothing);
+    // One analysis only: says what comes.
+    expect(
+      find.byKey(const Key('storage-growth-later-/media/usb')),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('an unchanged drive says so', (tester) async {
     source.spaceOf = {
@@ -648,6 +719,7 @@ void main() {
   ) async {
     source.changesInfo = StorageChangesInfo(
       scans: 1,
+      afterMs: 0,
       beforeTotal: 0,
       afterTotal: 1000 * mb,
       changes: const [],

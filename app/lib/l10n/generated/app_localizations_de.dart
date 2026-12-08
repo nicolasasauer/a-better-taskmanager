@@ -2371,17 +2371,38 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get storageDailyScan => 'Feste Laufwerke täglich analysieren';
-
-  @override
-  String get storageDailyScanHint =>
-      'Im Hintergrund, nur wenn der Computer nichts zu tun hat und am Netz hängt, mit niedrigster Priorität – so zeigt die nächste Analyse, was seit dem Vortag gewachsen ist.';
-
-  @override
   String get storageAnalysingNow => 'Wird im Hintergrund analysiert …';
 
   @override
   String storageAnalysedAt(String time) {
     return 'Zuletzt analysiert $time';
   }
+
+  @override
+  String get storageAutoScan => 'Feste Laufwerke im Hintergrund analysieren';
+
+  @override
+  String get storageAutoScanOff => 'Aus';
+
+  @override
+  String get storageAutoScanHourly => 'Stündlich';
+
+  @override
+  String get storageAutoScanSixHours => 'Alle 6 h';
+
+  @override
+  String get storageAutoScanDaily => 'Täglich';
+
+  @override
+  String get storageAutoScanHint =>
+      'Nur wenn der Computer nichts zu tun hat und am Netz hängt, mit niedrigster Priorität. Jede Analyse wird aufgehoben – so siehst du, welche Ordner wann gewachsen sind.';
+
+  @override
+  String storageGrowthSince(String from, String to, String change) {
+    return 'Ordner $from → $to: $change';
+  }
+
+  @override
+  String get storageGrowthLater =>
+      'Nach der nächsten Analyse stehen hier die Ordner, die gewachsen sind.';
 }

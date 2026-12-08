@@ -145,6 +145,13 @@ Usability is a feature, not polish. Every change is checked against these rules:
    semantic labels; colour is never the only signal (icons, labels, position).
 7. **Remember choices.** View mode, sort order, time span and similar settings survive a restart.
 8. **Works small and large.** Layouts adapt to narrow windows and phones (compact controls, no overflow).
+9. **Usable under full load.** A task manager is needed most when the machine is at its limit: CPU at
+   100 %, memory full, the disk saturated. Then it must still open, react to input and let the user end
+   the culprit. So: collection runs off the UI thread with a bounded amount of work per tick; when a tick
+   can't keep up, samples are skipped instead of queued (no growing lag); the UI handles input before
+   drawing charts and degrades gracefully (fewer redraws) rather than freezing; our own memory use stays
+   small and steady; end-process actions don't depend on a fresh sample. Checked under synthetic load
+   (CPU, memory and disk stress) before releases.
 
 ## 3. Platforms – realistic expectations
 
@@ -223,7 +230,9 @@ app grouping, charts, connections, GPU per app). The service additionally answer
 - **Separation of UI ↔ privileged agent**: the UI runs without admin rights; only the agent needs them (safer, no UAC prompt on every start).
 - **One data model for local & remote** – the UI doesn't know whether data comes from the local machine or over the network.
 - **Delta updates**: only send changes per tick to the UI (the process list can have 300+ entries).
-- **History**: high resolution in RAM (e.g. 1 s for 1 h), downsampled into SQLite (e.g. 1 min for 7 days).
+- **History**: full resolution for the last hour, downsampled for 7 days (min/average/max per bucket, so
+  spikes survive), stored locally in SQLite and never sent anywhere. Both durations are adjustable in the
+  settings, which show how much disk space the chosen setting needs.
 - **Keep our own footprint minimal**: target < 1 % CPU, < 100 MB RAM – a task manager that causes load itself isn't credible. Adaptive sampling rate (window minimised → less often).
 
 ### Sampling rates
@@ -301,12 +310,11 @@ Desktop extras: `window_manager`, `tray_manager`, `hotkey_manager`.
 | 2026-12-07 | Platforms | Windows, Linux, Android. No macOS for now (possible later if someone contributes it). |
 | 2026-12-07 | Background service | **Optional.** The app works fully without admin rights, with everything that is possible without them. The app shows transparently what the service adds (see section 3.1). |
 | 2026-12-07 | Disk & storage | Per-process I/O rates and spike drill-down without admin (phase 1); exact per-file I/O and the storage analyser (MFT + USN change journal, event-driven, no rescanning) in the optional service (phase 2). See section 2.2.1. |
+| 2026-12-08 | History | **1 h at full resolution, 7 days downsampled, local only.** Downsampled buckets keep min/average/max, so short spikes stay visible. Both durations are adjustable; the settings show the expected disk space for the chosen values. |
+| 2026-12-08 | Usability under load | **The task manager stays usable under full load** (usability principle 9 in section 2.5): bounded work per tick, skip instead of queue, input before rendering. |
 | 2026-12-07 | Sampling rate | **Tiered, faster than the Windows Task Manager:** system totals every 100 ms (10 Hz), process list every 0.5–1 s, adjustable by the user; high-resolution mode via the service in phase 2 (see "Sampling rates" in section 4). |
 
 ## 8. Open questions
-
-**Before phase 2 (deep insights)**
-- **How long is history kept?** Proposal: 1 h at full resolution, 7 days downsampled, local only.
 
 **Before phase 3 (remote & Android)**
 - **Remote access on the LAN only, or also over the internet?** Recommendation: LAN first with QR-code pairing; internet via existing solutions (e.g. Tailscale), no relay server of our own.

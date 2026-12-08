@@ -50,6 +50,11 @@ Future<void> clearHistory() =>
 Future<void> recordHistoryEvents({required List<HistoryEvent> events}) =>
     RustLib.instance.api.crateApiHistoryRecordHistoryEvents(events: events);
 
+/// Writes what is buffered and closes the history (e.g. before its files
+/// are moved or deleted). Recording stops until it is opened again.
+Future<void> closeHistory() =>
+    RustLib.instance.api.crateApiHistoryCloseHistory();
+
 /// A notable moment detected by the UI, to be kept with the history.
 class HistoryEvent {
   final PlatformInt64 timestampMs;

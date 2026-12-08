@@ -126,7 +126,11 @@ void main() {
 
   testWidgets('records the history on disk while sampling', (tester) async {
     final dir = await Directory.systemTemp.createTemp('tm-history-');
-    addTearDown(() => dir.delete(recursive: true));
+    // Close first: Windows can't delete a file that is still open.
+    addTearDown(() async {
+      await closeHistory();
+      await dir.delete(recursive: true);
+    });
     await openHistory(
       directory: dir.path,
       fullSeconds: 3600,
@@ -137,7 +141,6 @@ void main() {
       greaterThan(BigInt.from(1 << 20)),
     );
     final subscription = watchSystem().listen((_) {});
-    addTearDown(subscription.cancel);
     final file = File('${dir.path}/history.sqlite3');
     var size = BigInt.zero;
     // The writer flushes about once a second.
@@ -153,5 +156,6 @@ void main() {
       events: [HistoryEvent(timestampMs: 1, kind: 'cpuSpike', percent: 95)],
     );
     await clearHistory();
+    await subscription.cancel();
   });
 }

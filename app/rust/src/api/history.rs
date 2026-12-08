@@ -104,3 +104,20 @@ pub(crate) fn record_sample(snapshot: &SystemSnapshot) {
         r.record(Record::of(snapshot));
     }
 }
+
+/// Writes what is buffered and closes the history (e.g. before its files
+/// are moved or deleted). Recording stops until it is opened again.
+pub fn close_history() {
+    let Some(mut recorder) = RECORDER.write().ok().and_then(|mut slot| slot.take()) else {
+        return;
+    };
+    // The collector holds a reference only while handing over a sample;
+    // once ours is the last, dropping it flushes and waits for the writer.
+    for _ in 0..200 {
+        match Arc::try_unwrap(recorder) {
+            Ok(last) => return drop(last),
+            Err(shared) => recorder = shared,
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}

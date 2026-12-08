@@ -3382,6 +3382,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'System services with their state and start mode'**
   String get mcpToolServicesHint;
+
+  /// Button in the header that jumps to the process search (Ctrl+F is shown beside it).
+  ///
+  /// In en, this message translates to:
+  /// **'Search processes'**
+  String get searchShortcut;
+
+  /// The keyboard shortcut of the search, as printed on the keyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl+F'**
+  String get searchShortcutKey;
 }
 
 class _AppLocalizationsDelegate

@@ -280,7 +280,7 @@ void main() {
     stream.add(sample(t: 0, processes: [process(1, 'init')]));
     await tester.pumpAndSettle();
     expect(source.lists, 0, reason: 'not while hidden');
-    await tester.tap(find.text('Startup'));
+    await tester.tap(find.byTooltip('Startup'));
     await tester.pumpAndSettle();
     expect(source.lists, 1);
     expect(find.text('Chat'), findsOneWidget);

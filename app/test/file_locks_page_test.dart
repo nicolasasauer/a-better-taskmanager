@@ -299,7 +299,7 @@ void main() {
     DropTarget target() =>
         tester.widget<DropTarget>(find.byType(DropTarget, skipOffstage: false));
     expect(target().enable, isFalse, reason: 'hidden pages take no drops');
-    await tester.tap(find.text('File locks'));
+    await tester.tap(find.byTooltip('File locks'));
     await tester.pumpAndSettle();
     expect(target().enable, isTrue);
     expect(find.text('Who is using this file?'), findsOneWidget);

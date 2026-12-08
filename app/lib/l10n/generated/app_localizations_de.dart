@@ -2180,4 +2180,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mcpToolServicesHint => 'Systemdienste mit Status und Startart';
+
+  @override
+  String get searchShortcut => 'Prozesse suchen';
+
+  @override
+  String get searchShortcutKey => 'Strg+F';
 }

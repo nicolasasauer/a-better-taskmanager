@@ -16,6 +16,8 @@ import '../model/services.dart';
 import '../model/startup.dart';
 import '../model/storage.dart';
 import 'about.dart';
+import 'app_theme.dart';
+import 'breadcrumbs.dart';
 import 'capabilities_page.dart';
 import 'connections_page.dart';
 import 'dashboard_page.dart';
@@ -100,6 +102,14 @@ class _HomeShellState extends State<HomeShell> {
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
   late final _icons = ProcessIconCache(widget.processIconSource);
 
+  /// Steps the current page has opened below itself.
+  final _trail = ValueNotifier<List<Crumb>>(const []);
+
+  void _go(int page) => setState(() {
+    _page = page;
+    _trail.value = const [];
+  });
+
   @override
   void dispose() {
     _searchFocus.dispose();
@@ -107,12 +117,13 @@ class _HomeShellState extends State<HomeShell> {
     _connectionSearchFocus.dispose();
     _connectionsProcess.dispose();
     _icons.dispose();
+    _trail.dispose();
     super.dispose();
   }
 
   void _focusSearch() {
     final onConnections = _page == 2;
-    if (!onConnections) setState(() => _page = 1);
+    if (!onConnections) _go(1);
     // The page becomes visible in this frame; focus right after it.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => (onConnections ? _connectionSearchFocus : _searchFocus)
@@ -160,12 +171,12 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
     );
-    if (page != null && mounted) setState(() => _page = page);
+    if (page != null && mounted) _go(page);
   }
 
   void _showConnections(int pid) {
     _connectionsProcess.value = pid;
-    setState(() => _page = 2);
+    _go(2);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -243,7 +254,7 @@ class _HomeShellState extends State<HomeShell> {
               controller: widget.controller,
               settings: _settings,
               history: widget.history,
-              onOpenProcesses: () => setState(() => _page = 1),
+              onOpenProcesses: () => _go(1),
             ),
             ProcessesPage(
               controller: widget.controller,
@@ -279,66 +290,102 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
 
+    // Actions shared by the wide header and the narrow app bar.
+    final themeToggle = switch (widget.onToggleTheme) {
+      final toggle? => Builder(
+        builder: (context) {
+          final dark = Theme.of(context).brightness == Brightness.dark;
+          return IconButton(
+            key: const Key('theme-toggle'),
+            tooltip: dark ? l10n.themeToLight : l10n.themeToDark,
+            // The sun turns into the moon and back.
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              transitionBuilder: (child, animation) => RotationTransition(
+                turns: Tween(begin: 0.5, end: 1.0).animate(animation),
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: Icon(
+                dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                key: ValueKey(dark),
+              ),
+            ),
+            onPressed: () {
+              final box = context.findRenderObject()! as RenderBox;
+              toggle(box.localToGlobal(box.size.center(Offset.zero)));
+            },
+          );
+        },
+      ),
+      null => null,
+    };
+    final interval = SampleIntervalMenu(
+      current: widget.sampleInterval,
+      onSelected: widget.onSampleIntervalChanged,
+    );
+    final capabilities = IconButton(
+      key: const Key('capabilities'),
+      tooltip: l10n.capTitle,
+      icon: const Icon(Icons.fact_check_outlined),
+      onPressed: () =>
+          showCapabilitiesPage(context, source: widget.capabilitySource),
+    );
+    final settings = switch (widget.history) {
+      final history? => IconButton(
+        key: const Key('settings'),
+        tooltip: l10n.settingsTooltip,
+        icon: const Icon(Icons.settings_outlined),
+        onPressed: () => _openSettings(history),
+      ),
+      null => null,
+    };
+    Widget about({required double size}) => Tooltip(
+      message: l10n.aboutTooltip,
+      child: InkWell(
+        key: const Key('about'),
+        borderRadius: BorderRadius.circular(AppTokens.radius),
+        onTap: () => showAbout(
+          context,
+          actions: widget.processActions,
+          packageInfo: widget.packageInfo,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Image.asset(
+            'assets/icon/app_icon.png',
+            key: const Key('app-icon'),
+            width: size,
+            height: size,
+            filterQuality: FilterQuality.medium,
+            excludeFromSemantics: true,
+          ),
+        ),
+      ),
+    );
+
     return ProcessIconScope(
       cache: _icons,
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-              _focusSearch,
-        },
-        child: Focus(
-          focusNode: _rootFocus,
-          autofocus: true,
-          onKeyEvent: _onKey,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 640;
-              // Beside every page but the overview, which shows it all.
-              final panelFits =
-                  constraints.maxWidth >= livePanelMinWindowWidth && _page != 0;
-              final panel = panelFits && _settings.livePanel;
-              return Scaffold(
-                appBar: AppBar(
-                  // Brand on wide windows; on a phone the page's name, as
-                  // the bottom bar shows only short labels.
-                  titleSpacing: 16,
-                  title: Tooltip(
-                    message: l10n.aboutTooltip,
-                    child: InkWell(
-                      key: const Key('about'),
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => showAbout(
-                        context,
-                        actions: widget.processActions,
-                        packageInfo: widget.packageInfo,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Image.asset(
-                            'assets/icon/app_icon.png',
-                            key: const Key('app-icon'),
-                            width: 28,
-                            height: 28,
-                            filterQuality: FilterQuality.medium,
-                            excludeFromSemantics: true,
-                          ),
-                          const SizedBox(width: 12),
-                          Flexible(
-                            child: Text(
-                              wide ? l10n.appTitle : destinations[_page].$3,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  actions: [
-                    if (panelFits)
-                      IconButton(
+      child: Breadcrumbs(
+        trail: _trail,
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+                _focusSearch,
+          },
+          child: Focus(
+            focusNode: _rootFocus,
+            autofocus: true,
+            onKeyEvent: _onKey,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 640;
+                // Beside every page but the overview, which shows it all.
+                final panelFits =
+                    constraints.maxWidth >= livePanelMinWindowWidth &&
+                    _page != 0;
+                final panel = panelFits && _settings.livePanel;
+                final panelToggle = panelFits
+                    ? IconButton(
                         key: const Key('live-panel-toggle'),
                         tooltip: panel
                             ? l10n.livePanelHide
@@ -349,152 +396,357 @@ class _HomeShellState extends State<HomeShell> {
                         onPressed: () => setState(
                           () => _settings.livePanel = !_settings.livePanel,
                         ),
+                      )
+                    : null;
+                final page = _PageFade(index: _page, child: body);
+                if (!wide) {
+                  return Scaffold(
+                    appBar: AppBar(
+                      titleSpacing: 8,
+                      // On a phone the page's name, as the bottom bar shows
+                      // only short labels.
+                      title: Row(
+                        children: [
+                          about(size: 24),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              destinations[_page].$3,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                        ],
                       ),
-                    if (widget.onToggleTheme case final toggle?)
-                      Builder(
-                        builder: (context) {
-                          final dark =
-                              Theme.of(context).brightness == Brightness.dark;
-                          return IconButton(
-                            key: const Key('theme-toggle'),
-                            tooltip: dark
-                                ? l10n.themeToLight
-                                : l10n.themeToDark,
-                            // The sun turns into the moon and back.
-                            icon: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 300),
-                              transitionBuilder: (child, animation) =>
-                                  RotationTransition(
-                                    turns: Tween(
-                                      begin: 0.5,
-                                      end: 1.0,
-                                    ).animate(animation),
-                                    child: FadeTransition(
-                                      opacity: animation,
-                                      child: child,
-                                    ),
+                      actions: [
+                        ?themeToggle,
+                        interval,
+                        capabilities,
+                        ?settings,
+                        const SizedBox(width: 4),
+                      ],
+                    ),
+                    body: page,
+                    bottomNavigationBar: NavigationBar(
+                      // A phone shows the first pages and "More" for the
+                      // rest, so the labels keep their room.
+                      selectedIndex: _page < _barPages ? _page : _barPages,
+                      onDestinationSelected: (i) =>
+                          i < _barPages ? _go(i) : _showMore(destinations),
+                      destinations: [
+                        for (final (icon, selected, label, short)
+                            in destinations.take(_barPages))
+                          NavigationDestination(
+                            icon: Icon(icon),
+                            selectedIcon: Icon(selected),
+                            label: short,
+                            tooltip: label,
+                          ),
+                        NavigationDestination(
+                          key: const Key('nav-more'),
+                          icon: const Icon(Icons.more_horiz),
+                          label: l10n.navMore,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final tokens = AppTokens.of(context);
+                return Scaffold(
+                  body: Row(
+                    children: [
+                      _Rail(
+                        about: about(size: 28),
+                        destinations: [
+                          for (final (icon, selected, label, _) in destinations)
+                            (icon, selected, label),
+                        ],
+                        selected: _page,
+                        onSelected: _go,
+                        bottom: [capabilities, ?settings],
+                      ),
+                      VerticalDivider(width: 1, color: tokens.border),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            ValueListenableBuilder(
+                              valueListenable: _trail,
+                              builder: (context, trail, _) => _Header(
+                                crumbs: [
+                                  Crumb(
+                                    destinations[_page].$3,
+                                    onTap: () => _trail.value = const [],
                                   ),
-                              child: Icon(
-                                dark
-                                    ? Icons.light_mode_outlined
-                                    : Icons.dark_mode_outlined,
-                                key: ValueKey(dark),
+                                  ...trail,
+                                ],
+                                // The process list and the connections
+                                // have their own search field.
+                                onSearch: _page == 1 || _page == 2
+                                    ? null
+                                    : _focusSearch,
+                                actions: [?panelToggle, ?themeToggle, interval],
                               ),
                             ),
-                            onPressed: () {
-                              final box =
-                                  context.findRenderObject()! as RenderBox;
-                              toggle(
-                                box.localToGlobal(box.size.center(Offset.zero)),
-                              );
-                            },
-                          );
-                        },
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    // Pages size themselves by the window;
+                                    // with the panel, they get the window
+                                    // less the panel.
+                                    child: panel
+                                        ? MediaQuery(
+                                            data: MediaQuery.of(context)
+                                                .copyWith(
+                                                  size: Size(
+                                                    constraints.maxWidth -
+                                                        _Rail.width -
+                                                        livePanelWidth -
+                                                        2,
+                                                    constraints.maxHeight,
+                                                  ),
+                                                ),
+                                            child: page,
+                                          )
+                                        : page,
+                                  ),
+                                  if (panel) ...[
+                                    VerticalDivider(
+                                      width: 1,
+                                      color: tokens.border,
+                                    ),
+                                    LivePanel(
+                                      key: const Key('live-panel'),
+                                      controller: widget.controller,
+                                      onOpen: (chart) {
+                                        _go(0);
+                                        _dashboard.currentState?.showChart(
+                                          chart,
+                                        );
+                                      },
+                                      onHide: () => setState(
+                                        () => _settings.livePanel = false,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    SampleIntervalMenu(
-                      current: widget.sampleInterval,
-                      onSelected: widget.onSampleIntervalChanged,
-                    ),
-                    IconButton(
-                      key: const Key('capabilities'),
-                      tooltip: l10n.capTitle,
-                      icon: const Icon(Icons.fact_check_outlined),
-                      onPressed: () => showCapabilitiesPage(
-                        context,
-                        source: widget.capabilitySource,
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The narrow navigation on the left of wide windows: the app icon, one
+/// icon per page (named in its tooltip and for screen readers), and the
+/// app-wide buttons at the bottom.
+class _Rail extends StatelessWidget {
+  const _Rail({
+    required this.about,
+    required this.destinations,
+    required this.selected,
+    required this.onSelected,
+    required this.bottom,
+  });
+
+  static const width = 64.0;
+
+  final Widget about;
+  final List<(IconData, IconData, String)> destinations;
+  final int selected;
+  final ValueChanged<int> onSelected;
+  final List<Widget> bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    return SizedBox(
+      width: width,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          children: [
+            about,
+            const SizedBox(height: 12),
+            for (final (i, (icon, selectedIcon, label)) in destinations.indexed)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Semantics(
+                  selected: i == selected,
+                  button: true,
+                  label: label,
+                  excludeSemantics: true,
+                  child: Tooltip(
+                    message: label,
+                    preferBelow: false,
+                    child: Material(
+                      key: Key('nav-$i'),
+                      color: i == selected ? tokens.subtle : Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppTokens.radius),
                       ),
-                    ),
-                    if (widget.history case final history?)
-                      IconButton(
-                        key: const Key('settings'),
-                        tooltip: l10n.settingsTooltip,
-                        icon: const Icon(Icons.settings_outlined),
-                        onPressed: () => _openSettings(history),
-                      ),
-                    const SizedBox(width: 8),
-                  ],
-                ),
-                body: wide
-                    ? Row(
-                        children: [
-                          NavigationRail(
-                            selectedIndex: _page,
-                            onDestinationSelected: (i) =>
-                                setState(() => _page = i),
-                            labelType: NavigationRailLabelType.all,
-                            destinations: [
-                              for (final (icon, selected, label, _)
-                                  in destinations)
-                                NavigationRailDestination(
-                                  icon: Icon(icon),
-                                  selectedIcon: Icon(selected),
-                                  label: Text(label),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => onSelected(i),
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Icon(
+                                i == selected ? selectedIcon : icon,
+                                size: 20,
+                                color: i == selected
+                                    ? tokens.text
+                                    : tokens.muted,
+                              ),
+                              // The accent bar marks where you are, not
+                              // the fill alone.
+                              if (i == selected)
+                                Positioned(
+                                  left: 0,
+                                  top: 12,
+                                  bottom: 12,
+                                  child: Container(
+                                    width: 3,
+                                    decoration: BoxDecoration(
+                                      color: tokens.accent,
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
                                 ),
                             ],
                           ),
-                          const VerticalDivider(width: 1),
-                          Expanded(
-                            // Pages size themselves by the window; with the
-                            // panel, they get the window less the panel.
-                            child: panel
-                                ? MediaQuery(
-                                    data: MediaQuery.of(context).copyWith(
-                                      size: Size(
-                                        constraints.maxWidth -
-                                            livePanelWidth -
-                                            1,
-                                        constraints.maxHeight,
-                                      ),
-                                    ),
-                                    child: body,
-                                  )
-                                : body,
-                          ),
-                          if (panel) ...[
-                            const VerticalDivider(width: 1),
-                            LivePanel(
-                              key: const Key('live-panel'),
-                              controller: widget.controller,
-                              onOpen: (chart) {
-                                setState(() => _page = 0);
-                                _dashboard.currentState?.showChart(chart);
-                              },
-                              onHide: () =>
-                                  setState(() => _settings.livePanel = false),
-                            ),
-                          ],
-                        ],
-                      )
-                    : body,
-                bottomNavigationBar: wide
-                    ? null
-                    : NavigationBar(
-                        // A phone shows the first pages and "More" for the
-                        // rest, so the labels keep their room.
-                        selectedIndex: _page < _barPages ? _page : _barPages,
-                        onDestinationSelected: (i) => i < _barPages
-                            ? setState(() => _page = i)
-                            : _showMore(destinations),
-                        destinations: [
-                          for (final (icon, selected, label, short)
-                              in destinations.take(_barPages))
-                            NavigationDestination(
-                              icon: Icon(icon),
-                              selectedIcon: Icon(selected),
-                              label: short,
-                              tooltip: label,
-                            ),
-                          NavigationDestination(
-                            key: const Key('nav-more'),
-                            icon: const Icon(Icons.more_horiz),
-                            label: l10n.navMore,
-                          ),
-                        ],
+                        ),
                       ),
-              );
-            },
-          ),
+                    ),
+                  ),
+                ),
+              ),
+            const Spacer(),
+            ...bottom,
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// The header of wide windows: where you are, a search shortcut and the
+/// view's controls.
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.crumbs,
+    required this.onSearch,
+    required this.actions,
+  });
+
+  final List<Crumb> crumbs;
+
+  /// Jumps to the process search; null on pages with a search of their own.
+  final VoidCallback? onSearch;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final tokens = AppTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.only(left: 20, right: 8),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: tokens.border)),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: BreadcrumbBar(crumbs: crumbs)),
+          if (onSearch != null)
+            OutlinedButton.icon(
+              key: const Key('search-shortcut'),
+              onPressed: onSearch,
+              icon: Icon(Icons.search, size: 16, color: tokens.muted),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.searchShortcut,
+                    style: text.labelMedium?.copyWith(color: tokens.muted),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    l10n.searchShortcutKey,
+                    style: numberStyle(text.labelSmall)
+                        ?.copyWith(color: tokens.muted),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(width: 8),
+          ...actions,
+        ],
+      ),
+    );
+  }
+}
+
+/// Fades the page in when another one is chosen (unless the system asks for
+/// less motion); the pages themselves keep their state.
+class _PageFade extends StatefulWidget {
+  const _PageFade({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<_PageFade> createState() => _PageFadeState();
+}
+
+class _PageFadeState extends State<_PageFade>
+    with SingleTickerProviderStateMixin {
+  late final _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(_PageFade old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index &&
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
+      _fade.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final curved = CurvedAnimation(parent: _fade, curve: Curves.easeOut);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, 0.008),
+          end: Offset.zero,
+        ).animate(curved),
+        child: widget.child,
       ),
     );
   }

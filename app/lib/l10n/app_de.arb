@@ -547,5 +547,7 @@
   "mcpToolStartupPrograms": "Autostart",
   "mcpToolStartupProgramsHint": "Was mit dem Computer startet, mit Befehl",
   "mcpToolServices": "Dienste",
-  "mcpToolServicesHint": "Systemdienste mit Status und Startart"
+  "mcpToolServicesHint": "Systemdienste mit Status und Startart",
+  "searchShortcut": "Prozesse suchen",
+  "searchShortcutKey": "Strg+F"
 }

@@ -1,0 +1,263 @@
+name: Release
+
+# Builds every package and publishes a GitHub release. Start it from the
+# Actions tab: choose patch, minor or major; "dry run" builds everything and
+# keeps the packages as workflow artifacts, but tags and publishes nothing.
+#
+# Optional repository secrets (without them the packages are still built):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+#   ANDROID_KEY_PASSWORD  – sign the APKs with your own key (else: debug key)
+#   MSIX_CERTIFICATE_BASE64, MSIX_CERTIFICATE_PASSWORD – sign the MSIX for
+#                           installing outside the Store (else: unsigned,
+#                           for uploading to the Microsoft Store only)
+# Optional repository variables, from Partner Center, for the Store package:
+#   MSIX_IDENTITY_NAME, MSIX_PUBLISHER, MSIX_PUBLISHER_DISPLAY_NAME
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version goes up
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      dry_run:
+        description: Dry run (build only, publish nothing)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Next version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      build: ${{ steps.next.outputs.build }}
+    steps:
+      - name: Releases come from main
+        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::Start a release from main (or tick dry run)."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: next
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          IFS=. read -r major minor patch <<< "${last#v}"
+          major=${major:-0}; minor=${minor:-0}; patch=${patch:-0}
+          case "$BUMP" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+          version="$major.$minor.$patch"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::Tag v$version exists already."
+            exit 1
+          fi
+          # Grows with every run, as Android needs.
+          build=${{ github.run_number }}
+          echo "Last release: ${last:-none}; next: $version (build $build)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows (zip, MSIX)
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BUILD: ${{ needs.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release --build-name="$VERSION" --build-number="$BUILD"
+      - name: MSIX
+        env:
+          CERTIFICATE: ${{ secrets.MSIX_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MSIX_CERTIFICATE_PASSWORD }}
+          IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          mkdir -p ../dist
+          args=(--version "$VERSION.0" --output-path ../dist
+                --output-name "a-better-taskmanager-$VERSION-windows-x64")
+          [ -n "$IDENTITY_NAME" ] && args+=(--identity-name "$IDENTITY_NAME")
+          [ -n "$PUBLISHER_DISPLAY_NAME" ] && args+=(--publisher-display-name "$PUBLISHER_DISPLAY_NAME")
+          if [ -n "$CERTIFICATE" ]; then
+            echo "$CERTIFICATE" | base64 -d > "$RUNNER_TEMP/msix.pfx"
+            args+=(--certificate-path "$RUNNER_TEMP/msix.pfx" --certificate-password "$CERTIFICATE_PASSWORD")
+            [ -n "$PUBLISHER" ] && args+=(--publisher "$PUBLISHER")
+            echo "MSIX signed with the repository's certificate." >> ../dist/notes-windows.md
+          else
+            # Unsigned: Partner Center signs it when it is uploaded to the Store.
+            args+=(--store --publisher "${PUBLISHER:-CN=a-better-taskmanager}")
+            echo "MSIX not signed: for uploading to the Microsoft Store; to install it directly, use the zip." >> ../dist/notes-windows.md
+          fi
+          dart run msix:create "${args[@]}"
+          rm -f "$RUNNER_TEMP/msix.pfx"
+      - name: Zip with the background service
+        run: |
+          cargo build --release -p tm-agent
+          cp ../target/release/tm-agent.exe build/windows/x64/runner/Release/
+          name="a-better-taskmanager-$VERSION-windows-x64"
+          mv build/windows/x64/runner/Release "build/windows/x64/runner/$name"
+          (cd build/windows/x64/runner && 7z a -tzip "$GITHUB_WORKSPACE/dist/$name.zip" "$name" > /dev/null)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/
+
+  linux:
+    name: Linux (tar.gz)
+    needs: version
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BUILD: ${{ needs.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+      - run: flutter pub get
+      - run: flutter build linux --release --build-name="$VERSION" --build-number="$BUILD"
+      - name: Archive with the background service
+        run: |
+          cargo build --release -p tm-agent
+          cp ../target/release/tm-agent build/linux/x64/release/bundle/
+          name="a-better-taskmanager-$VERSION-linux-x64"
+          mkdir -p ../dist
+          mv build/linux/x64/release/bundle "build/linux/x64/release/$name"
+          tar -czf "../dist/$name.tar.gz" -C build/linux/x64/release "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/
+
+  android:
+    name: Android (APK)
+    needs: version
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BUILD: ${{ needs.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p ../dist
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            {
+              echo "storeFile=$RUNNER_TEMP/release.keystore"
+              echo "storePassword=$STORE_PASSWORD"
+              echo "keyAlias=$KEY_ALIAS"
+              echo "keyPassword=$KEY_PASSWORD"
+            } > android/key.properties
+            echo "APKs signed with the project's key." > ../dist/notes-android.md
+          else
+            echo "APKs signed with a debug key: fine for trying out, but an update from a differently signed build needs an uninstall first." > ../dist/notes-android.md
+          fi
+      - run: flutter build apk --release --split-per-abi --build-name="$VERSION" --build-number="$BUILD"
+      - name: Collect
+        run: |
+          for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
+            abi=$(basename "$apk" | sed 's/^app-\(.*\)-release.apk$/\1/')
+            cp "$apk" "../dist/a-better-taskmanager-$VERSION-android-$abi.apk"
+          done
+          rm -f android/key.properties "$RUNNER_TEMP/release.keystore"
+          ls -l ../dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/
+
+  publish:
+    name: Publish v${{ needs.version.outputs.version }}
+    needs: [version, windows, linux, android]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release
+        run: |
+          {
+            echo "## Downloads"
+            echo
+            echo "- **Windows:** \`…-windows-x64.zip\` – unpack and start \`a_better_taskmanager.exe\`; \`…-windows-x64.msix\` – app package."
+            echo "- **Linux:** \`…-linux-x64.tar.gz\` – unpack and start \`a_better_taskmanager\`."
+            echo "- **Android:** \`…-android-arm64-v8a.apk\` for most phones."
+            echo
+            cat dist/notes-*.md | sed 's/^/- /'
+          } > notes.md
+          rm dist/notes-*.md
+          gh release create "v$VERSION" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "v$VERSION" \
+            --notes-file notes.md \
+            --generate-notes

@@ -87,7 +87,19 @@ target/release/tm-agent run --data /tmp/agent --for 10   # try it in the foregro
 Installing copies the program to a folder only administrators can write to (`/usr/local/lib/a-better-taskmanager`,
 `%ProgramFiles%\a-better-taskmanager`) and registers it as a systemd unit / Windows service. It samples once a
 second at low priority and writes to `/var/lib/a-better-taskmanager` (`%ProgramData%\a-better-taskmanager`),
-which the app reads. Release builds from CI include it next to the app.
+which the app reads. The Windows zip and the Linux archive of each release include it next to the app.
+
+## Releases
+
+Downloads are on the [releases page](https://github.com/nicolasasauer/a-better-taskmanager/releases):
+a zip and an MSIX package for Windows, a tar.gz for Linux, and APKs for Android. The version is shown in the app
+when you click its icon or title.
+
+To publish one, start the **Release** workflow in the Actions tab and choose *patch*, *minor* or *major*; it
+counts up from the last `v*` tag, builds every package on Windows, Linux and Android, tags the commit and publishes
+the release. *Dry run* builds everything without publishing. Signing is optional and comes from repository
+secrets (see the top of `.github/workflows/release.yml`): without them the APKs carry a debug key and the MSIX
+is unsigned, ready for uploading to the Microsoft Store.
 
 ## Contributing
 

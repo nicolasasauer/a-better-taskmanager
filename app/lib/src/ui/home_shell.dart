@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
@@ -13,6 +14,7 @@ import '../model/process_icons.dart';
 import '../model/services.dart';
 import '../model/startup.dart';
 import '../model/storage.dart';
+import 'about.dart';
 import 'capabilities_page.dart';
 import 'connections_page.dart';
 import 'dashboard_page.dart';
@@ -48,6 +50,7 @@ class HomeShell extends StatefulWidget {
     this.processActions = const RustProcessActions(),
     this.processIconSource = const RustProcessIconSource(),
     this.onToggleTheme,
+    this.packageInfo = PackageInfo.fromPlatform,
   });
 
   final MonitorController controller;
@@ -66,6 +69,9 @@ class HomeShell extends StatefulWidget {
 
   /// Switches between light and dark, from the toggle's centre (global).
   final ValueChanged<Offset>? onToggleTheme;
+
+  /// Name and version of this build, for the About dialog.
+  final Future<PackageInfo> Function() packageInfo;
   final Duration sampleInterval;
   final ValueChanged<Duration> onSampleIntervalChanged;
 
@@ -282,26 +288,39 @@ class _HomeShellState extends State<HomeShell> {
                   // Brand on wide windows; on a phone the page's name, as
                   // the bottom bar shows only short labels.
                   titleSpacing: 16,
-                  title: Row(
-                    children: [
-                      Image.asset(
-                        'assets/icon/app_icon.png',
-                        key: const Key('app-icon'),
-                        width: 28,
-                        height: 28,
-                        filterQuality: FilterQuality.medium,
-                        excludeFromSemantics: true,
+                  title: Tooltip(
+                    message: l10n.aboutTooltip,
+                    child: InkWell(
+                      key: const Key('about'),
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => showAbout(
+                        context,
+                        actions: widget.processActions,
+                        packageInfo: widget.packageInfo,
                       ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Text(
-                          wide ? l10n.appTitle : destinations[_page].$3,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Image.asset(
+                            'assets/icon/app_icon.png',
+                            key: const Key('app-icon'),
+                            width: 28,
+                            height: 28,
+                            filterQuality: FilterQuality.medium,
+                            excludeFromSemantics: true,
+                          ),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: Text(
+                              wide ? l10n.appTitle : destinations[_page].$3,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                   actions: [
                     if (panelFits)

@@ -1966,4 +1966,28 @@ class AppLocalizationsDe extends AppLocalizations {
   String coreNotAllowed(String n) {
     return 'Kern $n: nicht erlaubt';
   }
+
+  @override
+  String get aboutTooltip => 'Über a better taskmanager';
+
+  @override
+  String aboutVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String aboutVersionBuild(String version, String build) {
+    return 'Version $version (Build $build)';
+  }
+
+  @override
+  String get aboutLicense =>
+      'Freie Software unter der MIT- oder Apache-2.0-Lizenz, nach deiner Wahl.';
+
+  @override
+  String get aboutDescription =>
+      'Ein Taskmanager, der erklärt, was dein Computer gerade tut.';
+
+  @override
+  String get aboutSource => 'Quellcode auf GitHub';
 }

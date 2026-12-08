@@ -118,3 +118,27 @@ jobs:
       - name: Integration test (real Rust backend)
         if: runner.os == 'Windows'
         run: flutter test integration_test -d windows
+
+  android:
+    name: Android (APK)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # One ABI is enough to see that the Rust core and the app build.
+      - run: flutter build apk --release --target-platform android-arm64

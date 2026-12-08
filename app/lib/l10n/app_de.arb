@@ -48,6 +48,7 @@
   "topProcessesAt": "Aktivste Prozesse um {time}",
   "noBusyProcesses": "Keine",
   "close": "Schließen",
+  "heldStatus": "Angehalten, solange die Maus auf dem Diagramm ist – Aufzeichnung läuft weiter; Klick hält es fest",
   "pausedAt": "Pausiert um {time} – Aufzeichnung läuft weiter",
   "actionEndProcess": "Prozess beenden",
   "actionEndTree": "Prozessbaum beenden",

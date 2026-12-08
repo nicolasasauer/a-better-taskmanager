@@ -110,6 +110,11 @@ class DashboardPageState extends State<DashboardPage> {
   /// Right edge of the charts while paused; `null` means live.
   int? _endMs;
 
+  /// Right edge held while the mouse is over a chart (and not paused), so
+  /// the data doesn't move away under the pointer; back to live when it
+  /// leaves.
+  int? _heldMs;
+
   /// Span zoomed into, shorter than [_range]; `null` shows the whole range.
   /// Only while paused.
   Duration? _zoom;
@@ -175,6 +180,8 @@ class DashboardPageState extends State<DashboardPage> {
   /// Selects a moment in [chart]; for stored spans, loads its processes.
   void _select(int ms, OverviewChart chart) {
     setState(() {
+      // A click while holding pins the view: it stays when the mouse leaves.
+      if (_endMs == null && _heldMs != null) _endMs = _heldMs;
       _selectedMs = ms;
       _selectedChart = chart;
       _storedTop = null;
@@ -320,7 +327,7 @@ class DashboardPageState extends State<DashboardPage> {
     final newest = controller.latest?.timestampMs;
     if (newest == null) return;
     setState(() {
-      _endMs = _endMs == null ? newest : null;
+      _endMs = _endMs == null ? (_heldMs ?? newest) : null;
       _zoom = null;
     });
   }
@@ -343,7 +350,7 @@ class DashboardPageState extends State<DashboardPage> {
   void _zoomAt(int anchorMs, double factor) {
     final newest = controller.latest?.timestampMs;
     if (newest == null) return;
-    final end = _endMs ?? newest;
+    final end = _endMs ?? _heldMs ?? newest;
     final from = end - _span.inMilliseconds;
     final newFrom = anchorMs - ((anchorMs - from) * factor).round();
     final newTo = anchorMs + ((end - anchorMs) * factor).round();
@@ -399,8 +406,11 @@ class DashboardPageState extends State<DashboardPage> {
     final oldestMs = stored
         ? (window?.oldestMs ?? newestMs - rangeMs)
         : controller.samples.first.timestampMs;
-    final live = _endMs == null;
-    var endMs = (_endMs ?? newestMs).clamp(oldestMs, newestMs);
+    final paused = _endMs != null;
+    final held = !paused && _heldMs != null;
+    // Labels show clock times while the view stands still.
+    final live = !paused && !held;
+    var endMs = (_endMs ?? _heldMs ?? newestMs).clamp(oldestMs, newestMs);
     if (stored) {
       // Ask the history again only when the window has moved by a span,
       // and at most every few seconds while live.
@@ -467,6 +477,9 @@ class DashboardPageState extends State<DashboardPage> {
         onSelect: (ms) => _select(ms, which),
         onZoom: _zoomTo,
         onZoomAt: _zoomAt,
+        onMouseInside: (inside) => setState(
+          () => _heldMs = inside ? controller.latest?.timestampMs : null,
+        ),
         tooltipBuilder: (p) => [
           if (history != null)
             l10n.tooltipAveragePeak(
@@ -827,8 +840,9 @@ class DashboardPageState extends State<DashboardPage> {
                 _selectedMs = null;
                 if (!storedChartRanges.contains(r)) _window = null;
               }),
-              live: live,
-              pausedAt: live ? null : clock(endMs),
+              live: !paused,
+              pausedAt: paused ? clock(endMs) : null,
+              held: held,
               zoomedTo: _zoom == null
                   ? null
                   : l10n.zoomedTo(clock(endMs - rangeMs), clock(endMs)),
@@ -983,6 +997,7 @@ class _TimelineBar extends StatelessWidget {
     required this.onRange,
     required this.live,
     required this.pausedAt,
+    this.held = false,
     required this.onTogglePause,
     required this.slider,
     this.zoomedTo,
@@ -996,6 +1011,9 @@ class _TimelineBar extends StatelessWidget {
 
   /// Wall-clock time of the right chart edge while paused.
   final String? pausedAt;
+
+  /// The charts stand still while the mouse is over one.
+  final bool held;
   final VoidCallback onTogglePause;
   final Widget slider;
 
@@ -1066,6 +1084,8 @@ class _TimelineBar extends StatelessWidget {
           Icon(
             zoomedTo != null
                 ? Icons.zoom_in
+                : held
+                ? Icons.mouse_outlined
                 : live
                 ? Icons.touch_app_outlined
                 : Icons.pause_circle_outline,
@@ -1076,14 +1096,18 @@ class _TimelineBar extends StatelessWidget {
             child: Text(
               zoomedTo != null
                   ? l10n.zoomedStatus(zoomedTo!)
-                  : pausedAt == null
-                  ? l10n.selectMomentHint
-                  : l10n.pausedAt(pausedAt!),
+                  : pausedAt != null
+                  ? l10n.pausedAt(pausedAt!)
+                  : held
+                  ? l10n.heldStatus
+                  : l10n.selectMomentHint,
               key: zoomedTo != null
                   ? const Key('zoom-banner')
-                  : pausedAt == null
-                  ? null
-                  : const Key('paused-banner'),
+                  : pausedAt != null
+                  ? const Key('paused-banner')
+                  : held
+                  ? const Key('held-banner')
+                  : null,
               // Same size in both states, so the charts below stay put.
               style: pausedAt == null
                   ? text.bodySmall

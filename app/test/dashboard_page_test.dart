@@ -178,6 +178,55 @@ void main() {
     expect(find.byIcon(Icons.pause), findsOneWidget);
   });
 
+  testWidgets('holds the charts still while the mouse is on one', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(sample(t: t, cpu: 10));
+    }
+    await tester.pumpAndSettle();
+    LiveAreaChart cpuChart() =>
+        tester.widget<LiveAreaChart>(find.byType(LiveAreaChart).first);
+    expect(cpuChart().endLabel, 'now');
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    final rect = tester.getRect(find.byType(LiveAreaChart).first);
+    await mouse.moveTo(rect.center);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('held-banner')), findsOneWidget);
+
+    // New samples keep coming, but the view stays where it was.
+    for (var t = 31000; t <= 35000; t += 1000) {
+      stream.add(sample(t: t, cpu: 10));
+    }
+    await tester.pumpAndSettle();
+    expect(cpuChart().endMs, 30000);
+    expect(cpuChart().endLabel, isNot('now'));
+
+    // Leaving goes back to live.
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('held-banner')), findsNothing);
+    expect(cpuChart().endMs, 35000);
+    expect(cpuChart().endLabel, 'now');
+
+    // A click while holding keeps the view after the mouse leaves.
+    await mouse.moveTo(rect.center);
+    await tester.pumpAndSettle();
+    stream.add(sample(t: 36000, cpu: 10));
+    await tester.pumpAndSettle();
+    await mouse.down(rect.center);
+    await mouse.up();
+    await tester.pumpAndSettle();
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+    expect(cpuChart().endMs, 35000);
+  });
+
   testWidgets('lists events and jumps to one', (tester) async {
     await tester.pumpWidget(shell());
     bool spike(int t) => t >= 25000 && t <= 35000;

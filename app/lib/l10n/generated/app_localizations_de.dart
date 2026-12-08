@@ -184,6 +184,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get close => 'Schließen';
 
   @override
+  String get heldStatus =>
+      'Angehalten, solange die Maus auf dem Diagramm ist – Aufzeichnung läuft weiter; Klick hält es fest';
+
+  @override
   String pausedAt(String time) {
     return 'Pausiert um $time – Aufzeichnung läuft weiter';
   }

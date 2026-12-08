@@ -183,6 +183,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get close => 'Close';
 
   @override
+  String get heldStatus =>
+      'Holding still while the mouse is on the chart – still recording; click to keep it';
+
+  @override
   String pausedAt(String time) {
     return 'Paused at $time – still recording';
   }

@@ -7,6 +7,7 @@ pub mod actions;
 mod collector;
 mod connections;
 mod drives;
+mod file_locks;
 mod gpu;
 mod history;
 pub mod history_store;
@@ -20,6 +21,9 @@ mod snapshot;
 pub use collector::{Collector, CollectorError};
 pub use connections::{connections, Connection, ConnectionState, Protocol};
 pub use drives::{DriveReader, DriveSnapshot};
+pub use file_locks::{
+    file_users, FileLockError, FileLockReport, FileUse, FileUser, MAX_FILES as FILE_LOCK_MAX_FILES,
+};
 pub use gpu::{GpuEngine, GpuEngineKind, GpuReader, GpuReading, GpuSnapshot};
 pub use history::History;
 pub use history_store::{HistoryRecorder, HistoryStore, Record, Retention};

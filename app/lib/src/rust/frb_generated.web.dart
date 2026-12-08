@@ -8,6 +8,7 @@
 
 import 'api/actions.dart';
 import 'api/connections.dart';
+import 'api/file_locks.dart';
 import 'api/history.dart';
 import 'api/monitor.dart';
 
@@ -74,6 +75,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_32(dynamic raw);
 
   @protected
+  FileLockResult dco_decode_file_lock_result(dynamic raw);
+
+  @protected
+  FileUseKind dco_decode_file_use_kind(dynamic raw);
+
+  @protected
+  FileUserInfo dco_decode_file_user_info(dynamic raw);
+
+  @protected
   GpuEngineSample dco_decode_gpu_engine_sample(dynamic raw);
 
   @protected
@@ -102,6 +112,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DriveSample> dco_decode_list_drive_sample(dynamic raw);
+
+  @protected
+  List<FileUseKind> dco_decode_list_file_use_kind(dynamic raw);
+
+  @protected
+  List<FileUserInfo> dco_decode_list_file_user_info(dynamic raw);
 
   @protected
   List<GpuEngineSample> dco_decode_list_gpu_engine_sample(dynamic raw);
@@ -251,6 +267,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_f_32(SseDeserializer deserializer);
 
   @protected
+  FileLockResult sse_decode_file_lock_result(SseDeserializer deserializer);
+
+  @protected
+  FileUseKind sse_decode_file_use_kind(SseDeserializer deserializer);
+
+  @protected
+  FileUserInfo sse_decode_file_user_info(SseDeserializer deserializer);
+
+  @protected
   GpuEngineSample sse_decode_gpu_engine_sample(SseDeserializer deserializer);
 
   @protected
@@ -283,6 +308,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DriveSample> sse_decode_list_drive_sample(SseDeserializer deserializer);
+
+  @protected
+  List<FileUseKind> sse_decode_list_file_use_kind(SseDeserializer deserializer);
+
+  @protected
+  List<FileUserInfo> sse_decode_list_file_user_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<GpuEngineSample> sse_decode_list_gpu_engine_sample(
@@ -466,6 +499,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_32(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_file_lock_result(
+    FileLockResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_file_use_kind(FileUseKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_file_user_info(FileUserInfo self, SseSerializer serializer);
+
+  @protected
   void sse_encode_gpu_engine_sample(
     GpuEngineSample self,
     SseSerializer serializer,
@@ -507,6 +552,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_drive_sample(
     List<DriveSample> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_file_use_kind(
+    List<FileUseKind> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_file_user_info(
+    List<FileUserInfo> self,
     SseSerializer serializer,
   );
 

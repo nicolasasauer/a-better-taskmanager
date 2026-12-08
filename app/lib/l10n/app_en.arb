@@ -860,5 +860,75 @@
     }
   },
   "historyLoading": "Loading…",
-  "chartRangeTooltip": "Time span"
+  "chartRangeTooltip": "Time span",
+  "navFileLocks": "File locks",
+  "fileLocksTitle": "Who is using this file?",
+  "fileLocksIntro": "Finds the programs that keep a file or folder open, so it can't be deleted, moved or renamed.",
+  "fileLocksPathLabel": "File or folder",
+  "fileLocksPathHint": "Path, or drop a file onto this page",
+  "fileLocksChooseFile": "Choose file…",
+  "fileLocksChooseFolder": "Choose folder…",
+  "fileLocksCheck": "Check",
+  "fileLocksCheckAgain": "Check again",
+  "fileLocksDropHere": "Drop to check who is using it",
+  "fileLocksIdle": "Drop a file or folder onto this page, choose one, or enter its path.",
+  "fileLocksChecking": "Checking…",
+  "fileLocksNotFound": "This file or folder doesn't exist.",
+  "fileLocksFree": "No program is using it.",
+  "fileLocksFreeHint": "If it still can't be deleted, check whether it is read-only and whether you may change it.",
+  "fileLocksUsers": "{count, plural, =1{1 program is using it} other{{count} programs are using it}}",
+  "@fileLocksUsers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileUseOpen": "Open",
+  "fileUseWorkingDirectory": "Working folder",
+  "fileUseExecutable": "Running program",
+  "fileUseMapped": "Loaded into memory",
+  "fileLocksPid": "PID {pid}",
+  "@fileLocksPid": {
+    "placeholders": {
+      "pid": {
+        "type": "int"
+      }
+    }
+  },
+  "fileLocksService": "Service {name}",
+  "@fileLocksService": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileLocksCritical": "System process – ending it stops the computer",
+  "fileLocksUnchecked": "{count, plural, =1{1 process of another user could not be checked; that needs administrator rights.} other{{count} processes of other users could not be checked; that needs administrator rights.}}",
+  "@fileLocksUnchecked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileLocksUncheckedSome": "Some processes of other users could not be checked; that needs administrator rights.",
+  "fileLocksTruncated": "Only the first {count} files of the folder were checked.",
+  "@fileLocksTruncated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileLocksFolderNote": "Windows reports open files only: a program whose working folder is inside isn't found.",
+  "fileLocksError": "The check failed: {error}",
+  "@fileLocksError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

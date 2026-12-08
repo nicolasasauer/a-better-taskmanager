@@ -1336,6 +1336,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Time span'**
   String get chartRangeTooltip;
+
+  /// No description provided for @navFileLocks.
+  ///
+  /// In en, this message translates to:
+  /// **'File locks'**
+  String get navFileLocks;
+
+  /// No description provided for @fileLocksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who is using this file?'**
+  String get fileLocksTitle;
+
+  /// No description provided for @fileLocksIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Finds the programs that keep a file or folder open, so it can\'t be deleted, moved or renamed.'**
+  String get fileLocksIntro;
+
+  /// No description provided for @fileLocksPathLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'File or folder'**
+  String get fileLocksPathLabel;
+
+  /// No description provided for @fileLocksPathHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Path, or drop a file onto this page'**
+  String get fileLocksPathHint;
+
+  /// No description provided for @fileLocksChooseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file…'**
+  String get fileLocksChooseFile;
+
+  /// No description provided for @fileLocksChooseFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder…'**
+  String get fileLocksChooseFolder;
+
+  /// No description provided for @fileLocksCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get fileLocksCheck;
+
+  /// No description provided for @fileLocksCheckAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get fileLocksCheckAgain;
+
+  /// No description provided for @fileLocksDropHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop to check who is using it'**
+  String get fileLocksDropHere;
+
+  /// No description provided for @fileLocksIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop a file or folder onto this page, choose one, or enter its path.'**
+  String get fileLocksIdle;
+
+  /// No description provided for @fileLocksChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get fileLocksChecking;
+
+  /// No description provided for @fileLocksNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This file or folder doesn\'t exist.'**
+  String get fileLocksNotFound;
+
+  /// No description provided for @fileLocksFree.
+  ///
+  /// In en, this message translates to:
+  /// **'No program is using it.'**
+  String get fileLocksFree;
+
+  /// No description provided for @fileLocksFreeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If it still can\'t be deleted, check whether it is read-only and whether you may change it.'**
+  String get fileLocksFreeHint;
+
+  /// No description provided for @fileLocksUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 program is using it} other{{count} programs are using it}}'**
+  String fileLocksUsers(int count);
+
+  /// No description provided for @fileUseOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get fileUseOpen;
+
+  /// No description provided for @fileUseWorkingDirectory.
+  ///
+  /// In en, this message translates to:
+  /// **'Working folder'**
+  String get fileUseWorkingDirectory;
+
+  /// No description provided for @fileUseExecutable.
+  ///
+  /// In en, this message translates to:
+  /// **'Running program'**
+  String get fileUseExecutable;
+
+  /// No description provided for @fileUseMapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded into memory'**
+  String get fileUseMapped;
+
+  /// No description provided for @fileLocksPid.
+  ///
+  /// In en, this message translates to:
+  /// **'PID {pid}'**
+  String fileLocksPid(int pid);
+
+  /// No description provided for @fileLocksService.
+  ///
+  /// In en, this message translates to:
+  /// **'Service {name}'**
+  String fileLocksService(String name);
+
+  /// No description provided for @fileLocksCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'System process – ending it stops the computer'**
+  String get fileLocksCritical;
+
+  /// No description provided for @fileLocksUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 process of another user could not be checked; that needs administrator rights.} other{{count} processes of other users could not be checked; that needs administrator rights.}}'**
+  String fileLocksUnchecked(int count);
+
+  /// No description provided for @fileLocksUncheckedSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Some processes of other users could not be checked; that needs administrator rights.'**
+  String get fileLocksUncheckedSome;
+
+  /// No description provided for @fileLocksTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first {count} files of the folder were checked.'**
+  String fileLocksTruncated(int count);
+
+  /// No description provided for @fileLocksFolderNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows reports open files only: a program whose working folder is inside isn\'t found.'**
+  String get fileLocksFolderNote;
+
+  /// No description provided for @fileLocksError.
+  ///
+  /// In en, this message translates to:
+  /// **'The check failed: {error}'**
+  String fileLocksError(String error);
 }
 
 class _AppLocalizationsDelegate

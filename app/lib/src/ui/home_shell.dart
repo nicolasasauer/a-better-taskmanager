@@ -4,16 +4,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
 import '../model/connections.dart';
+import '../model/file_locks.dart';
 import '../model/history.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
 import 'connections_page.dart';
 import 'dashboard_page.dart';
+import 'file_locks_page.dart';
 import 'processes_page.dart';
 import 'settings_dialog.dart';
 
 /// App frame: app bar with the sampling-interval menu, and navigation
-/// between the overview and the process list.
+/// between the overview, the process list, the connections and the file
+/// lock lookup.
 ///
 /// Keyboard: Ctrl+F jumps to the search of the process list (or of the
 /// connections, when they are shown), Escape leaves it, and
@@ -28,6 +31,7 @@ class HomeShell extends StatefulWidget {
     this.settings,
     this.history,
     this.connectionSource = const RustConnectionSource(),
+    this.fileLockSource = const RustFileLockSource(),
     this.processActions = const RustProcessActions(),
   });
 
@@ -37,6 +41,7 @@ class HomeShell extends StatefulWidget {
   /// The local history; without it there are no settings to show.
   final HistoryService? history;
   final ConnectionSource connectionSource;
+  final FileLockSource fileLockSource;
   final ProcessActions processActions;
   final Duration sampleInterval;
   final ValueChanged<Duration> onSampleIntervalChanged;
@@ -113,6 +118,7 @@ class _HomeShellState extends State<HomeShell> {
       (Icons.dashboard_outlined, Icons.dashboard, l10n.navOverview),
       (Icons.list_alt_outlined, Icons.list_alt, l10n.navProcesses),
       (Icons.lan_outlined, Icons.lan, l10n.navConnections),
+      (Icons.lock_outline, Icons.lock, l10n.navFileLocks),
     ];
     final body = ListenableBuilder(
       listenable: widget.controller,
@@ -143,6 +149,11 @@ class _HomeShellState extends State<HomeShell> {
               source: widget.connectionSource,
               processFilter: _connectionsProcess,
               searchFocus: _connectionSearchFocus,
+            ),
+            FileLocksPage(
+              controller: widget.controller,
+              source: widget.fileLockSource,
+              actions: widget.processActions,
             ),
           ].indexed)
             TickerMode(enabled: i == _page, child: page),

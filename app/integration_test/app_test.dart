@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:a_better_taskmanager/main.dart';
 import 'package:a_better_taskmanager/src/rust/api/actions.dart';
 import 'package:a_better_taskmanager/src/rust/api/connections.dart';
+import 'package:a_better_taskmanager/src/rust/api/file_locks.dart';
 import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/rust/frb_generated.dart';
@@ -122,6 +123,31 @@ void main() {
     expect(own, isNotEmpty);
     expect(own.first.state, NetState.listen);
     expect(own.first.pid, pid);
+  });
+
+  test('finds this app holding a file open', () async {
+    final dir = await Directory.systemTemp.createTemp('tm-locks-');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/held.txt')..writeAsStringSync('x');
+    final handle = await file.open(mode: FileMode.append);
+
+    final held = await findFileUsers(path: file.path);
+    expect(held.notFound, isFalse);
+    expect(held.isFolder, isFalse);
+    final own = held.users.where((u) => u.pid == pid);
+    expect(own, hasLength(1));
+    expect(own.single.uses, contains(FileUseKind.open));
+
+    final inFolder = await findFileUsers(path: dir.path);
+    expect(inFolder.isFolder, isTrue);
+    expect(inFolder.users.map((u) => u.pid), contains(pid));
+
+    await handle.close();
+    final free = await findFileUsers(path: file.path);
+    expect(free.users.map((u) => u.pid), isNot(contains(pid)));
+
+    final missing = await findFileUsers(path: '${dir.path}/missing.txt');
+    expect(missing.notFound, isTrue);
   });
 
   testWidgets('records the history on disk while sampling', (tester) async {

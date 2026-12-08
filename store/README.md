@@ -33,6 +33,9 @@ The first submission has to be made in Partner Center; later versions are upload
      App Developer Agreement. Answering "No" risks failing certification.
    - Website: `https://taskmanager.nicolas-iot.eu/`; support: `https://github.com/nicolasasauer/a-better-taskmanager/issues`.
    - Product declarations: works with keyboard and mouse.
+   - System requirements: *Minimum* – nothing (it runs on any 64-bit Windows 10/11 PC, and a minimum
+     would only show a warning); *Recommended* – Keyboard and Mouse (hover values and the held charts need
+     a pointer; touch works too). No memory, DirectX or video-memory entries.
 4. **Restricted capability `runFullTrust`:** the package runs as a normal desktop app. Justification to give:
    *"A task manager has to read and manage the processes of the whole system (list processes, end, suspend,
    set priority and CPU cores, find file locks). This is not possible from an app container."*

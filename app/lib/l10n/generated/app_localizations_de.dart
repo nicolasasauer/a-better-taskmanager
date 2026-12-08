@@ -964,4 +964,84 @@ class AppLocalizationsDe extends AppLocalizations {
   String fileLocksError(String error) {
     return 'Die Prüfung ist fehlgeschlagen: $error';
   }
+
+  @override
+  String get navStartup => 'Autostart';
+
+  @override
+  String get startupTitle => 'Programme, die mit dem Computer starten';
+
+  @override
+  String get startupIntro =>
+      'Sie starten bei der Anmeldung und können den Start verlangsamen. Ausschalten deinstalliert nichts – das Programm startet nur nicht mehr von selbst.';
+
+  @override
+  String startupSummary(int on, int total) {
+    return '$on von $total starten automatisch';
+  }
+
+  @override
+  String get startupEmpty => 'Keine Programme starten mit dem Computer.';
+
+  @override
+  String get startupLoading => 'Autostart-Programme werden gesucht …';
+
+  @override
+  String get startupScopeUser => 'Nur für dich';
+
+  @override
+  String get startupScopeAll => 'Alle Benutzer';
+
+  @override
+  String startupRunning(String memory) {
+    return 'Läuft gerade · $memory';
+  }
+
+  @override
+  String get startupNeedsAdmin => 'Ändern erfordert Administratorrechte';
+
+  @override
+  String startupSwitchLabel(String name) {
+    return '$name automatisch starten';
+  }
+
+  @override
+  String startupResultOn(String name) {
+    return '$name startet jetzt mit dem Computer.';
+  }
+
+  @override
+  String startupResultOff(String name) {
+    return '$name startet nicht mehr von selbst.';
+  }
+
+  @override
+  String startupResultGone(String name) {
+    return '$name steht nicht mehr in der Autostart-Liste.';
+  }
+
+  @override
+  String startupResultDenied(String name) {
+    return '$name zu ändern erfordert Administratorrechte.';
+  }
+
+  @override
+  String startupResultFailed(String name, String error) {
+    return '$name konnte nicht geändert werden: $error';
+  }
+
+  @override
+  String get startupCopyCommand => 'Befehl kopieren';
+
+  @override
+  String get startupCommandCopied => 'Befehl kopiert.';
+
+  @override
+  String get startupRefresh => 'Aktualisieren';
+
+  @override
+  String get navConnectionsShort => 'Netzwerk';
+
+  @override
+  String get navFileLocksShort => 'Sperren';
 }

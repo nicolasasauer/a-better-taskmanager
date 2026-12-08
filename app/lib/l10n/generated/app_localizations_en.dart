@@ -955,4 +955,84 @@ class AppLocalizationsEn extends AppLocalizations {
   String fileLocksError(String error) {
     return 'The check failed: $error';
   }
+
+  @override
+  String get navStartup => 'Startup';
+
+  @override
+  String get startupTitle => 'Programs that start with the computer';
+
+  @override
+  String get startupIntro =>
+      'They start when you sign in and can make starting up slower. Switching one off doesn\'t uninstall it – it only stops it from starting by itself.';
+
+  @override
+  String startupSummary(int on, int total) {
+    return '$on of $total start automatically';
+  }
+
+  @override
+  String get startupEmpty => 'No programs start with the computer.';
+
+  @override
+  String get startupLoading => 'Looking for startup programs…';
+
+  @override
+  String get startupScopeUser => 'Only you';
+
+  @override
+  String get startupScopeAll => 'All users';
+
+  @override
+  String startupRunning(String memory) {
+    return 'Running now · $memory';
+  }
+
+  @override
+  String get startupNeedsAdmin => 'Changing it needs administrator rights';
+
+  @override
+  String startupSwitchLabel(String name) {
+    return 'Start $name automatically';
+  }
+
+  @override
+  String startupResultOn(String name) {
+    return '$name now starts with the computer.';
+  }
+
+  @override
+  String startupResultOff(String name) {
+    return '$name no longer starts by itself.';
+  }
+
+  @override
+  String startupResultGone(String name) {
+    return '$name is no longer in the startup list.';
+  }
+
+  @override
+  String startupResultDenied(String name) {
+    return 'Changing $name needs administrator rights.';
+  }
+
+  @override
+  String startupResultFailed(String name, String error) {
+    return '$name could not be changed: $error';
+  }
+
+  @override
+  String get startupCopyCommand => 'Copy command';
+
+  @override
+  String get startupCommandCopied => 'Command copied.';
+
+  @override
+  String get startupRefresh => 'Refresh';
+
+  @override
+  String get navConnectionsShort => 'Network';
+
+  @override
+  String get navFileLocksShort => 'Locks';
 }

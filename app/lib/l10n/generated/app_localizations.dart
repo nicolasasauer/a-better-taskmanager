@@ -1504,6 +1504,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The check failed: {error}'**
   String fileLocksError(String error);
+
+  /// No description provided for @navStartup.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup'**
+  String get navStartup;
+
+  /// No description provided for @startupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Programs that start with the computer'**
+  String get startupTitle;
+
+  /// No description provided for @startupIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'They start when you sign in and can make starting up slower. Switching one off doesn\'t uninstall it – it only stops it from starting by itself.'**
+  String get startupIntro;
+
+  /// No description provided for @startupSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{on} of {total} start automatically'**
+  String startupSummary(int on, int total);
+
+  /// No description provided for @startupEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No programs start with the computer.'**
+  String get startupEmpty;
+
+  /// No description provided for @startupLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for startup programs…'**
+  String get startupLoading;
+
+  /// No description provided for @startupScopeUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you'**
+  String get startupScopeUser;
+
+  /// No description provided for @startupScopeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All users'**
+  String get startupScopeAll;
+
+  /// No description provided for @startupRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running now · {memory}'**
+  String startupRunning(String memory);
+
+  /// No description provided for @startupNeedsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing it needs administrator rights'**
+  String get startupNeedsAdmin;
+
+  /// No description provided for @startupSwitchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Start {name} automatically'**
+  String startupSwitchLabel(String name);
+
+  /// No description provided for @startupResultOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} now starts with the computer.'**
+  String startupResultOn(String name);
+
+  /// No description provided for @startupResultOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} no longer starts by itself.'**
+  String startupResultOff(String name);
+
+  /// No description provided for @startupResultGone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is no longer in the startup list.'**
+  String startupResultGone(String name);
+
+  /// No description provided for @startupResultDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing {name} needs administrator rights.'**
+  String startupResultDenied(String name);
+
+  /// No description provided for @startupResultFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} could not be changed: {error}'**
+  String startupResultFailed(String name, String error);
+
+  /// No description provided for @startupCopyCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy command'**
+  String get startupCopyCommand;
+
+  /// No description provided for @startupCommandCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Command copied.'**
+  String get startupCommandCopied;
+
+  /// No description provided for @startupRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get startupRefresh;
+
+  /// No description provided for @navConnectionsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get navConnectionsShort;
+
+  /// No description provided for @navFileLocksShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Locks'**
+  String get navFileLocksShort;
 }
 
 class _AppLocalizationsDelegate

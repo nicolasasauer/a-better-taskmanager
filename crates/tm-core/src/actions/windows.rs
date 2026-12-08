@@ -2,13 +2,13 @@ use std::path::Path;
 use std::process::Command;
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, HANDLE,
+    CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, HANDLE, STILL_ACTIVE,
 };
 use windows_sys::Win32::System::Threading::{
-    GetPriorityClass, OpenProcess, SetPriorityClass, TerminateProcess, ABOVE_NORMAL_PRIORITY_CLASS,
-    BELOW_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
-    PROCESS_ACCESS_RIGHTS, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION,
-    PROCESS_TERMINATE,
+    GetExitCodeProcess, GetPriorityClass, OpenProcess, SetPriorityClass, TerminateProcess,
+    ABOVE_NORMAL_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS,
+    IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_ACCESS_RIGHTS,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, PROCESS_TERMINATE,
 };
 
 use super::{ActionError, Priority};
@@ -38,6 +38,16 @@ impl Process {
     }
 }
 
+impl Process {
+    /// Whether the process has already exited (its object can outlive it
+    /// while someone still holds a handle).
+    fn has_exited(&self) -> bool {
+        let mut code = 0u32;
+        // SAFETY: valid handle; the handle needs query access.
+        unsafe { GetExitCodeProcess(self.0, &mut code) != 0 && code != STILL_ACTIVE as u32 }
+    }
+}
+
 impl Drop for Process {
     fn drop(&mut self) {
         // SAFETY: the handle came from OpenProcess and is closed once.
@@ -46,13 +56,18 @@ impl Drop for Process {
 }
 
 pub(super) fn terminate(pid: u32, _force: bool) -> Result<(), ActionError> {
-    let process = Process::open(pid, PROCESS_TERMINATE)?;
+    let process = Process::open(pid, PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION)
+        .or_else(|_| Process::open(pid, PROCESS_TERMINATE))?;
     // SAFETY: valid handle with PROCESS_TERMINATE access.
     if unsafe { TerminateProcess(process.0, 1) } != 0 {
-        Ok(())
-    } else {
-        Err(last_error())
+        return Ok(());
     }
+    let error = last_error();
+    // Windows refuses to end a process that has already exited.
+    if error == ActionError::AccessDenied && process.has_exited() {
+        return Err(ActionError::NotFound);
+    }
+    Err(error)
 }
 
 pub(super) fn priority(pid: u32) -> Result<Priority, ActionError> {

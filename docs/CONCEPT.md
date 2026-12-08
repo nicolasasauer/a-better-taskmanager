@@ -336,7 +336,7 @@ Done:
 - **Background service, stage 1:** `tm-agent` installs from the app and records the history while the app is
   closed; the app reads it.
 - **Releases:** one workflow builds the Windows zip and MSIX, the Linux tar.gz, the macOS zip and the
-  Android APKs; Microsoft Store listing in `store/`. **macOS** builds and runs its integration test in CI
+  Android APKs; Microsoft Store listing in `store/`; the app is in the Microsoft Store, and each release is submitted there too (`msstore publish`, once the Partner Center access is set up). **macOS** builds and runs its integration test in CI
   (early, unsigned, the platform-specific collectors still missing).
 - **AI assistants (MCP), stage 1:** the optional server `tm-mcp` lets an assistant read the system, processes,
   connections, the history and its events, file users, startup programs and services; reading and each command

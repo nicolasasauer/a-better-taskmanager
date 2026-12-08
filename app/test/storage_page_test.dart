@@ -4,6 +4,7 @@ import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/storage.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
+import 'package:a_better_taskmanager/src/ui/recent_files_view.dart';
 import 'package:a_better_taskmanager/src/ui/storage_page.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +119,7 @@ class FakeStorage implements StorageSource {
   Map<String, List<AnalysisInfo>> analysesOf = {};
   Map<int, StorageChangesInfo> changesFromOf = {};
   Map<String, List<FolderSizeAt>> folderHistoryOf = {};
+  Map<String, List<RecentFileInfo>> recentFilesOf = {};
   final changesFromAsked = <int>[];
 
   @override
@@ -133,6 +135,10 @@ class FakeStorage implements StorageSource {
   @override
   Future<List<FolderSizeAt>> folderHistory(String root, String path) =>
       Future.value(folderHistoryOf[path] ?? const []);
+
+  @override
+  Future<List<RecentFileInfo>> recentFiles(String root) =>
+      Future.value(recentFilesOf[root] ?? const []);
 
   @override
   void setAutoScan(int everyHours) => autoScan.add(everyHours);
@@ -518,6 +524,10 @@ void main() {
     await tester.tap(find.byKey(const Key('storage-history-open-/')));
     await tester.pumpAndSettle();
     expect(find.text('Changes on /'), findsOneWidget);
+    // New files come first; without any yet, it says when they appear.
+    expect(find.byKey(const Key('storage-files-empty')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('storage-history-tab-folders')));
+    await tester.pumpAndSettle();
     // The previous analysis first.
     expect(source.changesFromAsked, [2]);
     expect(find.textContaining('+7.0 GB in total'), findsOneWidget);
@@ -544,6 +554,72 @@ void main() {
     await tester.tap(find.byKey(const Key('storage-history-back')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('storage-growth-/')), findsOneWidget);
+  });
+
+  testWidgets('lists new files by relevance, by day or by size', (
+    tester,
+  ) async {
+    RecentFileInfo file(
+      String path,
+      int mb,
+      int hoursAgo, {
+      bool exists = true,
+    }) => RecentFileInfo(
+      path: path,
+      bytes: mb << 20,
+      changedMs: nowMs - hoursAgo * hourMs,
+      exists: exists,
+      isCache: path.contains('.cache'),
+    );
+    source
+      ..analysed = {'/': nowMs - hourMs}
+      ..analysesOf = {
+        '/': [AnalysisInfo(id: 1, atMs: nowMs - hourMs, totalBytes: 300 * gb)],
+      }
+      ..recentFilesOf = {
+        '/': [
+          file('/home/me/.cache/app/blob.bin', 20, 1),
+          file('/home/me/Downloads/old.mp4', 900, 40, exists: false),
+          file('/home/me/Downloads/game.iso', 8000, 30),
+        ],
+      };
+    await pumpPage(tester);
+    // One analysis is enough for the new files.
+    await tester.tap(find.byKey(const Key('storage-history-open-/')));
+    await tester.pumpAndSettle();
+    List<String> order() => [
+      for (final e in tester.widgetList(find.byType(RecentFileRow)))
+        (e as RecentFileRow).file.path.split('/').last,
+    ];
+    // A big file from yesterday before a small one from today.
+    expect(order(), ['game.iso', 'old.mp4', 'blob.bin']);
+    expect(find.text('3 files · 8.7 GB'), findsOneWidget);
+    expect(find.text('deleted'), findsOneWidget);
+    expect(find.text('cache'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('storage-files-sort-newest')));
+    await tester.pumpAndSettle();
+    expect(order(), ['blob.bin', 'game.iso', 'old.mp4']);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Yesterday'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('storage-files-sort-largest')));
+    await tester.pumpAndSettle();
+    expect(order(), ['game.iso', 'old.mp4', 'blob.bin']);
+
+    // Its folder opens in the file manager.
+    await tester.tap(
+      find.byKey(const Key('storage-file-/home/me/Downloads/game.iso')),
+    );
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['reveal /home/me/Downloads']);
+  });
+
+  test('a file\'s folder, also at a drive root', () {
+    expect(parentOf('/home/me/a.iso'), '/home/me');
+    expect(parentOf('/a.iso'), '/');
+    expect(parentOf(r'C:\a.iso'), r'C:\');
+    expect(parentOf(r'C:\Users\me\a.iso'), r'C:\Users\me');
   });
 
   testWidgets('an unchanged drive says so', (tester) async {

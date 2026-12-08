@@ -120,6 +120,13 @@ Future<List<FolderSizeAt>> folderHistory({
   required String path,
 }) => RustLib.instance.api.crateApiStorageFolderHistory(root: root, path: path);
 
+/// The most recently added or changed larger files the analyses of `root`
+/// found, the newest first, at most `limit`.
+Future<List<RecentFileInfo>> recentFiles({
+  required String root,
+  required int limit,
+}) => RustLib.instance.api.crateApiStorageRecentFiles(root: root, limit: limit);
+
 /// A stored analysis of a drive or folder.
 class AnalysisInfo {
   final PlatformInt64 id;
@@ -391,6 +398,48 @@ class LargeFileInfo {
           runtimeType == other.runtimeType &&
           path == other.path &&
           size == other.size;
+}
+
+/// A larger file that an analysis found added or changed.
+class RecentFileInfo {
+  final String path;
+  final PlatformInt64 bytes;
+
+  /// When it was created or last written, whichever is later.
+  final PlatformInt64 changedMs;
+
+  /// It is still there (not deleted since).
+  final bool exists;
+
+  /// It lies in a cache or temporary folder.
+  final bool isCache;
+
+  const RecentFileInfo({
+    required this.path,
+    required this.bytes,
+    required this.changedMs,
+    required this.exists,
+    required this.isCache,
+  });
+
+  @override
+  int get hashCode =>
+      path.hashCode ^
+      bytes.hashCode ^
+      changedMs.hashCode ^
+      exists.hashCode ^
+      isCache.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RecentFileInfo &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          bytes == other.bytes &&
+          changedMs == other.changedMs &&
+          exists == other.exists &&
+          isCache == other.isCache;
 }
 
 class ScanUpdate {

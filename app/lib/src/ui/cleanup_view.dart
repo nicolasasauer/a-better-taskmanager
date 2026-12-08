@@ -12,10 +12,14 @@ class CleanupView extends StatefulWidget {
     super.key,
     required this.source,
     required this.generation,
+    required this.onReveal,
   });
 
   final StorageSource source;
   final int generation;
+
+  /// Opens a folder in the file manager.
+  final ValueChanged<String> onReveal;
 
   @override
   State<CleanupView> createState() => _CleanupViewState();
@@ -119,6 +123,7 @@ class _CleanupViewState extends State<CleanupView> {
               pending: _pending.contains(item.index),
               outcome: _outcomes[item.index],
               onClean: (title) => _clean(item, title),
+              onReveal: () => widget.onReveal(item.path),
             ),
         ],
       ],
@@ -132,7 +137,10 @@ class _CleanupCard extends StatelessWidget {
     required this.pending,
     required this.outcome,
     required this.onClean,
+    required this.onReveal,
   });
+
+  final VoidCallback onReveal;
 
   final CleanupItem item;
   final bool pending;
@@ -182,12 +190,32 @@ class _CleanupCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    item.path,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  Tooltip(
+                    message: l10n.storageOpenFolder,
+                    child: InkWell(
+                      key: Key('cleanup-reveal-${item.index}'),
+                      borderRadius: BorderRadius.circular(4),
+                      onTap: onReveal,
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              item.path,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.folder_open_outlined,
+                            size: 16,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),

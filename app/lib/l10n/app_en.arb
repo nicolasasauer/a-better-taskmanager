@@ -2382,7 +2382,7 @@
     }
   },
   "storageGrowthLater": "After the next analysis, the folders that grew show here.",
-  "storageHistoryAll": "All changes …",
+  "storageHistoryAll": "New files and all changes …",
   "storageHistoryBack": "Drives",
   "storageHistoryTitle": "Changes on {root}",
   "@storageHistoryTitle": {
@@ -2442,5 +2442,53 @@
       }
     }
   },
-  "storageFolderSteady": "Didn't grow between the analyses"
+  "storageFolderSteady": "Didn't grow between the analyses",
+  "storageHistoryTabFiles": "New files",
+  "storageHistoryTabFolders": "Folders compared",
+  "storageFilesSortRelevant": "Relevant",
+  "storageFilesSortNewest": "Newest",
+  "storageFilesSortLargest": "Largest",
+  "storageFilesSortRelevantHint": "Large and recent files first: a big download from yesterday comes before a small file from today.",
+  "storageFilesSortNewestHint": "Newest first, by when a file was created or last written.",
+  "storageFilesSortLargestHint": "Largest first, of the files added or changed in the last 90 days.",
+  "storageFilesSummary": "{count} files · {size}",
+  "@storageFilesSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageFilesEmpty": "New and changed files of 1 MB or more appear here after the next analysis, with when they came in.",
+  "storageFilesToday": "Today",
+  "storageFilesYesterday": "Yesterday",
+  "storageFilesGone": "deleted",
+  "storageFilesMore": "Show {count} more",
+  "@storageFilesMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageFilesJustNow": "just now",
+  "storageFilesMinutesAgo": "{count} min ago",
+  "@storageFilesMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageFilesHoursAgo": "{count} h ago",
+  "@storageFilesHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

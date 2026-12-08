@@ -7,6 +7,7 @@ import '../rust/api/storage.dart'
         LargeFileInfo,
         AnalysisInfo,
         FolderSizeAt,
+        RecentFileInfo,
         ScanUpdate,
         SpacePointInfo,
         StorageChangesInfo,
@@ -23,6 +24,7 @@ export '../rust/api/storage.dart'
         FolderChild,
         FolderInfo,
         LargeFileInfo,
+        RecentFileInfo,
         ScanUpdate,
         ScanUpdateKind,
         SpacePointInfo,
@@ -78,6 +80,10 @@ abstract interface class StorageSource {
 
   /// The size of [path] in each analysis of [root], oldest first.
   Future<List<FolderSizeAt>> folderHistory(String root, String path);
+
+  /// The most recently added or changed larger files the analyses of
+  /// [root] found, the newest first.
+  Future<List<RecentFileInfo>> recentFiles(String root);
 
   /// The drive the daily analysis reads right now, if any.
   String? dailyScanRunning();
@@ -150,6 +156,10 @@ class RustStorageSource implements StorageSource {
   @override
   Future<List<FolderSizeAt>> folderHistory(String root, String path) =>
       rust.folderHistory(root: root, path: path);
+
+  @override
+  Future<List<RecentFileInfo>> recentFiles(String root) =>
+      rust.recentFiles(root: root, limit: 500);
 
   @override
   String? dailyScanRunning() => rust.dailyScanRunning();

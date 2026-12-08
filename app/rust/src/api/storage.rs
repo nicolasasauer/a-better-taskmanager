@@ -755,15 +755,22 @@ pub struct RecentFileInfo {
 /// The most recently added or changed larger files the analyses of `root`
 /// found, the newest first, at most `limit`.
 pub fn recent_files(root: String, limit: u32) -> Vec<RecentFileInfo> {
-    let files = {
-        let guard = HISTORY.lock().unwrap();
-        let Some(history) = guard.as_ref() else {
-            return Vec::new();
-        };
-        history
-            .recent_files(&root, limit as usize)
-            .unwrap_or_default()
-    };
+    let mut files = HISTORY
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|h| h.recent_files(&root, limit as usize).ok())
+        .unwrap_or_default();
+    // The background service sees whole drives, also while the app is closed.
+    let service = tm_core::agent::history_dir(&tm_core::agent::data_dir());
+    if let Ok(h) = StorageHistory::open_read_only(&service) {
+        files.extend(h.recent_files(&root, limit as usize).unwrap_or_default());
+        // Newest first; each file once, as last changed.
+        files.sort_by(|a, b| b.changed_ms.cmp(&a.changed_ms).then(a.path.cmp(&b.path)));
+        let mut seen = std::collections::HashSet::new();
+        files.retain(|f| seen.insert(f.path.clone()));
+        files.truncate(limit as usize);
+    }
     files
         .into_iter()
         .map(|f| RecentFileInfo {
@@ -835,21 +842,6 @@ pub struct FileActivityInfo {
 }
 
 /// The drive a path is on, of `mounts` (the longest that contains it).
-fn mount_of<'a>(mounts: &'a [String], path: &str) -> Option<&'a String> {
-    let fold = |s: &str| {
-        if cfg!(windows) {
-            s.to_lowercase()
-        } else {
-            s.to_owned()
-        }
-    };
-    let path = fold(path);
-    mounts
-        .iter()
-        .filter(|m| path.starts_with(&fold(m)))
-        .max_by_key(|m| m.len())
-}
-
 /// Starts or stops watching for big new files and growing caches as they
 /// happen. Returns the folders watched (empty when off or not possible).
 pub fn set_file_watch(enabled: bool) -> Vec<String> {
@@ -876,7 +868,7 @@ pub fn set_file_watch(enabled: bool) -> Vec<String> {
             }
             let mut by_drive: std::collections::HashMap<&String, Vec<_>> = Default::default();
             for f in recent {
-                if let Some(m) = mount_of(&mounts, &f.path) {
+                if let Some(m) = tm_core::storage::mount_of(&mounts, &f.path) {
                     by_drive.entry(m).or_default().push(f);
                 }
             }
@@ -897,16 +889,34 @@ pub fn set_file_watch(enabled: bool) -> Vec<String> {
         .collect()
 }
 
-/// What the live file watch noticed since the last call, oldest first.
+/// What was handed to the UI lately (by the app's watch and from the
+/// background service), so nothing is shown twice.
+static SHOWN: Mutex<Vec<tm_core::file_watch::Activity>> = Mutex::new(Vec::new());
+
+/// How far back the background service's events are looked for: they are
+/// written a little after they happen.
+const SERVICE_LOOKBACK_MS: u64 = 5 * 60_000;
+
+/// What was noticed since the last call, oldest first: by the app's own
+/// watch, and by the background service (which sees whole drives).
 pub fn take_file_activity() -> Vec<FileActivityInfo> {
-    std::mem::take(&mut *ACTIVITY.lock().unwrap())
-        .into_iter()
+    let mut new = std::mem::take(&mut *ACTIVITY.lock().unwrap());
+    let now = now_ms();
+    let mut shown = SHOWN.lock().unwrap();
+    shown.retain(|a| now.saturating_sub(a.at_ms) <= 2 * SERVICE_LOOKBACK_MS);
+    shown.extend(new.iter().cloned());
+    let service = super::history::agent_file_events(now.saturating_sub(SERVICE_LOOKBACK_MS), now);
+    for a in service {
+        if !shown.iter().any(|s| s.same_as(&a)) {
+            shown.push(a.clone());
+            new.push(a);
+        }
+    }
+    drop(shown);
+    new.sort_by_key(|a| a.at_ms);
+    new.into_iter()
         .map(|a| FileActivityInfo {
-            kind: match a.kind {
-                tm_core::file_watch::ActivityKind::BigFile => "bigFile",
-                tm_core::file_watch::ActivityKind::CacheGrew => "cacheGrew",
-            }
-            .into(),
+            kind: a.kind.name().into(),
             at_ms: i(a.at_ms),
             path: a.path,
             bytes: i(a.bytes),

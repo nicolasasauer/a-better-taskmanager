@@ -1462,6 +1462,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Verlauf aufzeichnen, während die App geschlossen ist';
 
   @override
+  String get capFileChangesAnytime =>
+      'Große neue Dateien auf ganzen Laufwerken bemerken, auch bei geschlossener App';
+
+  @override
   String get capRemoteAccess => 'Fernzugriff vom Handy';
 
   @override
@@ -1695,8 +1699,8 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String agentExplain(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
-      'windows': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Administrator-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
-      'other': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Root-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
+      'windows': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Administrator-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
+      'other': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Root-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
     });
     return '$_temp0';
   }
@@ -2535,7 +2539,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get storageWatchFilesHint =>
-      'Das System meldet geänderte Dateien an die App – es wird nichts durchsucht. Dateien ab 100 MB und Caches, die in 15 Minuten um 256 MB wachsen, erscheinen mit Uhrzeit in der Ereignisspur; neue Dateien ab 1 MB in der Liste der neuen Dateien. Solange die App läuft.';
+      'Das System meldet geänderte Dateien an die App – es wird nichts durchsucht. Dateien ab 100 MB und Caches, die in 15 Minuten um 256 MB wachsen, erscheinen mit Uhrzeit in der Ereignisspur; neue Dateien ab 1 MB in der Liste der neuen Dateien. Solange die App läuft; mit dem Hintergrunddienst auf ganzen Laufwerken, auch bei geschlossener App.';
 
   @override
   String get storageShowAnalysis => 'Analyse ansehen';

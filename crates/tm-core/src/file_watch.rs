@@ -65,6 +65,58 @@ pub struct Activity {
     pub bytes: u64,
 }
 
+impl ActivityKind {
+    /// The stable name events of this kind are stored under.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::BigFile => "bigFile",
+            Self::CacheGrew => "cacheGrew",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "bigFile" => Some(Self::BigFile),
+            "cacheGrew" => Some(Self::CacheGrew),
+            _ => None,
+        }
+    }
+}
+
+impl Activity {
+    /// As an event of the history; its detail is `<bytes> <path>`.
+    pub fn to_event(&self) -> crate::history_store::StoredEvent {
+        crate::history_store::StoredEvent {
+            timestamp_ms: self.at_ms,
+            kind: self.kind.name().into(),
+            process: None,
+            pid: None,
+            percent: None,
+            detail: Some(format!("{} {}", self.bytes, self.path)),
+        }
+    }
+
+    /// Back from a stored event, if it is one of ours.
+    pub fn from_event(e: &crate::history_store::StoredEvent) -> Option<Self> {
+        let kind = ActivityKind::from_name(&e.kind)?;
+        let (bytes, path) = e.detail.as_deref()?.split_once(' ')?;
+        Some(Self {
+            kind,
+            at_ms: e.timestamp_ms,
+            path: path.into(),
+            bytes: bytes.parse().ok()?,
+        })
+    }
+
+    /// Whether `other` reports the same thing (seen by the app and by the
+    /// background service alike, a little apart).
+    pub fn same_as(&self, other: &Activity) -> bool {
+        self.kind == other.kind
+            && self.path == other.path
+            && self.at_ms.abs_diff(other.at_ms) <= 60_000
+    }
+}
+
 #[derive(Debug)]
 struct Pending {
     last_ms: u64,
@@ -659,5 +711,32 @@ mod tests {
         assert!(activity[0].path.ends_with("big.bin"));
         drop(watch);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn activities_are_stored_as_events_and_read_back() {
+        let a = Activity {
+            kind: ActivityKind::BigFile,
+            at_ms: 1000,
+            path: "/home/me/Downloads/a b.iso".into(),
+            bytes: 5 << 30,
+        };
+        let e = a.to_event();
+        assert_eq!(e.kind, "bigFile");
+        assert_eq!(
+            e.detail.as_deref(),
+            Some("5368709120 /home/me/Downloads/a b.iso")
+        );
+        assert_eq!(Activity::from_event(&e), Some(a.clone()));
+        let later = Activity {
+            at_ms: 30_000,
+            ..a.clone()
+        };
+        assert!(a.same_as(&later));
+        let much_later = Activity {
+            at_ms: 120_000,
+            ..a.clone()
+        };
+        assert!(!a.same_as(&much_later));
     }
 }

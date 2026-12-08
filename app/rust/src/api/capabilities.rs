@@ -20,6 +20,7 @@ pub enum CapabilityFeature {
     FileLevelIo,
     BandwidthPerProcess,
     BackgroundHistory,
+    FileChangesAnytime,
     RemoteAccess,
 }
 
@@ -96,6 +97,7 @@ fn feature(f: Feature) -> CapabilityFeature {
         Feature::FileLevelIo => C::FileLevelIo,
         Feature::BandwidthPerProcess => C::BandwidthPerProcess,
         Feature::BackgroundHistory => C::BackgroundHistory,
+        Feature::FileChangesAnytime => C::FileChangesAnytime,
         Feature::RemoteAccess => C::RemoteAccess,
     }
 }

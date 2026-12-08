@@ -472,6 +472,7 @@ String _feature(AppLocalizations l10n, CapabilityFeature f) => switch (f) {
   CapabilityFeature.fileLevelIo => l10n.capFileLevelIo,
   CapabilityFeature.bandwidthPerProcess => l10n.capBandwidthPerProcess,
   CapabilityFeature.backgroundHistory => l10n.capBackgroundHistory,
+  CapabilityFeature.fileChangesAnytime => l10n.capFileChangesAnytime,
   CapabilityFeature.remoteAccess => l10n.capRemoteAccess,
 };
 

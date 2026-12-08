@@ -1311,6 +1311,7 @@
   "capFileLevelIo": "Which file is being read or written",
   "capBandwidthPerProcess": "Bandwidth per process",
   "capBackgroundHistory": "Record history while the app is closed",
+  "capFileChangesAnytime": "Notice big new files on whole drives, also while the app is closed",
   "capRemoteAccess": "Remote access from a phone",
   "capTitleShort": "This computer",
   "storageTabChanges": "Changes",
@@ -1464,7 +1465,7 @@
   "capReasonServiceStopped": "The background service is installed but not running.",
   "capReasonPlanned": "Planned for a later version of the background service.",
   "agentTitle": "Background service",
-  "agentExplain": "{os, select, windows{Records the system history while the app is closed, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.} other{Records the system history while the app is closed, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.}}",
+  "agentExplain": "{os, select, windows{Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.} other{Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.}}",
   "@agentExplain": {
     "placeholders": {
       "os": {
@@ -2516,7 +2517,7 @@
     }
   },
   "storageWatchFiles": "Notice big new files and growing caches right away",
-  "storageWatchFilesHint": "The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs.",
+  "storageWatchFilesHint": "The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs; with the background service on whole drives, also while the app is closed.",
   "storageShowAnalysis": "Show analysis",
   "storageSummaryStored": "{size} in {files} files",
   "@storageSummaryStored": {

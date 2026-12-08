@@ -2231,6 +2231,12 @@ abstract class AppLocalizations {
   /// **'Record history while the app is closed'**
   String get capBackgroundHistory;
 
+  /// No description provided for @capFileChangesAnytime.
+  ///
+  /// In en, this message translates to:
+  /// **'Notice big new files on whole drives, also while the app is closed'**
+  String get capFileChangesAnytime;
+
   /// No description provided for @capRemoteAccess.
   ///
   /// In en, this message translates to:
@@ -2582,7 +2588,7 @@ abstract class AppLocalizations {
   /// No description provided for @agentExplain.
   ///
   /// In en, this message translates to:
-  /// **'{os, select, windows{Records the system history while the app is closed, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.} other{Records the system history while the app is closed, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.}}'**
+  /// **'{os, select, windows{Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.} other{Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.}}'**
   String agentExplain(String os);
 
   /// No description provided for @agentRunning.
@@ -3968,7 +3974,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageWatchFilesHint.
   ///
   /// In en, this message translates to:
-  /// **'The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs.'**
+  /// **'The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs; with the background service on whole drives, also while the app is closed.'**
   String get storageWatchFilesHint;
 
   /// No description provided for @storageShowAnalysis.

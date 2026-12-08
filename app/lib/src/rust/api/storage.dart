@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `changes_info`, `clear_storage_history`, `close_storage_history`, `cpu_avg`, `daily_scans`, `i`, `mount_of`, `note_load`, `now_ms`, `of`, `open_storage_history`, `record_volume_space`
+// These functions are ignored because they are not marked as `pub`: `changes_info`, `clear_storage_history`, `close_storage_history`, `cpu_avg`, `daily_scans`, `i`, `note_load`, `now_ms`, `of`, `open_storage_history`, `record_volume_space`
 
 /// The drives (Windows) or mounted file systems (Linux) worth analysing.
 List<VolumeInfo> listVolumes() =>
@@ -132,12 +132,14 @@ Future<List<RecentFileInfo>> recentFiles({
   required int limit,
 }) => RustLib.instance.api.crateApiStorageRecentFiles(root: root, limit: limit);
 
+/// The drive a path is on, of `mounts` (the longest that contains it).
 /// Starts or stops watching for big new files and growing caches as they
 /// happen. Returns the folders watched (empty when off or not possible).
 Future<List<String>> setFileWatch({required bool enabled}) =>
     RustLib.instance.api.crateApiStorageSetFileWatch(enabled: enabled);
 
-/// What the live file watch noticed since the last call, oldest first.
+/// What was noticed since the last call, oldest first: by the app's own
+/// watch, and by the background service (which sees whole drives).
 Future<List<FileActivityInfo>> takeFileActivity() =>
     RustLib.instance.api.crateApiStorageTakeFileActivity();
 

@@ -55,6 +55,7 @@ enum CapabilityFeature {
   fileLevelIo,
   bandwidthPerProcess,
   backgroundHistory,
+  fileChangesAnytime,
   remoteAccess,
 }
 

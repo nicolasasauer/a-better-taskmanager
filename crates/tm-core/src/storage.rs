@@ -320,6 +320,23 @@ fn changed_ms(meta: &std::fs::Metadata) -> u64 {
     ms(meta.modified()).max(ms(meta.created()))
 }
 
+/// The mount point `path` lies on: the longest of `mounts` it starts with
+/// (case-insensitive on Windows).
+pub fn mount_of<'a>(mounts: &'a [String], path: &str) -> Option<&'a String> {
+    let fold = |s: &str| {
+        if cfg!(windows) {
+            s.to_lowercase()
+        } else {
+            s.to_owned()
+        }
+    };
+    let path = fold(path);
+    mounts
+        .iter()
+        .filter(|m| path.starts_with(&fold(m)))
+        .max_by_key(|m| m.len())
+}
+
 /// Lowers the calling thread's CPU and I/O priority, so a scan doesn't slow
 /// down anything else (CONCEPT 2.5: usable under full load).
 pub fn lower_priority() {

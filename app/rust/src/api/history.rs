@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
+use tm_core::file_watch::Activity;
 use tm_core::history_store::{estimate_bytes, StoredEvent};
 use tm_core::{HistoryRecorder, HistoryStore, Record, Retention, SystemSnapshot};
 
@@ -367,22 +368,46 @@ pub fn history_processes_at(
         .collect())
 }
 
-/// Stored events between `from_ms` and `to_ms`, oldest first.
+/// Stored events between `from_ms` and `to_ms`, oldest first. The
+/// background service's file events (big new files, growing caches) are
+/// added, unless the app noticed the same itself.
 pub fn history_events(from_ms: i64, to_ms: i64) -> anyhow::Result<Vec<HistoryEvent>> {
-    with_reader(|store| {
-        Ok(store
-            .events(u64_of(from_ms), u64_of(to_ms))?
+    let (from, to) = (u64_of(from_ms), u64_of(to_ms));
+    let own = with_reader(|store| Ok(store.events(from, to)?));
+    let service = agent_file_events(from, to);
+    let mut events = match own {
+        Ok(own) => own,
+        Err(e) if service.is_empty() => return Err(e),
+        Err(_) => Vec::new(),
+    };
+    let seen: Vec<Activity> = events.iter().filter_map(Activity::from_event).collect();
+    events.extend(
+        service
             .into_iter()
-            .map(|e| HistoryEvent {
-                timestamp_ms: i64_of(e.timestamp_ms),
-                kind: e.kind,
-                process: e.process,
-                pid: e.pid,
-                percent: e.percent,
-                detail: e.detail,
-            })
-            .collect())
-    })
+            .filter(|a| !seen.iter().any(|s| s.same_as(a)))
+            .map(|a| a.to_event()),
+    );
+    events.sort_by_key(|e| e.timestamp_ms);
+    Ok(events
+        .into_iter()
+        .map(|e| HistoryEvent {
+            timestamp_ms: i64_of(e.timestamp_ms),
+            kind: e.kind,
+            process: e.process,
+            pid: e.pid,
+            percent: e.percent,
+            detail: e.detail,
+        })
+        .collect())
+}
+
+/// The file events the background service noted between `from` and `to`.
+pub(crate) fn agent_file_events(from: u64, to: u64) -> Vec<Activity> {
+    with_agent(|store| store.events(from, to).ok())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(Activity::from_event)
+        .collect()
 }
 
 /// Timestamp of the oldest stored data, if any.

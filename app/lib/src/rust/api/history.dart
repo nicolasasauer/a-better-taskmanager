@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `close_agent_history`, `i64_of`, `record_sample`, `recorder`, `retention`, `u64_of`, `with_agent`, `with_reader`
+// These functions are ignored because they are not marked as `pub`: `agent_file_events`, `close_agent_history`, `i64_of`, `record_sample`, `recorder`, `retention`, `u64_of`, `with_agent`, `with_reader`
 
 /// Opens (or creates) the history database in `directory` and starts
 /// recording every sample. Replaces a history opened before.
@@ -88,7 +88,9 @@ Future<List<HistoryProcess>> historyProcessesAt({
   toleranceMs: toleranceMs,
 );
 
-/// Stored events between `from_ms` and `to_ms`, oldest first.
+/// Stored events between `from_ms` and `to_ms`, oldest first. The
+/// background service's file events (big new files, growing caches) are
+/// added, unless the app noticed the same itself.
 Future<List<HistoryEvent>> historyEvents({
   required PlatformInt64 fromMs,
   required PlatformInt64 toMs,

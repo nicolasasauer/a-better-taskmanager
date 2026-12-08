@@ -1,7 +1,9 @@
 //! `tm-agent` – the optional background service of a-better-taskmanager.
 //!
 //! It records the system history while the app is closed, into a database
-//! the app reads too (see `tm_core::agent`). The app installs and removes
+//! the app reads too (see `tm_core::agent`). With the rights it runs with it
+//! also notices big new files and growing caches on the whole of every
+//! fixed drive (see `tm_core::file_journal`). The app installs and removes
 //! it; it can also be run by hand:
 //!
 //! ```text
@@ -13,9 +15,13 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use tm_core::agent::{self, AgentStatus, HEARTBEAT};
+use tm_core::file_journal::FileJournal;
+use tm_core::file_watch::Activity;
+use tm_core::storage::RecentFile;
 use tm_core::{Collector, HistoryRecorder, HistoryStore, Record, Retention};
 
 mod install;
@@ -34,6 +40,51 @@ fn record_space(space: &mut tm_core::storage_history::StorageHistory) {
         .map(|v| (v.mount_point, v.total_bytes, v.available_bytes))
         .collect();
     let _ = space.record_space(agent::now_ms(), &volumes);
+}
+
+/// What the file journal noticed: notable changes, and new files.
+type FileChanges = (Vec<Activity>, Vec<RecentFile>);
+
+/// Starts reading the fixed drives' file changes; what is noticed arrives
+/// on the returned channel. `None` when it isn't possible (no rights).
+fn start_file_journal(data: &Path) -> Option<(FileJournal, mpsc::Receiver<FileChanges>)> {
+    let mounts: Vec<String> = tm_core::storage::volumes()
+        .into_iter()
+        .filter(|v| !v.removable)
+        .map(|v| v.mount_point)
+        .collect();
+    let (tx, rx) = mpsc::channel();
+    let (journal, covered) = FileJournal::start(mounts, data.to_path_buf(), move |a, r| {
+        let _ = tx.send((a, r));
+    })?;
+    eprintln!("tm-agent: noticing file changes on {}", covered.join(", "));
+    Some((journal, rx))
+}
+
+/// Stores what the file journal noticed: events into the history, new
+/// files into the storage history (per drive).
+fn store_file_changes(
+    recorder: &HistoryRecorder,
+    space: Option<&mut tm_core::storage_history::StorageHistory>,
+    mounts: &[String],
+    activity: Vec<Activity>,
+    recent: Vec<RecentFile>,
+) {
+    if !activity.is_empty() {
+        recorder.record_events(activity.iter().map(Activity::to_event).collect());
+    }
+    let Some(space) = space else {
+        return;
+    };
+    let mut by_drive: std::collections::HashMap<&String, Vec<RecentFile>> = Default::default();
+    for f in recent {
+        if let Some(m) = tm_core::storage::mount_of(mounts, &f.path) {
+            by_drive.entry(m).or_default().push(f);
+        }
+    }
+    for (root, files) in by_drive {
+        let _ = space.note_files(root, &files);
+    }
 }
 
 fn main() -> ExitCode {
@@ -91,6 +142,12 @@ pub fn record(data: &Path, stop: &AtomicBool, until: Option<Duration>) -> Result
     // How full each drive is, next to the history (the app reads it too).
     let mut space = tm_core::storage_history::StorageHistory::open(&history).ok();
     let mut last_space: Option<Instant> = None;
+    // Big new files and growing caches, on the whole of each drive.
+    let journal = start_file_journal(data);
+    let mounts: Vec<String> = tm_core::storage::volumes()
+        .into_iter()
+        .map(|v| v.mount_point)
+        .collect();
 
     let started = Instant::now();
     let mut status = AgentStatus {
@@ -107,6 +164,11 @@ pub fn record(data: &Path, stop: &AtomicBool, until: Option<Duration>) -> Result
             if last_space.is_none_or(|t| t.elapsed() >= SPACE_CHECK) {
                 record_space(space);
                 last_space = Some(Instant::now());
+            }
+        }
+        if let Some((_, changes)) = &journal {
+            while let Ok((activity, recent)) = changes.try_recv() {
+                store_file_changes(&recorder, space.as_mut(), &mounts, activity, recent);
             }
         }
         if last_heartbeat.is_none_or(|t| t.elapsed() >= HEARTBEAT) {
@@ -127,6 +189,12 @@ pub fn record(data: &Path, stop: &AtomicBool, until: Option<Duration>) -> Result
             }
         } else {
             next = now; // Fell behind (e.g. suspend): don't burst.
+        }
+    }
+    if let Some((journal, changes)) = journal {
+        drop(journal); // keeps where it read up to
+        for (activity, recent) in changes.try_iter() {
+            store_file_changes(&recorder, space.as_mut(), &mounts, activity, recent);
         }
     }
     drop(recorder); // writes what is buffered

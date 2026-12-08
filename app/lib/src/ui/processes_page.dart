@@ -194,6 +194,10 @@ class _ProcessesPageState extends State<ProcessesPage> {
         }
         _lastShown = shown;
         final showGpu = processes.any((p) => p.gpuPercent != null);
+        // Swapped memory needs room; it is left out before PID and disk.
+        final showSwap =
+            processes.any((p) => p.swapBytes != null) &&
+            MediaQuery.sizeOf(context).width >= swapColumnWidth;
         final memoryTotal = widget.controller.latest?.memoryTotalBytes ?? 0;
         final compact = MediaQuery.sizeOf(context).width < 720;
         // A phone shows name, CPU and memory only.
@@ -265,6 +269,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
               descending: _descending,
               onSort: _sortBy,
               showGpu: showGpu && !narrow,
+              showSwap: showSwap,
               showDetails: !narrow,
               frozen: _hovering,
             ),
@@ -290,6 +295,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
                               row: shown[i],
                               memoryTotal: memoryTotal,
                               showGpu: showGpu && !narrow,
+                              showSwap: showSwap,
                               showDetails: !narrow,
                               selected: shown[i].key == _selectedKey,
                               onToggle: _toggle,
@@ -308,6 +314,9 @@ class _ProcessesPageState extends State<ProcessesPage> {
   }
 }
 
+/// Window width from which the process list shows swapped memory.
+const swapColumnWidth = 900.0;
+
 /// Column widths shared by the header and the rows.
 class _Cols {
   static const pid = 72.0;
@@ -315,6 +324,7 @@ class _Cols {
   static const memory = 120.0;
   static const disk = 112.0;
   static const gpu = 80.0;
+  static const swap = 112.0;
   static const indent = 16.0;
   static const toggle = 28.0;
 
@@ -330,6 +340,7 @@ class _HeaderRow extends StatelessWidget {
     required this.descending,
     required this.onSort,
     required this.showGpu,
+    required this.showSwap,
     required this.showDetails,
     required this.frozen,
   });
@@ -338,6 +349,7 @@ class _HeaderRow extends StatelessWidget {
   final bool descending;
   final ValueChanged<ProcessSortKey> onSort;
   final bool showGpu;
+  final bool showSwap;
 
   /// The PID and disk columns.
   final bool showDetails;
@@ -346,7 +358,13 @@ class _HeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    Widget cell(String label, ProcessSortKey key, {double? width}) {
+    final windows = Theme.of(context).platform == TargetPlatform.windows;
+    Widget cell(
+      String label,
+      ProcessSortKey key, {
+      double? width,
+      String? tooltip,
+    }) {
       final active = key == sortKey;
       final text = Theme.of(context).textTheme.labelMedium;
       final content = InkWell(
@@ -377,9 +395,12 @@ class _HeaderRow extends StatelessWidget {
           ),
         ),
       );
+      final withTooltip = tooltip == null
+          ? content
+          : Tooltip(message: tooltip, child: content);
       return width == null
-          ? Expanded(child: content)
-          : SizedBox(width: width, child: content);
+          ? Expanded(child: withTooltip)
+          : SizedBox(width: width, child: withTooltip);
     }
 
     return Padding(
@@ -412,6 +433,13 @@ class _HeaderRow extends StatelessWidget {
           cell(l10n.columnMemory, ProcessSortKey.memory, width: _Cols.memory),
           if (showDetails)
             cell(l10n.columnDisk, ProcessSortKey.disk, width: _Cols.disk),
+          if (showSwap)
+            cell(
+              windows ? l10n.columnNotInRam : l10n.columnSwap,
+              ProcessSortKey.swap,
+              width: _Cols.swap,
+              tooltip: windows ? l10n.notInRamHint : l10n.swapColumnHint,
+            ),
           if (showGpu)
             cell(l10n.columnGpu, ProcessSortKey.gpu, width: _Cols.gpu),
           const SizedBox(width: _Cols.menu),
@@ -426,6 +454,7 @@ class _ProcessRow extends StatelessWidget {
     required this.row,
     required this.memoryTotal,
     required this.showGpu,
+    required this.showSwap,
     required this.showDetails,
     required this.selected,
     required this.onToggle,
@@ -436,6 +465,7 @@ class _ProcessRow extends StatelessWidget {
   final ProcessRow row;
   final int memoryTotal;
   final bool showGpu;
+  final bool showSwap;
 
   /// The PID and disk columns.
   final bool showDetails;
@@ -453,6 +483,7 @@ class _ProcessRow extends StatelessWidget {
     final r = row;
     final disk = r.diskBytesPerSec;
     final gpu = r.gpuPercent;
+    final swap = r.swapBytes;
     final name = r.isGroup
         ? l10n.appGroupLabel(r.label, r.childCount)
         : r.label;
@@ -539,6 +570,17 @@ class _ProcessRow extends StatelessWidget {
                       disk == 0
                           ? '–'
                           : l10n.perSecond(formatBytes(disk, locale)),
+                      textAlign: TextAlign.right,
+                      style: text,
+                    ),
+                  ),
+                if (showSwap)
+                  SizedBox(
+                    width: _Cols.swap,
+                    child: Text(
+                      swap == null || swap == 0
+                          ? '–'
+                          : formatBytes(swap, locale),
                       textAlign: TextAlign.right,
                       style: text,
                     ),

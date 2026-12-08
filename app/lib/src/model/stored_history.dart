@@ -32,6 +32,8 @@ class StoredWindow {
          );
        }),
        paging = _series(points, (p) => (p.pageOutAvg, p.pageOutMax)),
+       // Only the peak is stored: swap use changes slowly.
+       swap = _series(points, (p) => (p.swapUsedMax, p.swapUsedMax)),
        diskActive = _series(points, (p) => (p.diskActiveAvg, p.diskActiveMax)),
        disk = _series(points, (p) => (p.diskAvg, p.diskMax)),
        network = _series(points, (p) => (p.netAvg, p.netMax)),
@@ -48,6 +50,7 @@ class StoredWindow {
   final StoredSeries cpu;
   final StoredSeries memory;
   final StoredSeries paging;
+  final StoredSeries swap;
   final StoredSeries diskActive;
   final StoredSeries disk;
   final StoredSeries network;

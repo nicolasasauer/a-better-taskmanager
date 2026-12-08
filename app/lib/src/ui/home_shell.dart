@@ -47,6 +47,7 @@ class HomeShell extends StatefulWidget {
     this.capabilitySource = const RustCapabilitySource(),
     this.processActions = const RustProcessActions(),
     this.processIconSource = const RustProcessIconSource(),
+    this.onToggleTheme,
   });
 
   final MonitorController controller;
@@ -62,6 +63,9 @@ class HomeShell extends StatefulWidget {
   final CapabilitySource capabilitySource;
   final ProcessActions processActions;
   final ProcessIconSource processIconSource;
+
+  /// Switches between light and dark, from the toggle's centre (global).
+  final ValueChanged<Offset>? onToggleTheme;
   final Duration sampleInterval;
   final ValueChanged<Duration> onSampleIntervalChanged;
 
@@ -312,6 +316,47 @@ class _HomeShellState extends State<HomeShell> {
                         onPressed: () => setState(
                           () => _settings.livePanel = !_settings.livePanel,
                         ),
+                      ),
+                    if (widget.onToggleTheme case final toggle?)
+                      Builder(
+                        builder: (context) {
+                          final dark =
+                              Theme.of(context).brightness == Brightness.dark;
+                          return IconButton(
+                            key: const Key('theme-toggle'),
+                            tooltip: dark
+                                ? l10n.themeToLight
+                                : l10n.themeToDark,
+                            // The sun turns into the moon and back.
+                            icon: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 300),
+                              transitionBuilder: (child, animation) =>
+                                  RotationTransition(
+                                    turns: Tween(
+                                      begin: 0.5,
+                                      end: 1.0,
+                                    ).animate(animation),
+                                    child: FadeTransition(
+                                      opacity: animation,
+                                      child: child,
+                                    ),
+                                  ),
+                              child: Icon(
+                                dark
+                                    ? Icons.light_mode_outlined
+                                    : Icons.dark_mode_outlined,
+                                key: ValueKey(dark),
+                              ),
+                            ),
+                            onPressed: () {
+                              final box =
+                                  context.findRenderObject()! as RenderBox;
+                              toggle(
+                                box.localToGlobal(box.size.center(Offset.zero)),
+                              );
+                            },
+                          );
+                        },
                       ),
                     SampleIntervalMenu(
                       current: widget.sampleInterval,

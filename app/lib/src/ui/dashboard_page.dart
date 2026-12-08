@@ -495,6 +495,7 @@ class DashboardPageState extends State<DashboardPage> {
         top: (metric) => stored
             ? _topOf(storedTop ?? const [], metric)
             : controller.processHistory.topAt(selected, metric)?.$2 ?? const [],
+        showSwap: latest.swapTotalBytes > 0,
         onClose: () => setState(() => _selectedMs = null),
       );
     }
@@ -504,6 +505,16 @@ class DashboardPageState extends State<DashboardPage> {
     final drives = controller.latestDrives;
     final gpus = controller.latestGpus;
     final busiestDrive = drives == null ? null : DrivePoint.of(0, drives);
+    final windows = Theme.of(context).platform == TargetPlatform.windows;
+    final hasSwap = latest.swapTotalBytes > 0;
+    // Events lead to the chart they are about.
+    OverviewChart chartOf(MonitorEvent e) => switch (e.kind) {
+      EventKind.swapping ||
+      EventKind.swapGrew when hasSwap => OverviewChart.swap,
+      EventKind.diskBusy when drives?.isNotEmpty ?? true =>
+        OverviewChart.diskActive,
+      _ => OverviewChart.cpu,
+    };
 
     // Each tile leads to its chart (or, for processes, to the list).
     final tiles = <Widget>[
@@ -561,6 +572,7 @@ class DashboardPageState extends State<DashboardPage> {
     }) => KeyedSubtree(
       key: _chartKeys[which],
       child: _ChartCard(
+        key: Key('chart-${which.name}'),
         title: title,
         tooltip: tooltip,
         legend: legend,
@@ -733,6 +745,29 @@ class DashboardPageState extends State<DashboardPage> {
             ),
           ),
         ),
+      if (hasSwap)
+        (
+          OverviewChart.swap,
+          chartCard(
+            OverviewChart.swap,
+            title: windows ? l10n.pageFileChartTitle : l10n.swapChartTitle,
+            tooltip: windows ? l10n.pageFileChartHint : l10n.swapChartHint,
+            color: colors.memory,
+            chart: chart(
+              OverviewChart.swap,
+              controller.swap,
+              colors.memory,
+              history: window?.swap ?? (stored ? StoredSeries.empty : null),
+              autoScale: true,
+              ceiling: niceBytesCeiling,
+              valueLabel: (v) => formatBytes(v.round(), locale),
+              tooltipValue: (p) => l10n.swapTooltip(
+                formatBytes(p.value.round(), locale),
+                formatBytes(latest.swapTotalBytes, locale),
+              ),
+            ),
+          ),
+        ),
     ];
 
     final devices = <Widget>[
@@ -830,8 +865,8 @@ class DashboardPageState extends State<DashboardPage> {
                   () =>
                       _endMs = math.min(newestMs, e.timestampMs + rangeMs ~/ 2),
                 );
-                _select(e.timestampMs, OverviewChart.cpu);
-                showChart(OverviewChart.cpu);
+                _select(e.timestampMs, chartOf(e));
+                showChart(chartOf(e));
               },
             ),
             if (devices.isNotEmpty) ...[
@@ -869,7 +904,7 @@ class DashboardPageState extends State<DashboardPage> {
 }
 
 /// The charts of the overview, e.g. for [DashboardPageState.showChart].
-enum OverviewChart { cpu, memory, paging, diskActive, disk, network, gpu }
+enum OverviewChart { cpu, memory, paging, swap, diskActive, disk, network, gpu }
 
 /// Content width from which the overview shows two charts side by side.
 const twoColumnWidth = 1000.0;
@@ -927,6 +962,7 @@ List<ProcessContribution> _topOf(
     ProcessMetric.cpu => p.cpu,
     ProcessMetric.memory => p.memory.toDouble(),
     ProcessMetric.disk => p.disk.toDouble(),
+    ProcessMetric.swap => (p.swap ?? 0).toDouble(),
   };
   final busy = [
     for (final p in processes)
@@ -1110,6 +1146,7 @@ class _TopProcessesCard extends StatelessWidget {
     required this.top,
     required this.onClose,
     this.loading = false,
+    this.showSwap = false,
   });
 
   /// The selected moment, formatted.
@@ -1120,6 +1157,9 @@ class _TopProcessesCard extends StatelessWidget {
 
   /// The processes are still being read from the history.
   final bool loading;
+
+  /// Also list the processes with the most memory swapped out.
+  final bool showSwap;
   final VoidCallback onClose;
 
   @override
@@ -1128,13 +1168,16 @@ class _TopProcessesCard extends StatelessWidget {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final colors = ChartColors.of(context);
     final text = Theme.of(context).textTheme;
+    final windows = Theme.of(context).platform == TargetPlatform.windows;
 
     Widget column(
       String title,
       Color color,
       ProcessMetric metric,
-      String Function(double) format,
-    ) {
+      String Function(double) format, {
+      String? empty,
+      String? tooltip,
+    }) {
       final top = loading ? const <ProcessContribution>[] : this.top(metric);
       return SizedBox(
         width: 260,
@@ -1153,12 +1196,23 @@ class _TopProcessesCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(title, style: text.labelLarge),
+                if (tooltip != null) ...[
+                  const SizedBox(width: 4),
+                  Tooltip(
+                    message: tooltip,
+                    child: Icon(
+                      Icons.info_outline,
+                      size: 14,
+                      color: text.bodySmall?.color,
+                    ),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 4),
             if (top.isEmpty)
               Text(
-                loading ? l10n.historyLoading : l10n.noBusyProcesses,
+                loading ? l10n.historyLoading : empty ?? l10n.noBusyProcesses,
                 style: text.bodySmall,
               ),
             for (final c in top)
@@ -1227,6 +1281,15 @@ class _TopProcessesCard extends StatelessWidget {
                   ProcessMetric.disk,
                   (v) => l10n.perSecond(formatBytes(v.round(), locale)),
                 ),
+                if (showSwap)
+                  column(
+                    windows ? l10n.columnNotInRam : l10n.columnSwap,
+                    colors.memory,
+                    ProcessMetric.swap,
+                    (v) => formatBytes(v.round(), locale),
+                    empty: l10n.noSwappedProcesses,
+                    tooltip: windows ? l10n.notInRamHint : l10n.swapColumnHint,
+                  ),
               ],
             ),
           ],
@@ -1389,6 +1452,7 @@ class _StatTile extends StatelessWidget {
 
 class _ChartCard extends StatelessWidget {
   const _ChartCard({
+    super.key,
     required this.title,
     required this.child,
     this.tooltip,
@@ -1788,6 +1852,7 @@ IconData eventIcon(EventKind kind) => switch (kind) {
   EventKind.cpuSpike => Icons.speed,
   EventKind.diskBusy => Icons.storage,
   EventKind.swapping => Icons.swap_vert,
+  EventKind.swapGrew => Icons.move_down,
   EventKind.processStarted => Icons.play_circle_outline,
   EventKind.processEnded => Icons.stop_circle_outlined,
   EventKind.antivirusScan => Icons.shield_outlined,
@@ -1808,6 +1873,14 @@ String eventText(AppLocalizations l10n, String locale, MonitorEvent e) {
       e.drive == null ? '?' : driveLabel(l10n, e.drive!),
     ),
     EventKind.swapping => l10n.eventSwapping,
+    EventKind.swapGrew => switch ((e.process, e.processBytes)) {
+      (final p?, final b?) when b > 0 => l10n.eventSwapGrewBy(
+        formatBytes(e.bytes ?? 0, locale),
+        p,
+        formatBytes(b, locale),
+      ),
+      _ => l10n.eventSwapGrew(formatBytes(e.bytes ?? 0, locale)),
+    },
     EventKind.processStarted => l10n.eventProcessStarted(process),
     EventKind.processEnded => l10n.eventProcessEnded(process),
     EventKind.antivirusScan => l10n.eventAntivirusScan(process),

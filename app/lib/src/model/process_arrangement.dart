@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../rust/api/monitor.dart';
 
 /// Columns the process list can be sorted by.
-enum ProcessSortKey { name, pid, cpu, memory, disk, gpu }
+enum ProcessSortKey { name, pid, cpu, memory, disk, gpu, swap }
 
 /// How the process list is laid out.
 enum ProcessView {
@@ -30,6 +30,7 @@ class ProcessRow {
     this.process,
     this.appExePath,
     this.gpuPercent,
+    this.swapBytes,
     this.depth = 0,
     this.childCount = 0,
     this.expanded = false,
@@ -49,6 +50,9 @@ class ProcessRow {
   final int memoryBytes;
   final int diskBytesPerSec;
   final double? gpuPercent;
+
+  /// Memory not in RAM (see [ProcessSample.swapBytes]).
+  final int? swapBytes;
 
   /// Indentation level (tree view, group members).
   final int depth;
@@ -144,6 +148,7 @@ ProcessRow _processRow(
   memoryBytes: p.memoryBytes,
   diskBytesPerSec: diskBytesPerSec(p),
   gpuPercent: p.gpuPercent,
+  swapBytes: p.swapBytes,
   depth: depth,
   childCount: childCount,
   expanded: expanded,
@@ -164,6 +169,7 @@ Comparator<ProcessRow> _comparator(
       ProcessSortKey.memory => a.memoryBytes.compareTo(b.memoryBytes),
       ProcessSortKey.disk => a.diskBytesPerSec.compareTo(b.diskBytesPerSec),
       ProcessSortKey.gpu => (a.gpuPercent ?? -1).compareTo(b.gpuPercent ?? -1),
+      ProcessSortKey.swap => (a.swapBytes ?? -1).compareTo(b.swapBytes ?? -1),
     };
     // Stable tie-breaker so equal values don't shuffle between updates.
     final result = c != 0 ? c : _tieBreak(a, b);
@@ -307,6 +313,7 @@ List<ProcessRow> _appRows(
       continue;
     }
     final gpus = members.map((p) => p.gpuPercent).whereType<double>();
+    final swaps = members.map((p) => p.swapBytes).whereType<int>();
     top.add(
       ProcessRow(
         key: key,
@@ -316,6 +323,7 @@ List<ProcessRow> _appRows(
         memoryBytes: members.fold(0, (sum, p) => sum + p.memoryBytes),
         diskBytesPerSec: members.fold(0, (sum, p) => sum + diskBytesPerSec(p)),
         gpuPercent: gpus.isEmpty ? null : gpus.fold<double>(0, (s, g) => s + g),
+        swapBytes: swaps.isEmpty ? null : swaps.fold<int>(0, (s, b) => s + b),
         childCount: members.length,
         expanded: expandedGroups.contains(key),
       ),

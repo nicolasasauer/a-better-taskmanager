@@ -176,6 +176,9 @@ pub struct ProcessSample {
     pub gpu_percent: Option<f32>,
     /// Seconds since the Unix epoch.
     pub start_time_s: i64,
+    /// Memory not in RAM, in bytes: in swap (Linux); outside the working set
+    /// (Windows – paged out or compressed). `None` where unknown.
+    pub swap_bytes: Option<i64>,
 }
 
 impl From<ProcessSnapshot> for ProcessSample {
@@ -191,6 +194,7 @@ impl From<ProcessSnapshot> for ProcessSample {
             disk_write_bytes_per_sec: to_i64(p.disk_write_bytes_per_sec),
             gpu_percent: p.gpu_percent,
             start_time_s: to_i64(p.start_time_s),
+            swap_bytes: p.swap_bytes.map(to_i64),
         }
     }
 }

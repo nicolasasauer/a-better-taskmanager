@@ -37,6 +37,19 @@ void main() {
     expect(disk.first.value, 50 << 20);
   });
 
+  test('ranks swapped memory, leaving out what has none', () {
+    final h = ProcessHistory(retention: const Duration(seconds: 10))
+      ..add(1000, [
+        process(1, 'idle', swap: 0),
+        process(2, 'browser', swap: 300 << 20),
+        process(3, 'unknown'),
+        process(4, 'editor', swap: 500 << 20),
+      ]);
+    final (_, swap) = h.topAt(1000, ProcessMetric.swap)!;
+    expect([for (final c in swap) c.name], ['editor', 'browser']);
+    expect(swap.first.value, 500 << 20);
+  });
+
   test('uses the newest list for moments after it', () {
     final (at, _) = history().topAt(99999, ProcessMetric.cpu)!;
     expect(at, 2000);

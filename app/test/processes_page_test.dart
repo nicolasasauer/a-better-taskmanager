@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
@@ -9,6 +8,7 @@ import 'package:a_better_taskmanager/src/model/process_icons.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/process_icon.dart';
 import 'package:a_better_taskmanager/src/ui/processes_page.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,9 +16,9 @@ import 'package:material_ui/material_ui.dart';
 import 'helpers.dart';
 
 List<ProcessSample> _list({double editorCpu = 50}) => [
-  process(10, 'browser', cpu: 20, memory: 2 << 30),
-  process(20, 'editor', cpu: editorCpu, memory: 1 << 30, write: 4096),
-  process(30, 'shell', cpu: 1, memory: 8 << 20),
+  process(10, 'browser', cpu: 20, memory: 2 << 30, swap: 300 << 20),
+  process(20, 'editor', cpu: editorCpu, memory: 1 << 30, write: 4096, swap: 0),
+  process(30, 'shell', cpu: 1, memory: 8 << 20, swap: 1 << 20),
 ];
 
 /// Names of the visible rows, top to bottom.
@@ -214,6 +214,29 @@ void main() {
       await pumpPage(tester, locale: const Locale('de'));
       expect(tester.takeException(), isNull, reason: 'at $width px');
     }
+  });
+
+  testWidgets('shows swapped memory where there is room, sortable', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    expect(find.text('Swap'), findsOne);
+    expect(find.text('300.0 MB'), findsOne);
+    await tester.tap(find.byKey(const Key('sort-swap')));
+    await tester.pumpAndSettle();
+    expect(_rowNames(tester), ['browser', 'shell', 'editor']);
+
+    tester.view.physicalSize = const Size(800, 900);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sort-swap')), findsNothing);
+  });
+
+  testWidgets('on Windows, the column says what the figure is', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await pumpPage(tester, locale: const Locale('de'));
+    expect(find.text('Nicht im RAM'), findsOne);
+    expect(find.text('Swap'), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('shows program icons, with a placeholder where there is none', (

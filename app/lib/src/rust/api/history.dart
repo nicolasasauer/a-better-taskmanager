@@ -140,6 +140,9 @@ class HistoryPointSample {
   final PlatformInt64 memoryUsedAvg;
   final PlatformInt64 memoryUsedMax;
   final PlatformInt64 memoryTotal;
+
+  /// Most swap / page file in use during the span.
+  final PlatformInt64 swapUsedMax;
   final PlatformInt64? pageOutAvg;
   final PlatformInt64? pageOutMax;
   final double? diskActiveAvg;
@@ -162,6 +165,7 @@ class HistoryPointSample {
     required this.memoryUsedAvg,
     required this.memoryUsedMax,
     required this.memoryTotal,
+    required this.swapUsedMax,
     this.pageOutAvg,
     this.pageOutMax,
     this.diskActiveAvg,
@@ -182,6 +186,7 @@ class HistoryPointSample {
       memoryUsedAvg.hashCode ^
       memoryUsedMax.hashCode ^
       memoryTotal.hashCode ^
+      swapUsedMax.hashCode ^
       pageOutAvg.hashCode ^
       pageOutMax.hashCode ^
       diskActiveAvg.hashCode ^
@@ -204,6 +209,7 @@ class HistoryPointSample {
           memoryUsedAvg == other.memoryUsedAvg &&
           memoryUsedMax == other.memoryUsedMax &&
           memoryTotal == other.memoryTotal &&
+          swapUsedMax == other.swapUsedMax &&
           pageOutAvg == other.pageOutAvg &&
           pageOutMax == other.pageOutMax &&
           diskActiveAvg == other.diskActiveAvg &&
@@ -227,6 +233,9 @@ class HistoryProcess {
   final PlatformInt64 disk;
   final double? gpu;
 
+  /// Bytes not in RAM; `None` where unknown.
+  final PlatformInt64? swap;
+
   const HistoryProcess({
     required this.pid,
     required this.name,
@@ -234,6 +243,7 @@ class HistoryProcess {
     required this.memory,
     required this.disk,
     this.gpu,
+    this.swap,
   });
 
   @override
@@ -243,7 +253,8 @@ class HistoryProcess {
       cpu.hashCode ^
       memory.hashCode ^
       disk.hashCode ^
-      gpu.hashCode;
+      gpu.hashCode ^
+      swap.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -255,5 +266,6 @@ class HistoryProcess {
           cpu == other.cpu &&
           memory == other.memory &&
           disk == other.disk &&
-          gpu == other.gpu;
+          gpu == other.gpu &&
+          swap == other.swap;
 }

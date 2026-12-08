@@ -58,6 +58,10 @@ class MonitorController extends ChangeNotifier {
          window: retention,
          timestampMsOf: (p) => p.timestampMs,
        ),
+       _swapPoints = TimeWindow(
+         window: retention,
+         timestampMsOf: (p) => p.timestampMs,
+       ),
        processHistory = ProcessHistory(retention: retention) {
     _subscription = samples.listen(_onSample, onError: _onError);
   }
@@ -75,6 +79,7 @@ class MonitorController extends ChangeNotifier {
   final TimeWindow<NetworkPoint> _networkPoints;
   final TimeWindow<DrivePoint> _drivePoints;
   final TimeWindow<GpuPoint> _gpuPoints;
+  final TimeWindow<ChartPoint> _swapPoints;
 
   /// Paging-out rate is averaged over this span to classify the pressure,
   /// so a single burst doesn't flip the state.
@@ -91,6 +96,7 @@ class MonitorController extends ChangeNotifier {
   List<ChartPoint> _cpu = const [];
   List<ChartPoint> _memory = const [];
   List<ChartPoint> _disk = const [];
+  List<ChartPoint> _swap = const [];
   List<PagingPoint> _paging = const [];
   List<ChartPoint> _pagingChart = const [];
   PagingSample? _latestPaging;
@@ -126,6 +132,10 @@ class MonitorController extends ChangeNotifier {
 
   /// [paging] as a chart series: in + out, in bytes per second.
   List<ChartPoint> get pagingChart => _pagingChart;
+
+  /// Swap / page file in use in bytes, one point per process list. Empty
+  /// where there is none.
+  List<ChartPoint> get swap => _swap;
 
   /// Latest paging reading, including the commit charge.
   PagingSample? get latestPaging => _latestPaging;
@@ -205,6 +215,12 @@ class MonitorController extends ChangeNotifier {
           ChartPoint(t, bytes.toDouble()),
       ];
       processes.value = list;
+      if (sample.swapTotalBytes > 0) {
+        _swapPoints.add(
+          ChartPoint(sample.timestampMs, sample.swapUsedBytes.toDouble()),
+        );
+        _swap = _swapPoints.toList();
+      }
     }
     final paging = sample.paging;
     if (paging != null) {
@@ -282,6 +298,7 @@ class MonitorController extends ChangeNotifier {
       cpuPercent: cpu,
       drive: sample.drives == null || _drive.isEmpty ? null : _drive.last,
       pressure: _pressure,
+      swapUsedBytes: sample.swapTotalBytes > 0 ? sample.swapUsedBytes : null,
     );
     if (found.isNotEmpty) onEvents?.call(found);
     final oldest = sample.timestampMs - retention.inMilliseconds;

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'history.dart';
@@ -57,6 +58,7 @@ class AppSettings extends ChangeNotifier {
   static const _historyFullKey = 'historyFullMinutes';
   static const _historyDownsampledKey = 'historyDownsampledMinutes';
   static const _livePanelKey = 'livePanel';
+  static const _themeModeKey = 'themeMode';
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) {
     final stored = _store.read(key);
@@ -101,6 +103,11 @@ class AppSettings extends ChangeNotifier {
 
   bool get sortDescending => _store.read(_sortDescendingKey) != 'false';
   set sortDescending(bool value) => _set(_sortDescendingKey, '$value');
+
+  /// Light, dark, or following the system (the default).
+  ThemeMode get themeMode =>
+      _enum(_themeModeKey, ThemeMode.values, ThemeMode.system);
+  set themeMode(ThemeMode value) => _set(_themeModeKey, value.name);
 
   /// Whether the live panel with small charts is shown beside the pages.
   bool get livePanel => _store.read(_livePanelKey) != 'false';

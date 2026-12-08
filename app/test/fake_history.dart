@@ -87,6 +87,7 @@ HistoryPointSample historyPoint(
   int? disk,
   int? net,
   double? gpu,
+  int swapUsed = 0,
 }) => HistoryPointSample(
   timestampMs: timestampMs,
   cpuAvg: cpu,
@@ -94,6 +95,7 @@ HistoryPointSample historyPoint(
   memoryUsedAvg: memoryUsed,
   memoryUsedMax: memoryUsed,
   memoryTotal: memoryTotal,
+  swapUsedMax: swapUsed,
   pageOutAvg: 0,
   pageOutMax: 0,
   diskActiveAvg: 5,

@@ -1484,5 +1484,79 @@
   "livePanelShow": "Show the live panel",
   "@livePanelTitle": {
     "description": "Heading of the narrow panel with small live charts beside the pages."
+  },
+  "themeToDark": "Switch to dark mode",
+  "themeToLight": "Switch to light mode",
+  "swapChartTitle": "Swap in use",
+  "@swapChartTitle": {
+    "description": "Dashboard: chart title"
+  },
+  "pageFileChartTitle": "Page file in use",
+  "@pageFileChartTitle": {
+    "description": "Dashboard: chart title (Windows)"
+  },
+  "swapChartHint": "How much memory is moved out to the swap space on disk, over time. Click a moment to see whose memory it is.",
+  "@swapChartHint": {
+    "description": "Dashboard: chart tooltip"
+  },
+  "pageFileChartHint": "How much of the page file on disk is in use, over time. Click a moment to see which programs have memory outside RAM.",
+  "@pageFileChartHint": {
+    "description": "Dashboard: chart tooltip (Windows)"
+  },
+  "swapTooltip": "{used} of {total}",
+  "@swapTooltip": {
+    "description": "Dashboard: swap chart hover value",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "columnSwap": "Swap",
+  "@columnSwap": {
+    "description": "Process list column: memory in swap"
+  },
+  "columnNotInRam": "Not in RAM",
+  "@columnNotInRam": {
+    "description": "Process list column (Windows): private memory outside the working set"
+  },
+  "swapColumnHint": "Memory of the process that is in the swap space on disk.",
+  "@swapColumnHint": {
+    "description": "Tooltip of the swap column"
+  },
+  "notInRamHint": "Private memory of the program that is not in RAM: moved to the page file, compressed, or reserved but never used. Windows doesn't say how much of it is in the page file, so this is the most it can be.",
+  "@notInRamHint": {
+    "description": "Tooltip of the not-in-RAM column (Windows)"
+  },
+  "noSwappedProcesses": "Nothing swapped out",
+  "@noSwappedProcesses": {
+    "description": "Top processes: no process has memory in swap"
+  },
+  "eventSwapGrew": "Swap grew by {amount}",
+  "@eventSwapGrew": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "eventSwapGrewBy": "Swap grew by {amount} – most from {process} (+{processAmount})",
+  "@eventSwapGrewBy": {
+    "description": "Dashboard: events",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "process": {
+        "type": "String"
+      },
+      "processAmount": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -2620,6 +2620,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show the live panel'**
   String get livePanelShow;
+
+  /// No description provided for @themeToDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to dark mode'**
+  String get themeToDark;
+
+  /// No description provided for @themeToLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to light mode'**
+  String get themeToLight;
+
+  /// Dashboard: chart title
+  ///
+  /// In en, this message translates to:
+  /// **'Swap in use'**
+  String get swapChartTitle;
+
+  /// Dashboard: chart title (Windows)
+  ///
+  /// In en, this message translates to:
+  /// **'Page file in use'**
+  String get pageFileChartTitle;
+
+  /// Dashboard: chart tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'How much memory is moved out to the swap space on disk, over time. Click a moment to see whose memory it is.'**
+  String get swapChartHint;
+
+  /// Dashboard: chart tooltip (Windows)
+  ///
+  /// In en, this message translates to:
+  /// **'How much of the page file on disk is in use, over time. Click a moment to see which programs have memory outside RAM.'**
+  String get pageFileChartHint;
+
+  /// Dashboard: swap chart hover value
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {total}'**
+  String swapTooltip(String used, String total);
+
+  /// Process list column: memory in swap
+  ///
+  /// In en, this message translates to:
+  /// **'Swap'**
+  String get columnSwap;
+
+  /// Process list column (Windows): private memory outside the working set
+  ///
+  /// In en, this message translates to:
+  /// **'Not in RAM'**
+  String get columnNotInRam;
+
+  /// Tooltip of the swap column
+  ///
+  /// In en, this message translates to:
+  /// **'Memory of the process that is in the swap space on disk.'**
+  String get swapColumnHint;
+
+  /// Tooltip of the not-in-RAM column (Windows)
+  ///
+  /// In en, this message translates to:
+  /// **'Private memory of the program that is not in RAM: moved to the page file, compressed, or reserved but never used. Windows doesn\'t say how much of it is in the page file, so this is the most it can be.'**
+  String get notInRamHint;
+
+  /// Top processes: no process has memory in swap
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing swapped out'**
+  String get noSwappedProcesses;
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'Swap grew by {amount}'**
+  String eventSwapGrew(String amount);
+
+  /// Dashboard: events
+  ///
+  /// In en, this message translates to:
+  /// **'Swap grew by {amount} – most from {process} (+{processAmount})'**
+  String eventSwapGrewBy(String amount, String process, String processAmount);
 }
 
 class _AppLocalizationsDelegate

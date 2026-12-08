@@ -85,6 +85,18 @@ MonitorEvent? eventFromStored(rust.HistoryEvent e) {
   final kind = EventKind.values.where((k) => k.name == e.kind).firstOrNull;
   if (kind == null) return null;
   final detail = e.detail;
+  if (kind == EventKind.swapGrew) {
+    // Stored as "<bytes> <process bytes>".
+    final parts = (detail ?? '').split(' ');
+    return MonitorEvent(
+      e.timestampMs,
+      kind,
+      process: e.process,
+      pid: e.pid,
+      bytes: int.tryParse(parts.first),
+      processBytes: parts.length > 1 ? int.tryParse(parts[1]) : null,
+    );
+  }
   return MonitorEvent(
     e.timestampMs,
     kind,
@@ -101,6 +113,12 @@ MonitorEvent? eventFromStored(rust.HistoryEvent e) {
           ),
   );
 }
+
+/// The detail column of a stored event: the drive of a busy drive, the
+/// amounts of a swap growth.
+String? storedDetail(MonitorEvent e) => e.kind == EventKind.swapGrew
+    ? '${e.bytes ?? 0} ${e.processBytes ?? 0}'
+    : e.drive?.name;
 
 /// The history kept by the Rust core, in the app's support directory.
 class RustHistoryService implements HistoryService {
@@ -184,7 +202,7 @@ class RustHistoryService implements HistoryService {
             process: e.process,
             pid: e.pid,
             percent: e.percent,
-            detail: e.drive?.name,
+            detail: storedDetail(e),
           ),
       ],
     ),

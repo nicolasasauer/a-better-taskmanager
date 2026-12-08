@@ -144,4 +144,65 @@ void main() {
       isEmpty,
     );
   });
+
+  group('swap growth', () {
+    const mb = 1 << 20;
+    List<MonitorEvent> at(
+      EventDetector d,
+      int ms,
+      int swapMb, {
+      int browserMb = 0,
+      int editorMb = 0,
+    }) => d.add(
+      ms,
+      [
+        process(1, 'init'),
+        process(4, 'browser', swap: browserMb * mb),
+        process(5, 'editor', swap: editorMb * mb),
+      ],
+      cpuPercent: 0,
+      swapUsedBytes: swapMb * mb,
+    );
+
+    test('is reported with its amount and the process that grew most, '
+        'once it stopped growing', () {
+      final d = EventDetector();
+      at(d, 0, 100, browserMb: 50, editorMb: 50);
+      expect(at(d, 1000, 400, browserMb: 250, editorMb: 100), isEmpty);
+      expect(at(d, 2000, 900, browserMb: 600, editorMb: 120), isEmpty);
+      // Still at the peak, but not for long enough yet.
+      expect(at(d, 8000, 900, browserMb: 600, editorMb: 120), isEmpty);
+      final events = at(d, 12000, 880, browserMb: 590, editorMb: 120);
+      expect(kinds(events), [EventKind.swapGrew]);
+      final e = events.single;
+      expect(e.timestampMs, 2000, reason: 'when it peaked');
+      expect(e.bytes, 800 * mb);
+      expect((e.process, e.pid, e.processBytes), ('browser', 4, 550 * mb));
+      // Nothing more while it stays.
+      expect(at(d, 30000, 880, browserMb: 590), isEmpty);
+    });
+
+    test('small or shrinking changes are no event', () {
+      final d = EventDetector();
+      at(d, 0, 1000);
+      at(d, 1000, 1100);
+      expect(at(d, 20000, 1100), isEmpty, reason: 'only 100 MB');
+      // Memory read back, then the same amount out again: measured from
+      // the low point, so still small.
+      at(d, 21000, 600);
+      at(d, 22000, 800);
+      expect(at(d, 40000, 800), isEmpty);
+      // Without a swap total (no swap configured) nothing is tracked.
+      expect(d.add(41000, idle, cpuPercent: 0), isEmpty);
+    });
+
+    test('without per-process figures, only the amount is given', () {
+      final d = EventDetector()
+        ..add(0, idle, cpuPercent: 0, swapUsedBytes: 0)
+        ..add(1000, idle, cpuPercent: 0, swapUsedBytes: 1 << 30);
+      final e = d.add(20000, idle, cpuPercent: 0, swapUsedBytes: 1 << 30);
+      expect(e.single.bytes, 1 << 30);
+      expect(e.single.process, isNull);
+    });
+  });
 }

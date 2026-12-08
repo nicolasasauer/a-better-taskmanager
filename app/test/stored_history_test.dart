@@ -225,6 +225,38 @@ void main() {
     expect(e.drive!.name, 'sda');
   });
 
+  test('swap growth events keep their amounts when stored', () {
+    const e = MonitorEvent(
+      5,
+      EventKind.swapGrew,
+      process: 'browser',
+      pid: 4,
+      bytes: 3 << 30,
+      processBytes: 1 << 30,
+    );
+    final stored = HistoryEvent(
+      timestampMs: e.timestampMs,
+      kind: e.kind.name,
+      process: e.process,
+      pid: e.pid,
+      detail: storedDetail(e),
+    );
+    final back = eventFromStored(stored)!;
+    expect(back.kind, EventKind.swapGrew);
+    expect((back.bytes, back.processBytes), (3 << 30, 1 << 30));
+    expect((back.process, back.pid), ('browser', 4));
+    expect(back.drive, isNull);
+  });
+
+  test('stored spans give the swap in use', () {
+    final w = StoredWindow(
+      fromMs: 0,
+      toMs: 60000,
+      points: [historyPoint(0, swapUsed: 1 << 30)],
+    );
+    expect(w.swap.average.single.value, 1 << 30);
+  });
+
   testWidgets('zooming into a stored span reads it in finer detail', (
     tester,
   ) async {

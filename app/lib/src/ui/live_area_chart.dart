@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -18,6 +20,11 @@ import 'chart_colors.dart';
 /// tooltip; clicking selects a moment ([onSelect], marked by [selectedMs]).
 /// With more points than pixels, each pixel shows the maximum of its points,
 /// so short spikes stay visible in long time spans.
+///
+/// Dragging across the chart selects a time span to zoom into ([onZoom]);
+/// Ctrl + mouse wheel zooms in and out around the pointer ([onZoomAt]).
+/// Hovering near an event marker adds the event ([markerLabel]) to the
+/// tooltip.
 class LiveAreaChart extends StatefulWidget {
   const LiveAreaChart({
     super.key,
@@ -35,7 +42,10 @@ class LiveAreaChart extends StatefulWidget {
     this.selectedMs,
     this.onSelect,
     this.markers = const [],
+    this.markerLabel,
     this.peaks = const [],
+    this.onZoom,
+    this.onZoomAt,
   });
 
   /// Points ordered from oldest to newest.
@@ -83,12 +93,32 @@ class LiveAreaChart extends StatefulWidget {
   /// Called with the timestamp of the point under the pointer on click.
   final ValueChanged<int>? onSelect;
 
+  /// Text for the event(s) at a marker's timestamp, shown in the tooltip
+  /// while the pointer is near the marker.
+  final String Function(int timestampMs)? markerLabel;
+
+  /// Called with the time span dragged across, oldest first.
+  final void Function(int fromMs, int toMs)? onZoom;
+
+  /// Called on Ctrl + mouse wheel with the time under the pointer and the
+  /// factor to scale the visible span by (below 1 zooms in).
+  final void Function(int anchorMs, double factor)? onZoomAt;
+
   @override
   State<LiveAreaChart> createState() => _LiveAreaChartState();
 }
 
+/// How close (in pixels) the pointer must be to an event marker to show it.
+const markerHitWidth = 6.0;
+
+/// A drag shorter than this (in pixels) is no time span.
+const minZoomDrag = 8.0;
+
 class _LiveAreaChartState extends State<LiveAreaChart> {
   double? _hoverX;
+
+  /// Start and current x of a drag that selects a span to zoom into.
+  (double, double)? _drag;
 
   // The left inset fits labels like "500 MB/s", so stacked charts share the
   // same time axis.
@@ -145,62 +175,139 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
           newestMs: endMs,
           maxValue: maxValue,
         );
-        final hoverIndex = _hoverX == null
+        final drag = _drag;
+        final hoverIndex = _hoverX == null || drag != null
             ? null
             : geometry.indexAt(_hoverX!, points);
+        // The marker nearest the pointer, if close enough to mean it.
+        int? hoverMarker;
+        if (_hoverX != null && drag == null && widget.markerLabel != null) {
+          var best = markerHitWidth;
+          for (final ms in widget.markers) {
+            final d = (geometry.xFor(ms) - _hoverX!).abs();
+            if (d <= best) {
+              best = d;
+              hoverMarker = ms;
+            }
+          }
+        }
+        var tooltip = hoverIndex == null
+            ? null
+            : widget.tooltipBuilder?.call(points[hoverIndex]) ??
+                  valueLabel(points[hoverIndex].value);
+        if (tooltip != null && hoverMarker != null) {
+          tooltip = '$tooltip\n${widget.markerLabel!(hoverMarker)}';
+        }
 
         final select = widget.onSelect;
-        return MouseRegion(
-          onHover: (e) => setState(() => _hoverX = e.localPosition.dx),
-          onExit: (_) => setState(() => _hoverX = null),
-          cursor: select == null ? MouseCursor.defer : SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: select == null
-                ? null
-                : (d) {
-                    final i = geometry.indexAt(d.localPosition.dx, points);
-                    if (i != null) select(points[i].timestampMs);
-                  },
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Semantics(
-                  label: l10n.chartSemanticsLabel(spanSeconds),
-                  value: points.isEmpty ? null : valueLabel(points.last.value),
-                  child: CustomPaint(
-                    size: size,
-                    painter: _AreaChartPainter(
-                      points: points,
-                      peaks: peaks,
-                      geometry: geometry,
-                      color: widget.color,
-                      colors: colors,
-                      hoverIndex: hoverIndex,
-                      selectedX: widget.selectedMs == null
-                          ? null
-                          : geometry.xFor(widget.selectedMs!),
-                      markerXs: [
-                        for (final ms in widget.markers) geometry.xFor(ms),
-                      ],
-                      startLabel:
-                          widget.startLabel ?? l10n.secondsAgo(spanSeconds),
-                      endLabel: widget.endLabel ?? l10n.now,
-                      yLabel: axisLabel,
-                      textStyle: labelStyle,
+        final zoom = widget.onZoom;
+        final zoomAt = widget.onZoomAt;
+        double clampX(double x) =>
+            x.clamp(geometry.plot.left, geometry.plot.right).toDouble();
+        return Listener(
+          onPointerSignal: zoomAt == null
+              ? null
+              : (event) {
+                  if (event is! PointerScrollEvent ||
+                      !HardwareKeyboard.instance.isControlPressed ||
+                      event.scrollDelta.dy == 0) {
+                    return;
+                  }
+                  // Claim the wheel, so the page doesn't scroll as well.
+                  GestureBinding.instance.pointerSignalResolver.register(
+                    event,
+                    (_) => zoomAt(
+                      geometry.msFor(clampX(event.localPosition.dx)),
+                      event.scrollDelta.dy > 0 ? 1.25 : 0.8,
+                    ),
+                  );
+                },
+          child: MouseRegion(
+            onHover: (e) => setState(() => _hoverX = e.localPosition.dx),
+            onExit: (_) => setState(() => _hoverX = null),
+            cursor: select == null
+                ? MouseCursor.defer
+                : SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              // The span starts where the button went down.
+              dragStartBehavior: DragStartBehavior.down,
+              onTapUp: select == null
+                  ? null
+                  : (d) {
+                      final i = geometry.indexAt(d.localPosition.dx, points);
+                      if (i != null) select(points[i].timestampMs);
+                    },
+              onHorizontalDragStart: zoom == null
+                  ? null
+                  : (d) {
+                      final x = clampX(d.localPosition.dx);
+                      setState(() => _drag = (x, x));
+                    },
+              onHorizontalDragUpdate: zoom == null
+                  ? null
+                  : (d) => setState(
+                      () => _drag = (_drag!.$1, clampX(d.localPosition.dx)),
+                    ),
+              onHorizontalDragEnd: zoom == null
+                  ? null
+                  : (_) {
+                      final (a, b) = _drag!;
+                      setState(() => _drag = null);
+                      if ((a - b).abs() < minZoomDrag) return;
+                      zoom(
+                        geometry.msFor(math.min(a, b)),
+                        geometry.msFor(math.max(a, b)),
+                      );
+                    },
+              onHorizontalDragCancel: zoom == null
+                  ? null
+                  : () => setState(() => _drag = null),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Semantics(
+                    label: l10n.chartSemanticsLabel(spanSeconds),
+                    value: points.isEmpty
+                        ? null
+                        : valueLabel(points.last.value),
+                    child: CustomPaint(
+                      size: size,
+                      painter: _AreaChartPainter(
+                        points: points,
+                        peaks: peaks,
+                        geometry: geometry,
+                        color: widget.color,
+                        colors: colors,
+                        hoverIndex: hoverIndex,
+                        hoverMarkerX: hoverMarker == null
+                            ? null
+                            : geometry.xFor(hoverMarker),
+                        dragSpan: drag,
+                        selectedX: widget.selectedMs == null
+                            ? null
+                            : geometry.xFor(widget.selectedMs!),
+                        markerXs: [
+                          for (final ms in widget.markers) geometry.xFor(ms),
+                        ],
+                        startLabel:
+                            widget.startLabel ?? l10n.secondsAgo(spanSeconds),
+                        endLabel: widget.endLabel ?? l10n.now,
+                        yLabel: axisLabel,
+                        textStyle: labelStyle,
+                      ),
                     ),
                   ),
-                ),
-                if (hoverIndex != null)
-                  _Tooltip(
-                    anchor: geometry.pointFor(points[hoverIndex]),
-                    bounds: size,
-                    colors: colors,
-                    text:
-                        widget.tooltipBuilder?.call(points[hoverIndex]) ??
-                        valueLabel(points[hoverIndex].value),
-                  ),
-              ],
+                  if (hoverIndex != null)
+                    _Tooltip(
+                      anchor: geometry.pointFor(points[hoverIndex]),
+                      bounds: size,
+                      colors: colors,
+                      wide: hoverMarker != null,
+                      text: tooltip!,
+                    ),
+                ],
+              ),
             ),
           ),
         );
@@ -290,6 +397,13 @@ class _ChartGeometry {
 
   Offset pointFor(ChartPoint p) => Offset(xFor(p.timestampMs), yFor(p.value));
 
+  /// The timestamp at pixel column [x].
+  int msFor(double x) {
+    if (plot.width <= 0) return newestMs;
+    return newestMs -
+        ((plot.right - x) / plot.width * window.inMilliseconds).round();
+  }
+
   /// Index of the point closest to [x] horizontally.
   int? indexAt(double x, List<ChartPoint> points) {
     if (points.isEmpty) return null;
@@ -316,6 +430,8 @@ class _AreaChartPainter extends CustomPainter {
     required this.color,
     required this.colors,
     required this.hoverIndex,
+    required this.hoverMarkerX,
+    required this.dragSpan,
     required this.selectedX,
     required this.markerXs,
     required this.startLabel,
@@ -330,6 +446,8 @@ class _AreaChartPainter extends CustomPainter {
   final Color color;
   final ChartColors colors;
   final int? hoverIndex;
+  final double? hoverMarkerX;
+  final (double, double)? dragSpan;
   final double? selectedX;
   final List<double> markerXs;
   final String startLabel;
@@ -398,6 +516,37 @@ class _AreaChartPainter extends CustomPainter {
       );
       markerPaint.style = PaintingStyle.stroke;
     }
+    // The marker under the pointer, solid, so it's clear which one the
+    // tooltip explains.
+    final hoverMarker = hoverMarkerX;
+    if (hoverMarker != null) {
+      canvas.drawLine(
+        Offset(hoverMarker, plot.top),
+        Offset(hoverMarker, plot.bottom),
+        Paint()
+          ..color = colors.textPrimary
+          ..strokeWidth = 1.5,
+      );
+    }
+
+    // The span being dragged across, to zoom into.
+    if (dragSpan case (final a, final b)) {
+      final span = Rect.fromLTRB(
+        math.min(a, b),
+        plot.top,
+        math.max(a, b),
+        plot.bottom,
+      );
+      canvas.drawRect(
+        span,
+        Paint()..color = colors.textPrimary.withValues(alpha: 0.08),
+      );
+      final edge = Paint()
+        ..color = colors.textSecondary
+        ..strokeWidth = 1;
+      canvas.drawLine(span.topLeft, span.bottomLeft, edge);
+      canvas.drawLine(span.topRight, span.bottomRight, edge);
+    }
 
     final selected = selectedX;
     if (selected != null && selected >= plot.left && selected <= plot.right) {
@@ -456,8 +605,16 @@ class _AreaChartPainter extends CustomPainter {
     }
     canvas.restore();
 
-    final marked = hoverIndex ?? n - 1;
+    // Without hover, the newest point inside the chart (when zoomed, the
+    // points run on past the right edge).
+    var marked = hoverIndex ?? n - 1;
+    while (hoverIndex == null &&
+        marked > 0 &&
+        geometry.xFor(points[marked].timestampMs) > plot.right + 0.5) {
+      marked--;
+    }
     final p = geometry.pointFor(points[marked]);
+    if (p.dx < plot.left - 0.5 || p.dx > plot.right + 0.5) return;
     if (hoverIndex != null) {
       canvas.drawLine(
         Offset(p.dx, plot.top),
@@ -525,6 +682,8 @@ class _AreaChartPainter extends CustomPainter {
       !identical(old.points, points) ||
       !identical(old.peaks, peaks) ||
       old.hoverIndex != hoverIndex ||
+      old.hoverMarkerX != hoverMarkerX ||
+      old.dragSpan != dragSpan ||
       old.selectedX != selectedX ||
       !listEquals(old.markerXs, markerXs) ||
       old.geometry.newestMs != geometry.newestMs ||
@@ -543,6 +702,7 @@ class _Tooltip extends StatelessWidget {
     required this.bounds,
     required this.colors,
     required this.text,
+    this.wide = false,
   });
 
   final Offset anchor;
@@ -550,14 +710,16 @@ class _Tooltip extends StatelessWidget {
   final ChartColors colors;
   final String text;
 
-  static const _width = 140.0;
+  /// Room for an event's description.
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
+    final width = math.min(wide ? 240.0 : 140.0, bounds.width);
     // Prefer the left side of the crosshair, flip right near the left edge.
-    var left = anchor.dx - _width - 12;
+    var left = anchor.dx - width - 12;
     if (left < 0) left = anchor.dx + 12;
-    left = left.clamp(0.0, math.max(0.0, bounds.width - _width)).toDouble();
+    left = left.clamp(0.0, math.max(0.0, bounds.width - width)).toDouble();
     final top = (anchor.dy - 20)
         .clamp(0.0, math.max(0.0, bounds.height - 40))
         .toDouble();
@@ -565,7 +727,7 @@ class _Tooltip extends StatelessWidget {
     return Positioned(
       left: left,
       top: top,
-      width: _width,
+      width: width,
       child: IgnorePointer(
         child: DecoratedBox(
           decoration: BoxDecoration(

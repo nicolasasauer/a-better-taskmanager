@@ -356,7 +356,7 @@ abstract class AppLocalizations {
   /// No description provided for @selectMomentHint.
   ///
   /// In en, this message translates to:
-  /// **'Click a chart to see which processes were busy at that moment.'**
+  /// **'Click a chart to see which processes were busy at that moment; drag across it or use Ctrl + mouse wheel to zoom in.'**
   String get selectMomentHint;
 
   /// No description provided for @diskActivityTitle.
@@ -2578,6 +2578,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It stops, and the history it recorded is deleted. The history the app records while it\'s open stays.'**
   String get agentRemoveBody;
+
+  /// A zoomed-into time span.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String zoomedTo(String from, String to);
+
+  /// No description provided for @zoomedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoomed in: {span}'**
+  String zoomedStatus(String span);
+
+  /// Button that leaves the zoom and shows the whole chosen time span.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole span'**
+  String get zoomReset;
 }
 
 class _AppLocalizationsDelegate

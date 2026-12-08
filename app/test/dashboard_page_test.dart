@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
@@ -6,6 +7,7 @@ import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -540,5 +542,132 @@ void main() {
     expect(find.byKey(const Key('drives')), findsNothing);
     expect(find.byKey(const Key('gpus')), findsNothing);
     expect(find.byKey(const Key('stat-gpu')), findsNothing);
+  });
+
+  group('zoom', () {
+    // x of [ms] in the first chart, which ends at [endMs] and spans [span].
+    double xOf(WidgetTester tester, int ms, int endMs, int span) {
+      final chart = tester.getRect(find.byType(LiveAreaChart).first);
+      const left = 72.0, right = 8.0; // chart insets
+      return chart.left +
+          left +
+          (chart.width - left - right) * (ms - (endMs - span)) / span;
+    }
+
+    LiveAreaChart cpuChart(WidgetTester tester) =>
+        tester.widget<LiveAreaChart>(find.byType(LiveAreaChart).first);
+
+    testWidgets('dragging across a chart zooms in; the button zooms out', (
+      tester,
+    ) async {
+      await tester.pumpWidget(shell());
+      for (var t = 0; t <= 60000; t += 500) {
+        stream.add(sample(t: t));
+      }
+      await tester.pumpAndSettle();
+      final y = tester.getCenter(find.byType(LiveAreaChart).first).dy;
+      final from = Offset(xOf(tester, 20000, 60000, 60000), y);
+      final to = Offset(xOf(tester, 40000, 60000, 60000), y);
+      final gesture = await tester.startGesture(from);
+      await gesture.moveTo(from + const Offset(20, 0));
+      await gesture.moveTo(to);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      final chart = cpuChart(tester);
+      expect(chart.window.inSeconds, closeTo(20, 1));
+      expect(chart.endMs! / 1000, closeTo(40, 1));
+      expect(find.byKey(const Key('zoom-banner')), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow), findsOneWidget, reason: 'paused');
+      expect(find.byKey(const Key('top-processes')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('zoom-reset')));
+      await tester.pumpAndSettle();
+      expect(cpuChart(tester).window, const Duration(minutes: 1));
+      expect(find.byKey(const Key('zoom-reset')), findsNothing);
+      expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+    });
+
+    testWidgets('Ctrl + mouse wheel zooms around the pointer, without '
+        'scrolling the page', (tester) async {
+      await tester.pumpWidget(shell());
+      for (var t = 0; t <= 60000; t += 500) {
+        stream.add(sample(t: t));
+      }
+      await tester.pumpAndSettle();
+      final list = find.byType(Scrollable).first;
+      final scrolled = tester.state<ScrollableState>(list).position.pixels;
+      final at = Offset(
+        xOf(tester, 30000, 60000, 60000),
+        tester.getCenter(find.byType(LiveAreaChart).first).dy,
+      );
+
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendEventToBinding(mouse.hover(at));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, -50)));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      var chart = cpuChart(tester);
+      expect(chart.window.inSeconds, 48, reason: '0.8 × 60 s');
+      // 30 s stays under the pointer: 30 − 0.8 × 30 = 6 s from the left.
+      expect(chart.endMs! - chart.window.inMilliseconds, closeTo(6000, 50));
+      expect(
+        tester.state<ScrollableState>(list).position.pixels,
+        scrolled,
+        reason: 'the page did not scroll',
+      );
+
+      // Zooming out past the whole range leaves the zoom, still paused.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      for (var i = 0; i < 3; i++) {
+        await tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      chart = cpuChart(tester);
+      expect(chart.window, const Duration(minutes: 1));
+      expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+
+      // A wheel without Ctrl doesn't zoom.
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, -50)));
+      await tester.pumpAndSettle();
+      expect(cpuChart(tester).window, const Duration(minutes: 1));
+    });
+
+    testWidgets('hovering an event marker explains the event', (tester) async {
+      await tester.pumpWidget(shell());
+      bool spike(int t) => t >= 20000 && t <= 30000;
+      for (var t = 0; t <= 60000; t += 1000) {
+        stream.add(
+          sample(
+            t: t,
+            cpu: spike(t) ? 95 : 10,
+            processes: [
+              process(1, 'idle', cpu: 1),
+              if (spike(t)) process(2, 'compiler', cpu: 90),
+            ],
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      final ended = cpuChart(tester).markers.reduce(math.max);
+      final y = tester.getCenter(find.byType(LiveAreaChart).first).dy;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      // Far from the marker: just the value.
+      await mouse.moveTo(Offset(xOf(tester, ended + 15000, 60000, 60000), y));
+      await tester.pump();
+      expect(
+        find.textContaining('compiler ended'),
+        findsOneWidget,
+        reason: 'only in the events card',
+      );
+      // A few pixels beside it: the event too.
+      await mouse.moveTo(Offset(xOf(tester, ended, 60000, 60000) + 4, y));
+      await tester.pump();
+      expect(find.textContaining('compiler ended'), findsNWidgets(2));
+    });
   });
 }

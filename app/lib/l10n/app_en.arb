@@ -126,7 +126,7 @@
   "timeRangeMinutes": "{minutes} min",
   "pause": "Pause",
   "backToLive": "Back to live",
-  "selectMomentHint": "Click a chart to see which processes were busy at that moment.",
+  "selectMomentHint": "Click a chart to see which processes were busy at that moment; drag across it or use Ctrl + mouse wheel to zoom in.",
   "diskActivityTitle": "Disk activity (all processes)",
   "topProcessesAt": "Busiest processes at {time}",
   "noBusyProcesses": "None",
@@ -1450,5 +1450,29 @@
     }
   },
   "agentRemoveTitle": "Remove the background service?",
-  "agentRemoveBody": "It stops, and the history it recorded is deleted. The history the app records while it's open stays."
+  "agentRemoveBody": "It stops, and the history it recorded is deleted. The history the app records while it's open stays.",
+  "zoomedTo": "{from} – {to}",
+  "@zoomedTo": {
+    "description": "A zoomed-into time span.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "zoomedStatus": "Zoomed in: {span}",
+  "@zoomedStatus": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "zoomReset": "Whole span",
+  "@zoomReset": {
+    "description": "Button that leaves the zoom and shows the whole chosen time span."
+  }
 }

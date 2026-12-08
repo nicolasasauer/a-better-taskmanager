@@ -43,6 +43,9 @@ const storedChartRanges = [
   Duration(days: 7),
 ];
 
+/// The shortest span one can zoom into.
+const minZoomSpan = Duration(seconds: 10);
+
 /// Points per chart read from the history: about one per pixel column.
 const maxStoredPoints = 720;
 
@@ -103,6 +106,13 @@ class DashboardPageState extends State<DashboardPage> {
   /// Right edge of the charts while paused; `null` means live.
   int? _endMs;
 
+  /// Span zoomed into, shorter than [_range]; `null` shows the whole range.
+  /// Only while paused.
+  Duration? _zoom;
+
+  /// The time span the charts show.
+  Duration get _span => _zoom ?? _range;
+
   /// Moment the user clicked on, for the top-processes panel.
   int? _selectedMs;
 
@@ -149,7 +159,7 @@ class DashboardPageState extends State<DashboardPage> {
     });
     final history = _history;
     if (!_stored || history == null) return;
-    final span = math.max(1000, _range.inMilliseconds ~/ maxStoredPoints);
+    final span = math.max(1000, _span.inMilliseconds ~/ maxStoredPoints);
     unawaited(
       history
           .processesAt(ms, Duration(milliseconds: span))
@@ -280,7 +290,63 @@ class DashboardPageState extends State<DashboardPage> {
   void togglePause() {
     final newest = controller.latest?.timestampMs;
     if (newest == null) return;
-    setState(() => _endMs = _endMs == null ? newest : null);
+    setState(() {
+      _endMs = _endMs == null ? newest : null;
+      _zoom = null;
+    });
+  }
+
+  /// Shows the span from [fromMs] to [toMs] (at least [minZoomSpan]);
+  /// pauses the charts. A span as long as the range shows the whole range.
+  void _zoomTo(int fromMs, int toMs) {
+    final newest = controller.latest?.timestampMs;
+    if (newest == null) return;
+    final full = _range.inMilliseconds;
+    final mid = fromMs + (toMs - fromMs) ~/ 2;
+    final span = (toMs - fromMs).clamp(minZoomSpan.inMilliseconds, full);
+    setState(() {
+      _zoom = span >= full ? null : Duration(milliseconds: span);
+      _endMs = math.min(newest, mid + span ~/ 2);
+    });
+  }
+
+  /// Zooms by [factor] around [anchorMs], keeping it under the pointer.
+  void _zoomAt(int anchorMs, double factor) {
+    final newest = controller.latest?.timestampMs;
+    if (newest == null) return;
+    final end = _endMs ?? newest;
+    final from = end - _span.inMilliseconds;
+    final newFrom = anchorMs - ((anchorMs - from) * factor).round();
+    final newTo = anchorMs + ((end - anchorMs) * factor).round();
+    if (newTo - newFrom >= _range.inMilliseconds) {
+      // Zoomed out fully: the whole range, ending where it would.
+      if (_zoom != null) {
+        setState(() {
+          _zoom = null;
+          _endMs = math.min(
+            newest,
+            newFrom + (newTo - newFrom) ~/ 2 + _range.inMilliseconds ~/ 2,
+          );
+        });
+      }
+      return;
+    }
+    _zoomTo(newFrom, newTo);
+  }
+
+  /// Leaves the zoom, keeping the middle of the zoomed span in view.
+  void _resetZoom() {
+    final zoom = _zoom;
+    final end = _endMs;
+    final newest = controller.latest?.timestampMs;
+    if (zoom == null || end == null || newest == null) return;
+    setState(() {
+      _zoom = null;
+      _endMs = math.min(
+        newest,
+        end - zoom.inMilliseconds ~/ 2 + _range.inMilliseconds ~/ 2,
+      );
+    });
   }
 
   Widget _buildBody(BuildContext context) {
@@ -298,7 +364,8 @@ class DashboardPageState extends State<DashboardPage> {
     final stored = _stored;
     final window = stored ? _window : null;
     final newestMs = latest.timestampMs;
-    final rangeMs = _range.inMilliseconds;
+    final span = _span;
+    final rangeMs = span.inMilliseconds;
     // Memory holds the last minutes; the history on disk goes further back.
     final oldestMs = stored
         ? (window?.oldestMs ?? newestMs - rangeMs)
@@ -308,9 +375,9 @@ class DashboardPageState extends State<DashboardPage> {
     if (stored) {
       // Ask the history again only when the window has moved by a span,
       // and at most every few seconds while live.
-      final step = math.max(5000, rangeMs ~/ maxStoredPoints);
+      final step = math.max(live ? 5000 : 1000, rangeMs ~/ maxStoredPoints);
       endMs = endMs ~/ step * step;
-      final key = (_range, endMs);
+      final key = (span, endMs);
       if (_requested != key) {
         _requested = key;
         WidgetsBinding.instance.addPostFrameCallback((_) => _load(key));
@@ -337,8 +404,10 @@ class DashboardPageState extends State<DashboardPage> {
               : l10n.minutesAgo(_range.inMinutes))
         : clock(endMs - rangeMs);
     final endLabel = live ? l10n.now : clock(endMs);
-    // Events within half a span of a point explain its markers.
-    final eventReach = stored ? math.max(500, rangeMs ~/ maxStoredPoints) : 500;
+    String markerLabel(int ms) => [
+      for (final e in events)
+        if (e.timestampMs == ms) eventText(l10n, locale, e),
+    ].join('\n');
     Widget chart(
       _Chart which,
       List<ChartPoint> points,
@@ -354,7 +423,7 @@ class DashboardPageState extends State<DashboardPage> {
       return LiveAreaChart(
         points: history?.average ?? points,
         peaks: history?.peak ?? const [],
-        window: _range,
+        window: span,
         endMs: endMs,
         color: color,
         autoScale: autoScale,
@@ -365,7 +434,10 @@ class DashboardPageState extends State<DashboardPage> {
         endLabel: endLabel,
         selectedMs: _selectedMs,
         markers: markers,
+        markerLabel: markerLabel,
         onSelect: (ms) => _select(ms, which),
+        onZoom: _zoomTo,
+        onZoomAt: _zoomAt,
         tooltipBuilder: (p) => [
           if (history != null)
             l10n.tooltipAveragePeak(
@@ -378,9 +450,6 @@ class DashboardPageState extends State<DashboardPage> {
               clock(p.timestampMs),
               tooltipValue?.call(p) ?? format(p.value),
             ),
-          for (final e in events)
-            if ((e.timestampMs - p.timestampMs).abs() <= eventReach)
-              eventText(l10n, locale, e),
         ].join('\n'),
       );
     }
@@ -452,6 +521,7 @@ class DashboardPageState extends State<DashboardPage> {
           range: _range,
           onRange: (r) => setState(() {
             _range = r;
+            _zoom = null;
             _settings.chartRange = r;
             // A moment picked in another span may not be in this one.
             _selectedMs = null;
@@ -459,6 +529,10 @@ class DashboardPageState extends State<DashboardPage> {
           }),
           live: live,
           pausedAt: live ? null : clock(endMs),
+          zoomedTo: _zoom == null
+              ? null
+              : l10n.zoomedTo(clock(endMs - rangeMs), clock(endMs)),
+          onResetZoom: _resetZoom,
           onTogglePause: togglePause,
           // Always shown, so pausing doesn't shift the layout; dragging it
           // pauses and scrolls back through the stored history.
@@ -718,6 +792,8 @@ class _TimelineBar extends StatelessWidget {
     required this.pausedAt,
     required this.onTogglePause,
     required this.slider,
+    this.zoomedTo,
+    this.onResetZoom,
   });
 
   final List<Duration> ranges;
@@ -729,6 +805,11 @@ class _TimelineBar extends StatelessWidget {
   final String? pausedAt;
   final VoidCallback onTogglePause;
   final Widget slider;
+
+  /// The zoomed-into span, e.g. "14:03:10 – 14:03:40"; `null` when not
+  /// zoomed.
+  final String? zoomedTo;
+  final VoidCallback? onResetZoom;
 
   @override
   Widget build(BuildContext context) {
@@ -783,25 +864,55 @@ class _TimelineBar extends StatelessWidget {
     ];
     // One status line whose text changes, so pausing doesn't move the
     // charts below.
-    final status = Row(
-      children: [
-        Icon(
-          live ? Icons.touch_app_outlined : Icons.pause_circle_outline,
-          size: 18,
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            pausedAt == null ? l10n.selectMomentHint : l10n.pausedAt(pausedAt!),
-            key: pausedAt == null ? null : const Key('paused-banner'),
-            // Same size in both states, so the charts below stay put.
-            style: pausedAt == null
-                ? text.bodySmall
-                : text.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-            overflow: TextOverflow.ellipsis,
+    // A fixed height for up to two lines (a phone wraps the hint), so
+    // the zoom button appearing doesn't move anything.
+    final status = SizedBox(
+      height: 36,
+      child: Row(
+        children: [
+          Icon(
+            zoomedTo != null
+                ? Icons.zoom_in
+                : live
+                ? Icons.touch_app_outlined
+                : Icons.pause_circle_outline,
+            size: 18,
           ),
-        ),
-      ],
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              zoomedTo != null
+                  ? l10n.zoomedStatus(zoomedTo!)
+                  : pausedAt == null
+                  ? l10n.selectMomentHint
+                  : l10n.pausedAt(pausedAt!),
+              key: zoomedTo != null
+                  ? const Key('zoom-banner')
+                  : pausedAt == null
+                  ? null
+                  : const Key('paused-banner'),
+              // Same size in both states, so the charts below stay put.
+              style: pausedAt == null
+                  ? text.bodySmall
+                  : text.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (zoomedTo != null)
+            TextButton.icon(
+              key: const Key('zoom-reset'),
+              onPressed: onResetZoom,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+              icon: const Icon(Icons.zoom_out, size: 18),
+              label: Text(l10n.zoomReset),
+            ),
+        ],
+      ),
     );
     return LayoutBuilder(
       builder: (context, constraints) {

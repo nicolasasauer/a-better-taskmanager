@@ -167,7 +167,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get selectMomentHint =>
-      'Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren.';
+      'Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen oder Strg + Mausrad.';
 
   @override
   String get diskActivityTitle => 'Datenträgeraktivität (alle Prozesse)';
@@ -1691,4 +1691,17 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get agentRemoveBody =>
       'Er wird beendet, und der Verlauf, den er aufgezeichnet hat, wird gelöscht. Der Verlauf, den die App aufzeichnet, während sie offen ist, bleibt.';
+
+  @override
+  String zoomedTo(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String zoomedStatus(String span) {
+    return 'Vergrößert: $span';
+  }
+
+  @override
+  String get zoomReset => 'Ganzer Zeitraum';
 }

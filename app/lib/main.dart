@@ -128,6 +128,12 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
             _settings.sampleInterval = _sampleInterval;
           }),
           onToggleTheme: _toggleTheme,
+          themeMode: _themeMode,
+          onThemeModeChanged: (mode) => setState(() {
+            _toggled = false;
+            _themeMode = mode;
+            _settings.themeMode = mode;
+          }),
         ),
       ),
     );

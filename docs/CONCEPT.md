@@ -132,7 +132,7 @@ drill-down of section 2.2.1.
   on, the status line says so), so a spot can be read at leisure; leaving goes back to live, a click keeps
   the view paused. Touch is not affected.
 - Dark/light theme with a sun/moon toggle in the app bar (circular reveal from the button; follows the
-  system until switched), consistent colours: every app keeps its colour across all charts.
+  system until switched; Settings → Appearance goes back to following the system), consistent colours: every app keeps its colour across all charts.
 - **Charts you can explore:** drag across a chart (or Ctrl + mouse wheel) to zoom in; hovering an event
   marker explains it; every stat tile leads to its chart.
 - **Live panel:** small sparklines of CPU, memory, disk, network and GPU stay pinned beside every page.

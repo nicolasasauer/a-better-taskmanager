@@ -50,6 +50,8 @@ class HomeShell extends StatefulWidget {
     this.processActions = const RustProcessActions(),
     this.processIconSource = const RustProcessIconSource(),
     this.onToggleTheme,
+    this.themeMode,
+    this.onThemeModeChanged,
     this.packageInfo = PackageInfo.fromPlatform,
   });
 
@@ -69,6 +71,10 @@ class HomeShell extends StatefulWidget {
 
   /// Switches between light and dark, from the toggle's centre (global).
   final ValueChanged<Offset>? onToggleTheme;
+
+  /// The chosen appearance and how to change it, for the settings.
+  final ThemeMode? themeMode;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
 
   /// Name and version of this build, for the About dialog.
   final Future<PackageInfo> Function() packageInfo;
@@ -114,6 +120,8 @@ class _HomeShellState extends State<HomeShell> {
       context,
       current: _settings.historyRetention,
       history: history,
+      themeMode: widget.themeMode,
+      onThemeMode: widget.onThemeModeChanged,
     );
     if (chosen == null) return;
     _settings.historyRetention = chosen;

@@ -1708,6 +1708,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get livePanelShow => 'Show the live panel';
 
   @override
+  String get appearanceTitle => 'Appearance';
+
+  @override
+  String get appearanceHint =>
+      'Applied right away. “System” follows the light or dark setting of your computer.';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
   String get themeToDark => 'Switch to dark mode';
 
   @override

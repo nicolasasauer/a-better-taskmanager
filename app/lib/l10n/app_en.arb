@@ -1486,6 +1486,11 @@
   "@livePanelTitle": {
     "description": "Heading of the narrow panel with small live charts beside the pages."
   },
+  "appearanceTitle": "Appearance",
+  "appearanceHint": "Applied right away. “System” follows the light or dark setting of your computer.",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
   "themeToDark": "Switch to dark mode",
   "themeToLight": "Switch to light mode",
   "swapChartTitle": "Swap in use",

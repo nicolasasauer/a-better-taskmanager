@@ -383,6 +383,12 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get close;
 
+  /// No description provided for @heldStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Holding still while the mouse is on the chart – still recording; click to keep it'**
+  String get heldStatus;
+
   /// No description provided for @pausedAt.
   ///
   /// In en, this message translates to:

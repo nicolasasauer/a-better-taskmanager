@@ -152,6 +152,7 @@
       }
     }
   },
+  "heldStatus": "Holding still while the mouse is on the chart – still recording; click to keep it",
   "pausedAt": "Paused at {time} – still recording",
   "@pausedAt": {
     "placeholders": {

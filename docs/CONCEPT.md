@@ -128,6 +128,9 @@ drill-down of section 2.2.1.
 - **Stable lists while pointing:** while the mouse is over the process list, the row order is frozen
   (values keep updating, a small "sorting paused" hint is shown), so rows don't jump away from the cursor.
   An explicit click on a column header still re-sorts.
+- **Still charts while pointing:** while the mouse is over a chart, the charts stop moving (recording goes
+  on, the status line says so), so a spot can be read at leisure; leaving goes back to live, a click keeps
+  the view paused. Touch is not affected.
 - Dark/light theme with a sun/moon toggle in the app bar (circular reveal from the button; follows the
   system until switched), consistent colours: every app keeps its colour across all charts.
 - **Charts you can explore:** drag across a chart (or Ctrl + mouse wheel) to zoom in; hovering an event
@@ -317,7 +320,7 @@ background service with elevated rights (ETW/eBPF, MFT/USN, remote access).
 
 Done:
 - **Phase 0 and 1** completely: tiered sampling (100 ms), process list/tree/app groups with frozen order on
-  hover, timeline with pause, rewind, zoom and spike drill-down, memory pressure with swap, commit charge and
+  hover, timeline with pause (also while the mouse is on a chart), rewind, zoom and spike drill-down, memory pressure with swap, commit charge and
   paging, end process (tree) and priority, English and German.
 - **Phase 2, without admin rights:** "What works on this computer" page; network per adapter and
   connections per process; disk active time per drive; GPU per engine and VRAM; event markers (CPU spike,

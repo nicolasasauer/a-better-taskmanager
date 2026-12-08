@@ -46,6 +46,7 @@ class LiveAreaChart extends StatefulWidget {
     this.peaks = const [],
     this.onZoom,
     this.onZoomAt,
+    this.onMouseInside,
   });
 
   /// Points ordered from oldest to newest.
@@ -103,6 +104,11 @@ class LiveAreaChart extends StatefulWidget {
   /// Called on Ctrl + mouse wheel with the time under the pointer and the
   /// factor to scale the visible span by (below 1 zooms in).
   final void Function(int anchorMs, double factor)? onZoomAt;
+
+  /// Called with `true` when a mouse enters the chart and `false` when it
+  /// leaves (not for touch), so the caller can hold the view still while
+  /// the user looks at it.
+  final ValueChanged<bool>? onMouseInside;
 
   @override
   State<LiveAreaChart> createState() => _LiveAreaChartState();
@@ -223,8 +229,18 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                   );
                 },
           child: MouseRegion(
+            onEnter: (e) {
+              if (e.kind == PointerDeviceKind.mouse) {
+                widget.onMouseInside?.call(true);
+              }
+            },
             onHover: (e) => setState(() => _hoverX = e.localPosition.dx),
-            onExit: (_) => setState(() => _hoverX = null),
+            onExit: (e) {
+              setState(() => _hoverX = null);
+              if (e.kind == PointerDeviceKind.mouse) {
+                widget.onMouseInside?.call(false);
+              }
+            },
             cursor: select == null
                 ? MouseCursor.defer
                 : SystemMouseCursors.click,

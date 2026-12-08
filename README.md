@@ -50,7 +50,7 @@ The pictures come from a scripted demo (`app/tool/readme_screenshots_test.dart`)
 Windows and Linux, no admin rights needed:
 
 - Live charts sampled every 100 ms – CPU, memory, disk, network, GPU, paging and swap – with hover values,
-  zoom (drag or Ctrl + wheel), pause and a timeline that scrolls back through the stored history.
+  zoom (drag or Ctrl + wheel), pause (the charts also hold still while the mouse is on one) and a timeline that scrolls back through the stored history.
 - Click any moment to see which processes were busiest then; events mark CPU spikes, busy drives,
   swapping, swap growth, crashes and typical background work (antivirus, updates, indexing).
 - Process list, tree and per-app groups with icons, a frozen order while you point at it, end process

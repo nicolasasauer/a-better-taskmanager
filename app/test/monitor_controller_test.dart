@@ -150,4 +150,30 @@ void main() {
     controller.dispose();
     await stream.close();
   });
+
+  test('tracks the busiest GPU', () async {
+    final stream = StreamController<SystemSample>();
+    final controller = MonitorController(stream.stream);
+    stream
+      ..add(
+        sample(
+          t: 1000,
+          gpus: [
+            gpu('a', engines: {GpuEngineType.graphics: 30}),
+            gpu('b', engines: {GpuEngineType.copy: 60}),
+          ],
+        ),
+      )
+      ..add(sample(t: 1100))
+      // A GPU without usage data adds no point, so the chart has no gap
+      // that looks like 0 %.
+      ..add(sample(t: 2000, gpus: [gpu('silent')]));
+    await pumpEventQueue();
+    expect(controller.gpuChart.map((p) => p.value), [60]);
+    expect(controller.gpuAt(1500)!.busiest!.name, 'b');
+    expect(controller.latestGpus!.single.name, 'silent');
+    expect(controller.samples.first.gpus, isNotNull);
+    controller.dispose();
+    await stream.close();
+  });
 }

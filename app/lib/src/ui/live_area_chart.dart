@@ -226,6 +226,8 @@ double niceCeiling(double value) {
 /// Like [niceCeiling], but in binary byte units, so that axis labels such as
 /// `500 MB` come out round with [formatBytes].
 double niceBytesCeiling(double value) {
+  // At least 1 KiB, so an idle chart doesn't show "1 B/s" twice on its axis.
+  if (value < 1024) return 1024;
   var unit = 1.0;
   while (value / unit >= 1024) {
     unit *= 1024;

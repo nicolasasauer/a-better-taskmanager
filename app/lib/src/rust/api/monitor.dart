@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `millis`, `to_i64`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`
 
 /// Shortest interval accepted by [`set_sample_interval`].
 int minSampleIntervalMs() =>
@@ -69,6 +69,88 @@ class DriveSample {
           activePercent == other.activePercent &&
           readBytesPerSec == other.readBytesPerSec &&
           writeBytesPerSec == other.writeBytesPerSec;
+}
+
+/// Utilization of one kind of GPU engine (the busiest engine of that kind).
+class GpuEngineSample {
+  final GpuEngineType engine;
+
+  /// 0–100.
+  final double percent;
+
+  const GpuEngineSample({required this.engine, required this.percent});
+
+  @override
+  int get hashCode => engine.hashCode ^ percent.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GpuEngineSample &&
+          runtimeType == other.runtimeType &&
+          engine == other.engine &&
+          percent == other.percent;
+}
+
+/// What a GPU engine is for.
+enum GpuEngineType {
+  graphics,
+  compute,
+  copy,
+
+  /// Video decoding and encoding on a shared engine.
+  video,
+  videoDecode,
+  videoEncode,
+  videoProcessing,
+  other,
+}
+
+/// One graphics adapter, as sent to Dart. `None` values are not reported
+/// on this platform or by this driver.
+class GpuSample {
+  final String id;
+  final String name;
+
+  /// Empty when the driver doesn't report engine usage.
+  final List<GpuEngineSample> engines;
+  final PlatformInt64? dedicatedUsedBytes;
+  final PlatformInt64? dedicatedTotalBytes;
+  final PlatformInt64? sharedUsedBytes;
+  final PlatformInt64? sharedTotalBytes;
+
+  const GpuSample({
+    required this.id,
+    required this.name,
+    required this.engines,
+    this.dedicatedUsedBytes,
+    this.dedicatedTotalBytes,
+    this.sharedUsedBytes,
+    this.sharedTotalBytes,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      engines.hashCode ^
+      dedicatedUsedBytes.hashCode ^
+      dedicatedTotalBytes.hashCode ^
+      sharedUsedBytes.hashCode ^
+      sharedTotalBytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GpuSample &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          engines == other.engines &&
+          dedicatedUsedBytes == other.dedicatedUsedBytes &&
+          dedicatedTotalBytes == other.dedicatedTotalBytes &&
+          sharedUsedBytes == other.sharedUsedBytes &&
+          sharedTotalBytes == other.sharedTotalBytes;
 }
 
 /// One physical network adapter, as sent to Dart.
@@ -223,6 +305,9 @@ class SystemSample {
   /// process list.
   final List<NetworkSample>? networks;
 
+  /// Graphics adapters; present on the same samples as the process list.
+  final List<GpuSample>? gpus;
+
   const SystemSample({
     required this.timestampMs,
     required this.cpuTotal,
@@ -236,6 +321,7 @@ class SystemSample {
     this.paging,
     this.drives,
     this.networks,
+    this.gpus,
   });
 
   @override
@@ -251,7 +337,8 @@ class SystemSample {
       processes.hashCode ^
       paging.hashCode ^
       drives.hashCode ^
-      networks.hashCode;
+      networks.hashCode ^
+      gpus.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -269,5 +356,6 @@ class SystemSample {
           processes == other.processes &&
           paging == other.paging &&
           drives == other.drives &&
-          networks == other.networks;
+          networks == other.networks &&
+          gpus == other.gpus;
 }

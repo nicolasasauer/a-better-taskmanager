@@ -71,6 +71,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_32(dynamic raw);
 
   @protected
+  GpuEngineSample dco_decode_gpu_engine_sample(dynamic raw);
+
+  @protected
+  GpuEngineType dco_decode_gpu_engine_type(dynamic raw);
+
+  @protected
+  GpuSample dco_decode_gpu_sample(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
@@ -81,6 +90,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DriveSample> dco_decode_list_drive_sample(dynamic raw);
+
+  @protected
+  List<GpuEngineSample> dco_decode_list_gpu_engine_sample(dynamic raw);
+
+  @protected
+  List<GpuSample> dco_decode_list_gpu_sample(dynamic raw);
 
   @protected
   List<NetworkSample> dco_decode_list_network_sample(dynamic raw);
@@ -126,6 +141,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DriveSample>? dco_decode_opt_list_drive_sample(dynamic raw);
+
+  @protected
+  List<GpuSample>? dco_decode_opt_list_gpu_sample(dynamic raw);
 
   @protected
   List<NetworkSample>? dco_decode_opt_list_network_sample(dynamic raw);
@@ -209,6 +227,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_f_32(SseDeserializer deserializer);
 
   @protected
+  GpuEngineSample sse_decode_gpu_engine_sample(SseDeserializer deserializer);
+
+  @protected
+  GpuEngineType sse_decode_gpu_engine_type(SseDeserializer deserializer);
+
+  @protected
+  GpuSample sse_decode_gpu_sample(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
@@ -221,6 +248,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DriveSample> sse_decode_list_drive_sample(SseDeserializer deserializer);
+
+  @protected
+  List<GpuEngineSample> sse_decode_list_gpu_engine_sample(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<GpuSample> sse_decode_list_gpu_sample(SseDeserializer deserializer);
 
   @protected
   List<NetworkSample> sse_decode_list_network_sample(
@@ -276,6 +311,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<DriveSample>? sse_decode_opt_list_drive_sample(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<GpuSample>? sse_decode_opt_list_gpu_sample(SseDeserializer deserializer);
 
   @protected
   List<NetworkSample>? sse_decode_opt_list_network_sample(
@@ -375,6 +413,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_32(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_gpu_engine_sample(
+    GpuEngineSample self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_gpu_engine_type(GpuEngineType self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_gpu_sample(GpuSample self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
@@ -389,6 +439,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_drive_sample(
     List<DriveSample> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_gpu_engine_sample(
+    List<GpuEngineSample> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_gpu_sample(
+    List<GpuSample> self,
     SseSerializer serializer,
   );
 
@@ -458,6 +520,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_list_drive_sample(
     List<DriveSample>? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_list_gpu_sample(
+    List<GpuSample>? self,
     SseSerializer serializer,
   );
 

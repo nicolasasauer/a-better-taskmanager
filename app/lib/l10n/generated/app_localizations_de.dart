@@ -532,4 +532,81 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get reachNetworkHint =>
       'Auch andere Computer können sich verbinden, sofern keine Firewall sie blockiert.';
+
+  @override
+  String get gpu => 'GPU';
+
+  @override
+  String get gpuUsageTitle => 'GPU-Auslastung (stärkste Engine)';
+
+  @override
+  String get gpuUsageHint =>
+      'Wie im Windows-Task-Manager zählt bei einer GPU die am stärksten ausgelastete Engine (3D, Kopieren, Video …). Bleibt 3D beim Spielen nahe 100 %, ist die Grafikkarte der Engpass.';
+
+  @override
+  String gpuTooltip(String percent, String gpu, String engine) {
+    return '$percent · $gpu ($engine)';
+  }
+
+  @override
+  String get gpusIdle => 'keine GPU aktiv';
+
+  @override
+  String get gpusTitle => 'Grafikkarten';
+
+  @override
+  String gpuDedicatedOfTotal(String used, String total) {
+    return 'Eigener Grafikspeicher: $used von $total';
+  }
+
+  @override
+  String gpuDedicatedUsed(String used) {
+    return 'Eigener Grafikspeicher: $used';
+  }
+
+  @override
+  String gpuSharedOfTotal(String used, String total) {
+    return 'Gemeinsamer Speicher: $used von $total';
+  }
+
+  @override
+  String gpuSharedUsed(String used) {
+    return 'Gemeinsamer Speicher: $used';
+  }
+
+  @override
+  String get gpuMemoryHint =>
+      'Eigener Grafikspeicher (VRAM) sitzt auf der Grafikkarte. Gemeinsamer Speicher ist Arbeitsspeicher, den die GPU nutzt, wenn der VRAM nicht reicht oder bei integrierter Grafik – er ist deutlich langsamer.';
+
+  @override
+  String gpuVram(String used, String total) {
+    return '$used von $total VRAM';
+  }
+
+  @override
+  String get gpuNoEngineData => 'Dieser Treiber meldet keine GPU-Auslastung.';
+
+  @override
+  String get gpuEngineGraphics => '3D';
+
+  @override
+  String get gpuEngineCompute => 'Berechnung';
+
+  @override
+  String get gpuEngineCopy => 'Kopieren';
+
+  @override
+  String get gpuEngineVideo => 'Video';
+
+  @override
+  String get gpuEngineVideoDecode => 'Video-Dekodierung';
+
+  @override
+  String get gpuEngineVideoEncode => 'Video-Kodierung';
+
+  @override
+  String get gpuEngineVideoProcessing => 'Videoverarbeitung';
+
+  @override
+  String get gpuEngineOther => 'Sonstige';
 }

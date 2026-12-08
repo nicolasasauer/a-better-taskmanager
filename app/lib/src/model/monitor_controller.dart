@@ -52,6 +52,10 @@ class MonitorController extends ChangeNotifier {
          window: retention,
          timestampMsOf: (p) => p.timestampMs,
        ),
+       _gpuPoints = TimeWindow(
+         window: retention,
+         timestampMsOf: (p) => p.timestampMs,
+       ),
        processHistory = ProcessHistory(retention: retention) {
     _subscription = samples.listen(_onSample, onError: _onError);
   }
@@ -65,6 +69,7 @@ class MonitorController extends ChangeNotifier {
   final TimeWindow<PagingPoint> _pagingPoints;
   final TimeWindow<NetworkPoint> _networkPoints;
   final TimeWindow<DrivePoint> _drivePoints;
+  final TimeWindow<GpuPoint> _gpuPoints;
 
   /// Paging-out rate is averaged over this span to classify the pressure,
   /// so a single burst doesn't flip the state.
@@ -91,6 +96,9 @@ class MonitorController extends ChangeNotifier {
   List<DrivePoint> _drive = const [];
   List<ChartPoint> _driveChart = const [];
   List<DriveSample>? _latestDrives;
+  List<GpuPoint> _gpu = const [];
+  List<ChartPoint> _gpuChart = const [];
+  List<GpuSample>? _latestGpus;
   List<double> _smoothedCores = const [];
   Object? _error;
 
@@ -142,6 +150,18 @@ class MonitorController extends ChangeNotifier {
   List<DriveSample>? get latestDrives => _latestDrives;
   DrivePoint? driveAt(int timestampMs) =>
       nearest(_drive, timestampMs, (p) => p.timestampMs);
+
+  /// Usage of the busiest GPU, one point per process list. Empty when no
+  /// GPU reports its usage.
+  List<GpuPoint> get gpu => _gpu;
+
+  /// [gpu] as a chart series, in percent.
+  List<ChartPoint> get gpuChart => _gpuChart;
+
+  /// Latest per-adapter readings, or `null` before the first one.
+  List<GpuSample>? get latestGpus => _latestGpus;
+  GpuPoint? gpuAt(int timestampMs) =>
+      nearest(_gpu, timestampMs, (p) => p.timestampMs);
 
   /// Per-core usage, smoothed over roughly 300 ms (see [_smooth]).
   List<double> get smoothedCores => _smoothedCores;
@@ -209,6 +229,18 @@ class MonitorController extends ChangeNotifier {
         for (final p in _drive) ChartPoint(p.timestampMs, p.activePercent),
       ];
     }
+    final gpus = sample.gpus;
+    if (gpus != null) {
+      _latestGpus = gpus;
+      final point = GpuPoint.of(sample.timestampMs, gpus);
+      if (point != null) {
+        _gpuPoints.add(point);
+        _gpu = _gpuPoints.toList();
+        _gpuChart = [
+          for (final p in _gpu) ChartPoint(p.timestampMs, p.percent),
+        ];
+      }
+    }
     _pressure = classifyMemoryPressure(
       usedBytes: sample.memoryUsedBytes,
       totalBytes: sample.memoryTotalBytes,
@@ -238,6 +270,7 @@ class MonitorController extends ChangeNotifier {
     paging: s.paging,
     drives: s.drives,
     networks: s.networks,
+    gpus: s.gpus,
   );
 
   void _onError(Object error) {

@@ -910,6 +910,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other computers can connect too, unless a firewall blocks them.'**
   String get reachNetworkHint;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'GPU'**
+  String get gpu;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'GPU usage (busiest engine)'**
+  String get gpuUsageTitle;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Like the Windows Task Manager, a GPU\'s usage is that of its busiest engine (3D, copy, video …). If 3D stays near 100 % while gaming, the graphics card is the limit.'**
+  String get gpuUsageHint;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} · {gpu} ({engine})'**
+  String gpuTooltip(String percent, String gpu, String engine);
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'no GPU active'**
+  String get gpusIdle;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Graphics cards'**
+  String get gpusTitle;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Dedicated memory: {used} of {total}'**
+  String gpuDedicatedOfTotal(String used, String total);
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Dedicated memory: {used}'**
+  String gpuDedicatedUsed(String used);
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Shared memory: {used} of {total}'**
+  String gpuSharedOfTotal(String used, String total);
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Shared memory: {used}'**
+  String gpuSharedUsed(String used);
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Dedicated memory (VRAM) is on the graphics card. Shared memory is main memory the GPU uses when VRAM runs out or on integrated graphics – it is much slower.'**
+  String get gpuMemoryHint;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {total} VRAM'**
+  String gpuVram(String used, String total);
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'This driver doesn\'t report GPU usage.'**
+  String get gpuNoEngineData;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'3D'**
+  String get gpuEngineGraphics;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Compute'**
+  String get gpuEngineCompute;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get gpuEngineCopy;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get gpuEngineVideo;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Video decode'**
+  String get gpuEngineVideoDecode;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Video encode'**
+  String get gpuEngineVideoEncode;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Video processing'**
+  String get gpuEngineVideoProcessing;
+
+  /// Dashboard: GPU
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get gpuEngineOther;
 }
 
 class _AppLocalizationsDelegate

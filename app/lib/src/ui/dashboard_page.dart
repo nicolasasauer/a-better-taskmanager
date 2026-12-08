@@ -146,6 +146,34 @@ class DashboardPageState extends State<DashboardPage> {
     );
   }
 
+  Widget _gpuTile(BuildContext context, List<GpuSample>? gpus) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final usage = gpus == null ? null : GpuPoint.of(0, gpus)?.percent;
+    // VRAM of the card with the most of it (the discrete one, if any).
+    GpuSample? primary;
+    for (final g in gpus ?? const <GpuSample>[]) {
+      if ((g.dedicatedTotalBytes ?? -1) >
+          (primary?.dedicatedTotalBytes ?? -1)) {
+        primary = g;
+      }
+    }
+    final used = primary?.dedicatedUsedBytes;
+    final total = primary?.dedicatedTotalBytes;
+    return _StatTile(
+      key: const Key('stat-gpu'),
+      label: l10n.gpu,
+      value: usage == null ? '–' : formatPercent(usage, locale),
+      color: ChartColors.of(context).gpu,
+      detail: used != null && total != null
+          ? l10n.gpuVram(formatBytes(used, locale), formatBytes(total, locale))
+          : gpus != null && usage == null
+          ? l10n.gpuNoEngineData
+          : null,
+      tooltip: l10n.gpuUsageHint,
+    );
+  }
+
   /// Pauses the charts at the newest sample, or goes back to live.
   void togglePause() {
     final newest = controller.latest?.timestampMs;
@@ -253,6 +281,8 @@ class DashboardPageState extends State<DashboardPage> {
             ),
             _pressureTile(context, latest),
             _networkTile(context),
+            if (controller.latestGpus?.isNotEmpty ?? true)
+              _gpuTile(context, controller.latestGpus),
             _StatTile(
               key: const Key('stat-processes'),
               label: l10n.processes,
@@ -399,6 +429,38 @@ class DashboardPageState extends State<DashboardPage> {
           ),
           ...details(_Chart.network),
         ],
+        if (controller.latestGpus?.isNotEmpty ?? true) ...[
+          if (controller.latestGpus?.any((g) => g.engines.isNotEmpty) ??
+              true) ...[
+            const SizedBox(height: 16),
+            _ChartCard(
+              title: l10n.gpuUsageTitle,
+              tooltip: l10n.gpuUsageHint,
+              child: chart(
+                _Chart.gpu,
+                controller.gpuChart,
+                colors.gpu,
+                tooltipValue: (p) {
+                  final percent = formatPercent(p.value, locale);
+                  final gpu = controller.gpuAt(p.timestampMs)?.busiest;
+                  final engine = gpu == null ? null : busiestEngine(gpu);
+                  return gpu == null || engine == null
+                      ? '$percent · ${l10n.gpusIdle}'
+                      : l10n.gpuTooltip(
+                          percent,
+                          gpu.name,
+                          gpuEngineLabel(l10n, engine.engine),
+                        );
+                },
+              ),
+            ),
+            ...details(_Chart.gpu),
+          ],
+          if (controller.latestGpus case final gpus?) ...[
+            const SizedBox(height: 8),
+            _GpusCard(gpus: gpus, color: colors.gpu),
+          ],
+        ],
         const SizedBox(height: 16),
         _CoreGrid(perCore: controller.smoothedCores, color: colors.cpu),
       ],
@@ -406,7 +468,7 @@ class DashboardPageState extends State<DashboardPage> {
   }
 }
 
-enum _Chart { cpu, memory, paging, diskActive, disk, network }
+enum _Chart { cpu, memory, paging, diskActive, disk, network, gpu }
 
 /// Time span selector, pause/live toggle and (while paused) a slider to
 /// scroll back through the history.
@@ -984,6 +1046,124 @@ class _DrivesCard extends StatelessWidget {
                 ),
                 style: text.bodySmall,
               ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String gpuEngineLabel(AppLocalizations l10n, GpuEngineType type) =>
+    switch (type) {
+      GpuEngineType.graphics => l10n.gpuEngineGraphics,
+      GpuEngineType.compute => l10n.gpuEngineCompute,
+      GpuEngineType.copy => l10n.gpuEngineCopy,
+      GpuEngineType.video => l10n.gpuEngineVideo,
+      GpuEngineType.videoDecode => l10n.gpuEngineVideoDecode,
+      GpuEngineType.videoEncode => l10n.gpuEngineVideoEncode,
+      GpuEngineType.videoProcessing => l10n.gpuEngineVideoProcessing,
+      GpuEngineType.other => l10n.gpuEngineOther,
+    };
+
+/// Every graphics card: usage per kind of engine and memory.
+class _GpusCard extends StatelessWidget {
+  const _GpusCard({required this.gpus, required this.color});
+
+  final List<GpuSample> gpus;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    final muted = text.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    String bytes(int v) => formatBytes(v, locale);
+    String? memory(int? used, int? total, bool dedicated) {
+      if (used == null) return null;
+      if (total == null) {
+        return dedicated
+            ? l10n.gpuDedicatedUsed(bytes(used))
+            : l10n.gpuSharedUsed(bytes(used));
+      }
+      return dedicated
+          ? l10n.gpuDedicatedOfTotal(bytes(used), bytes(total))
+          : l10n.gpuSharedOfTotal(bytes(used), bytes(total));
+    }
+
+    return Card(
+      key: const Key('gpus'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.gpusTitle, style: text.titleSmall),
+            for (final g in gpus) ...[
+              const SizedBox(height: 8),
+              Text(
+                g.name,
+                style: text.bodyMedium,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              if (g.engines.isEmpty)
+                Text(l10n.gpuNoEngineData, style: muted)
+              else
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  children: [
+                    for (final e in g.engines)
+                      SizedBox(
+                        width: 150,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    gpuEngineLabel(l10n, e.engine),
+                                    style: text.bodySmall,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Text(
+                                  formatPercent(e.percent, locale),
+                                  style: text.bodySmall,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: e.percent / 100,
+                                minHeight: 6,
+                                color: color,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              for (final line in [
+                memory(g.dedicatedUsedBytes, g.dedicatedTotalBytes, true),
+                memory(g.sharedUsedBytes, g.sharedTotalBytes, false),
+              ].nonNulls) ...[
+                const SizedBox(height: 4),
+                Tooltip(
+                  message: l10n.gpuMemoryHint,
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: Text(line, style: text.bodySmall),
+                ),
+              ],
             ],
           ],
         ),

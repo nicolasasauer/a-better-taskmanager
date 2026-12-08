@@ -472,5 +472,134 @@
   "reachNetworkHint": "Other computers can connect too, unless a firewall blocks them.",
   "@reachNetworkHint": {
     "description": "Connections page: who can reach a listening port (tooltip)"
+  },
+  "gpu": "GPU",
+  "@gpu": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuUsageTitle": "GPU usage (busiest engine)",
+  "@gpuUsageTitle": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuUsageHint": "Like the Windows Task Manager, a GPU's usage is that of its busiest engine (3D, copy, video …). If 3D stays near 100 % while gaming, the graphics card is the limit.",
+  "@gpuUsageHint": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuTooltip": "{percent} · {gpu} ({engine})",
+  "@gpuTooltip": {
+    "description": "Dashboard: GPU",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "gpu": {
+        "type": "String"
+      },
+      "engine": {
+        "type": "String"
+      }
+    }
+  },
+  "gpusIdle": "no GPU active",
+  "@gpusIdle": {
+    "description": "Dashboard: GPU"
+  },
+  "gpusTitle": "Graphics cards",
+  "@gpusTitle": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuDedicatedOfTotal": "Dedicated memory: {used} of {total}",
+  "@gpuDedicatedOfTotal": {
+    "description": "Dashboard: GPU",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "gpuDedicatedUsed": "Dedicated memory: {used}",
+  "@gpuDedicatedUsed": {
+    "description": "Dashboard: GPU",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      }
+    }
+  },
+  "gpuSharedOfTotal": "Shared memory: {used} of {total}",
+  "@gpuSharedOfTotal": {
+    "description": "Dashboard: GPU",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "gpuSharedUsed": "Shared memory: {used}",
+  "@gpuSharedUsed": {
+    "description": "Dashboard: GPU",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      }
+    }
+  },
+  "gpuMemoryHint": "Dedicated memory (VRAM) is on the graphics card. Shared memory is main memory the GPU uses when VRAM runs out or on integrated graphics – it is much slower.",
+  "@gpuMemoryHint": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuVram": "{used} of {total} VRAM",
+  "@gpuVram": {
+    "description": "Dashboard: GPU",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "gpuNoEngineData": "This driver doesn't report GPU usage.",
+  "@gpuNoEngineData": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuEngineGraphics": "3D",
+  "@gpuEngineGraphics": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuEngineCompute": "Compute",
+  "@gpuEngineCompute": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuEngineCopy": "Copy",
+  "@gpuEngineCopy": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuEngineVideo": "Video",
+  "@gpuEngineVideo": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuEngineVideoDecode": "Video decode",
+  "@gpuEngineVideoDecode": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuEngineVideoEncode": "Video encode",
+  "@gpuEngineVideoEncode": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuEngineVideoProcessing": "Video processing",
+  "@gpuEngineVideoProcessing": {
+    "description": "Dashboard: GPU"
+  },
+  "gpuEngineOther": "Other",
+  "@gpuEngineOther": {
+    "description": "Dashboard: GPU"
   }
 }

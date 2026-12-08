@@ -13,8 +13,9 @@ void main() {
   });
 
   test('niceBytesCeiling rounds within binary units', () {
-    expect(niceBytesCeiling(0), 1);
-    expect(niceBytesCeiling(700), 1000);
+    expect(niceBytesCeiling(0), 1024, reason: 'idle charts get a 1 KiB axis');
+    expect(niceBytesCeiling(700), 1024);
+    expect(niceBytesCeiling(5000), 5 * 1024);
     expect(niceBytesCeiling(52 * 1048576), 100 * 1048576);
     expect(niceBytesCeiling(476.8 * 1048576), 500 * 1048576);
     expect(niceBytesCeiling(900 * 1048576), 1000 * 1048576);

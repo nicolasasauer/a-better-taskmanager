@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../model/app_settings.dart';
 import '../model/history.dart';
 import '../model/mcp.dart';
 import '../util/format.dart';
+import 'live_area_chart.dart';
 import 'mcp_dialog.dart';
 
 /// Opens the settings; returns the chosen history retention, or `null` if
@@ -14,6 +16,8 @@ Future<HistoryRetention?> showSettingsDialog(
   required HistoryService history,
   ThemeMode? themeMode,
   ValueChanged<ThemeMode>? onThemeMode,
+  ChartLineStyle? lineStyle,
+  ValueChanged<ChartLineStyle>? onLineStyle,
   McpSource? mcp,
 }) => showDialog<HistoryRetention>(
   context: context,
@@ -22,6 +26,8 @@ Future<HistoryRetention?> showSettingsDialog(
     history: history,
     themeMode: themeMode,
     onThemeMode: onThemeMode,
+    lineStyle: lineStyle,
+    onLineStyle: onLineStyle,
     mcp: mcp,
   ),
 );
@@ -44,6 +50,8 @@ class SettingsDialog extends StatefulWidget {
     required this.history,
     this.themeMode,
     this.onThemeMode,
+    this.lineStyle,
+    this.onLineStyle,
     this.mcp,
   });
 
@@ -55,6 +63,11 @@ class SettingsDialog extends StatefulWidget {
   final ThemeMode? themeMode;
   final ValueChanged<ThemeMode>? onThemeMode;
 
+  /// How chart lines join their points; shown (and applied right away)
+  /// when [onLineStyle] is given.
+  final ChartLineStyle? lineStyle;
+  final ValueChanged<ChartLineStyle>? onLineStyle;
+
   /// The MCP server's settings; the section is shown when given (desktop).
   final McpSource? mcp;
 
@@ -65,6 +78,7 @@ class SettingsDialog extends StatefulWidget {
 class _SettingsDialogState extends State<SettingsDialog> {
   late HistoryRetention _draft = widget.current;
   late ThemeMode _theme = widget.themeMode ?? ThemeMode.system;
+  late ChartLineStyle _line = widget.lineStyle ?? ChartLineStyle.smooth;
   late McpSettingsInfo? _mcp = widget.mcp?.load();
 
   /// Space used now; `null` while it is being measured.
@@ -259,6 +273,40 @@ class _SettingsDialogState extends State<SettingsDialog> {
               Text(l10n.appearanceHint, style: secondary),
               const SizedBox(height: 24),
             ],
+            if (widget.onLineStyle case final setLine?) ...[
+              Text(l10n.chartLinesTitle, style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              SegmentedButton<ChartLineStyle>(
+                key: const Key('line-style'),
+                showSelectedIcon: false,
+                segments: [
+                  for (final (style, label) in [
+                    (ChartLineStyle.smooth, l10n.chartLineSmooth),
+                    (ChartLineStyle.straight, l10n.chartLineStraight),
+                    (ChartLineStyle.step, l10n.chartLineStep),
+                  ])
+                    ButtonSegment(
+                      value: style,
+                      icon: CustomPaint(
+                        size: const Size(22, 14),
+                        painter: _LineStyleIcon(
+                          style,
+                          theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      label: Text(label, maxLines: 1, softWrap: false),
+                    ),
+                ],
+                selected: {_line},
+                onSelectionChanged: (s) {
+                  setState(() => _line = s.single);
+                  setLine(s.single);
+                },
+              ),
+              const SizedBox(height: 4),
+              Text(l10n.chartLinesHint, style: secondary),
+              const SizedBox(height: 24),
+            ],
             Text(l10n.historyTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Row(
@@ -394,4 +442,37 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ],
     );
   }
+}
+
+/// A small sample of a line in [style], for its choice in the settings.
+class _LineStyleIcon extends CustomPainter {
+  _LineStyleIcon(this.style, this.color);
+
+  final ChartLineStyle style;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final points = [
+      for (final (x, y) in const [
+        (0.0, 0.8),
+        (0.33, 0.25),
+        (0.66, 0.6),
+        (1.0, 0.1),
+      ])
+        Offset(x * size.width, y * size.height),
+    ];
+    canvas.drawPath(
+      chartLine(points, style),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LineStyleIcon old) =>
+      old.style != style || old.color != color;
 }

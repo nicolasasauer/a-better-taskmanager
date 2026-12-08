@@ -2118,5 +2118,18 @@
   "searchShortcutKey": "Ctrl+F",
   "@searchShortcutKey": {
     "description": "The keyboard shortcut of the search, as printed on the keyboard."
-  }
+  },
+  "chartLinesTitle": "Chart lines",
+  "@chartLinesTitle": {
+    "description": "Settings: heading of the choice how chart lines join their points."
+  },
+  "chartLineSmooth": "Smooth",
+  "chartLineStraight": "Straight",
+  "chartLineStep": "Steps",
+  "chartLinesHint": "Smooth lines pass through every measured value and never above or below it. Steps hold each value until the next one.",
+  "processEnded": "ended",
+  "@processEnded": {
+    "description": "Beside a process in the busiest processes of a past moment that is no longer running."
+  },
+  "showProcessDetails": "Show details"
 }

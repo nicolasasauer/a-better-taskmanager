@@ -59,6 +59,7 @@ class AppSettings extends ChangeNotifier {
   static const _historyDownsampledKey = 'historyDownsampledMinutes';
   static const _livePanelKey = 'livePanel';
   static const _themeModeKey = 'themeMode';
+  static const _lineStyleKey = 'chartLineStyle';
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) {
     final stored = _store.read(key);
@@ -109,6 +110,11 @@ class AppSettings extends ChangeNotifier {
       _enum(_themeModeKey, ThemeMode.values, ThemeMode.system);
   set themeMode(ThemeMode value) => _set(_themeModeKey, value.name);
 
+  /// How the charts join their points; smooth by default.
+  ChartLineStyle get chartLineStyle =>
+      _enum(_lineStyleKey, ChartLineStyle.values, ChartLineStyle.smooth);
+  set chartLineStyle(ChartLineStyle value) => _set(_lineStyleKey, value.name);
+
   /// Whether the live panel with small charts is shown beside the pages.
   bool get livePanel => _store.read(_livePanelKey) != 'false';
   set livePanel(bool value) => _set(_livePanelKey, '$value');
@@ -139,4 +145,16 @@ class AppSettings extends ChangeNotifier {
     _set(_historyFullKey, '${value.full.inMinutes}');
     _set(_historyDownsampledKey, '${value.downsampled.inMinutes}');
   }
+}
+
+/// How a chart joins its points.
+enum ChartLineStyle {
+  /// A curve through every point that never overshoots them.
+  smooth,
+
+  /// Straight lines from point to point.
+  straight,
+
+  /// Each value held until the next one.
+  step,
 }

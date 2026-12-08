@@ -16,7 +16,9 @@ import '../rust/api/history.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'app_theme.dart';
 import 'live_area_chart.dart';
+import 'sparkline.dart';
 
 /// Sampling intervals offered to the user.
 const sampleIntervalOptions = [
@@ -66,9 +68,14 @@ class DashboardPage extends StatefulWidget {
     this.settings,
     this.history,
     this.onOpenProcesses,
+    this.onOpenProcess,
   });
 
   final MonitorController controller;
+
+  /// Opens the details of a running process (from the busiest processes
+  /// of a moment).
+  final ValueChanged<ProcessSample>? onOpenProcess;
 
   /// Opens the process list (from the processes tile).
   final VoidCallback? onOpenProcesses;
@@ -208,7 +215,8 @@ class DashboardPageState extends State<DashboardPage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      // The settings too: the line style applies at once.
+      listenable: Listenable.merge([controller, _settings]),
       builder: (context, _) => _buildBody(context),
     );
   }
@@ -282,6 +290,7 @@ class DashboardPageState extends State<DashboardPage> {
       value: total == null ? '–' : rate(total.totalBytesPerSec),
       compact: true,
       color: colors.network,
+      spark: controller.networkChart,
       detail: switch (adapters) {
         null => null,
         [] => l10n.noNetworkAdapters,
@@ -312,6 +321,8 @@ class DashboardPageState extends State<DashboardPage> {
       label: l10n.gpu,
       value: usage == null ? '–' : formatPercent(usage, locale),
       color: ChartColors.of(context).gpu,
+      spark: controller.gpuChart,
+      sparkMax: 100,
       detail: used != null && total != null
           ? l10n.gpuVram(formatBytes(used, locale), formatBytes(total, locale))
           : gpus != null && usage == null
@@ -465,6 +476,7 @@ class DashboardPageState extends State<DashboardPage> {
         window: span,
         endMs: endMs,
         color: color,
+        lineStyle: _settings.chartLineStyle,
         autoScale: autoScale,
         ceiling: ceiling ?? niceCeiling,
         valueLabel: valueLabel,
@@ -498,6 +510,13 @@ class DashboardPageState extends State<DashboardPage> {
 
     String rate(double v) => l10n.perSecond(formatBytes(v.round(), locale));
 
+    // Processes still running, by pid; a pid is only the same process if
+    // the name matches too (pids are reused).
+    final running = {
+      for (final p in controller.processes.value ?? const <ProcessSample>[])
+        p.pid: p,
+    };
+
     Widget? details(OverviewChart which) {
       final selected = _selectedMs;
       if (selected == null || _selectedChart != which) return null;
@@ -509,6 +528,8 @@ class DashboardPageState extends State<DashboardPage> {
             ? _topOf(storedTop ?? const [], metric)
             : controller.processHistory.topAt(selected, metric)?.$2 ?? const [],
         showSwap: latest.swapTotalBytes > 0,
+        running: running,
+        onOpen: widget.onOpenProcess,
         onClose: () => setState(() => _selectedMs = null),
       );
     }
@@ -537,6 +558,8 @@ class DashboardPageState extends State<DashboardPage> {
         value: formatPercent(latest.cpuTotal, locale),
         detail: l10n.logicalCoresCount(latest.cpuPerCore.length),
         color: colors.cpu,
+        spark: controller.cpu,
+        sparkMax: 100,
         onTap: () => showChart(OverviewChart.cpu),
       ),
       _StatTile(
@@ -548,6 +571,8 @@ class DashboardPageState extends State<DashboardPage> {
           formatBytes(latest.memoryTotalBytes, locale),
         ),
         color: colors.memory,
+        spark: controller.memory,
+        sparkMax: 100,
         onTap: () => showChart(OverviewChart.memory),
       ),
       _pressureTile(context, latest),
@@ -563,6 +588,8 @@ class DashboardPageState extends State<DashboardPage> {
             null => drives == null ? null : l10n.drivesIdle,
           },
           color: colors.disk,
+          spark: controller.driveChart,
+          sparkMax: 100,
           tooltip: l10n.diskActiveHint,
           onTap: () => showChart(OverviewChart.diskActive),
         ),
@@ -576,17 +603,35 @@ class DashboardPageState extends State<DashboardPage> {
       ),
     ];
 
+    // The value at the right edge of the charts, for their headers.
+    String? current(
+      List<ChartPoint> live,
+      StoredSeries? history,
+      String Function(double) format,
+    ) {
+      final points = history?.average ?? live;
+      for (final p in points.reversed) {
+        if (p.timestampMs <= endMs) return format(p.value);
+      }
+      return null;
+    }
+
+    String percent(double v) => formatPercent(v, locale);
+    String bytes(double v) => formatBytes(v.round(), locale);
+
     Widget chartCard(
       OverviewChart which, {
       required String title,
       required Color color,
       required Widget chart,
+      String? value,
       String? tooltip,
     }) => KeyedSubtree(
       key: _chartKeys[which],
       child: _ChartCard(
         key: Key('chart-${which.name}'),
         title: title,
+        value: value,
         tooltip: tooltip,
         legend: legend,
         color: color,
@@ -601,6 +646,7 @@ class DashboardPageState extends State<DashboardPage> {
         OverviewChart.cpu,
         chartCard(
           OverviewChart.cpu,
+          value: current(controller.cpu, window?.cpu, percent),
           title: l10n.cpuUsageTitle,
           color: colors.cpu,
           chart: chart(
@@ -615,6 +661,11 @@ class DashboardPageState extends State<DashboardPage> {
         OverviewChart.memory,
         chartCard(
           OverviewChart.memory,
+          value: current(
+            controller.memory,
+            window?.memory,
+            (v) => bytes(v / 100 * latest.memoryTotalBytes),
+          ),
           title: l10n.memoryUsageTitle,
           color: colors.memory,
           chart: chart(
@@ -634,6 +685,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.diskActive,
           chartCard(
             OverviewChart.diskActive,
+            value: current(controller.driveChart, window?.diskActive, percent),
             title: l10n.diskActiveTitle,
             tooltip: l10n.diskActiveHint,
             color: colors.disk,
@@ -657,6 +709,7 @@ class DashboardPageState extends State<DashboardPage> {
         OverviewChart.disk,
         chartCard(
           OverviewChart.disk,
+          value: current(controller.disk, window?.disk, rate),
           title: l10n.diskActivityTitle,
           color: colors.disk,
           chart: chart(
@@ -677,6 +730,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.network,
           chartCard(
             OverviewChart.network,
+            value: current(controller.networkChart, window?.network, rate),
             title: l10n.networkTitle,
             color: colors.network,
             chart: chart(
@@ -705,6 +759,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.gpu,
           chartCard(
             OverviewChart.gpu,
+            value: current(controller.gpuChart, window?.gpu, percent),
             title: l10n.gpuUsageTitle,
             tooltip: l10n.gpuUsageHint,
             color: colors.gpu,
@@ -734,6 +789,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.paging,
           chartCard(
             OverviewChart.paging,
+            value: current(controller.pagingChart, window?.paging, rate),
             title: l10n.pagingTitle,
             color: colors.memory,
             chart: chart(
@@ -763,6 +819,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.swap,
           chartCard(
             OverviewChart.swap,
+            value: current(controller.swap, window?.swap, bytes),
             title: windows ? l10n.pageFileChartTitle : l10n.swapChartTitle,
             tooltip: windows ? l10n.pageFileChartHint : l10n.swapChartHint,
             color: colors.memory,
@@ -923,43 +980,65 @@ enum OverviewChart { cpu, memory, paging, swap, diskActive, disk, network, gpu }
 /// Content width from which the overview shows two charts side by side.
 const twoColumnWidth = 1000.0;
 
-/// The stat tiles in as many equal columns as fit (at least two).
+/// The key figures as one panel: as many equal columns as fit (at least
+/// two), divided by thin lines.
 class _TileGrid extends StatelessWidget {
   const _TileGrid({required this.tiles});
 
   final List<Widget> tiles;
 
-  static const _spacing = 12.0;
   static const _minWidth = 160.0;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final columns =
-          ((constraints.maxWidth + _spacing) / (_minWidth + _spacing))
-              .floor()
-              .clamp(2, tiles.length);
-      final width = (constraints.maxWidth - _spacing * (columns - 1)) / columns;
-      // Row by row, so the tiles of a row share one height: a tile with a
-      // longer text doesn't stick out below its neighbours.
-      return Column(
-        spacing: _spacing,
-        children: [
-          for (var i = 0; i < tiles.length; i += columns)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: _spacing,
-                children: [
-                  for (final t in tiles.skip(i).take(columns))
-                    SizedBox(width: width, child: t),
-                ],
-              ),
-            ),
-        ],
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final line = BorderSide(color: tokens.border);
+    return Material(
+      key: const Key('kpi-strip'),
+      color: tokens.panel,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        side: line,
+        borderRadius: BorderRadius.circular(AppTokens.radius),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = (constraints.maxWidth / _minWidth).floor().clamp(
+            2,
+            tiles.length,
+          );
+          final width = constraints.maxWidth / columns;
+          // Row by row, so the cells of a row share one height: a cell with
+          // a longer text doesn't stick out below its neighbours.
+          return Column(
+            children: [
+              for (var i = 0; i < tiles.length; i += columns)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (j, t) in tiles.skip(i).take(columns).indexed)
+                        Container(
+                          width: width,
+                          constraints: const BoxConstraints(minHeight: 96),
+                          // In front, so the lines don't narrow the cells.
+                          foregroundDecoration: BoxDecoration(
+                            border: Border(
+                              left: j == 0 ? BorderSide.none : line,
+                              top: i == 0 ? BorderSide.none : line,
+                            ),
+                          ),
+                          child: t,
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// The value of the point at [timestampMs] in [points] (sorted by time).
@@ -1185,7 +1264,15 @@ class _TopProcessesCard extends StatelessWidget {
     required this.onClose,
     this.loading = false,
     this.showSwap = false,
+    this.running = const {},
+    this.onOpen,
   });
+
+  /// The processes running now, by pid.
+  final Map<int, ProcessSample> running;
+
+  /// Opens a running process's details; ended ones are marked instead.
+  final ValueChanged<ProcessSample>? onOpen;
 
   /// The selected moment, formatted.
   final String time;
@@ -1207,6 +1294,56 @@ class _TopProcessesCard extends StatelessWidget {
     final colors = ChartColors.of(context);
     final text = Theme.of(context).textTheme;
     final windows = Theme.of(context).platform == TargetPlatform.windows;
+
+    final muted = AppTokens.of(context).muted;
+
+    // One process: opens its details while it runs, says when it ended.
+    Widget row(ProcessContribution c, String Function(double) format) {
+      final process = switch (running[c.pid]) {
+        final p? when p.name == c.name => p,
+        _ => null,
+      };
+      final open = onOpen;
+      final ended = process == null;
+      final content = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                c.name,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodyMedium?.copyWith(color: ended ? muted : null),
+              ),
+            ),
+            if (ended) ...[
+              Text(
+                l10n.processEnded,
+                style: text.bodySmall?.copyWith(color: muted),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Text(format(c.value), style: numberStyle(text.bodyMedium)),
+            if (open != null)
+              Opacity(
+                opacity: ended ? 0 : 1,
+                child: Icon(Icons.chevron_right, size: 16, color: muted),
+              ),
+          ],
+        ),
+      );
+      if (open == null || ended) return content;
+      return Tooltip(
+        message: l10n.showProcessDetails,
+        waitDuration: const Duration(milliseconds: 600),
+        child: InkWell(
+          key: Key('top-process-${c.pid}'),
+          borderRadius: BorderRadius.circular(4),
+          onTap: () => open(process),
+          child: content,
+        ),
+      );
+    }
 
     Widget column(
       String title,
@@ -1253,22 +1390,7 @@ class _TopProcessesCard extends StatelessWidget {
                 loading ? l10n.historyLoading : empty ?? l10n.noBusyProcesses,
                 style: text.bodySmall,
               ),
-            for (final c in top)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        c.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium,
-                      ),
-                    ),
-                    Text(format(c.value), style: text.bodyMedium),
-                  ],
-                ),
-              ),
+            for (final c in top) row(c, format),
           ],
         ),
       );
@@ -1402,6 +1524,8 @@ class _StatTile extends StatelessWidget {
     this.compact = false,
     this.tooltip,
     this.onTap,
+    this.spark,
+    this.sparkMax,
   });
 
   final String label;
@@ -1423,58 +1547,73 @@ class _StatTile extends StatelessWidget {
   /// Leads to the details, e.g. the tile's chart.
   final VoidCallback? onTap;
 
+  /// The last moments of the value, drawn under it in [color].
+  final List<ChartPoint>? spark;
+
+  /// Top of the sparkline's scale; `null` scales to its highest value.
+  final double? sparkMax;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final valueStyle = compact ? text.titleLarge : text.headlineMedium;
-    final tile = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 110),
-      child: Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final tokens = AppTokens.of(context);
+    // Words (with their icon) in the text font, figures in the number font.
+    final valueStyle = compact
+        ? (valueIcon == null ? numberStyle(text.titleMedium) : text.titleMedium)
+              ?.copyWith(fontWeight: FontWeight.w600)
+        : numberStyle(text.headlineSmall)
+              ?.copyWith(fontWeight: FontWeight.w500);
+    final spark = this.spark;
+    final tile = InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    if (color != null) ...[
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        style: text.labelMedium,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                if (color != null) ...[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(2),
                     ),
-                  ],
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    label.toUpperCase(),
+                    style: panelHeadingStyle(context),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    if (valueIcon != null) ...[
-                      valueIcon!,
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(child: Text(value, style: valueStyle)),
-                  ],
-                ),
-                if (detail != null) Text(detail!, style: text.bodySmall),
               ],
             ),
-          ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                if (valueIcon != null) ...[
+                  valueIcon!,
+                  const SizedBox(width: 6),
+                ],
+                Flexible(child: Text(value, style: valueStyle)),
+              ],
+            ),
+            if (detail != null)
+              Text(
+                detail!,
+                style: text.bodySmall?.copyWith(color: tokens.muted),
+              ),
+            const Spacer(),
+            if (spark != null && color != null) ...[
+              const SizedBox(height: 6),
+              Sparkline(points: spark, color: color!, max: sparkMax),
+            ],
+          ],
         ),
       ),
     );
@@ -1493,6 +1632,7 @@ class _ChartCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.child,
+    this.value,
     this.tooltip,
     this.legend,
     this.color,
@@ -1500,6 +1640,9 @@ class _ChartCard extends StatelessWidget {
 
   final String title;
   final Widget child;
+
+  /// The value at the right edge of the chart, beside the title.
+  final String? value;
 
   /// When set, a legend for average (area) and peak (line) in [color], with
   /// this explanation as its tooltip.
@@ -1511,21 +1654,38 @@ class _ChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final header = Row(
+    final text = Theme.of(context).textTheme;
+    final title = Row(
       children: [
         Flexible(
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          child: Text(
+            this.title,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         if (tooltip != null) ...[
           const SizedBox(width: 6),
           Tooltip(
             message: tooltip,
             constraints: const BoxConstraints(maxWidth: 320),
-            child: const Icon(Icons.info_outline, size: 18),
+            child: Icon(
+              Icons.info_outline,
+              size: 16,
+              color: AppTokens.of(context).muted,
+            ),
           ),
         ],
       ],
     );
+    final value = this.value == null
+        ? null
+        : Text(
+            this.value!,
+            key: const Key('chart-value'),
+            style: numberStyle(text.titleSmall)
+                ?.copyWith(fontWeight: FontWeight.w500),
+          );
     final legend = this.legend == null
         ? null
         : Tooltip(
@@ -1535,28 +1695,42 @@ class _ChartCard extends StatelessWidget {
           );
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (legend == null)
-              header
-            else
-              LayoutBuilder(
-                // Beside the title where there is room, below it otherwise.
-                builder: (context, constraints) => constraints.maxWidth >= 480
-                    ? Row(
+            LayoutBuilder(
+              // The legend beside the title where there is room, below it
+              // otherwise; the value always on the right.
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 480;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      height: 24,
+                      child: Row(
                         children: [
-                          Expanded(child: header),
-                          const SizedBox(width: 12),
-                          legend,
+                          Expanded(child: title),
+                          if (legend != null && wide) ...[
+                            const SizedBox(width: 12),
+                            legend,
+                          ],
+                          if (value != null) ...[
+                            const SizedBox(width: 12),
+                            value,
+                          ],
                         ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [header, const SizedBox(height: 4), legend],
                       ),
-              ),
+                    ),
+                    if (legend != null && !wide) ...[
+                      const SizedBox(height: 4),
+                      legend,
+                    ],
+                  ],
+                );
+              },
+            ),
             const SizedBox(height: 8),
             SizedBox(height: 180, child: child),
           ],

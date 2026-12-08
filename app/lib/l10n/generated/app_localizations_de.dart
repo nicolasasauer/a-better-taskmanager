@@ -2208,4 +2208,30 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get showProcessDetails => 'Details anzeigen';
+
+  @override
+  String get diskActivePerDriveTitle => 'Aktive Zeit (pro Laufwerk)';
+
+  @override
+  String get networkPerAdapterTitle => 'Netzwerk (pro Adapter)';
+
+  @override
+  String get gpuPerEngineTitle => 'GPU-Auslastung (pro Engine)';
+
+  @override
+  String get otherDrives => 'Weitere Laufwerke';
+
+  @override
+  String get otherAdapters => 'Weitere Adapter';
+
+  @override
+  String get otherEngines => 'Weitere Engines';
+
+  @override
+  String get deviceRemoved => 'entfernt';
+
+  @override
+  String deviceAveragePeak(String device, String average, String peak) {
+    return '$device: $average (Spitze $peak)';
+  }
 }

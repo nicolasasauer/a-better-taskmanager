@@ -556,5 +556,13 @@
   "chartLineStep": "Stufen",
   "chartLinesHint": "Glatte Linien laufen durch jeden Messwert und nie darüber oder darunter. Stufen halten jeden Wert bis zum nächsten.",
   "processEnded": "beendet",
-  "showProcessDetails": "Details anzeigen"
+  "showProcessDetails": "Details anzeigen",
+  "diskActivePerDriveTitle": "Aktive Zeit (pro Laufwerk)",
+  "networkPerAdapterTitle": "Netzwerk (pro Adapter)",
+  "gpuPerEngineTitle": "GPU-Auslastung (pro Engine)",
+  "otherDrives": "Weitere Laufwerke",
+  "otherAdapters": "Weitere Adapter",
+  "otherEngines": "Weitere Engines",
+  "deviceRemoved": "entfernt",
+  "deviceAveragePeak": "{device}: {average} (Spitze {peak})"
 }

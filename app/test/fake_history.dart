@@ -15,6 +15,7 @@ class FakeHistory implements HistoryService {
   /// What the queries return.
   List<HistoryPointSample> stored = [];
   List<HistoryProcess> storedProcesses = [];
+  List<HistoryDeviceSeries> storedDevices = [];
   List<MonitorEvent> storedEvents = [];
 
   /// The queries made, as `(fromMs, toMs)`.
@@ -43,6 +44,13 @@ class FakeHistory implements HistoryService {
 
   @override
   void recordEvents(List<MonitorEvent> e) => recorded.addAll(e);
+
+  @override
+  Future<List<HistoryDeviceSeries>> devices(
+    int fromMs,
+    int toMs,
+    int maxPoints,
+  ) async => storedDevices;
 
   @override
   Future<List<HistoryPointSample>> points(

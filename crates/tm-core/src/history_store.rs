@@ -53,7 +53,60 @@ pub struct Record {
     pub memory_total: u64,
     pub swap_used: u64,
     pub devices: Option<DeviceRecord>,
+    /// Each drive, adapter and GPU engine on its own (see [`DeviceKind`]).
+    pub device_values: Vec<DeviceValue>,
     pub processes: Vec<ProcessRecord>,
+}
+
+/// What a per-device value measures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum DeviceKind {
+    /// A drive's active time, 0–100.
+    DriveActive = 0,
+    /// An adapter's received + sent bytes per second.
+    Network = 1,
+    /// A GPU engine type's usage (its busiest engine), 0–100.
+    GpuEngine = 2,
+}
+
+impl DeviceKind {
+    fn of(code: i64) -> Option<Self> {
+        match code {
+            0 => Some(Self::DriveActive),
+            1 => Some(Self::Network),
+            2 => Some(Self::GpuEngine),
+            _ => None,
+        }
+    }
+}
+
+/// One device's value at one moment.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeviceValue {
+    pub kind: DeviceKind,
+    /// The drive's or adapter's name; for a GPU engine, the GPU's id and
+    /// the engine type (see [`gpu_engine_key`]).
+    pub device: String,
+    /// How the device is shown: a drive's model, a GPU's name.
+    pub label: Option<String>,
+    pub value: f32,
+}
+
+/// Key of a GPU engine type's line: the GPU's id, a NUL, and the type in
+/// camelCase (as the app's enum names it).
+pub fn gpu_engine_key(gpu_id: &str, kind: crate::gpu::GpuEngineKind) -> String {
+    use crate::gpu::GpuEngineKind as K;
+    let name = match kind {
+        K::Graphics => "graphics",
+        K::Compute => "compute",
+        K::Copy => "copy",
+        K::Video => "video",
+        K::VideoDecode => "videoDecode",
+        K::VideoEncode => "videoEncode",
+        K::VideoProcessing => "videoProcessing",
+        K::Other => "other",
+    };
+    format!("{gpu_id}\u{0}{name}")
 }
 
 /// Device totals at one moment; `None` where the platform has no value.
@@ -125,10 +178,52 @@ impl Record {
             memory_used: s.memory.used,
             memory_total: s.memory.total,
             swap_used: s.memory.swap_used,
+            device_values: if devices.is_some() {
+                device_values(s)
+            } else {
+                Vec::new()
+            },
             devices,
             processes: s.processes.as_deref().map(busiest).unwrap_or_default(),
         }
     }
+}
+
+/// Each drive, adapter and GPU engine type of `s`.
+fn device_values(s: &SystemSnapshot) -> Vec<DeviceValue> {
+    let mut out = Vec::new();
+    for d in s.drives.iter().flatten() {
+        out.push(DeviceValue {
+            kind: DeviceKind::DriveActive,
+            device: d.name.clone(),
+            label: d.model.clone(),
+            value: d.active_percent,
+        });
+    }
+    for n in s.networks.iter().flatten() {
+        out.push(DeviceValue {
+            kind: DeviceKind::Network,
+            device: n.name.clone(),
+            label: None,
+            value: (n.received_bytes_per_sec + n.sent_bytes_per_sec) as f32,
+        });
+    }
+    for g in s.gpus.iter().flatten() {
+        let mut by_kind: std::collections::BTreeMap<_, f32> = Default::default();
+        for e in &g.engines {
+            let v = by_kind.entry(e.kind).or_insert(0.0);
+            *v = v.max(e.percent);
+        }
+        for (kind, value) in by_kind {
+            out.push(DeviceValue {
+                kind: DeviceKind::GpuEngine,
+                device: gpu_engine_key(&g.id, kind),
+                label: Some(g.name.clone()),
+                value,
+            });
+        }
+    }
+    out
 }
 
 /// The busiest processes of a list, each once.
@@ -203,6 +298,23 @@ pub struct HistoryPoint {
     pub net_max: Option<u64>,
     pub gpu_avg: Option<f32>,
     pub gpu_max: Option<f32>,
+}
+
+/// One device's values over time (see [`HistoryStore::device_points`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeviceSeries {
+    pub kind: DeviceKind,
+    pub device: String,
+    pub label: Option<String>,
+    pub points: Vec<DevicePoint>,
+}
+
+/// A device's average and maximum over a span.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DevicePoint {
+    pub timestamp_ms: u64,
+    pub avg: f32,
+    pub max: f32,
 }
 
 /// A process at a moment (full resolution) or over a minute (average CPU,
@@ -283,6 +395,19 @@ CREATE TABLE IF NOT EXISTS events (
     percent REAL, detail TEXT
 );
 CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
+CREATE TABLE IF NOT EXISTS device_samples (
+    ts INTEGER NOT NULL, kind INTEGER NOT NULL, device TEXT NOT NULL, value REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS device_samples_ts ON device_samples (ts);
+CREATE TABLE IF NOT EXISTS device_min (
+    ts INTEGER NOT NULL, kind INTEGER NOT NULL, device TEXT NOT NULL,
+    avg REAL NOT NULL, max REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS device_min_ts ON device_min (ts);
+CREATE TABLE IF NOT EXISTS device_labels (
+    kind INTEGER NOT NULL, device TEXT NOT NULL, label TEXT,
+    PRIMARY KEY (kind, device)
+);
 ";
 
 const FULL_POINTS: &str = "
@@ -325,6 +450,9 @@ pub struct HistoryStore {
     /// The process tables have the `swap` column. A read-only database
     /// written by an older version may not.
     has_swap: bool,
+    /// The per-device tables exist (an older read-only database may lack
+    /// them).
+    has_devices: bool,
 }
 
 fn i64_of(v: u64) -> i64 {
@@ -376,11 +504,17 @@ impl HistoryStore {
             Err(e) => return Err(e),
         };
         let has_swap = has_column(&conn, "processes", "swap")?;
+        let has_devices = conn.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name = 'device_samples'",
+            [],
+            |r| r.get::<_, i64>(0),
+        )? > 0;
         Ok(Self {
             conn,
             path: Some(path),
             retention: Retention::default(),
             has_swap,
+            has_devices,
         })
     }
 
@@ -411,6 +545,7 @@ impl HistoryStore {
             path,
             retention,
             has_swap: true,
+            has_devices: true,
         })
     }
 
@@ -434,7 +569,23 @@ impl HistoryStore {
                 "INSERT INTO processes (ts, pid, name, cpu, mem, disk, gpu, swap)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             )?;
+            let mut device =
+                tx.prepare_cached("INSERT INTO device_samples VALUES (?1, ?2, ?3, ?4)")?;
+            let mut label =
+                tx.prepare_cached("INSERT OR REPLACE INTO device_labels VALUES (?1, ?2, ?3)")?;
+            let mut labelled = std::collections::HashSet::new();
             for r in records {
+                for d in &r.device_values {
+                    device.execute(params![
+                        i64_of(r.timestamp_ms),
+                        d.kind as i64,
+                        d.device,
+                        d.value,
+                    ])?;
+                    if labelled.insert((d.kind, d.device.as_str())) {
+                        label.execute(params![d.kind as i64, d.device, d.label])?;
+                    }
+                }
                 let d = r.devices.clone().unwrap_or_default();
                 let opt = |v: Option<u64>| v.map(i64_of);
                 sample.execute(params![
@@ -527,6 +678,8 @@ impl HistoryStore {
         tx.execute("DELETE FROM processes WHERE ts < ?1", [full_cutoff])?;
         tx.execute("DELETE FROM samples_min WHERE ts < ?1", [down_cutoff])?;
         tx.execute("DELETE FROM processes_min WHERE ts < ?1", [down_cutoff])?;
+        tx.execute("DELETE FROM device_samples WHERE ts < ?1", [full_cutoff])?;
+        tx.execute("DELETE FROM device_min WHERE ts < ?1", [down_cutoff])?;
         // Events are kept as long as the longer of the two.
         tx.execute(
             "DELETE FROM events WHERE ts < ?1",
@@ -543,7 +696,8 @@ impl HistoryStore {
     pub fn clear(&mut self) -> Result<()> {
         self.conn.execute_batch(
             "DELETE FROM samples; DELETE FROM processes; DELETE FROM samples_min;
-             DELETE FROM processes_min; DELETE FROM events; DELETE FROM meta;",
+             DELETE FROM processes_min; DELETE FROM events; DELETE FROM meta;
+             DELETE FROM device_samples; DELETE FROM device_min; DELETE FROM device_labels;",
         )?;
         self.conn
             .execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?;
@@ -642,6 +796,86 @@ impl HistoryStore {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Each device's values between `from_ms` and `to_ms`, in at most
+    /// `max_points` spans per device, split like [`HistoryStore::points`].
+    /// Empty in a database written before devices were stored.
+    pub fn device_points(
+        &self,
+        from_ms: u64,
+        to_ms: u64,
+        max_points: u32,
+    ) -> Result<Vec<DeviceSeries>> {
+        if to_ms <= from_ms || max_points == 0 || !self.has_devices {
+            return Ok(Vec::new());
+        }
+        let span = i64_of(((to_ms - from_ms) / u64::from(max_points)).max(1));
+        let (from, to) = (i64_of(from_ms), i64_of(to_ms));
+        let oldest_full: Option<i64> =
+            self.conn
+                .query_row("SELECT MIN(ts) FROM device_samples", [], |r| r.get(0))?;
+        let split = match oldest_full {
+            Some(ts) if ts > from => from + (ts - from) / span * span,
+            Some(_) => from,
+            None => to + 1,
+        };
+        let mut series: std::collections::BTreeMap<(DeviceKind, String), Vec<DevicePoint>> =
+            Default::default();
+        let mut add = |sql: &str, lower: i64, upper: i64| -> Result<()> {
+            let mut stmt = self.conn.prepare_cached(sql)?;
+            let mut rows = stmt.query(params![from, lower, upper, span])?;
+            while let Some(r) = rows.next()? {
+                let Some(kind) = DeviceKind::of(r.get(1)?) else {
+                    continue;
+                };
+                series
+                    .entry((kind, r.get(2)?))
+                    .or_default()
+                    .push(DevicePoint {
+                        timestamp_ms: u64_of(r.get(3)?),
+                        avg: r.get::<_, f64>(4)? as f32,
+                        max: r.get::<_, f64>(5)? as f32,
+                    });
+            }
+            Ok(())
+        };
+        if split > from {
+            add(
+                "SELECT (ts - ?1) / ?4, kind, device, MIN(ts), AVG(avg), MAX(max)
+                 FROM device_min WHERE ts >= ?2 AND ts < ?3
+                 GROUP BY 1, kind, device ORDER BY 1",
+                from,
+                split.min(to + 1),
+            )?;
+        }
+        if split <= to {
+            add(
+                "SELECT (ts - ?1) / ?4, kind, device, MIN(ts), AVG(value), MAX(value)
+                 FROM device_samples WHERE ts >= ?2 AND ts < ?3
+                 GROUP BY 1, kind, device ORDER BY 1",
+                split,
+                to + 1,
+            )?;
+        }
+        let mut labels = self
+            .conn
+            .prepare_cached("SELECT label FROM device_labels WHERE kind = ?1 AND device = ?2")?;
+        series
+            .into_iter()
+            .map(|((kind, device), points)| {
+                let label = labels
+                    .query_row(params![kind as i64, device], |r| r.get(0))
+                    .optional()?
+                    .flatten();
+                Ok(DeviceSeries {
+                    kind,
+                    device,
+                    label,
+                    points,
+                })
+            })
+            .collect()
+    }
+
     /// The processes stored for the moment closest to `ts_ms`: the process
     /// list within `tolerance` at full resolution, else the minute bucket.
     /// Busiest by CPU first.
@@ -724,6 +958,13 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
                 AVG(disk_read + disk_write), MAX(disk_read + disk_write),
                 AVG(net_rx + net_tx), MAX(net_rx + net_tx), AVG(gpu), MAX(gpu)
          FROM samples WHERE ts >= ?1 AND ts < ?2 GROUP BY ts / ?3",
+        [from, to, bucket],
+    )?;
+    tx.execute(
+        "INSERT INTO device_min
+         SELECT ts / ?3 * ?3, kind, device, AVG(value), MAX(value)
+         FROM device_samples WHERE ts >= ?1 AND ts < ?2
+         GROUP BY ts / ?3, kind, device",
         [from, to, bucket],
     )?;
 
@@ -825,8 +1066,14 @@ pub fn estimate_bytes(
     let lists = full / secs(process_interval).max(0.001);
     let buckets = secs(retention.downsampled) / secs(BUCKET);
     let bytes = samples * BYTES_PER_SAMPLE
-        + lists * (BYTES_PER_DEVICE_SAMPLE + PROCESSES_PER_LIST * BYTES_PER_PROCESS)
-        + buckets * (BYTES_PER_BUCKET + PROCESSES_PER_BUCKET * BYTES_PER_BUCKET_PROCESS);
+        + lists
+            * (BYTES_PER_DEVICE_SAMPLE
+                + DEVICES * BYTES_PER_DEVICE_VALUE
+                + PROCESSES_PER_LIST * BYTES_PER_PROCESS)
+        + buckets
+            * (BYTES_PER_BUCKET
+                + DEVICES * BYTES_PER_BUCKET_DEVICE
+                + PROCESSES_PER_BUCKET * BYTES_PER_BUCKET_PROCESS);
     (bytes + BYTES_EMPTY) as u64
 }
 
@@ -841,6 +1088,11 @@ const PROCESSES_PER_LIST: f64 = 25.0;
 const BYTES_PER_BUCKET: f64 = 110.0;
 const PROCESSES_PER_BUCKET: f64 = 22.0;
 const BYTES_PER_BUCKET_PROCESS: f64 = 56.0;
+/// Drives, adapters and GPU engine types stored one by one: a typical PC
+/// has a drive or two, an adapter or two and a few engine types.
+const DEVICES: f64 = 4.0;
+const BYTES_PER_DEVICE_VALUE: f64 = 75.0;
+const BYTES_PER_BUCKET_DEVICE: f64 = 88.0;
 
 enum Command {
     Record(Box<Record>),
@@ -993,8 +1245,65 @@ mod tests {
                 net_sent: Some(5),
                 ..Default::default()
             }),
+            device_values: if processes.is_empty() {
+                Vec::new()
+            } else {
+                vec![
+                    dev(DeviceKind::DriveActive, "0 C:", Some("NVMe SSD"), cpu / 2.0),
+                    dev(DeviceKind::DriveActive, "1 E:", None, 1.0),
+                    dev(DeviceKind::Network, "Ethernet", None, 15.0),
+                    dev(DeviceKind::GpuEngine, "gpu0\u{0}graphics", Some("GPU"), 3.0),
+                ]
+            },
             processes,
         }
+    }
+
+    fn dev(kind: DeviceKind, device: &str, label: Option<&str>, value: f32) -> DeviceValue {
+        DeviceValue {
+            kind,
+            device: device.into(),
+            label: label.map(Into::into),
+            value,
+        }
+    }
+
+    #[test]
+    fn devices_are_kept_one_by_one_and_downsampled() {
+        let mut store = HistoryStore::open_in_memory(Retention {
+            full: Duration::from_secs(120),
+            downsampled: Duration::from_secs(3600),
+        })
+        .unwrap();
+        let p = || vec![proc(1, "a", 1.0)];
+        // Two minutes of one list a second; the drive at cpu / 2.
+        let records: Vec<_> = (0..120)
+            .map(|s| record(s * 1000, if s == 30 { 90.0 } else { 10.0 }, p()))
+            .collect();
+        store.record(&records).unwrap();
+
+        let series = store.device_points(0, 120_000, 4).unwrap();
+        let keys: Vec<_> = series.iter().map(|s| (s.kind, s.device.as_str())).collect();
+        assert_eq!(
+            keys,
+            [
+                (DeviceKind::DriveActive, "0 C:"),
+                (DeviceKind::DriveActive, "1 E:"),
+                (DeviceKind::Network, "Ethernet"),
+                (DeviceKind::GpuEngine, "gpu0\u{0}graphics"),
+            ]
+        );
+        assert_eq!(series[0].label.as_deref(), Some("NVMe SSD"));
+        assert_eq!(series[0].points.len(), 4);
+        assert_eq!(series[0].points[1].max, 45.0, "the spike survives");
+
+        // After the full data is gone, the minute buckets still hold it.
+        store.maintain(10 * MIN).unwrap();
+        let series = store.device_points(0, 120_000, 2).unwrap();
+        assert_eq!(series.len(), 4);
+        assert_eq!(series[0].points.len(), 2);
+        assert_eq!(series[0].points[0].max, 45.0);
+        assert!((series[0].points[1].avg - 5.0).abs() < 0.01);
     }
 
     fn proc(pid: u32, name: &str, cpu: f32) -> ProcessRecord {

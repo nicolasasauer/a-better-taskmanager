@@ -68,6 +68,14 @@ abstract interface class HistoryService {
     int maxPoints,
   );
 
+  /// Each drive, adapter and GPU engine type between [fromMs] and [toMs],
+  /// in the spans of [points].
+  Future<List<rust.HistoryDeviceSeries>> devices(
+    int fromMs,
+    int toMs,
+    int maxPoints,
+  );
+
   /// The stored processes closest to [timestampMs], busiest by CPU first.
   Future<List<rust.HistoryProcess>> processesAt(
     int timestampMs,
@@ -180,6 +188,17 @@ class RustHistoryService implements HistoryService {
     int toMs,
     int maxPoints,
   ) => rust.historyPoints(fromMs: fromMs, toMs: toMs, maxPoints: maxPoints);
+
+  @override
+  Future<List<rust.HistoryDeviceSeries>> devices(
+    int fromMs,
+    int toMs,
+    int maxPoints,
+  ) => rust.historyDevicePoints(
+    fromMs: fromMs,
+    toMs: toMs,
+    maxPoints: maxPoints,
+  );
 
   @override
   Future<List<rust.HistoryProcess>> processesAt(

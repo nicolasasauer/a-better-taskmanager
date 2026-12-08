@@ -161,6 +161,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GpuSample dco_decode_gpu_sample(dynamic raw);
 
   @protected
+  HistoryDeviceSeries dco_decode_history_device_series(dynamic raw);
+
+  @protected
   HistoryEvent dco_decode_history_event(dynamic raw);
 
   @protected
@@ -209,6 +212,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<GpuSample> dco_decode_list_gpu_sample(dynamic raw);
 
   @protected
+  List<HistoryDeviceSeries> dco_decode_list_history_device_series(dynamic raw);
+
+  @protected
   List<HistoryEvent> dco_decode_list_history_event(dynamic raw);
 
   @protected
@@ -225,6 +231,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw);
+
+  @protected
+  Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
 
   @protected
   List<int> dco_decode_list_prim_u_32_loose(dynamic raw);
@@ -537,6 +546,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GpuSample sse_decode_gpu_sample(SseDeserializer deserializer);
 
   @protected
+  HistoryDeviceSeries sse_decode_history_device_series(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   HistoryEvent sse_decode_history_event(SseDeserializer deserializer);
 
   @protected
@@ -595,6 +609,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<GpuSample> sse_decode_list_gpu_sample(SseDeserializer deserializer);
 
   @protected
+  List<HistoryDeviceSeries> sse_decode_list_history_device_series(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<HistoryEvent> sse_decode_list_history_event(
     SseDeserializer deserializer,
   );
@@ -621,6 +640,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer);
+
+  @protected
+  Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
 
   @protected
   List<int> sse_decode_list_prim_u_32_loose(SseDeserializer deserializer);
@@ -1017,6 +1039,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_gpu_sample(GpuSample self, SseSerializer serializer);
 
   @protected
+  void sse_encode_history_device_series(
+    HistoryDeviceSeries self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_history_event(HistoryEvent self, SseSerializer serializer);
 
   @protected
@@ -1098,6 +1126,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_history_device_series(
+    List<HistoryDeviceSeries> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_history_event(
     List<HistoryEvent> self,
     SseSerializer serializer,
@@ -1130,6 +1164,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_prim_f_32_strict(
     Float32List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_i_64_strict(
+    Int64List self,
     SseSerializer serializer,
   );
 

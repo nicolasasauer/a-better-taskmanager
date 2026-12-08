@@ -17,6 +17,13 @@ import 'helpers.dart';
 
 import 'process_actions_test.dart' show FakeActions;
 
+/// The page's vertical scroll view (the device legends scroll sideways).
+final _page = find
+    .byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    )
+    .first;
+
 Finder _inTile(String key, String text) =>
     find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
 
@@ -71,7 +78,7 @@ void main() {
     expect(find.text('4.0 GB of 16.0 GB'), findsOneWidget);
     expect(_inTile('stat-processes', '123'), findsOneWidget);
     expect(_inTile('stat-cpu', '2 logical cores'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('#1'), 300);
+    await tester.scrollUntilVisible(find.text('#1'), 300, scrollable: _page);
     expect(find.text('#1'), findsOneWidget);
   });
 
@@ -81,9 +88,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('CPU-Auslastung'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Auslastung pro Kern'), 300);
+    await tester.scrollUntilVisible(
+      find.text('Auslastung pro Kern'),
+      300,
+      scrollable: _page,
+    );
     expect(find.text('Auslastung pro Kern'), findsOneWidget);
-    await tester.scrollUntilVisible(find.byKey(const Key('stat-cpu')), -300);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('stat-cpu')),
+      -300,
+      scrollable: _page,
+    );
     expect(_inTile('stat-cpu', '42\u00a0%'), findsOneWidget);
     expect(find.text('4,0 GB von 16,0 GB'), findsOneWidget);
   });
@@ -587,7 +602,7 @@ void main() {
     );
 
     final drives = find.byKey(const Key('drives'));
-    await tester.scrollUntilVisible(drives, 300);
+    await tester.scrollUntilVisible(drives, 300, scrollable: _page);
     Finder inDrives(String text) =>
         find.descendant(of: drives, matching: find.text(text));
     expect(inDrives('Disk 0 (C:)'), findsOneWidget);
@@ -597,8 +612,24 @@ void main() {
       inDrives('Active 64% · Read 3.0 MB/s · Write 1.0 MB/s'),
       findsOneWidget,
     );
-    expect(find.text('Disk active time (busiest drive)'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Network (all adapters)'), 300);
+    expect(find.text('Disk active time (per drive)'), findsOneWidget);
+    // One line per drive, each named with its value.
+    Finder legendOf(String chart, String text) => find.descendant(
+      of: find.descendant(
+        of: find.byKey(Key(chart)),
+        matching: find.byKey(const Key('device-legend')),
+      ),
+      matching: find.text(text),
+    );
+    expect(legendOf('chart-diskActive', 'Disk 0 (C:)'), findsOneWidget);
+    expect(legendOf('chart-diskActive', 'Fast SSD'), findsOneWidget);
+    expect(legendOf('chart-diskActive', '64%'), findsOneWidget);
+    expect(legendOf('chart-network', 'Ethernet'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Network (per adapter)'),
+      300,
+      scrollable: _page,
+    );
   });
 
   testWidgets('shows GPU usage per engine and memory', (tester) async {
@@ -626,7 +657,7 @@ void main() {
     expect(_inTile('stat-gpu', '3.0 GB of 8.0 GB VRAM'), findsOneWidget);
 
     final gpus = find.byKey(const Key('gpus'));
-    await tester.scrollUntilVisible(gpus, 300);
+    await tester.scrollUntilVisible(gpus, 300, scrollable: _page);
     Finder inGpus(String text) =>
         find.descendant(of: gpus, matching: find.text(text));
     expect(inGpus('Radeon RX 7600'), findsOneWidget);
@@ -635,7 +666,16 @@ void main() {
     expect(inGpus('Dedicated memory: 3.0 GB of 8.0 GB'), findsOneWidget);
     expect(inGpus('Shared memory: 256.0 MB'), findsOneWidget);
     expect(inGpus("This driver doesn't report GPU usage."), findsOneWidget);
-    expect(find.text('GPU usage (busiest engine)'), findsOneWidget);
+    expect(find.text('GPU usage (per engine)'), findsOneWidget);
+    Finder inLegend(String text) => find.descendant(
+      of: find.descendant(
+        of: find.byKey(const Key('chart-gpu')),
+        matching: find.byKey(const Key('device-legend')),
+      ),
+      matching: find.text(text),
+    );
+    expect(inLegend('3D'), findsOneWidget);
+    expect(inLegend('Video decode'), findsOneWidget);
   });
 
   testWidgets('GPU in German; no chart without usage data', (tester) async {
@@ -647,9 +687,13 @@ void main() {
       _inTile('stat-gpu', 'Dieser Treiber meldet keine GPU-Auslastung.'),
       findsOneWidget,
     );
-    await tester.scrollUntilVisible(find.byKey(const Key('gpus')), 300);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('gpus')),
+      300,
+      scrollable: _page,
+    );
     expect(find.text('Grafikkarten'), findsOneWidget);
-    expect(find.text('GPU-Auslastung (stärkste Engine)'), findsNothing);
+    expect(find.text('GPU-Auslastung (pro Engine)'), findsNothing);
   });
 
   testWidgets('hides drive and network charts when there are none', (
@@ -661,9 +705,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(_inTile('stat-network', 'No network adapter found'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Usage per core'), 300);
-    expect(find.text('Disk active time (busiest drive)'), findsNothing);
-    expect(find.text('Network (all adapters)'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Usage per core'),
+      300,
+      scrollable: _page,
+    );
+    expect(find.text('Disk active time (per drive)'), findsNothing);
+    expect(find.text('Network (per adapter)'), findsNothing);
     expect(find.byKey(const Key('drives')), findsNothing);
     expect(find.byKey(const Key('gpus')), findsNothing);
     expect(find.byKey(const Key('stat-gpu')), findsNothing);
@@ -812,10 +860,7 @@ void main() {
       await tester.pumpAndSettle();
       final network = find.byKey(const Key('stat-network'));
       expect(network, findsOneWidget);
-      final chart = find.ancestor(
-        of: find.text('Network (all adapters)', skipOffstage: false),
-        matching: find.byType(Card, skipOffstage: false),
-      );
+      final chart = find.byKey(const Key('chart-network'), skipOffstage: false);
       expect(tester.getRect(chart).top, greaterThan(700), reason: 'below');
       await tester.tap(network);
       await tester.pumpAndSettle();

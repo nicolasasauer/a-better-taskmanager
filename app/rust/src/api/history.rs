@@ -269,6 +269,70 @@ pub fn history_points(
         .collect())
 }
 
+/// One drive, adapter or GPU engine type over time.
+pub struct HistoryDeviceSeries {
+    /// 0: a drive's active time (0–100); 1: an adapter's received + sent
+    /// bytes per second; 2: a GPU engine type's usage (0–100).
+    pub kind: u8,
+    /// The drive's or adapter's name; for a GPU engine, the GPU's id, a NUL
+    /// and the engine type.
+    pub device: String,
+    /// A drive's model, a GPU's name.
+    pub label: Option<String>,
+    pub timestamps_ms: Vec<i64>,
+    pub avg: Vec<f32>,
+    pub max: Vec<f32>,
+}
+
+/// Each device's values between `from_ms` and `to_ms`, in the spans of
+/// [`history_points`].
+pub fn history_device_points(
+    from_ms: i64,
+    to_ms: i64,
+    max_points: u32,
+) -> anyhow::Result<Vec<HistoryDeviceSeries>> {
+    use std::collections::BTreeMap;
+    let (from, to) = (u64_of(from_ms), u64_of(to_ms));
+    let own = with_reader(|store| Ok(store.device_points(from, to, max_points)?));
+    let service = with_agent(|store| store.device_points(from, to, max_points).ok());
+    let all = match (own, service) {
+        (Ok(own), None) => own,
+        (Ok(mut own), Some(service)) => {
+            own.extend(service);
+            own
+        }
+        (Err(_), Some(service)) => service,
+        (Err(e), None) => return Err(e),
+    };
+    // Merge the app's and the service's series of a device by span start.
+    let mut merged: BTreeMap<(u8, String), MergedDevice> = BTreeMap::new();
+    for s in all {
+        let entry = merged
+            .entry((s.kind as u8, s.device))
+            .or_insert_with(|| (None, BTreeMap::new()));
+        if entry.0.is_none() {
+            entry.0 = s.label;
+        }
+        for p in s.points {
+            entry.1.entry(p.timestamp_ms).or_insert((p.avg, p.max));
+        }
+    }
+    Ok(merged
+        .into_iter()
+        .map(|((kind, device), (label, points))| HistoryDeviceSeries {
+            kind,
+            device,
+            label,
+            timestamps_ms: points.keys().map(|&t| i64_of(t)).collect(),
+            avg: points.values().map(|v| v.0).collect(),
+            max: points.values().map(|v| v.1).collect(),
+        })
+        .collect())
+}
+
+/// A device's label and its (average, peak) per span start.
+type MergedDevice = (Option<String>, std::collections::BTreeMap<u64, (f32, f32)>);
+
 /// The processes stored for the moment closest to `timestamp_ms` (within
 /// `tolerance_ms`, else the minute summary), busiest by CPU first.
 pub fn history_processes_at(

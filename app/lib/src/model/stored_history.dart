@@ -1,5 +1,6 @@
 import '../rust/api/history.dart';
 import 'events.dart';
+import 'devices.dart';
 import 'monitor_controller.dart';
 
 /// Averages and peaks of one metric over a time window.
@@ -22,7 +23,11 @@ class StoredWindow {
     required List<HistoryPointSample> points,
     this.events = const [],
     this.oldestMs,
+    List<HistoryDeviceSeries> devices = const [],
   }) : _points = points,
+       drives = _devices(devices, 0),
+       adapters = _devices(devices, 1),
+       gpuEngines = _devices(devices, 2),
        cpu = _series(points, (p) => (p.cpuAvg, p.cpuMax)),
        memory = _series(points, (p) {
          if (p.memoryTotal <= 0) return (null, null);
@@ -55,6 +60,33 @@ class StoredWindow {
   final StoredSeries disk;
   final StoredSeries network;
   final StoredSeries gpu;
+
+  /// Each drive's active time, adapter's throughput and GPU engine type's
+  /// usage (averages, with their peaks), sorted by key; empty in history
+  /// written before devices were stored.
+  final List<DeviceSeries> drives;
+  final List<DeviceSeries> adapters;
+  final List<DeviceSeries> gpuEngines;
+
+  static List<DeviceSeries> _devices(List<HistoryDeviceSeries> all, int kind) {
+    final series = [
+      for (final s in all)
+        if (s.kind == kind)
+          DeviceSeries(
+            s.device,
+            [
+              for (final (i, t) in s.timestampsMs.indexed)
+                ChartPoint(t.toInt(), s.avg[i].toDouble()),
+            ],
+            peaks: [
+              for (final (i, t) in s.timestampsMs.indexed)
+                ChartPoint(t.toInt(), s.max[i].toDouble()),
+            ],
+            label: s.label,
+          ),
+    ]..sort((a, b) => a.key.compareTo(b.key));
+    return foldDevices(series);
+  }
 
   /// The span starting at [timestampMs] (as given by a chart point).
   HistoryPointSample? at(int timestampMs) {

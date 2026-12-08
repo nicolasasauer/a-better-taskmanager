@@ -164,10 +164,15 @@ class DashboardPageState extends State<DashboardPage> {
     final (range, endMs) = key;
     final fromMs = endMs - range.inMilliseconds;
     try {
-      final (points, events, oldest) = await (
+      final (points, events, oldest, devices) = await (
         history.points(fromMs, endMs, maxStoredPoints),
         history.events(fromMs, endMs),
         history.oldestMs(),
+        // An older database has no devices: the charts fall back to one
+        // line per resource.
+        history
+            .devices(fromMs, endMs, maxStoredPoints)
+            .catchError((Object _) => <HistoryDeviceSeries>[]),
       ).wait;
       if (!mounted || _requested != key) return;
       setState(
@@ -177,6 +182,7 @@ class DashboardPageState extends State<DashboardPage> {
           points: points,
           events: events,
           oldestMs: oldest,
+          devices: devices,
         ),
       );
     } catch (_) {
@@ -468,9 +474,11 @@ class DashboardPageState extends State<DashboardPage> {
       String Function(double)? valueLabel,
       String Function(double)? axisLabel,
       String Function(ChartPoint)? tooltipValue,
+      List<ChartLine> lines = const [],
     }) {
       final format = valueLabel ?? (v) => formatPercent(v, locale);
       return LiveAreaChart(
+        lines: lines,
         points: history?.average ?? points,
         peaks: history?.peak ?? const [],
         window: span,
@@ -619,6 +627,140 @@ class DashboardPageState extends State<DashboardPage> {
     String percent(double v) => formatPercent(v, locale);
     String bytes(double v) => formatBytes(v.round(), locale);
 
+    // One line per device: the lines, the legend and a tooltip listing
+    // each. Stored spans show each device's average, with its peak in the
+    // tooltip.
+    (List<ChartLine>, List<_DeviceEntry>, String Function(int)?) devicesOf(
+      List<DeviceSeries> series,
+      Color base,
+      String Function(String key) label,
+      String Function(double) format, {
+      String Function(String key)? tooltip,
+    }) {
+      if (series.isEmpty) return (const [], const [], null);
+      // A device without a point this close to the right edge was
+      // unplugged (stored spans: a few of their spans).
+      // Stored spans hold one-minute summaries, so the newest can be
+      // a couple of minutes old.
+      final goneAfter = stored
+          ? math.max(150000, 3 * rangeMs ~/ maxStoredPoints)
+          : 5000;
+      final lines = <ChartLine>[];
+      final entries = <_DeviceEntry>[];
+      for (final (i, s) in series.indexed) {
+        final other = s.key == otherDevicesKey;
+        final line = deviceLine(
+          s.points,
+          base,
+          i,
+          other: colors.textSecondary,
+          isOther: other,
+          dark: Theme.of(context).brightness == Brightness.dark,
+        );
+        // A device unplugged before the right edge says so, instead of
+        // showing its last value as if it were current.
+        final gone =
+            s.points.isEmpty || s.points.last.timestampMs < endMs - goneAfter;
+        lines.add(line);
+        entries.add(
+          _DeviceEntry(
+            label(s.key),
+            line,
+            gone && !other
+                ? l10n.deviceRemoved
+                : current(s.points, null, format),
+            tooltip: tooltip?.call(s.key),
+            removed: gone && !other,
+          ),
+        );
+      }
+      if (series.length == 1) return (const [], entries, null);
+      String at(int ms) => [
+        for (final (i, s) in series.indexed)
+          if (nearest(s.points, ms, (p) => p.timestampMs) case final p?
+              when (p.timestampMs - ms).abs() <= goneAfter)
+            switch (s.peaks == null
+                ? null
+                : nearest(s.peaks!, ms, (p) => p.timestampMs)) {
+              final peak? => l10n.deviceAveragePeak(
+                entries[i].label,
+                format(p.value),
+                format(peak.value),
+              ),
+              null => '${entries[i].label}: ${format(p.value)}',
+            },
+      ].join('\n');
+      return (lines, entries, at);
+    }
+
+    // Live from the controller; stored spans from the history on disk.
+    final driveSeries = stored
+        ? window?.drives ?? const <DeviceSeries>[]
+        : controller.driveSeries;
+    final adapterSeries = stored
+        ? window?.adapters ?? const <DeviceSeries>[]
+        : controller.networkSeries;
+    final engineSeries = stored
+        ? window?.gpuEngines ?? const <DeviceSeries>[]
+        : controller.gpuEngineSeries;
+    // What the stored series say about their device (a drive's model, a
+    // GPU's name), for devices no longer connected.
+    final storedLabels = {
+      for (final s in [...driveSeries, ...engineSeries])
+        if (s.label != null) s.key: s.label!,
+    };
+    String? modelOf(String key) =>
+        controller.lastDrive(key)?.model ?? storedLabels[key];
+
+    final (driveLines, driveEntries, driveTooltip) = devicesOf(
+      driveSeries,
+      colors.disk,
+      (key) => key == otherDevicesKey
+          ? l10n.otherDrives
+          : driveLabel(
+              l10n,
+              controller.lastDrive(key) ??
+                  DriveSample(
+                    name: key,
+                    model: storedLabels[key],
+                    activePercent: 0,
+                    readBytesPerSec: 0,
+                    writeBytesPerSec: 0,
+                  ),
+            ),
+      percent,
+      tooltip: (key) => modelOf(key) ?? '',
+    );
+    final (networkLines, networkEntries, networkTooltip) = devicesOf(
+      adapterSeries,
+      colors.network,
+      (key) => key == otherDevicesKey ? l10n.otherAdapters : key,
+      rate,
+    );
+    final gpuIds = {for (final s in engineSeries) s.key.split('\u0000').first}
+      ..remove('');
+    final (
+      gpuLines,
+      gpuEntries,
+      gpuTooltip,
+    ) = devicesOf(engineSeries, colors.gpu, (key) {
+      if (key == otherDevicesKey) return l10n.otherEngines;
+      final [id, engine] = key.split('\u0000');
+      final type = GpuEngineType.values
+          .where((t) => t.name == engine)
+          .firstOrNull;
+      final label = type == null ? engine : gpuEngineLabel(l10n, type);
+      // The card's name only where there are several.
+      return gpuIds.length > 1
+          ? '${controller.lastGpu(id)?.name ?? storedLabels[key] ?? id} · $label'
+          : label;
+    }, percent);
+    // The titles say what is drawn: one line per device, or (history
+    // written before devices were stored) the busiest or the sum.
+    final perDrive = driveEntries.isNotEmpty;
+    final perAdapter = networkEntries.isNotEmpty;
+    final perEngine = gpuEntries.isNotEmpty;
+
     Widget chartCard(
       OverviewChart which, {
       required String title,
@@ -626,12 +768,15 @@ class DashboardPageState extends State<DashboardPage> {
       required Widget chart,
       String? value,
       String? tooltip,
+      List<_DeviceEntry> devices = const [],
     }) => KeyedSubtree(
       key: _chartKeys[which],
       child: _ChartCard(
         key: Key('chart-${which.name}'),
         title: title,
-        value: value,
+        // With a line per device, the legend names each one's value.
+        value: devices.length > 1 ? null : value,
+        devices: devices,
         tooltip: tooltip,
         legend: legend,
         color: color,
@@ -686,22 +831,28 @@ class DashboardPageState extends State<DashboardPage> {
           chartCard(
             OverviewChart.diskActive,
             value: current(controller.driveChart, window?.diskActive, percent),
-            title: l10n.diskActiveTitle,
+            title: perDrive
+                ? l10n.diskActivePerDriveTitle
+                : l10n.diskActiveTitle,
             tooltip: l10n.diskActiveHint,
             color: colors.disk,
+            devices: driveEntries,
             chart: chart(
               OverviewChart.diskActive,
               controller.driveChart,
               colors.disk,
+              lines: driveLines,
               history:
                   window?.diskActive ?? (stored ? StoredSeries.empty : null),
-              tooltipValue: (p) => l10n.diskActiveTooltip(
-                formatPercent(p.value, locale),
-                switch (controller.driveAt(p.timestampMs)?.busiest) {
-                  final d? => driveLabel(l10n, d),
-                  null => l10n.drivesIdle,
-                },
-              ),
+              tooltipValue: (p) =>
+                  driveTooltip?.call(p.timestampMs) ??
+                  l10n.diskActiveTooltip(
+                    formatPercent(p.value, locale),
+                    switch (controller.driveAt(p.timestampMs)?.busiest) {
+                      final d? => driveLabel(l10n, d),
+                      null => l10n.drivesIdle,
+                    },
+                  ),
             ),
           ),
         ),
@@ -731,12 +882,14 @@ class DashboardPageState extends State<DashboardPage> {
           chartCard(
             OverviewChart.network,
             value: current(controller.networkChart, window?.network, rate),
-            title: l10n.networkTitle,
+            title: perAdapter ? l10n.networkPerAdapterTitle : l10n.networkTitle,
             color: colors.network,
+            devices: networkEntries,
             chart: chart(
               OverviewChart.network,
               controller.networkChart,
               colors.network,
+              lines: networkLines,
               history: window?.network ?? (stored ? StoredSeries.empty : null),
               autoScale: true,
               ceiling: niceBytesCeiling,
@@ -744,6 +897,7 @@ class DashboardPageState extends State<DashboardPage> {
               axisLabel: (v) =>
                   l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
               tooltipValue: (p) {
+                if (networkTooltip?.call(p.timestampMs) case final t?) return t;
                 final n = controller.networkAt(p.timestampMs);
                 return n == null
                     ? rate(p.value)
@@ -760,15 +914,18 @@ class DashboardPageState extends State<DashboardPage> {
           chartCard(
             OverviewChart.gpu,
             value: current(controller.gpuChart, window?.gpu, percent),
-            title: l10n.gpuUsageTitle,
+            title: perEngine ? l10n.gpuPerEngineTitle : l10n.gpuUsageTitle,
             tooltip: l10n.gpuUsageHint,
             color: colors.gpu,
+            devices: gpuEntries,
             chart: chart(
               OverviewChart.gpu,
               controller.gpuChart,
               colors.gpu,
+              lines: gpuLines,
               history: window?.gpu ?? (stored ? StoredSeries.empty : null),
               tooltipValue: (p) {
+                if (gpuTooltip?.call(p.timestampMs) case final t?) return t;
                 final percent = formatPercent(p.value, locale);
                 final gpu = controller.gpuAt(p.timestampMs)?.busiest;
                 final engine = gpu == null ? null : busiestEngine(gpu);
@@ -1633,6 +1790,7 @@ class _ChartCard extends StatelessWidget {
     required this.title,
     required this.child,
     this.value,
+    this.devices = const [],
     this.tooltip,
     this.legend,
     this.color,
@@ -1643,6 +1801,9 @@ class _ChartCard extends StatelessWidget {
 
   /// The value at the right edge of the chart, beside the title.
   final String? value;
+
+  /// The devices the chart shows, as a legend under the title.
+  final List<_DeviceEntry> devices;
 
   /// When set, a legend for average (area) and peak (line) in [color], with
   /// this explanation as its tooltip.
@@ -1727,17 +1888,162 @@ class _ChartCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       legend,
                     ],
+                    if (devices.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      _DeviceLegend(entries: devices),
+                    ],
                   ],
                 );
               },
             ),
             const SizedBox(height: 8),
-            SizedBox(height: 180, child: child),
+            // The legend's line comes off the chart, so charts side by
+            // side end at the same height.
+            SizedBox(
+              height: devices.isEmpty ? 180 : 180 - _DeviceLegend.height - 2,
+              child: child,
+            ),
           ],
         ),
       ),
     );
   }
+}
+
+/// One device in a chart's legend: its line and its value at the right
+/// edge.
+class _DeviceEntry {
+  const _DeviceEntry(
+    this.label,
+    this.line,
+    this.value, {
+    this.tooltip,
+    this.removed = false,
+  });
+
+  /// The device was unplugged: [value] says so in words.
+  final bool removed;
+
+  final String label;
+  final ChartLine line;
+  final String? value;
+  final String? tooltip;
+}
+
+/// The devices of a chart, each with a sample of its line, so they are
+/// told apart by colour and dash, and its current value.
+class _DeviceLegend extends StatelessWidget {
+  const _DeviceLegend({required this.entries});
+
+  final List<_DeviceEntry> entries;
+
+  /// One line; more devices than fit scroll sideways.
+  static const height = 20.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final muted = AppTokens.of(context).muted;
+    return SizedBox(
+      height: height,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          key: const Key('device-legend'),
+          spacing: 14,
+          children: [
+            for (final e in entries)
+              Tooltip(
+                message: e.tooltip ?? '',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CustomPaint(
+                      size: const Size(16, 10),
+                      painter: _LineSample(e.line),
+                    ),
+                    const SizedBox(width: 5),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 220),
+                      child: Text(
+                        e.label,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(color: muted),
+                      ),
+                    ),
+                    if (e.value != null) ...[
+                      const SizedBox(width: 5),
+                      Text(
+                        e.value!,
+                        style: e.removed
+                            ? text.bodySmall?.copyWith(color: muted)
+                            : numberStyle(text.bodySmall),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LineSample extends CustomPainter {
+  _LineSample(this.line);
+
+  final ChartLine line;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    final path = Path()
+      ..moveTo(0, y)
+      ..lineTo(size.width, y);
+    canvas.drawPath(
+      line.dash == null ? path : dashed(path, line.dash!),
+      Paint()
+        ..color = line.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LineSample old) => old.line != line;
+}
+
+/// The look of the [index]th device line in a chart of [base] colour: a
+/// lighter or darker step of the resource's hue, and a dash pattern, so
+/// devices stay apart without colour alone.
+ChartLine deviceLine(
+  List<ChartPoint> points,
+  Color base,
+  int index, {
+  required Color other,
+  bool isOther = false,
+  bool dark = false,
+}) {
+  if (isOther) return ChartLine(points, other, dash: const [2, 3]);
+  // Steps that keep their contrast to the surface: darker ones on light,
+  // lighter ones on dark.
+  final steps = dark
+      ? const [0.0, 0.16, -0.1, 0.28]
+      : const [0.0, -0.14, 0.08, -0.24];
+  const dashes = <List<double>?>[
+    null,
+    [6, 4],
+    [2, 3],
+    [9, 3, 2, 3],
+  ];
+  final hsl = HSLColor.fromColor(base);
+  final step = steps[index % steps.length];
+  return ChartLine(
+    points,
+    hsl.withLightness((hsl.lightness + step).clamp(0.2, 0.85)).toColor(),
+    dash: dashes[index % dashes.length],
+  );
 }
 
 /// Names the two lines of a stored chart: the area is the average, the thin

@@ -309,6 +309,15 @@ class _Demo {
           readBytesPerSec: 0,
           writeBytesPerSec: (backup * (180 + net * 70) * _mib).round(),
         ),
+        // A USB stick, plugged in for a while: its own line.
+        if (t >= 240 && t < 380)
+          DriveSample(
+            name: 'E:',
+            model: 'USB Flash Drive 64 GB',
+            activePercent: _phase(t, 250, 300, ramp: 4) * (85 + net * 15),
+            readBytesPerSec: (_phase(t, 250, 300, ramp: 4) * 28 * _mib).round(),
+            writeBytesPerSec: 0,
+          ),
       ],
       networks: [
         NetworkSample(
@@ -316,6 +325,11 @@ class _Demo {
           receivedBytesPerSec:
               (download + net * 400 * 1024 + 2 * _mib * _video.next()).round(),
           sentBytesPerSec: (upload + net * 120 * 1024).round(),
+        ),
+        NetworkSample(
+          name: 'Wi-Fi',
+          receivedBytesPerSec: (net * 900 * 1024).round(),
+          sentBytesPerSec: (net * 200 * 1024).round(),
         ),
       ],
       gpus: [

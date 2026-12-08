@@ -68,4 +68,32 @@ void main() {
     expect(windowsDriveName('2'), (2, ''));
     expect(windowsDriveName('nvme0n1'), isNull);
   });
+
+  group('one line per device', () {
+    List<DeviceSeries> split(List<Map<String, double>> points) => splitByDevice(
+      [for (final (i, p) in points.indexed) (i * 1000, p)],
+      (p) => p.$1,
+      (p) => [for (final e in p.$2.entries) (e.key, e.value)],
+    );
+
+    test('each device keeps its own values, in a stable order', () {
+      final series = split([
+        {'1 E:': 90, '0 C:': 5},
+        {'0 C:': 7},
+        {'0 C:': 9, '1 E:': 40},
+      ]);
+      expect(series.map((s) => s.key), ['0 C:', '1 E:']);
+      expect(series[0].points.map((p) => p.value), [5, 7, 9]);
+      // The stick was unplugged in between: no point, not a zero.
+      expect(series[1].points.map((p) => p.timestampMs), [0, 2000]);
+    });
+
+    test('beyond four devices, the quietest share one line', () {
+      final series = split([
+        {'a': 1, 'b': 50, 'c': 2, 'd': 60, 'e': 70},
+      ]);
+      expect(series.map((s) => s.key), ['b', 'd', 'e', otherDevicesKey]);
+      expect(series.last.points.single.value, 2, reason: 'their highest');
+    });
+  });
 }

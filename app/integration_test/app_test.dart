@@ -67,7 +67,7 @@ void main() {
     expect(self.memoryBytes, greaterThan(0));
     expect(self.cpuPercent, inInclusiveRange(0, 100));
     // How much of it is out of RAM is known on Linux and Windows.
-    expect(self.swapBytes, isNotNull);
+    if (_fullSupport) expect(self.swapBytes, isNotNull);
     expect(list.length, greaterThan(5));
   });
 
@@ -142,7 +142,7 @@ void main() {
     expect(result.status, ActionStatus.done);
     final info = result.info!;
     expect(info.commandLine, isNotEmpty);
-    expect(info.threads, greaterThanOrEqualTo(1));
+    if (_fullSupport) expect(info.threads, greaterThanOrEqualTo(1));
     expect(info.user, isNotEmpty);
     expect(info.parentPid, pid);
     if (Platform.isWindows) {
@@ -173,6 +173,19 @@ void main() {
     expect(resumed.status, ActionStatus.done);
 
     final cores = await processAffinity(pid: target.pid, startTimeS: start);
+    if (!_fullSupport) {
+      // macOS has no CPU affinity for processes.
+      expect(cores, isNull);
+      final refused = await setProcessAffinity(
+        pid: target.pid,
+        startTimeS: start,
+        cpus: [0],
+      );
+      expect(refused.status, ActionStatus.unsupported);
+      await endProcess(pid: target.pid, startTimeS: start, tree: false);
+      await child.exitCode.timeout(const Duration(seconds: 10));
+      return;
+    }
     expect(cores, isNotEmpty);
     final pinned = await setProcessAffinity(
       pid: target.pid,
@@ -192,6 +205,10 @@ void main() {
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(server.close);
     final all = await listConnections();
+    if (!_fullSupport) {
+      expect(all, isEmpty, reason: 'not implemented on this platform yet');
+      return;
+    }
     final own = all.where(
       (c) => c.protocol == NetProtocol.tcp && c.localPort == server.port,
     );
@@ -205,6 +222,12 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     final file = File('${dir.path}/held.txt')..writeAsStringSync('x');
     final handle = await file.open(mode: FileMode.append);
+    if (!_fullSupport) {
+      // Not implemented on this platform yet: an error, not a wrong answer.
+      await expectLater(findFileUsers(path: file.path), throwsA(anything));
+      await handle.close();
+      return;
+    }
 
     final held = await findFileUsers(path: file.path);
     expect(held.notFound, isFalse);
@@ -361,3 +384,6 @@ void main() {
     await subscription.cancel();
   });
 }
+
+/// Linux and Windows have every collector; macOS only the portable ones.
+final _fullSupport = Platform.isLinux || Platform.isWindows;

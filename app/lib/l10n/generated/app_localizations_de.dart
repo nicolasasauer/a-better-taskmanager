@@ -2512,4 +2512,28 @@ class AppLocalizationsDe extends AppLocalizations {
   String storageFilesHoursAgo(int count) {
     return 'vor $count Std.';
   }
+
+  @override
+  String get eventKindBigFile => 'Große neue Dateien';
+
+  @override
+  String get eventKindCacheGrew => 'Wachsende Caches';
+
+  @override
+  String eventBigFile(String name, String size) {
+    return 'Große neue Datei: $name ($size)';
+  }
+
+  @override
+  String eventCacheGrew(String size, String folder) {
+    return 'Cache um $size gewachsen: $folder';
+  }
+
+  @override
+  String get storageWatchFiles =>
+      'Große neue Dateien und wachsende Caches sofort bemerken';
+
+  @override
+  String get storageWatchFilesHint =>
+      'Das System meldet geänderte Dateien an die App – es wird nichts durchsucht. Dateien ab 100 MB und Caches, die in 15 Minuten um 256 MB wachsen, erscheinen mit Uhrzeit in der Ereignisspur; neue Dateien ab 1 MB in der Liste der neuen Dateien. Solange die App läuft.';
 }

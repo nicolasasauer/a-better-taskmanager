@@ -2435,6 +2435,8 @@ IconData eventIcon(EventKind kind) => switch (kind) {
   EventKind.searchIndexing => Icons.manage_search,
   EventKind.maintenance => Icons.build_outlined,
   EventKind.crashReport => Icons.report_outlined,
+  EventKind.bigFile => Icons.file_download_outlined,
+  EventKind.cacheGrew => Icons.cached,
 };
 
 String eventText(AppLocalizations l10n, String locale, MonitorEvent e) {
@@ -2463,7 +2465,20 @@ String eventText(AppLocalizations l10n, String locale, MonitorEvent e) {
     EventKind.searchIndexing => l10n.eventSearchIndexing(process),
     EventKind.maintenance => l10n.eventMaintenance(process),
     EventKind.crashReport => l10n.eventCrashReport(process),
+    EventKind.bigFile => l10n.eventBigFile(
+      _fileName(e.path ?? '?'),
+      formatBytes(e.bytes ?? 0, locale),
+    ),
+    EventKind.cacheGrew => l10n.eventCacheGrew(
+      formatBytes(e.bytes ?? 0, locale),
+      e.path ?? '?',
+    ),
   };
+}
+
+String _fileName(String path) {
+  final i = path.lastIndexOf(RegExp(r'[/\\]'));
+  return i < 0 ? path : path.substring(i + 1);
 }
 
 /// Notable moments in the time span shown, newest first. Always the same

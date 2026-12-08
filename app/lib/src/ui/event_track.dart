@@ -21,6 +21,8 @@ String eventKindName(AppLocalizations l10n, EventKind kind) => switch (kind) {
   EventKind.searchIndexing => l10n.eventKindSearchIndexing,
   EventKind.maintenance => l10n.eventKindMaintenance,
   EventKind.crashReport => l10n.eventKindCrashReport,
+  EventKind.bigFile => l10n.eventKindBigFile,
+  EventKind.cacheGrew => l10n.eventKindCacheGrew,
   EventKind.processStarted || EventKind.processEnded => '',
 };
 

@@ -143,6 +143,14 @@ class FakeStorage implements StorageSource {
   @override
   void setAutoScan(int everyHours) => autoScan.add(everyHours);
 
+  final fileWatch = <bool>[];
+
+  @override
+  Future<List<String>> setFileWatch(bool enabled) async {
+    fileWatch.add(enabled);
+    return enabled ? ['/home/me'] : const [];
+  }
+
   @override
   Future<StorageChangesInfo?> driveChanges(String root, int sinceMs) {
     driveChangesAsked.add((root, sinceMs));
@@ -422,6 +430,15 @@ void main() {
       await tester.tap(find.byKey(const Key('storage-auto-scan-off')));
       await tester.pump();
       expect(source.autoScan, [1, 0]);
+
+      // The live file watch is on by default and can be turned off.
+      final watch = find.byKey(const Key('storage-watch-files'));
+      await tester.scrollUntilVisible(watch, 100);
+      expect(tester.widget<Switch>(watch).value, isTrue);
+      await tester.tap(watch);
+      await tester.pump();
+      expect(source.fileWatch, [false]);
+      expect(tester.widget<Switch>(watch).value, isFalse);
     },
   );
 

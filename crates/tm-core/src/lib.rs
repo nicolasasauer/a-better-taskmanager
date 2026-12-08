@@ -13,6 +13,7 @@ pub mod daily_scan;
 mod drives;
 pub mod file_info;
 mod file_locks;
+pub mod file_watch;
 mod gpu;
 mod history;
 pub mod history_store;

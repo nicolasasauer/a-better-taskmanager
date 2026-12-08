@@ -2490,5 +2490,31 @@
         "type": "int"
       }
     }
-  }
+  },
+  "eventKindBigFile": "Big new files",
+  "eventKindCacheGrew": "Growing caches",
+  "eventBigFile": "New big file: {name} ({size})",
+  "@eventBigFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "eventCacheGrew": "Cache grew by {size}: {folder}",
+  "@eventCacheGrew": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "storageWatchFiles": "Notice big new files and growing caches right away",
+  "storageWatchFilesHint": "The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs."
 }

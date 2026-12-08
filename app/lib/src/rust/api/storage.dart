@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `changes_info`, `clear_storage_history`, `close_storage_history`, `cpu_avg`, `daily_scans`, `i`, `note_load`, `now_ms`, `of`, `open_storage_history`, `record_volume_space`
+// These functions are ignored because they are not marked as `pub`: `changes_info`, `clear_storage_history`, `close_storage_history`, `cpu_avg`, `daily_scans`, `i`, `mount_of`, `note_load`, `now_ms`, `of`, `open_storage_history`, `record_volume_space`
 
 /// The drives (Windows) or mounted file systems (Linux) worth analysing.
 List<VolumeInfo> listVolumes() =>
@@ -126,6 +126,15 @@ Future<List<RecentFileInfo>> recentFiles({
   required String root,
   required int limit,
 }) => RustLib.instance.api.crateApiStorageRecentFiles(root: root, limit: limit);
+
+/// Starts or stops watching for big new files and growing caches as they
+/// happen. Returns the folders watched (empty when off or not possible).
+Future<List<String>> setFileWatch({required bool enabled}) =>
+    RustLib.instance.api.crateApiStorageSetFileWatch(enabled: enabled);
+
+/// What the live file watch noticed since the last call, oldest first.
+Future<List<FileActivityInfo>> takeFileActivity() =>
+    RustLib.instance.api.crateApiStorageTakeFileActivity();
 
 /// A stored analysis of a drive or folder.
 class AnalysisInfo {
@@ -264,6 +273,40 @@ enum CleanupKindInfo {
   windowsUpdate,
   recycleBin,
   buildFolder,
+}
+
+/// Something notable the live file watch saw happen.
+class FileActivityInfo {
+  /// `bigFile` or `cacheGrew`.
+  final String kind;
+  final PlatformInt64 atMs;
+
+  /// The file, or the cache folder.
+  final String path;
+
+  /// The file's size, or how much the cache grew.
+  final PlatformInt64 bytes;
+
+  const FileActivityInfo({
+    required this.kind,
+    required this.atMs,
+    required this.path,
+    required this.bytes,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^ atMs.hashCode ^ path.hashCode ^ bytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FileActivityInfo &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          atMs == other.atMs &&
+          path == other.path &&
+          bytes == other.bytes;
 }
 
 /// A sub-folder, as listed in its parent.

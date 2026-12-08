@@ -794,3 +794,100 @@ fn changes_info(
         },
     })
 }
+
+/// The live file watch, while it runs.
+static WATCH: Mutex<Option<tm_core::file_watch::FileWatch>> = Mutex::new(None);
+
+/// What the live file watch noticed since the UI last asked.
+static ACTIVITY: Mutex<Vec<tm_core::file_watch::Activity>> = Mutex::new(Vec::new());
+
+/// Something notable the live file watch saw happen.
+pub struct FileActivityInfo {
+    /// `bigFile` or `cacheGrew`.
+    pub kind: String,
+    pub at_ms: i64,
+    /// The file, or the cache folder.
+    pub path: String,
+    /// The file's size, or how much the cache grew.
+    pub bytes: i64,
+}
+
+/// The drive a path is on, of `mounts` (the longest that contains it).
+fn mount_of<'a>(mounts: &'a [String], path: &str) -> Option<&'a String> {
+    let fold = |s: &str| {
+        if cfg!(windows) {
+            s.to_lowercase()
+        } else {
+            s.to_owned()
+        }
+    };
+    let path = fold(path);
+    mounts
+        .iter()
+        .filter(|m| path.starts_with(&fold(m)))
+        .max_by_key(|m| m.len())
+}
+
+/// Starts or stops watching for big new files and growing caches as they
+/// happen. Returns the folders watched (empty when off or not possible).
+pub fn set_file_watch(enabled: bool) -> Vec<String> {
+    let mut slot = WATCH.lock().unwrap();
+    *slot = None;
+    if !enabled {
+        return Vec::new();
+    }
+    let mounts: Vec<String> = tm_core::storage::volumes()
+        .into_iter()
+        .map(|v| v.mount_point)
+        .collect();
+    let started = tm_core::file_watch::FileWatch::start(
+        tm_core::file_watch::default_roots(),
+        move |activity, recent| {
+            if !activity.is_empty() {
+                let mut queue = ACTIVITY.lock().unwrap();
+                queue.extend(activity);
+                let over = queue.len().saturating_sub(1000);
+                queue.drain(..over);
+            }
+            if recent.is_empty() {
+                return;
+            }
+            let mut by_drive: std::collections::HashMap<&String, Vec<_>> = Default::default();
+            for f in recent {
+                if let Some(m) = mount_of(&mounts, &f.path) {
+                    by_drive.entry(m).or_default().push(f);
+                }
+            }
+            if let Some(h) = HISTORY.lock().unwrap().as_mut() {
+                for (root, files) in by_drive {
+                    let _ = h.note_files(root, &files);
+                }
+            }
+        },
+    );
+    let Some((watch, roots)) = started else {
+        return Vec::new();
+    };
+    *slot = Some(watch);
+    roots
+        .into_iter()
+        .map(|r| r.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// What the live file watch noticed since the last call, oldest first.
+pub fn take_file_activity() -> Vec<FileActivityInfo> {
+    std::mem::take(&mut *ACTIVITY.lock().unwrap())
+        .into_iter()
+        .map(|a| FileActivityInfo {
+            kind: match a.kind {
+                tm_core::file_watch::ActivityKind::BigFile => "bigFile",
+                tm_core::file_watch::ActivityKind::CacheGrew => "cacheGrew",
+            }
+            .into(),
+            at_ms: i(a.at_ms),
+            path: a.path,
+            bytes: i(a.bytes),
+        })
+        .collect()
+}

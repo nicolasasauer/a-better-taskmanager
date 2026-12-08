@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'l10n/generated/app_localizations.dart';
 import 'src/rust/api/monitor.dart';
+import 'src/rust/api/storage.dart' as storage;
+import 'src/model/events.dart';
 import 'src/rust/frb_generated.dart';
 import 'src/model/app_settings.dart';
 import 'src/model/history.dart';
@@ -33,9 +36,16 @@ Future<void> main() async {
   );
   // Opened before sampling starts, so the first samples are recorded too.
   final history = await RustHistoryService.open(settings.historyRetention);
+  // Background work on the drives starts with the app, not with the page.
+  if (!Platform.isAndroid) {
+    final every = settings.autoScan.hours;
+    if (every > 0) storage.setAutoScan(everyHours: every);
+    if (settings.watchFiles) unawaited(storage.setFileWatch(enabled: true));
+  }
   runApp(
     TaskManagerApp(
       samples: watchSystem(),
+      fileActivity: Platform.isAndroid ? null : _fileActivity,
       settings: settings,
       history: history,
       initialSampleInterval: initial,
@@ -46,6 +56,17 @@ Future<void> main() async {
   );
 }
 
+/// What the live file watch noticed since the last call, as events.
+Future<List<MonitorEvent>> _fileActivity() async => [
+  for (final a in await storage.takeFileActivity())
+    MonitorEvent(
+      a.atMs,
+      a.kind == 'cacheGrew' ? EventKind.cacheGrew : EventKind.bigFile,
+      path: a.path,
+      bytes: a.bytes,
+    ),
+];
+
 class TaskManagerApp extends StatefulWidget {
   const TaskManagerApp({
     super.key,
@@ -54,9 +75,13 @@ class TaskManagerApp extends StatefulWidget {
     required this.setSampleInterval,
     this.settings,
     this.history,
+    this.fileActivity,
   });
 
   final Stream<SystemSample> samples;
+
+  /// Fetches what the live file watch noticed, if it runs.
+  final Future<List<MonitorEvent>> Function()? fileActivity;
 
   /// The user's stored choices; kept in memory only if not given.
   final AppSettings? settings;
@@ -103,8 +128,23 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
     });
   }
 
+  Timer? _fileTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    final fetch = widget.fileActivity;
+    if (fetch != null) {
+      _fileTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
+        final found = await fetch();
+        if (mounted) _controller.addEvents(found);
+      });
+    }
+  }
+
   @override
   void dispose() {
+    _fileTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }

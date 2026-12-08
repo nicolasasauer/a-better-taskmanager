@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:a_better_taskmanager/src/model/events.dart';
 import 'package:a_better_taskmanager/src/model/memory_pressure.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
@@ -49,6 +50,25 @@ void main() {
     expect(controller.samples.map((s) => s.timestampMs), [500, 1500]);
     controller.dispose();
     await stream.close();
+  });
+
+  test('events from outside the samples are shown and kept', () {
+    final kept = <MonitorEvent>[];
+    final controller = MonitorController(
+      const Stream.empty(),
+      onEvents: kept.addAll,
+    );
+    addTearDown(controller.dispose);
+    var notified = 0;
+    controller.addListener(() => notified++);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final e = MonitorEvent(now, EventKind.bigFile, path: '/a.iso', bytes: 1);
+    controller.addEvents([e]);
+    expect(controller.events, [e]);
+    expect(kept, [e]);
+    expect(notified, 1);
+    controller.addEvents(const []);
+    expect(notified, 1);
   });
 
   test('records stream errors', () async {

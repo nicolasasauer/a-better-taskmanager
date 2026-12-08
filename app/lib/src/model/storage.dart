@@ -71,6 +71,9 @@ abstract interface class StorageSource {
   /// Starts or stops the live file watch; returns the folders watched.
   Future<List<String>> setFileWatch(bool enabled);
 
+  /// Opens stored analysis [id] again, as a finished scan; `null` if gone.
+  Future<ScanUpdate?> openAnalysis(int id);
+
   /// What changed on [root] between the analysis before [sinceMs] (or the
   /// oldest kept) and its newest one; `null` without an analysis.
   Future<StorageChangesInfo?> driveChanges(String root, int sinceMs);
@@ -143,6 +146,9 @@ class RustStorageSource implements StorageSource {
 
   @override
   void setAutoScan(int everyHours) => rust.setAutoScan(everyHours: everyHours);
+
+  @override
+  Future<ScanUpdate?> openAnalysis(int id) => rust.openStoredAnalysis(id: id);
 
   @override
   Future<List<String>> setFileWatch(bool enabled) =>

@@ -645,5 +645,12 @@
   "eventBigFile": "Große neue Datei: {name} ({size})",
   "eventCacheGrew": "Cache um {size} gewachsen: {folder}",
   "storageWatchFiles": "Große neue Dateien und wachsende Caches sofort bemerken",
-  "storageWatchFilesHint": "Das System meldet geänderte Dateien an die App – es wird nichts durchsucht. Dateien ab 100 MB und Caches, die in 15 Minuten um 256 MB wachsen, erscheinen mit Uhrzeit in der Ereignisspur; neue Dateien ab 1 MB in der Liste der neuen Dateien. Solange die App läuft."
+  "storageWatchFilesHint": "Das System meldet geänderte Dateien an die App – es wird nichts durchsucht. Dateien ab 100 MB und Caches, die in 15 Minuten um 256 MB wachsen, erscheinen mit Uhrzeit in der Ereignisspur; neue Dateien ab 1 MB in der Liste der neuen Dateien. Solange die App läuft.",
+  "storageShowAnalysis": "Analyse ansehen",
+  "storageSummaryStored": "{size} in {files} Dateien",
+  "storageAnalysisOf": "Analyse",
+  "storageAnalysisNow": "Gerade eben",
+  "storageAnalysisNewest": "{time} · {size} (neueste)",
+  "storageStoredNote": "Gespeicherte Analyse vom {time} – angezeigt, ohne das Laufwerk erneut zu lesen. Sie enthält die Ordner ab 16 MB; kleinere sind im übergeordneten Ordner zusammengefasst. Für alle Einzelheiten neu analysieren.",
+  "storageSmallerHere": "Dateien und kleinere Ordner"
 }

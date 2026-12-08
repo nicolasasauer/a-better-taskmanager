@@ -95,6 +95,10 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _page = 0;
+
+  /// Keeps the pages (and their state) when the layout around them changes,
+  /// e.g. between the narrow and the wide window.
+  final _pagesKey = GlobalKey(debugLabel: 'pages');
   final _searchFocus = FocusNode(debugLabel: 'process-search');
   final _rootFocus = FocusNode(debugLabel: 'home');
   final _connectionSearchFocus = FocusNode(debugLabel: 'connection-search');
@@ -248,6 +252,7 @@ class _HomeShellState extends State<HomeShell> {
         return error != null ? ErrorView(error: error) : child!;
       },
       child: IndexedStack(
+        key: _pagesKey,
         index: _page,
         children: [
           // Hidden pages keep their state but don't run animations.
@@ -505,21 +510,24 @@ class _HomeShellState extends State<HomeShell> {
                                     // Pages size themselves by the window;
                                     // with the panel, they get the window
                                     // less the panel.
-                                    child: panel
-                                        ? MediaQuery(
-                                            data: MediaQuery.of(context)
-                                                .copyWith(
-                                                  size: Size(
-                                                    constraints.maxWidth -
-                                                        _Rail.width -
-                                                        livePanelWidth -
-                                                        2,
-                                                    constraints.maxHeight,
-                                                  ),
-                                                ),
-                                            child: page,
-                                          )
-                                        : page,
+                                    // Always the same widgets around the
+                                    // pages: when the panel comes or goes
+                                    // they must keep their state (a running
+                                    // analysis, a scrolled list).
+                                    child: MediaQuery(
+                                      data: panel
+                                          ? MediaQuery.of(context).copyWith(
+                                              size: Size(
+                                                constraints.maxWidth -
+                                                    _Rail.width -
+                                                    livePanelWidth -
+                                                    2,
+                                                constraints.maxHeight,
+                                              ),
+                                            )
+                                          : MediaQuery.of(context),
+                                      child: page,
+                                    ),
                                   ),
                                   if (panel) ...[
                                     VerticalDivider(

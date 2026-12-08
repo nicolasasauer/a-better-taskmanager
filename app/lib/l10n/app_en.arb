@@ -2516,5 +2516,39 @@
     }
   },
   "storageWatchFiles": "Notice big new files and growing caches right away",
-  "storageWatchFilesHint": "The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs."
+  "storageWatchFilesHint": "The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs.",
+  "storageShowAnalysis": "Show analysis",
+  "storageSummaryStored": "{size} in {files} files",
+  "@storageSummaryStored": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "files": {
+        "type": "String"
+      }
+    }
+  },
+  "storageAnalysisOf": "Analysis",
+  "storageAnalysisNow": "Just now",
+  "storageAnalysisNewest": "{time} · {size} (newest)",
+  "@storageAnalysisNewest": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageStoredNote": "Saved analysis from {time} – shown without reading the drive again. It kept the folders of 16 MB or more; smaller ones are summed up in their parent folder. Analyse again for every detail.",
+  "@storageStoredNote": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "storageSmallerHere": "Files and smaller folders"
 }

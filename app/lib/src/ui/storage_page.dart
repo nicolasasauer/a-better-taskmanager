@@ -77,6 +77,12 @@ class _StoragePageState extends State<StoragePage> {
 
   SpaceRange _range = SpaceRange.week;
 
+  /// The folder the shown result is of, and its stored analyses (newest
+  /// first) to switch between; which of them is shown.
+  String? _resultRoot;
+  List<AnalysisInfo> _stored = const [];
+  int? _shownId;
+
   /// The drive whose changes are shown ([_Phase.history]).
   String? _historyRoot;
 
@@ -166,6 +172,9 @@ class _StoragePageState extends State<StoragePage> {
       _phase = _Phase.scanning;
       _progress = null;
       _tab = 0;
+      _resultRoot = path;
+      _stored = const [];
+      _shownId = null;
     });
     _scan = widget.source.scan(path).listen((u) {
       if (!mounted) return;
@@ -178,11 +187,43 @@ class _StoragePageState extends State<StoragePage> {
             _folder = widget.source.folder(u.generation, 0);
             _phase = _folder == null ? _Phase.error : _Phase.result;
             _error = _folder == null ? u : null;
+            // Just saved: the newest of the stored ones.
+            if (!u.cancelled) unawaited(_loadStored(path, newest: true));
           default:
             _error = u;
             _phase = _Phase.error;
         }
       });
+    });
+  }
+
+  Future<void> _loadStored(String root, {bool newest = false}) async {
+    final stored = await widget.source.analyses(root);
+    if (!mounted || _resultRoot != root) return;
+    setState(() {
+      _stored = stored;
+      if (newest && stored.isNotEmpty) _shownId = stored.first.id;
+    });
+  }
+
+  /// Shows stored analysis [id] of [root] again (the newest by default),
+  /// without reading the drive.
+  Future<void> _openStored(String root, [int? id]) async {
+    final stored = await widget.source.analyses(root);
+    if (!mounted || stored.isEmpty) return;
+    final pick = id ?? stored.first.id;
+    final u = await widget.source.openAnalysis(pick);
+    if (!mounted || u == null) return;
+    unawaited(_scan?.cancel());
+    setState(() {
+      _done = u;
+      _folder = widget.source.folder(u.generation, 0);
+      _phase = _folder == null ? _Phase.error : _Phase.result;
+      _error = _folder == null ? u : null;
+      _tab = 0;
+      _resultRoot = root;
+      _stored = stored;
+      _shownId = pick;
     });
   }
 
@@ -265,6 +306,7 @@ class _StoragePageState extends State<StoragePage> {
         _VolumeCard(
           volume: v,
           onAnalyze: () => _start(v.mountPoint),
+          onShowAnalysis: () => unawaited(_openStored(v.mountPoint)),
           space: _space[v.mountPoint],
           changes: _changes[v.mountPoint],
           fromMs: _span.$1,
@@ -559,14 +601,58 @@ class _StoragePageState extends State<StoragePage> {
       _newScanButton(context),
       const SizedBox(height: 4),
       Text(
-        l10n.storageSummary(
-          formatBytes(trail.first.size, locale),
-          NumberFormat.decimalPattern(locale).format(trail.first.files),
-          l10n.durationSeconds(seconds),
-        ),
+        done.storedAtMs == null
+            ? l10n.storageSummary(
+                formatBytes(trail.first.size, locale),
+                NumberFormat.decimalPattern(locale).format(trail.first.files),
+                l10n.durationSeconds(seconds),
+              )
+            : l10n.storageSummaryStored(
+                formatBytes(trail.first.size, locale),
+                NumberFormat.decimalPattern(locale).format(trail.first.files),
+              ),
         key: const Key('storage-summary'),
         style: theme.textTheme.titleMedium,
       ),
+      if (_stored.isNotEmpty && _resultRoot != null)
+        Wrap(
+          spacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(l10n.storageAnalysisOf, style: secondary),
+            DropdownButton<int>(
+              key: const Key('storage-analysis-pick'),
+              value: _stored.any((a) => a.id == _shownId) ? _shownId : null,
+              hint: Text(l10n.storageAnalysisNow),
+              items: [
+                for (final (i, a) in _stored.indexed)
+                  DropdownMenuItem(
+                    value: a.id,
+                    child: Text(
+                      i == 0
+                          ? l10n.storageAnalysisNewest(
+                              formatDateTime(a.atMs, locale),
+                              formatBytes(a.totalBytes, locale),
+                            )
+                          : '${formatDateTime(a.atMs, locale)} · '
+                                '${formatBytes(a.totalBytes, locale)}',
+                    ),
+                  ),
+              ],
+              onChanged: (id) {
+                if (id != null && id != _shownId) {
+                  unawaited(_openStored(_resultRoot!, id));
+                }
+              },
+            ),
+          ],
+        ),
+      if (done.storedAtMs case final at?)
+        _Note(
+          icon: Icons.history,
+          text: l10n.storageStoredNote(formatDateTime(at, locale)),
+          key: const Key('storage-stored-note'),
+        ),
       if (done.cancelled)
         _Note(
           icon: Icons.warning_amber,
@@ -650,6 +736,7 @@ class _StoragePageState extends State<StoragePage> {
     }
 
     final total = folder.size == 0 ? 1 : folder.size;
+    final stored = done.storedAtMs != null;
     return [
       ...summary,
       // Breadcrumbs: each step leads back up.
@@ -686,7 +773,9 @@ class _StoragePageState extends State<StoragePage> {
         ],
       ),
       Text(
-        '${formatBytes(folder.size, locale)} · ${l10n.storageFileCount(folder.files)}',
+        folder.files == 0
+            ? formatBytes(folder.size, locale)
+            : '${formatBytes(folder.size, locale)} · ${l10n.storageFileCount(folder.files)}',
         style: secondary,
       ),
       if (folder.unreadable > 0)
@@ -695,25 +784,31 @@ class _StoragePageState extends State<StoragePage> {
           text: l10n.storageUnreadable(folder.unreadable),
         ),
       const SizedBox(height: 8),
-      if (folder.children.isEmpty && folder.ownFiles == 0)
+      if (folder.children.isEmpty &&
+          folder.ownFiles == 0 &&
+          folder.ownSize == 0)
         Text(l10n.storageEmptyFolder),
       for (final child in folder.children)
         _SizeRow(
           key: Key('storage-folder-${child.name}'),
           icon: Icons.folder,
           name: child.name,
-          detail: l10n.storageFileCount(child.files),
+          // A stored analysis of an older version kept no file counts.
+          detail: child.files == 0 ? '' : l10n.storageFileCount(child.files),
           size: child.size,
           share: child.size / total,
           onTap: () => _open(child.id),
           onReveal: () => _reveal(_join(folder.path, child.name)),
         ),
-      if (folder.ownFiles > 0)
+      if (folder.ownFiles > 0 || (stored && folder.ownSize > 0))
         _SizeRow(
           key: const Key('storage-files-here'),
           icon: Icons.description_outlined,
-          name: l10n.storageFilesHere,
-          detail: l10n.storageFileCount(folder.ownFiles),
+          // A stored analysis kept only the larger folders: the rest is here.
+          name: stored ? l10n.storageSmallerHere : l10n.storageFilesHere,
+          detail: folder.ownFiles == 0
+              ? ''
+              : l10n.storageFileCount(folder.ownFiles),
           size: folder.ownSize,
           share: folder.ownSize / total,
         ),
@@ -764,6 +859,7 @@ class _VolumeCard extends StatelessWidget {
   const _VolumeCard({
     required this.volume,
     required this.onAnalyze,
+    required this.onShowAnalysis,
     required this.space,
     required this.fromMs,
     required this.toMs,
@@ -792,6 +888,9 @@ class _VolumeCard extends StatelessWidget {
   /// The daily analysis reads it right now.
   final bool analysing;
   final VoidCallback onAnalyze;
+
+  /// Shows the last stored analysis again.
+  final VoidCallback onShowAnalysis;
 
   /// The fill level over time; `null` while it is read.
   final List<SpacePointInfo>? space;
@@ -872,10 +971,29 @@ class _VolumeCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                FilledButton.tonal(
-                  onPressed: onAnalyze,
-                  child: Text(l10n.storageAnalyze),
-                ),
+                if (lastAnalysis == null)
+                  FilledButton.tonal(
+                    onPressed: onAnalyze,
+                    child: Text(l10n.storageAnalyze),
+                  )
+                else
+                  // The stored analysis first: it is there at once.
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      FilledButton.tonalIcon(
+                        key: Key('storage-show-${volume.mountPoint}'),
+                        onPressed: onShowAnalysis,
+                        icon: const Icon(Icons.folder_open_outlined, size: 18),
+                        label: Text(l10n.storageShowAnalysis),
+                      ),
+                      const SizedBox(height: 4),
+                      TextButton(
+                        onPressed: onAnalyze,
+                        child: Text(l10n.storageAnalyze),
+                      ),
+                    ],
+                  ),
               ],
             ),
             Padding(

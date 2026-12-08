@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../rust/api/monitor.dart';
@@ -49,6 +51,48 @@ class DrivePoint {
       busiest?.activePercent ?? 0,
       busiest == null || busiest.activePercent <= 0 ? null : busiest,
     );
+  }
+}
+
+/// Overall usage of [gpu] as the Windows Task Manager shows it: its
+/// busiest engine. `null` when the driver doesn't report engine usage.
+double? gpuUsage(GpuSample gpu) => gpu.engines.isEmpty
+    ? null
+    : gpu.engines.map((e) => e.percent).reduce(math.max);
+
+/// The busiest engine of [gpu], or `null` if none was active.
+GpuEngineSample? busiestEngine(GpuSample gpu) {
+  GpuEngineSample? busiest;
+  for (final e in gpu.engines) {
+    if (e.percent > (busiest?.percent ?? 0)) busiest = e;
+  }
+  return busiest;
+}
+
+/// Usage of the busiest GPU at one point in time.
+@immutable
+class GpuPoint {
+  const GpuPoint(this.timestampMs, this.percent, this.busiest);
+
+  final int timestampMs;
+  final double percent;
+
+  /// The busiest GPU, or `null` if no GPU was active.
+  final GpuSample? busiest;
+
+  /// `null` when no GPU reports its usage.
+  static GpuPoint? of(int timestampMs, List<GpuSample> gpus) {
+    GpuSample? busiest;
+    double? max;
+    for (final g in gpus) {
+      final usage = gpuUsage(g);
+      if (usage != null && (max == null || usage > max)) {
+        max = usage;
+        busiest = g;
+      }
+    }
+    if (max == null) return null;
+    return GpuPoint(timestampMs, max, max <= 0 ? null : busiest);
   }
 }
 

@@ -7,8 +7,8 @@ use sysinfo::{
 
 use crate::process::is_listed;
 use crate::{
-    CpuSnapshot, DriveReader, MemorySnapshot, NetworkReader, PagingReader, ProcessSnapshot,
-    SystemSnapshot,
+    CpuSnapshot, DriveReader, GpuReader, MemorySnapshot, NetworkReader, PagingReader,
+    ProcessSnapshot, SystemSnapshot,
 };
 
 /// Samples system metrics.
@@ -27,6 +27,7 @@ pub struct Collector {
     paging: PagingReader,
     drives: DriveReader,
     networks: NetworkReader,
+    gpus: GpuReader,
 }
 
 impl Collector {
@@ -45,6 +46,7 @@ impl Collector {
             paging: PagingReader::new(),
             drives: DriveReader::new(),
             networks: NetworkReader::new(),
+            gpus: GpuReader::new(),
         })
     }
 
@@ -64,7 +66,16 @@ impl Collector {
         let processes_due = self
             .last_process_refresh
             .is_none_or(|t| t.elapsed() >= self.process_interval);
-        let processes = processes_due.then(|| self.refresh_processes());
+        let mut processes = processes_due.then(|| self.refresh_processes());
+        let gpu = processes_due.then(|| self.gpus.read());
+        if let (Some(list), Some(gpu)) = (&mut processes, &gpu) {
+            // Where the process list has no GPU value (Linux), use ours.
+            for p in list.iter_mut().filter(|p| p.gpu_percent.is_none()) {
+                if !gpu.gpus.is_empty() {
+                    p.gpu_percent = Some(gpu.per_process.get(&p.pid).copied().unwrap_or(0.0));
+                }
+            }
+        }
         // Paging rates are averages, so reading them as often as the process
         // list is enough and keeps the 100 ms tick cheap.
         let paging = processes_due.then(|| self.paging.read());
@@ -95,6 +106,7 @@ impl Collector {
             paging,
             drives,
             networks,
+            gpus: gpu.map(|g| g.gpus),
         }
     }
 

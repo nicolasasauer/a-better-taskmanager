@@ -501,6 +501,58 @@ impl SseDecode for f32 {
     }
 }
 
+impl SseDecode for crate::api::monitor::GpuEngineSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_engine = <crate::api::monitor::GpuEngineType>::sse_decode(deserializer);
+        let mut var_percent = <f32>::sse_decode(deserializer);
+        return crate::api::monitor::GpuEngineSample {
+            engine: var_engine,
+            percent: var_percent,
+        };
+    }
+}
+
+impl SseDecode for crate::api::monitor::GpuEngineType {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::monitor::GpuEngineType::Graphics,
+            1 => crate::api::monitor::GpuEngineType::Compute,
+            2 => crate::api::monitor::GpuEngineType::Copy,
+            3 => crate::api::monitor::GpuEngineType::Video,
+            4 => crate::api::monitor::GpuEngineType::VideoDecode,
+            5 => crate::api::monitor::GpuEngineType::VideoEncode,
+            6 => crate::api::monitor::GpuEngineType::VideoProcessing,
+            7 => crate::api::monitor::GpuEngineType::Other,
+            _ => unreachable!("Invalid variant for GpuEngineType: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::monitor::GpuSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_engines = <Vec<crate::api::monitor::GpuEngineSample>>::sse_decode(deserializer);
+        let mut var_dedicatedUsedBytes = <Option<i64>>::sse_decode(deserializer);
+        let mut var_dedicatedTotalBytes = <Option<i64>>::sse_decode(deserializer);
+        let mut var_sharedUsedBytes = <Option<i64>>::sse_decode(deserializer);
+        let mut var_sharedTotalBytes = <Option<i64>>::sse_decode(deserializer);
+        return crate::api::monitor::GpuSample {
+            id: var_id,
+            name: var_name,
+            engines: var_engines,
+            dedicated_used_bytes: var_dedicatedUsedBytes,
+            dedicated_total_bytes: var_dedicatedTotalBytes,
+            shared_used_bytes: var_sharedUsedBytes,
+            shared_total_bytes: var_sharedTotalBytes,
+        };
+    }
+}
+
 impl SseDecode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -536,6 +588,32 @@ impl SseDecode for Vec<crate::api::monitor::DriveSample> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::monitor::DriveSample>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::monitor::GpuEngineSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::monitor::GpuEngineSample>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::monitor::GpuSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::monitor::GpuSample>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -735,6 +813,19 @@ impl SseDecode for Option<Vec<crate::api::monitor::DriveSample>> {
     }
 }
 
+impl SseDecode for Option<Vec<crate::api::monitor::GpuSample>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<Vec<crate::api::monitor::GpuSample>>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<Vec<crate::api::monitor::NetworkSample>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -838,6 +929,7 @@ impl SseDecode for crate::api::monitor::SystemSample {
             <Option<Vec<crate::api::monitor::DriveSample>>>::sse_decode(deserializer);
         let mut var_networks =
             <Option<Vec<crate::api::monitor::NetworkSample>>>::sse_decode(deserializer);
+        let mut var_gpus = <Option<Vec<crate::api::monitor::GpuSample>>>::sse_decode(deserializer);
         return crate::api::monitor::SystemSample {
             timestamp_ms: var_timestampMs,
             cpu_total: var_cpuTotal,
@@ -851,6 +943,7 @@ impl SseDecode for crate::api::monitor::SystemSample {
             paging: var_paging,
             drives: var_drives,
             networks: var_networks,
+            gpus: var_gpus,
         };
     }
 }
@@ -1024,6 +1117,80 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::DriveSample>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::GpuEngineSample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.engine.into_into_dart().into_dart(),
+            self.percent.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::GpuEngineSample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::GpuEngineSample>
+    for crate::api::monitor::GpuEngineSample
+{
+    fn into_into_dart(self) -> crate::api::monitor::GpuEngineSample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::GpuEngineType {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Graphics => 0.into_dart(),
+            Self::Compute => 1.into_dart(),
+            Self::Copy => 2.into_dart(),
+            Self::Video => 3.into_dart(),
+            Self::VideoDecode => 4.into_dart(),
+            Self::VideoEncode => 5.into_dart(),
+            Self::VideoProcessing => 6.into_dart(),
+            Self::Other => 7.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::GpuEngineType
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::GpuEngineType>
+    for crate::api::monitor::GpuEngineType
+{
+    fn into_into_dart(self) -> crate::api::monitor::GpuEngineType {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::GpuSample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.engines.into_into_dart().into_dart(),
+            self.dedicated_used_bytes.into_into_dart().into_dart(),
+            self.dedicated_total_bytes.into_into_dart().into_dart(),
+            self.shared_used_bytes.into_into_dart().into_dart(),
+            self.shared_total_bytes.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::GpuSample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::GpuSample>
+    for crate::api::monitor::GpuSample
+{
+    fn into_into_dart(self) -> crate::api::monitor::GpuSample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::connections::NetProtocol {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -1189,6 +1356,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::monitor::SystemSample {
             self.paging.into_into_dart().into_dart(),
             self.drives.into_into_dart().into_dart(),
             self.networks.into_into_dart().into_dart(),
+            self.gpus.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1294,6 +1462,49 @@ impl SseEncode for f32 {
     }
 }
 
+impl SseEncode for crate::api::monitor::GpuEngineSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::monitor::GpuEngineType>::sse_encode(self.engine, serializer);
+        <f32>::sse_encode(self.percent, serializer);
+    }
+}
+
+impl SseEncode for crate::api::monitor::GpuEngineType {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::monitor::GpuEngineType::Graphics => 0,
+                crate::api::monitor::GpuEngineType::Compute => 1,
+                crate::api::monitor::GpuEngineType::Copy => 2,
+                crate::api::monitor::GpuEngineType::Video => 3,
+                crate::api::monitor::GpuEngineType::VideoDecode => 4,
+                crate::api::monitor::GpuEngineType::VideoEncode => 5,
+                crate::api::monitor::GpuEngineType::VideoProcessing => 6,
+                crate::api::monitor::GpuEngineType::Other => 7,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::monitor::GpuSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <Vec<crate::api::monitor::GpuEngineSample>>::sse_encode(self.engines, serializer);
+        <Option<i64>>::sse_encode(self.dedicated_used_bytes, serializer);
+        <Option<i64>>::sse_encode(self.dedicated_total_bytes, serializer);
+        <Option<i64>>::sse_encode(self.shared_used_bytes, serializer);
+        <Option<i64>>::sse_encode(self.shared_total_bytes, serializer);
+    }
+}
+
 impl SseEncode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1324,6 +1535,26 @@ impl SseEncode for Vec<crate::api::monitor::DriveSample> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::monitor::DriveSample>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::monitor::GpuEngineSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::monitor::GpuEngineSample>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::monitor::GpuSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::monitor::GpuSample>::sse_encode(item, serializer);
         }
     }
 }
@@ -1499,6 +1730,16 @@ impl SseEncode for Option<Vec<crate::api::monitor::DriveSample>> {
     }
 }
 
+impl SseEncode for Option<Vec<crate::api::monitor::GpuSample>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<crate::api::monitor::GpuSample>>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<Vec<crate::api::monitor::NetworkSample>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1579,6 +1820,7 @@ impl SseEncode for crate::api::monitor::SystemSample {
         <Option<crate::api::monitor::PagingSample>>::sse_encode(self.paging, serializer);
         <Option<Vec<crate::api::monitor::DriveSample>>>::sse_encode(self.drives, serializer);
         <Option<Vec<crate::api::monitor::NetworkSample>>>::sse_encode(self.networks, serializer);
+        <Option<Vec<crate::api::monitor::GpuSample>>>::sse_encode(self.gpus, serializer);
     }
 }
 

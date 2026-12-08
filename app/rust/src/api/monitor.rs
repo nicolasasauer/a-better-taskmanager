@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use tm_core::{
-    Collector, DriveSnapshot, NetworkSnapshot, PagingSnapshot, ProcessSnapshot, SystemSnapshot,
+    Collector, DriveSnapshot, GpuEngineKind, GpuSnapshot, NetworkSnapshot, PagingSnapshot,
+    ProcessSnapshot, SystemSnapshot,
 };
 
 use crate::frb_generated::StreamSink;
@@ -33,6 +34,71 @@ pub struct SystemSample {
     /// Physical network adapters; present on the same samples as the
     /// process list.
     pub networks: Option<Vec<NetworkSample>>,
+    /// Graphics adapters; present on the same samples as the process list.
+    pub gpus: Option<Vec<GpuSample>>,
+}
+
+/// What a GPU engine is for.
+pub enum GpuEngineType {
+    Graphics,
+    Compute,
+    Copy,
+    /// Video decoding and encoding on a shared engine.
+    Video,
+    VideoDecode,
+    VideoEncode,
+    VideoProcessing,
+    Other,
+}
+
+/// Utilization of one kind of GPU engine (the busiest engine of that kind).
+pub struct GpuEngineSample {
+    pub engine: GpuEngineType,
+    /// 0–100.
+    pub percent: f32,
+}
+
+/// One graphics adapter, as sent to Dart. `None` values are not reported
+/// on this platform or by this driver.
+pub struct GpuSample {
+    pub id: String,
+    pub name: String,
+    /// Empty when the driver doesn't report engine usage.
+    pub engines: Vec<GpuEngineSample>,
+    pub dedicated_used_bytes: Option<i64>,
+    pub dedicated_total_bytes: Option<i64>,
+    pub shared_used_bytes: Option<i64>,
+    pub shared_total_bytes: Option<i64>,
+}
+
+impl From<GpuSnapshot> for GpuSample {
+    fn from(g: GpuSnapshot) -> Self {
+        Self {
+            id: g.id,
+            name: g.name,
+            engines: g
+                .engines
+                .into_iter()
+                .map(|e| GpuEngineSample {
+                    engine: match e.kind {
+                        GpuEngineKind::Graphics => GpuEngineType::Graphics,
+                        GpuEngineKind::Compute => GpuEngineType::Compute,
+                        GpuEngineKind::Copy => GpuEngineType::Copy,
+                        GpuEngineKind::Video => GpuEngineType::Video,
+                        GpuEngineKind::VideoDecode => GpuEngineType::VideoDecode,
+                        GpuEngineKind::VideoEncode => GpuEngineType::VideoEncode,
+                        GpuEngineKind::VideoProcessing => GpuEngineType::VideoProcessing,
+                        GpuEngineKind::Other => GpuEngineType::Other,
+                    },
+                    percent: e.percent,
+                })
+                .collect(),
+            dedicated_used_bytes: g.dedicated_used.map(to_i64),
+            dedicated_total_bytes: g.dedicated_total.map(to_i64),
+            shared_used_bytes: g.shared_used.map(to_i64),
+            shared_total_bytes: g.shared_total.map(to_i64),
+        }
+    }
 }
 
 /// One physical drive, as sent to Dart.
@@ -149,6 +215,9 @@ impl From<SystemSnapshot> for SystemSample {
                 .map(|list| list.into_iter().map(Into::into).collect()),
             networks: s
                 .networks
+                .map(|list| list.into_iter().map(Into::into).collect()),
+            gpus: s
+                .gpus
                 .map(|list| list.into_iter().map(Into::into).collect()),
         }
     }

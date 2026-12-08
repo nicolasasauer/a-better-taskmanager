@@ -37,6 +37,7 @@ SystemSample sample({
   PagingSample? paging,
   List<DriveSample>? drives,
   List<NetworkSample>? networks,
+  List<GpuSample>? gpus,
   int swapUsed = 0,
   int swapTotal = 0,
 }) => SystemSample(
@@ -52,6 +53,27 @@ SystemSample sample({
   paging: paging,
   drives: drives,
   networks: networks,
+  gpus: gpus,
+);
+
+GpuSample gpu(
+  String name, {
+  Map<GpuEngineType, double> engines = const {},
+  int? vramUsed,
+  int? vramTotal,
+  int? sharedUsed,
+  int? sharedTotal,
+}) => GpuSample(
+  id: name,
+  name: name,
+  engines: [
+    for (final MapEntry(:key, :value) in engines.entries)
+      GpuEngineSample(engine: key, percent: value),
+  ],
+  dedicatedUsedBytes: vramUsed,
+  dedicatedTotalBytes: vramTotal,
+  sharedUsedBytes: sharedUsed,
+  sharedTotalBytes: sharedTotal,
 );
 
 DriveSample drive(

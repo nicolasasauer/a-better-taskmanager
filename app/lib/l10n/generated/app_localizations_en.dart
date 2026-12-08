@@ -527,4 +527,81 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get reachNetworkHint =>
       'Other computers can connect too, unless a firewall blocks them.';
+
+  @override
+  String get gpu => 'GPU';
+
+  @override
+  String get gpuUsageTitle => 'GPU usage (busiest engine)';
+
+  @override
+  String get gpuUsageHint =>
+      'Like the Windows Task Manager, a GPU\'s usage is that of its busiest engine (3D, copy, video …). If 3D stays near 100 % while gaming, the graphics card is the limit.';
+
+  @override
+  String gpuTooltip(String percent, String gpu, String engine) {
+    return '$percent · $gpu ($engine)';
+  }
+
+  @override
+  String get gpusIdle => 'no GPU active';
+
+  @override
+  String get gpusTitle => 'Graphics cards';
+
+  @override
+  String gpuDedicatedOfTotal(String used, String total) {
+    return 'Dedicated memory: $used of $total';
+  }
+
+  @override
+  String gpuDedicatedUsed(String used) {
+    return 'Dedicated memory: $used';
+  }
+
+  @override
+  String gpuSharedOfTotal(String used, String total) {
+    return 'Shared memory: $used of $total';
+  }
+
+  @override
+  String gpuSharedUsed(String used) {
+    return 'Shared memory: $used';
+  }
+
+  @override
+  String get gpuMemoryHint =>
+      'Dedicated memory (VRAM) is on the graphics card. Shared memory is main memory the GPU uses when VRAM runs out or on integrated graphics – it is much slower.';
+
+  @override
+  String gpuVram(String used, String total) {
+    return '$used of $total VRAM';
+  }
+
+  @override
+  String get gpuNoEngineData => 'This driver doesn\'t report GPU usage.';
+
+  @override
+  String get gpuEngineGraphics => '3D';
+
+  @override
+  String get gpuEngineCompute => 'Compute';
+
+  @override
+  String get gpuEngineCopy => 'Copy';
+
+  @override
+  String get gpuEngineVideo => 'Video';
+
+  @override
+  String get gpuEngineVideoDecode => 'Video decode';
+
+  @override
+  String get gpuEngineVideoEncode => 'Video encode';
+
+  @override
+  String get gpuEngineVideoProcessing => 'Video processing';
+
+  @override
+  String get gpuEngineOther => 'Other';
 }

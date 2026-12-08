@@ -541,6 +541,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  GpuEngineSample dco_decode_gpu_engine_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return GpuEngineSample(
+      engine: dco_decode_gpu_engine_type(arr[0]),
+      percent: dco_decode_f_32(arr[1]),
+    );
+  }
+
+  @protected
+  GpuEngineType dco_decode_gpu_engine_type(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return GpuEngineType.values[raw as int];
+  }
+
+  @protected
+  GpuSample dco_decode_gpu_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return GpuSample(
+      id: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      engines: dco_decode_list_gpu_engine_sample(arr[2]),
+      dedicatedUsedBytes: dco_decode_opt_box_autoadd_i_64(arr[3]),
+      dedicatedTotalBytes: dco_decode_opt_box_autoadd_i_64(arr[4]),
+      sharedUsedBytes: dco_decode_opt_box_autoadd_i_64(arr[5]),
+      sharedTotalBytes: dco_decode_opt_box_autoadd_i_64(arr[6]),
+    );
+  }
+
+  @protected
   int dco_decode_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
@@ -562,6 +597,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<DriveSample> dco_decode_list_drive_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_drive_sample).toList();
+  }
+
+  @protected
+  List<GpuEngineSample> dco_decode_list_gpu_engine_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_gpu_engine_sample).toList();
+  }
+
+  @protected
+  List<GpuSample> dco_decode_list_gpu_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_gpu_sample).toList();
   }
 
   @protected
@@ -662,6 +709,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<GpuSample>? dco_decode_opt_list_gpu_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_gpu_sample(raw);
+  }
+
+  @protected
   List<NetworkSample>? dco_decode_opt_list_network_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_list_network_sample(raw);
@@ -717,8 +770,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SystemSample dco_decode_system_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
     return SystemSample(
       timestampMs: dco_decode_i_64(arr[0]),
       cpuTotal: dco_decode_f_32(arr[1]),
@@ -732,6 +785,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       paging: dco_decode_opt_box_autoadd_paging_sample(arr[9]),
       drives: dco_decode_opt_list_drive_sample(arr[10]),
       networks: dco_decode_opt_list_network_sample(arr[11]),
+      gpus: dco_decode_opt_list_gpu_sample(arr[12]),
     );
   }
 
@@ -887,6 +941,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  GpuEngineSample sse_decode_gpu_engine_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_engine = sse_decode_gpu_engine_type(deserializer);
+    var var_percent = sse_decode_f_32(deserializer);
+    return GpuEngineSample(engine: var_engine, percent: var_percent);
+  }
+
+  @protected
+  GpuEngineType sse_decode_gpu_engine_type(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return GpuEngineType.values[inner];
+  }
+
+  @protected
+  GpuSample sse_decode_gpu_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_engines = sse_decode_list_gpu_engine_sample(deserializer);
+    var var_dedicatedUsedBytes = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_dedicatedTotalBytes = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_sharedUsedBytes = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_sharedTotalBytes = sse_decode_opt_box_autoadd_i_64(deserializer);
+    return GpuSample(
+      id: var_id,
+      name: var_name,
+      engines: var_engines,
+      dedicatedUsedBytes: var_dedicatedUsedBytes,
+      dedicatedTotalBytes: var_dedicatedTotalBytes,
+      sharedUsedBytes: var_sharedUsedBytes,
+      sharedTotalBytes: var_sharedTotalBytes,
+    );
+  }
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
@@ -920,6 +1010,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <DriveSample>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_drive_sample(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<GpuEngineSample> sse_decode_list_gpu_engine_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <GpuEngineSample>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_gpu_engine_sample(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<GpuSample> sse_decode_list_gpu_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <GpuSample>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_gpu_sample(deserializer));
     }
     return ans_;
   }
@@ -1088,6 +1204,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<GpuSample>? sse_decode_opt_list_gpu_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_gpu_sample(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   List<NetworkSample>? sse_decode_opt_list_network_sample(
     SseDeserializer deserializer,
   ) {
@@ -1177,6 +1306,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_paging = sse_decode_opt_box_autoadd_paging_sample(deserializer);
     var var_drives = sse_decode_opt_list_drive_sample(deserializer);
     var var_networks = sse_decode_opt_list_network_sample(deserializer);
+    var var_gpus = sse_decode_opt_list_gpu_sample(deserializer);
     return SystemSample(
       timestampMs: var_timestampMs,
       cpuTotal: var_cpuTotal,
@@ -1190,6 +1320,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       paging: var_paging,
       drives: var_drives,
       networks: var_networks,
+      gpus: var_gpus,
     );
   }
 
@@ -1344,6 +1475,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_gpu_engine_sample(
+    GpuEngineSample self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_gpu_engine_type(self.engine, serializer);
+    sse_encode_f_32(self.percent, serializer);
+  }
+
+  @protected
+  void sse_encode_gpu_engine_type(
+    GpuEngineType self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_gpu_sample(GpuSample self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_list_gpu_engine_sample(self.engines, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.dedicatedUsedBytes, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.dedicatedTotalBytes, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.sharedUsedBytes, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.sharedTotalBytes, serializer);
+  }
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
@@ -1376,6 +1538,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_drive_sample(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_gpu_engine_sample(
+    List<GpuEngineSample> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_gpu_engine_sample(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_gpu_sample(
+    List<GpuSample> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_gpu_sample(item, serializer);
     }
   }
 
@@ -1536,6 +1722,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_list_gpu_sample(
+    List<GpuSample>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_gpu_sample(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_list_network_sample(
     List<NetworkSample>? self,
     SseSerializer serializer,
@@ -1609,6 +1808,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_paging_sample(self.paging, serializer);
     sse_encode_opt_list_drive_sample(self.drives, serializer);
     sse_encode_opt_list_network_sample(self.networks, serializer);
+    sse_encode_opt_list_gpu_sample(self.gpus, serializer);
   }
 
   @protected

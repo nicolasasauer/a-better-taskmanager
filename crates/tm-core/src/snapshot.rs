@@ -46,6 +46,8 @@ pub struct SystemSnapshot {
     /// Physical network adapters, present on the same samples as the
     /// process list.
     pub networks: Option<Vec<crate::NetworkSnapshot>>,
+    /// Graphics adapters, present on the same samples as the process list.
+    pub gpus: Option<Vec<crate::GpuSnapshot>>,
 }
 
 #[cfg(test)]

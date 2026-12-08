@@ -397,16 +397,71 @@ void main() {
     await tester.scrollUntilVisible(find.text('Network (all adapters)'), 300);
   });
 
+  testWidgets('shows GPU usage per engine and memory', (tester) async {
+    await tester.pumpWidget(shell());
+    stream.add(
+      sample(
+        t: 1000,
+        gpus: [
+          gpu(
+            'Radeon RX 7600',
+            engines: {
+              GpuEngineType.graphics: 72,
+              GpuEngineType.videoDecode: 10,
+            },
+            vramUsed: 3 << 30,
+            vramTotal: 8 << 30,
+            sharedUsed: 256 << 20,
+          ),
+          gpu('NVIDIA GPU (nvidia)'),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_inTile('stat-gpu', '72%'), findsOneWidget);
+    expect(_inTile('stat-gpu', '3.0 GB of 8.0 GB VRAM'), findsOneWidget);
+
+    final gpus = find.byKey(const Key('gpus'));
+    await tester.scrollUntilVisible(gpus, 300);
+    Finder inGpus(String text) =>
+        find.descendant(of: gpus, matching: find.text(text));
+    expect(inGpus('Radeon RX 7600'), findsOneWidget);
+    expect(inGpus('3D'), findsOneWidget);
+    expect(inGpus('Video decode'), findsOneWidget);
+    expect(inGpus('Dedicated memory: 3.0 GB of 8.0 GB'), findsOneWidget);
+    expect(inGpus('Shared memory: 256.0 MB'), findsOneWidget);
+    expect(inGpus("This driver doesn't report GPU usage."), findsOneWidget);
+    expect(find.text('GPU usage (busiest engine)'), findsOneWidget);
+  });
+
+  testWidgets('GPU in German; no chart without usage data', (tester) async {
+    await tester.pumpWidget(shell(locale: const Locale('de')));
+    stream.add(sample(t: 1000, gpus: [gpu('NVIDIA GPU (nvidia)')]));
+    await tester.pumpAndSettle();
+    expect(_inTile('stat-gpu', '–'), findsOneWidget);
+    expect(
+      _inTile('stat-gpu', 'Dieser Treiber meldet keine GPU-Auslastung.'),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(find.byKey(const Key('gpus')), 300);
+    expect(find.text('Grafikkarten'), findsOneWidget);
+    expect(find.text('GPU-Auslastung (stärkste Engine)'), findsNothing);
+  });
+
   testWidgets('hides drive and network charts when there are none', (
     tester,
   ) async {
     await tester.pumpWidget(shell());
-    stream.add(sample(t: 1000, networks: const [], drives: const []));
+    stream.add(
+      sample(t: 1000, networks: const [], drives: const [], gpus: const []),
+    );
     await tester.pumpAndSettle();
     expect(_inTile('stat-network', 'No network adapter found'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Usage per core'), 300);
     expect(find.text('Disk active time (busiest drive)'), findsNothing);
     expect(find.text('Network (all adapters)'), findsNothing);
     expect(find.byKey(const Key('drives')), findsNothing);
+    expect(find.byKey(const Key('gpus')), findsNothing);
+    expect(find.byKey(const Key('stat-gpu')), findsNothing);
   });
 }

@@ -1,4 +1,5 @@
 import 'package:a_better_taskmanager/src/model/devices.dart';
+import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -12,6 +13,30 @@ void main() {
     expect(p.receivedBytesPerSec, 150);
     expect(p.sentBytesPerSec, 15);
     expect(p.totalBytesPerSec, 165);
+  });
+
+  test('GPU usage is that of the busiest engine and GPU', () {
+    final igpu = gpu(
+      'iGPU',
+      engines: {GpuEngineType.graphics: 5, GpuEngineType.videoDecode: 40},
+    );
+    final dgpu = gpu('dGPU', engines: {GpuEngineType.graphics: 80});
+    final silent = gpu('NVIDIA (no data)');
+    expect(gpuUsage(igpu), 40);
+    expect(busiestEngine(igpu)!.engine, GpuEngineType.videoDecode);
+    expect(gpuUsage(silent), isNull);
+
+    final p = GpuPoint.of(5, [igpu, dgpu, silent])!;
+    expect(p.percent, 80);
+    expect(p.busiest!.name, 'dGPU');
+
+    final idle = GpuPoint.of(5, [
+      gpu('x', engines: {GpuEngineType.copy: 0}),
+    ])!;
+    expect(idle.percent, 0);
+    expect(idle.busiest, isNull);
+    expect(busiestEngine(gpu('x', engines: {GpuEngineType.copy: 0})), isNull);
+    expect(GpuPoint.of(5, [silent]), isNull, reason: 'nothing reported');
   });
 
   test('drive point follows the busiest drive', () {

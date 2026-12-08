@@ -259,7 +259,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ownProcessWarning =>
-      'This is a better taskmanager itself – the app will close.';
+      'This is A Better Taskmanager itself – the app will close.';
 
   @override
   String get cancel => 'Cancel';
@@ -2017,7 +2017,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aboutTooltip => 'About a better taskmanager';
+  String get aboutTooltip => 'About A Better Taskmanager';
 
   @override
   String aboutVersion(String version) {

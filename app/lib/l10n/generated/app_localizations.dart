@@ -500,7 +500,7 @@ abstract class AppLocalizations {
   /// No description provided for @ownProcessWarning.
   ///
   /// In en, this message translates to:
-  /// **'This is a better taskmanager itself – the app will close.'**
+  /// **'This is A Better Taskmanager itself – the app will close.'**
   String get ownProcessWarning;
 
   /// No description provided for @cancel.
@@ -3134,7 +3134,7 @@ abstract class AppLocalizations {
   /// Tooltip of the app icon and title
   ///
   /// In en, this message translates to:
-  /// **'About a better taskmanager'**
+  /// **'About A Better Taskmanager'**
   String get aboutTooltip;
 
   /// About dialog

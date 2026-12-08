@@ -9,6 +9,7 @@ mod connections;
 mod drives;
 mod gpu;
 mod history;
+pub mod history_store;
 mod network;
 mod paging;
 #[cfg(windows)]
@@ -21,6 +22,7 @@ pub use connections::{connections, Connection, ConnectionState, Protocol};
 pub use drives::{DriveReader, DriveSnapshot};
 pub use gpu::{GpuEngine, GpuEngineKind, GpuReader, GpuReading, GpuSnapshot};
 pub use history::History;
+pub use history_store::{HistoryRecorder, HistoryStore, Record, Retention};
 pub use network::{NetworkReader, NetworkSnapshot};
 pub use paging::{PagingReader, PagingSnapshot};
 pub use process::ProcessSnapshot;

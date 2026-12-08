@@ -4,6 +4,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'src/rust/api/monitor.dart';
 import 'src/rust/frb_generated.dart';
 import 'src/model/app_settings.dart';
+import 'src/model/history.dart';
 import 'src/model/monitor_controller.dart';
 import 'src/ui/chart_colors.dart';
 import 'src/ui/dashboard_page.dart';
@@ -23,10 +24,13 @@ Future<void> main() async {
               .inMilliseconds,
     ),
   );
+  // Opened before sampling starts, so the first samples are recorded too.
+  final history = await RustHistoryService.open(settings.historyRetention);
   runApp(
     TaskManagerApp(
       samples: watchSystem(),
       settings: settings,
+      history: history,
       initialSampleInterval: initial,
       setSampleInterval: (d) => Duration(
         milliseconds: setSampleInterval(intervalMs: d.inMilliseconds),
@@ -42,12 +46,16 @@ class TaskManagerApp extends StatefulWidget {
     required this.initialSampleInterval,
     required this.setSampleInterval,
     this.settings,
+    this.history,
   });
 
   final Stream<SystemSample> samples;
 
   /// The user's stored choices; kept in memory only if not given.
   final AppSettings? settings;
+
+  /// The history on disk, if there is one.
+  final HistoryService? history;
   final Duration initialSampleInterval;
 
   /// Applies a new sampling interval and returns the one actually used.
@@ -59,7 +67,10 @@ class TaskManagerApp extends StatefulWidget {
 
 class _TaskManagerAppState extends State<TaskManagerApp> {
   late Duration _sampleInterval = widget.initialSampleInterval;
-  late final MonitorController _controller = MonitorController(widget.samples);
+  late final MonitorController _controller = MonitorController(
+    widget.samples,
+    onEvents: widget.history?.recordEvents,
+  );
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
 
   @override
@@ -95,6 +106,7 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
       home: HomeShell(
         controller: _controller,
         settings: _settings,
+        history: widget.history,
         sampleInterval: _sampleInterval,
         onSampleIntervalChanged: (requested) => setState(() {
           _sampleInterval = widget.setSampleInterval(requested);

@@ -1,0 +1,309 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/generated/app_localizations.dart';
+import '../model/history.dart';
+import '../util/format.dart';
+
+/// Opens the settings; returns the chosen history retention, or `null` if
+/// nothing was changed.
+Future<HistoryRetention?> showSettingsDialog(
+  BuildContext context, {
+  required HistoryRetention current,
+  required HistoryService history,
+}) => showDialog<HistoryRetention>(
+  context: context,
+  builder: (context) => SettingsDialog(current: current, history: history),
+);
+
+/// A duration as it is offered in the settings, e.g. "1 hour", "7 days".
+String retentionLabel(AppLocalizations l10n, Duration d) {
+  if (d.inDays >= 1 && d.inHours % 24 == 0) return l10n.durationDays(d.inDays);
+  if (d.inHours >= 1 && d.inMinutes % 60 == 0) {
+    return l10n.durationHours(d.inHours);
+  }
+  return l10n.durationMinutes(d.inMinutes);
+}
+
+/// Settings: how long the local history is kept, with the disk space each
+/// choice needs, so the cost of a longer history is visible before saving.
+class SettingsDialog extends StatefulWidget {
+  const SettingsDialog({
+    super.key,
+    required this.current,
+    required this.history,
+  });
+
+  final HistoryRetention current;
+  final HistoryService history;
+
+  @override
+  State<SettingsDialog> createState() => _SettingsDialogState();
+}
+
+class _SettingsDialogState extends State<SettingsDialog> {
+  late HistoryRetention _draft = widget.current;
+
+  /// Space used now; `null` while it is being measured.
+  int? _size;
+  bool _measuring = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _measure();
+  }
+
+  Future<void> _measure() async {
+    setState(() => _measuring = true);
+    final size = await widget.history.sizeBytes();
+    if (mounted) {
+      setState(() {
+        _size = size;
+        _measuring = false;
+      });
+    }
+  }
+
+  Future<void> _delete() async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.delete_outline),
+        title: Text(l10n.historyDeleteTitle),
+        content: Text(l10n.historyDeleteBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('history-delete-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.historyDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await widget.history.clear();
+    if (mounted) await _measure();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final locale = Localizations.localeOf(context).toString();
+    final secondary = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    String size(int bytes) => formatBytes(bytes, locale, decimals: 0);
+    final estimate = widget.history.estimateBytes(_draft);
+    final now = widget.history.estimateBytes(widget.current);
+    final delta = estimate - now;
+    // Below 1 MB a difference is noise next to the estimate's accuracy.
+    final change = delta.abs() < (1 << 20)
+        ? l10n.historyEstimateSame
+        : delta > 0
+        ? l10n.historyEstimateMore(size(delta))
+        : l10n.historyEstimateLess(size(-delta));
+    final unavailable = widget.history.error;
+
+    Widget choice({
+      required Key key,
+      required String label,
+      required String help,
+      required List<Duration> options,
+      required Duration value,
+      required Duration recommended,
+      required HistoryRetention Function(Duration) apply,
+    }) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<Duration>(
+          key: key,
+          initialValue: value,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: label,
+            helperText: help,
+            helperMaxLines: 2,
+          ),
+          // The closed field shows the duration only; the open list adds
+          // the total size each choice would need.
+          selectedItemBuilder: (context) => [
+            for (final option in options)
+              Text(
+                option == recommended
+                    ? l10n.historyOptionRecommended(
+                        retentionLabel(l10n, option),
+                      )
+                    : retentionLabel(l10n, option),
+                overflow: TextOverflow.ellipsis,
+              ),
+          ],
+          items: [
+            for (final option in options)
+              DropdownMenuItem(
+                value: option,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        option == recommended
+                            ? l10n.historyOptionRecommended(
+                                retentionLabel(l10n, option),
+                              )
+                            : retentionLabel(l10n, option),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Text(
+                      l10n.historyOptionSize(
+                        size(widget.history.estimateBytes(apply(option))),
+                      ),
+                      style: secondary,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          onChanged: (d) {
+            if (d != null) setState(() => _draft = apply(d));
+          },
+        ),
+      ],
+    );
+
+    return AlertDialog(
+      title: Text(l10n.settingsTitle),
+      scrollable: true,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.historyTitle, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.lock_outline,
+                  size: 16,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Expanded(child: Text(l10n.historyLocalHint, style: secondary)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            choice(
+              key: const Key('history-full'),
+              label: l10n.historyFullLabel,
+              help: l10n.historyFullHelp,
+              options: HistoryRetention.fullOptions,
+              value: _draft.full,
+              recommended: HistoryRetention.recommended.full,
+              apply: (d) => HistoryRetention(d, _draft.downsampled),
+            ),
+            const SizedBox(height: 12),
+            choice(
+              key: const Key('history-downsampled'),
+              label: l10n.historyDownsampledLabel,
+              help: l10n.historyDownsampledHelp,
+              options: HistoryRetention.downsampledOptions,
+              value: _draft.downsampled,
+              recommended: HistoryRetention.recommended.downsampled,
+              apply: (d) => HistoryRetention(_draft.full, d),
+            ),
+            const SizedBox(height: 16),
+            // The estimate, and what the change costs or saves.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.storage,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.historyEstimate(size(estimate)),
+                            key: const Key('history-estimate'),
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                          Text(
+                            change,
+                            key: const Key('history-estimate-change'),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: delta.abs() < (1 << 20)
+                                  ? null
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(l10n.historyEstimateHint, style: secondary),
+            const SizedBox(height: 16),
+            // Below each other, so long translations never squeeze the button.
+            if (unavailable != null)
+              Text(
+                l10n.historyUnavailable(unavailable),
+                key: const Key('history-size'),
+                style: secondary,
+              )
+            else
+              Text(
+                _measuring
+                    ? l10n.historyCurrentSizeLoading
+                    : l10n.historyCurrentSize(formatBytes(_size ?? 0, locale)),
+                key: const Key('history-size'),
+                style: secondary,
+              ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('history-delete'),
+                onPressed: unavailable == null ? _delete : null,
+                icon: const Icon(Icons.delete_outline),
+                label: Text(l10n.historyDelete),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          key: const Key('settings-save'),
+          onPressed: _draft == widget.current
+              ? null
+              : () => Navigator.pop(context, _draft),
+          child: Text(l10n.save),
+        ),
+      ],
+    );
+  }
+}

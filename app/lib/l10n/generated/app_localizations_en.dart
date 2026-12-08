@@ -676,4 +676,115 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventShowHint => 'Show this moment';
+
+  @override
+  String get settingsTooltip => 'Settings';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get historyTitle => 'History';
+
+  @override
+  String get historyLocalHint =>
+      'Kept only on this computer and never sent anywhere.';
+
+  @override
+  String get historyFullLabel => 'Full detail for';
+
+  @override
+  String get historyFullHelp => 'Every sample, as shown live.';
+
+  @override
+  String get historyDownsampledLabel => 'Minute summaries for';
+
+  @override
+  String get historyDownsampledHelp =>
+      'Average and peak of each minute, so short spikes stay visible.';
+
+  @override
+  String durationMinutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String durationHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String durationDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historyOptionRecommended(String option) {
+    return '$option (recommended)';
+  }
+
+  @override
+  String historyOptionSize(String size) {
+    return 'about $size';
+  }
+
+  @override
+  String historyEstimate(String size) {
+    return 'Expected size: about $size';
+  }
+
+  @override
+  String get historyEstimateSame => 'Current setting';
+
+  @override
+  String historyEstimateMore(String size) {
+    return '$size more than now';
+  }
+
+  @override
+  String historyEstimateLess(String size) {
+    return '$size less than now';
+  }
+
+  @override
+  String get historyEstimateHint =>
+      'Estimated for the current update interval; the real size can differ by about 20%.';
+
+  @override
+  String historyCurrentSize(String size) {
+    return 'Uses $size on disk now';
+  }
+
+  @override
+  String get historyCurrentSizeLoading => 'Measuring the space used…';
+
+  @override
+  String historyUnavailable(String error) {
+    return 'History is not available: $error';
+  }
+
+  @override
+  String get historyDelete => 'Delete history';
+
+  @override
+  String get historyDeleteTitle => 'Delete the stored history?';
+
+  @override
+  String get historyDeleteBody =>
+      'Everything recorded so far is removed. Recording goes on.';
 }

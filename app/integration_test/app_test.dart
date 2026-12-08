@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:a_better_taskmanager/main.dart';
 import 'package:a_better_taskmanager/src/rust/api/actions.dart';
 import 'package:a_better_taskmanager/src/rust/api/connections.dart';
+import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/rust/frb_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,5 +122,36 @@ void main() {
     expect(own, isNotEmpty);
     expect(own.first.state, NetState.listen);
     expect(own.first.pid, pid);
+  });
+
+  testWidgets('records the history on disk while sampling', (tester) async {
+    final dir = await Directory.systemTemp.createTemp('tm-history-');
+    addTearDown(() => dir.delete(recursive: true));
+    await openHistory(
+      directory: dir.path,
+      fullSeconds: 3600,
+      downsampledSeconds: 7 * 24 * 3600,
+    );
+    expect(
+      estimateHistoryBytes(fullSeconds: 3600, downsampledSeconds: 604800),
+      greaterThan(BigInt.from(1 << 20)),
+    );
+    final subscription = watchSystem().listen((_) {});
+    addTearDown(subscription.cancel);
+    final file = File('${dir.path}/history.sqlite3');
+    var size = BigInt.zero;
+    // The writer flushes about once a second.
+    for (var i = 0; i < 50 && size == BigInt.zero; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      size = await historySizeBytes();
+    }
+    expect(file.existsSync(), isTrue);
+    expect(size, greaterThan(BigInt.zero));
+    await recordHistoryEvents(
+      events: [HistoryEvent(timestampMs: 1, kind: 'cpuSpike', percent: 95)],
+    );
+    await clearHistory();
   });
 }

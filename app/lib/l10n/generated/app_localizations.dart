@@ -1126,6 +1126,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show this moment'**
   String get eventShowHint;
+
+  /// No description provided for @settingsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTooltip;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @historyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get historyTitle;
+
+  /// No description provided for @historyLocalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept only on this computer and never sent anywhere.'**
+  String get historyLocalHint;
+
+  /// No description provided for @historyFullLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Full detail for'**
+  String get historyFullLabel;
+
+  /// No description provided for @historyFullHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Every sample, as shown live.'**
+  String get historyFullHelp;
+
+  /// No description provided for @historyDownsampledLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Minute summaries for'**
+  String get historyDownsampledLabel;
+
+  /// No description provided for @historyDownsampledHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Average and peak of each minute, so short spikes stay visible.'**
+  String get historyDownsampledHelp;
+
+  /// No description provided for @durationMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String durationMinutes(int count);
+
+  /// No description provided for @durationHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour} other{{count} hours}}'**
+  String durationHours(int count);
+
+  /// No description provided for @durationDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String durationDays(int count);
+
+  /// No description provided for @historyOptionRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'{option} (recommended)'**
+  String historyOptionRecommended(String option);
+
+  /// No description provided for @historyOptionSize.
+  ///
+  /// In en, this message translates to:
+  /// **'about {size}'**
+  String historyOptionSize(String size);
+
+  /// No description provided for @historyEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected size: about {size}'**
+  String historyEstimate(String size);
+
+  /// No description provided for @historyEstimateSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Current setting'**
+  String get historyEstimateSame;
+
+  /// No description provided for @historyEstimateMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} more than now'**
+  String historyEstimateMore(String size);
+
+  /// No description provided for @historyEstimateLess.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} less than now'**
+  String historyEstimateLess(String size);
+
+  /// No description provided for @historyEstimateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated for the current update interval; the real size can differ by about 20%.'**
+  String get historyEstimateHint;
+
+  /// No description provided for @historyCurrentSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses {size} on disk now'**
+  String historyCurrentSize(String size);
+
+  /// No description provided for @historyCurrentSizeLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Measuring the space used…'**
+  String get historyCurrentSizeLoading;
+
+  /// No description provided for @historyUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'History is not available: {error}'**
+  String historyUnavailable(String error);
+
+  /// No description provided for @historyDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete history'**
+  String get historyDelete;
+
+  /// No description provided for @historyDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the stored history?'**
+  String get historyDeleteTitle;
+
+  /// No description provided for @historyDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything recorded so far is removed. Recording goes on.'**
+  String get historyDeleteBody;
 }
 
 class _AppLocalizationsDelegate

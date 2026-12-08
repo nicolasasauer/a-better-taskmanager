@@ -714,5 +714,100 @@
   "eventShowHint": "Show this moment",
   "@eventShowHint": {
     "description": "Dashboard: events"
-  }
+  },
+  "settingsTooltip": "Settings",
+  "settingsTitle": "Settings",
+  "save": "Save",
+  "historyTitle": "History",
+  "historyLocalHint": "Kept only on this computer and never sent anywhere.",
+  "historyFullLabel": "Full detail for",
+  "historyFullHelp": "Every sample, as shown live.",
+  "historyDownsampledLabel": "Minute summaries for",
+  "historyDownsampledHelp": "Average and peak of each minute, so short spikes stay visible.",
+  "durationMinutes": "{count} min",
+  "@durationMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationHours": "{count, plural, =1{1 hour} other{{count} hours}}",
+  "@durationHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@durationDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyOptionRecommended": "{option} (recommended)",
+  "@historyOptionRecommended": {
+    "placeholders": {
+      "option": {
+        "type": "String"
+      }
+    }
+  },
+  "historyOptionSize": "about {size}",
+  "@historyOptionSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "historyEstimate": "Expected size: about {size}",
+  "@historyEstimate": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "historyEstimateSame": "Current setting",
+  "historyEstimateMore": "{size} more than now",
+  "@historyEstimateMore": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "historyEstimateLess": "{size} less than now",
+  "@historyEstimateLess": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "historyEstimateHint": "Estimated for the current update interval; the real size can differ by about 20%.",
+  "historyCurrentSize": "Uses {size} on disk now",
+  "@historyCurrentSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "historyCurrentSizeLoading": "Measuring the space used…",
+  "historyUnavailable": "History is not available: {error}",
+  "@historyUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "historyDelete": "Delete history",
+  "historyDeleteTitle": "Delete the stored history?",
+  "historyDeleteBody": "Everything recorded so far is removed. Recording goes on."
 }

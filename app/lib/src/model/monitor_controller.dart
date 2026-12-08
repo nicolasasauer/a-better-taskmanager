@@ -29,6 +29,7 @@ class MonitorController extends ChangeNotifier {
   MonitorController(
     Stream<SystemSample> samples, {
     this.retention = const Duration(minutes: 15),
+    this.onEvents,
   }) : _history = TimeWindow(
          window: retention,
          timestampMsOf: (s) => s.timestampMs,
@@ -63,6 +64,9 @@ class MonitorController extends ChangeNotifier {
 
   /// How far back the history goes.
   final Duration retention;
+
+  /// Called with newly detected events (e.g. to store them).
+  final void Function(List<MonitorEvent> events)? onEvents;
 
   final TimeWindow<SystemSample> _history;
   final TimeWindow<ChartPoint> _cpuPoints;
@@ -279,6 +283,7 @@ class MonitorController extends ChangeNotifier {
       drive: sample.drives == null || _drive.isEmpty ? null : _drive.last,
       pressure: _pressure,
     );
+    if (found.isNotEmpty) onEvents?.call(found);
     final oldest = sample.timestampMs - retention.inMilliseconds;
     if (found.isEmpty &&
         (_events.isEmpty || _events.first.timestampMs >= oldest)) {

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/generated/app_localizations.dart';
@@ -5,6 +7,7 @@ import 'src/rust/api/monitor.dart';
 import 'src/rust/frb_generated.dart';
 import 'src/model/app_settings.dart';
 import 'src/model/history.dart';
+import 'src/model/mcp.dart';
 import 'src/model/monitor_controller.dart';
 import 'src/ui/app_theme.dart';
 import 'src/ui/dashboard_page.dart';
@@ -134,6 +137,8 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
             _themeMode = mode;
             _settings.themeMode = mode;
           }),
+          // An assistant runs the server on the computer the app runs on.
+          mcpSource: Platform.isAndroid ? null : const RustMcpSource(),
         ),
       ),
     );

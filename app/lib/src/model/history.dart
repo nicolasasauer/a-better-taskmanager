@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
 import '../rust/api/history.dart' as rust;
+import '../rust/api/mcp.dart' as mcp;
 import '../rust/api/monitor.dart';
 import 'events.dart';
 
@@ -137,6 +139,12 @@ class RustHistoryService implements HistoryService {
         fullSeconds: retention.full.inSeconds,
         downsampledSeconds: retention.downsampled.inSeconds,
       );
+      // So the MCP server finds the history; it works without, too.
+      if (!Platform.isAndroid) {
+        unawaited(
+          mcp.rememberMcpHistoryDir(directory: dir.path).catchError((_) {}),
+        );
+      }
     } catch (e) {
       service.error = '$e';
     }

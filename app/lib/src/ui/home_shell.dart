@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/mcp.dart';
 import '../model/capabilities.dart';
 import '../model/connections.dart';
 import '../model/file_locks.dart';
@@ -52,6 +53,7 @@ class HomeShell extends StatefulWidget {
     this.onToggleTheme,
     this.themeMode,
     this.onThemeModeChanged,
+    this.mcpSource,
     this.packageInfo = PackageInfo.fromPlatform,
   });
 
@@ -75,6 +77,9 @@ class HomeShell extends StatefulWidget {
   /// The chosen appearance and how to change it, for the settings.
   final ThemeMode? themeMode;
   final ValueChanged<ThemeMode>? onThemeModeChanged;
+
+  /// The MCP server's settings, where the app can host one (desktop).
+  final McpSource? mcpSource;
 
   /// Name and version of this build, for the About dialog.
   final Future<PackageInfo> Function() packageInfo;
@@ -122,6 +127,7 @@ class _HomeShellState extends State<HomeShell> {
       history: history,
       themeMode: widget.themeMode,
       onThemeMode: widget.onThemeModeChanged,
+      mcp: widget.mcpSource,
     );
     if (chosen == null) return;
     _settings.historyRetention = chosen;

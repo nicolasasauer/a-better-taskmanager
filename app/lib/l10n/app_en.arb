@@ -1945,5 +1945,170 @@
   "aboutSource": "Source code on GitHub",
   "@aboutSource": {
     "description": "About dialog: link"
+  },
+  "mcpTitle": "AI assistants (MCP)",
+  "@mcpTitle": {
+    "description": "Settings: section and dialog title"
+  },
+  "mcpSettingsOff": "Off – assistants can't read anything",
+  "@mcpSettingsOff": {
+    "description": "Settings: MCP state"
+  },
+  "mcpSettingsOn": "Reading allowed · {count} of {total} commands",
+  "@mcpSettingsOn": {
+    "description": "Settings: MCP state",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpIntro": "An AI assistant on this computer (for example Claude Desktop or Claude Code) can ask this task manager what is going on – now and earlier. It can only read: nothing is ended, changed or deleted.",
+  "@mcpIntro": {
+    "description": "MCP dialog: intro"
+  },
+  "mcpRead": "Let assistants read",
+  "@mcpRead": {
+    "description": "MCP dialog: master switch"
+  },
+  "mcpReadHint": "System, processes and the history",
+  "@mcpReadHint": {
+    "description": "MCP dialog: master switch subtitle"
+  },
+  "mcpCommands": "Commands",
+  "@mcpCommands": {
+    "description": "MCP dialog: list of commands"
+  },
+  "mcpCommandsCount": "{count} of {total} allowed",
+  "@mcpCommandsCount": {
+    "description": "MCP dialog: commands summary",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpPrivacy": "What a command reads goes to the AI service the assistant uses – for example process names, command lines and file paths. Turn off what it shouldn't see.",
+  "@mcpPrivacy": {
+    "description": "MCP dialog: privacy note"
+  },
+  "mcpConnect": "Connect an assistant",
+  "@mcpConnect": {
+    "description": "MCP dialog: section title"
+  },
+  "mcpConnectDesktop": "Claude Desktop and other apps – add this to their MCP configuration (claude_desktop_config.json):",
+  "@mcpConnectDesktop": {
+    "description": "MCP dialog: config hint"
+  },
+  "mcpConnectCode": "Claude Code – run in a terminal:",
+  "@mcpConnectCode": {
+    "description": "MCP dialog: command hint"
+  },
+  "mcpCopy": "Copy",
+  "@mcpCopy": {
+    "description": "MCP dialog: copy button tooltip"
+  },
+  "mcpCopied": "Copied",
+  "@mcpCopied": {
+    "description": "MCP dialog: after copying"
+  },
+  "mcpNoServer": "This build doesn't include the MCP server (tm-mcp). It comes with the Windows zip, the Linux archive and the macOS app of each release, not with the Microsoft Store version yet.",
+  "@mcpNoServer": {
+    "description": "MCP dialog: no server"
+  },
+  "mcpSaveFailed": "Could not save: {error}",
+  "@mcpSaveFailed": {
+    "description": "MCP dialog: error",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpToolSystemOverview": "System overview",
+  "@mcpToolSystemOverview": {
+    "description": "MCP command"
+  },
+  "mcpToolSystemOverviewHint": "CPU, memory, drives, network and GPU now, and the busiest processes",
+  "@mcpToolSystemOverviewHint": {
+    "description": "MCP command"
+  },
+  "mcpToolListProcesses": "Processes",
+  "@mcpToolListProcesses": {
+    "description": "MCP command"
+  },
+  "mcpToolListProcessesHint": "Running processes with their CPU, memory, disk and GPU use",
+  "@mcpToolListProcessesHint": {
+    "description": "MCP command"
+  },
+  "mcpToolProcessDetails": "Process details",
+  "@mcpToolProcessDetails": {
+    "description": "MCP command"
+  },
+  "mcpToolProcessDetailsHint": "Command line, user, working folder and publisher of one process",
+  "@mcpToolProcessDetailsHint": {
+    "description": "MCP command"
+  },
+  "mcpToolNetworkConnections": "Network connections",
+  "@mcpToolNetworkConnections": {
+    "description": "MCP command"
+  },
+  "mcpToolNetworkConnectionsHint": "Open connections and ports, with the addresses and the process",
+  "@mcpToolNetworkConnectionsHint": {
+    "description": "MCP command"
+  },
+  "mcpToolHistory": "History",
+  "@mcpToolHistory": {
+    "description": "MCP command"
+  },
+  "mcpToolHistoryHint": "CPU, memory, disk, network and GPU over the stored time",
+  "@mcpToolHistoryHint": {
+    "description": "MCP command"
+  },
+  "mcpToolProcessesAt": "Processes at a moment",
+  "@mcpToolProcessesAt": {
+    "description": "MCP command"
+  },
+  "mcpToolProcessesAtHint": "Which processes were busiest at a moment in the history",
+  "@mcpToolProcessesAtHint": {
+    "description": "MCP command"
+  },
+  "mcpToolEvents": "Events",
+  "@mcpToolEvents": {
+    "description": "MCP command"
+  },
+  "mcpToolEventsHint": "CPU spikes, busy drives, crashes, scans and updates the app recorded",
+  "@mcpToolEventsHint": {
+    "description": "MCP command"
+  },
+  "mcpToolFileUsers": "Who uses a file",
+  "@mcpToolFileUsers": {
+    "description": "MCP command"
+  },
+  "mcpToolFileUsersHint": "Which processes have a given file or folder open",
+  "@mcpToolFileUsersHint": {
+    "description": "MCP command"
+  },
+  "mcpToolStartupPrograms": "Startup programs",
+  "@mcpToolStartupPrograms": {
+    "description": "MCP command"
+  },
+  "mcpToolStartupProgramsHint": "What starts with the computer, with its command",
+  "@mcpToolStartupProgramsHint": {
+    "description": "MCP command"
+  },
+  "mcpToolServices": "Services",
+  "@mcpToolServices": {
+    "description": "MCP command"
+  },
+  "mcpToolServicesHint": "System services with their state and start mode",
+  "@mcpToolServicesHint": {
+    "description": "MCP command"
   }
 }

@@ -3166,6 +3166,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Source code on GitHub'**
   String get aboutSource;
+
+  /// Settings: section and dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'AI assistants (MCP)'**
+  String get mcpTitle;
+
+  /// Settings: MCP state
+  ///
+  /// In en, this message translates to:
+  /// **'Off – assistants can\'t read anything'**
+  String get mcpSettingsOff;
+
+  /// Settings: MCP state
+  ///
+  /// In en, this message translates to:
+  /// **'Reading allowed · {count} of {total} commands'**
+  String mcpSettingsOn(int count, int total);
+
+  /// MCP dialog: intro
+  ///
+  /// In en, this message translates to:
+  /// **'An AI assistant on this computer (for example Claude Desktop or Claude Code) can ask this task manager what is going on – now and earlier. It can only read: nothing is ended, changed or deleted.'**
+  String get mcpIntro;
+
+  /// MCP dialog: master switch
+  ///
+  /// In en, this message translates to:
+  /// **'Let assistants read'**
+  String get mcpRead;
+
+  /// MCP dialog: master switch subtitle
+  ///
+  /// In en, this message translates to:
+  /// **'System, processes and the history'**
+  String get mcpReadHint;
+
+  /// MCP dialog: list of commands
+  ///
+  /// In en, this message translates to:
+  /// **'Commands'**
+  String get mcpCommands;
+
+  /// MCP dialog: commands summary
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total} allowed'**
+  String mcpCommandsCount(int count, int total);
+
+  /// MCP dialog: privacy note
+  ///
+  /// In en, this message translates to:
+  /// **'What a command reads goes to the AI service the assistant uses – for example process names, command lines and file paths. Turn off what it shouldn\'t see.'**
+  String get mcpPrivacy;
+
+  /// MCP dialog: section title
+  ///
+  /// In en, this message translates to:
+  /// **'Connect an assistant'**
+  String get mcpConnect;
+
+  /// MCP dialog: config hint
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Desktop and other apps – add this to their MCP configuration (claude_desktop_config.json):'**
+  String get mcpConnectDesktop;
+
+  /// MCP dialog: command hint
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code – run in a terminal:'**
+  String get mcpConnectCode;
+
+  /// MCP dialog: copy button tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get mcpCopy;
+
+  /// MCP dialog: after copying
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get mcpCopied;
+
+  /// MCP dialog: no server
+  ///
+  /// In en, this message translates to:
+  /// **'This build doesn\'t include the MCP server (tm-mcp). It comes with the Windows zip, the Linux archive and the macOS app of each release, not with the Microsoft Store version yet.'**
+  String get mcpNoServer;
+
+  /// MCP dialog: error
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save: {error}'**
+  String mcpSaveFailed(String error);
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'System overview'**
+  String get mcpToolSystemOverview;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'CPU, memory, drives, network and GPU now, and the busiest processes'**
+  String get mcpToolSystemOverviewHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Processes'**
+  String get mcpToolListProcesses;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Running processes with their CPU, memory, disk and GPU use'**
+  String get mcpToolListProcessesHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Process details'**
+  String get mcpToolProcessDetails;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Command line, user, working folder and publisher of one process'**
+  String get mcpToolProcessDetailsHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Network connections'**
+  String get mcpToolNetworkConnections;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Open connections and ports, with the addresses and the process'**
+  String get mcpToolNetworkConnectionsHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get mcpToolHistory;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'CPU, memory, disk, network and GPU over the stored time'**
+  String get mcpToolHistoryHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Processes at a moment'**
+  String get mcpToolProcessesAt;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Which processes were busiest at a moment in the history'**
+  String get mcpToolProcessesAtHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Events'**
+  String get mcpToolEvents;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'CPU spikes, busy drives, crashes, scans and updates the app recorded'**
+  String get mcpToolEventsHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Who uses a file'**
+  String get mcpToolFileUsers;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Which processes have a given file or folder open'**
+  String get mcpToolFileUsersHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Startup programs'**
+  String get mcpToolStartupPrograms;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'What starts with the computer, with its command'**
+  String get mcpToolStartupProgramsHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get mcpToolServices;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'System services with their state and start mode'**
+  String get mcpToolServicesHint;
 }
 
 class _AppLocalizationsDelegate

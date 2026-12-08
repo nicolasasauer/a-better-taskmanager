@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/history.dart';
+import '../model/mcp.dart';
 import '../util/format.dart';
+import 'mcp_dialog.dart';
 
 /// Opens the settings; returns the chosen history retention, or `null` if
 /// nothing was changed.
@@ -12,6 +14,7 @@ Future<HistoryRetention?> showSettingsDialog(
   required HistoryService history,
   ThemeMode? themeMode,
   ValueChanged<ThemeMode>? onThemeMode,
+  McpSource? mcp,
 }) => showDialog<HistoryRetention>(
   context: context,
   builder: (context) => SettingsDialog(
@@ -19,6 +22,7 @@ Future<HistoryRetention?> showSettingsDialog(
     history: history,
     themeMode: themeMode,
     onThemeMode: onThemeMode,
+    mcp: mcp,
   ),
 );
 
@@ -40,6 +44,7 @@ class SettingsDialog extends StatefulWidget {
     required this.history,
     this.themeMode,
     this.onThemeMode,
+    this.mcp,
   });
 
   final HistoryRetention current;
@@ -50,6 +55,9 @@ class SettingsDialog extends StatefulWidget {
   final ThemeMode? themeMode;
   final ValueChanged<ThemeMode>? onThemeMode;
 
+  /// The MCP server's settings; the section is shown when given (desktop).
+  final McpSource? mcp;
+
   @override
   State<SettingsDialog> createState() => _SettingsDialogState();
 }
@@ -57,6 +65,7 @@ class SettingsDialog extends StatefulWidget {
 class _SettingsDialogState extends State<SettingsDialog> {
   late HistoryRetention _draft = widget.current;
   late ThemeMode _theme = widget.themeMode ?? ThemeMode.system;
+  late McpSettingsInfo? _mcp = widget.mcp?.load();
 
   /// Space used now; `null` while it is being measured.
   int? _size;
@@ -352,6 +361,21 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 label: Text(l10n.historyDelete),
               ),
             ),
+            if (widget.mcp case final mcp?) ...[
+              const SizedBox(height: 16),
+              Text(l10n.mcpTitle, style: theme.textTheme.titleMedium),
+              ListTile(
+                key: const Key('settings-mcp'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.smart_toy_outlined),
+                title: Text(mcpSummary(l10n, _mcp!)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  await showMcpDialog(context, mcp);
+                  if (mounted) setState(() => _mcp = mcp.load());
+                },
+              ),
+            ],
           ],
         ),
       ),

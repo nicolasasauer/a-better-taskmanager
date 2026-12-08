@@ -433,4 +433,103 @@ class AppLocalizationsDe extends AppLocalizations {
   String networkUp(String rate) {
     return 'Gesendet $rate';
   }
+
+  @override
+  String get navConnections => 'Verbindungen';
+
+  @override
+  String get searchConnectionsHint =>
+      'Nach Prozess, Adresse oder Port suchen (Strg+F)';
+
+  @override
+  String get connectionsActive => 'Aktiv';
+
+  @override
+  String get connectionsListening => 'Lauschend';
+
+  @override
+  String get connectionsAll => 'Alle';
+
+  @override
+  String get columnProtocol => 'Protokoll';
+
+  @override
+  String get columnLocal => 'Lokale Adresse';
+
+  @override
+  String get columnRemote => 'Gegenstelle';
+
+  @override
+  String get columnState => 'Status';
+
+  @override
+  String get stateListen => 'Lauschend';
+
+  @override
+  String get stateConnecting => 'Verbindet';
+
+  @override
+  String get stateEstablished => 'Verbunden';
+
+  @override
+  String get stateClosing => 'Wird geschlossen';
+
+  @override
+  String get stateTimeWait => 'Kürzlich geschlossen';
+
+  @override
+  String get stateClosed => 'Geschlossen';
+
+  @override
+  String get stateUnknown => 'Unbekannt';
+
+  @override
+  String get ownerUnknown => 'Unbekannter Prozess';
+
+  @override
+  String get ownerUnknownHint =>
+      'Diese Verbindung gehört zu einem Prozess eines anderen Benutzers. Der Hintergrunddienst kann anzeigen, zu welchem.';
+
+  @override
+  String connectionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Verbindungen',
+      one: '1 Verbindung',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String connectionsProcessFilter(String name, int pid) {
+    return 'Prozess: $name ($pid)';
+  }
+
+  @override
+  String get removeFilter => 'Filter entfernen';
+
+  @override
+  String get noConnectionsMatch => 'Keine passenden Verbindungen';
+
+  @override
+  String get actionShowConnections => 'Netzwerkverbindungen anzeigen';
+
+  @override
+  String get listeningHint =>
+      'Lauschende Ports warten auf eingehende Verbindungen von anderen Programmen oder Computern.';
+
+  @override
+  String get reachLocal => 'Nur lokal';
+
+  @override
+  String get reachLocalHint =>
+      'Nur Programme auf diesem Computer können sich verbinden (Loopback-Adresse).';
+
+  @override
+  String get reachNetwork => 'Netzwerk';
+
+  @override
+  String get reachNetworkHint =>
+      'Auch andere Computer können sich verbinden, sofern keine Firewall sie blockiert.';
 }

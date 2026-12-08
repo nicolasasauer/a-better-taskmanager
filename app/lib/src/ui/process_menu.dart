@@ -6,7 +6,7 @@ import '../model/process_actions.dart';
 import '../model/process_arrangement.dart';
 import '../rust/api/monitor.dart';
 
-enum _MenuAction { end, endTree, reveal, copyPath }
+enum _MenuAction { end, endTree, connections, reveal, copyPath }
 
 /// Shows the actions for [row] (a process or an application group) at
 /// [position] (global coordinates) and carries out the chosen one.
@@ -19,6 +19,7 @@ Future<void> showProcessMenu(
   required ProcessRow row,
   required List<ProcessSample> all,
   required ProcessActions actions,
+  ValueChanged<int>? onShowConnections,
 }) async {
   final l10n = AppLocalizations.of(context);
   final members = processesOf(row, all);
@@ -73,6 +74,17 @@ Future<void> showProcessMenu(
             checked: priority == current,
             child: Text(priorityLabel(l10n, priority)),
           ),
+      ],
+      if (single != null && onShowConnections != null) ...[
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          key: const Key('action-connections'),
+          value: _MenuAction.connections,
+          child: ListTile(
+            leading: const Icon(Icons.lan_outlined),
+            title: Text(l10n.actionShowConnections),
+          ),
+        ),
       ],
       if (path != null) ...[
         const PopupMenuDivider(),
@@ -140,6 +152,8 @@ Future<void> showProcessMenu(
             ? l10n.resultPrioritySet(name, priorityLabel(l10n, priority))
             : outcomeMessage(l10n, outcome, name),
       );
+    case _MenuAction.connections:
+      onShowConnections?.call(single!.pid);
     case _MenuAction.reveal:
       final outcome = await actions.reveal(path!);
       if (outcome.status != ActionStatus.done) {

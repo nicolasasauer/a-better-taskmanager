@@ -5,6 +5,7 @@
 
 pub mod actions;
 mod collector;
+mod connections;
 mod drives;
 mod history;
 mod network;
@@ -15,6 +16,7 @@ mod process;
 mod snapshot;
 
 pub use collector::{Collector, CollectorError};
+pub use connections::{connections, Connection, ConnectionState, Protocol};
 pub use drives::{DriveReader, DriveSnapshot};
 pub use history::History;
 pub use network::{NetworkReader, NetworkSnapshot};

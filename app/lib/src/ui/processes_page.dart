@@ -26,6 +26,7 @@ class ProcessesPage extends StatefulWidget {
     this.actions = const RustProcessActions(),
     this.settings,
     this.searchFocus,
+    this.onShowConnections,
   });
 
   final MonitorController controller;
@@ -36,6 +37,9 @@ class ProcessesPage extends StatefulWidget {
 
   /// Focus of the search field, so Ctrl+F can jump to it.
   final FocusNode? searchFocus;
+
+  /// Opens the network connections of a process.
+  final ValueChanged<int>? onShowConnections;
 
   @override
   State<ProcessesPage> createState() => _ProcessesPageState();
@@ -111,6 +115,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
       row: row,
       all: widget.controller.processes.value ?? const [],
       actions: widget.actions,
+      onShowConnections: widget.onShowConnections,
     );
   }
 

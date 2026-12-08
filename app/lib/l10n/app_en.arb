@@ -415,5 +415,62 @@
         "type": "String"
       }
     }
+  },
+  "navConnections": "Connections",
+  "searchConnectionsHint": "Search by process, address or port (Ctrl+F)",
+  "connectionsActive": "Active",
+  "connectionsListening": "Listening",
+  "connectionsAll": "All",
+  "columnProtocol": "Protocol",
+  "columnLocal": "Local address",
+  "columnRemote": "Remote address",
+  "columnState": "State",
+  "stateListen": "Listening",
+  "stateConnecting": "Connecting",
+  "stateEstablished": "Connected",
+  "stateClosing": "Closing",
+  "stateTimeWait": "Closed recently",
+  "stateClosed": "Closed",
+  "stateUnknown": "Unknown",
+  "ownerUnknown": "Unknown process",
+  "ownerUnknownHint": "This connection belongs to another user's process. The background service can show which one.",
+  "connectionsCount": "{count, plural, =1{1 connection} other{{count} connections}}",
+  "@connectionsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "connectionsProcessFilter": "Process: {name} ({pid})",
+  "@connectionsProcessFilter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "pid": {
+        "type": "int"
+      }
+    }
+  },
+  "removeFilter": "Remove filter",
+  "noConnectionsMatch": "No matching connections",
+  "actionShowConnections": "Show network connections",
+  "listeningHint": "Listening ports wait for incoming connections from other programs or computers.",
+  "reachLocal": "Local only",
+  "@reachLocal": {
+    "description": "Connections page: who can reach a listening port"
+  },
+  "reachLocalHint": "Only programs on this computer can connect (loopback address).",
+  "@reachLocalHint": {
+    "description": "Connections page: who can reach a listening port (tooltip)"
+  },
+  "reachNetwork": "Network",
+  "@reachNetwork": {
+    "description": "Connections page: who can reach a listening port"
+  },
+  "reachNetworkHint": "Other computers can connect too, unless a firewall blocks them.",
+  "@reachNetworkHint": {
+    "description": "Connections page: who can reach a listening port (tooltip)"
   }
 }

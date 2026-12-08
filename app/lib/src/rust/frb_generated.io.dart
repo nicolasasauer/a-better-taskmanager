@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/actions.dart';
+import 'api/connections.dart';
 import 'api/monitor.dart';
 
 import 'dart:async';
@@ -55,7 +56,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProcessPriority dco_decode_box_autoadd_process_priority(dynamic raw);
 
   @protected
+  int dco_decode_box_autoadd_u_16(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  ConnectionInfo dco_decode_connection_info(dynamic raw);
 
   @protected
   DriveSample dco_decode_drive_sample(dynamic raw);
@@ -68,6 +75,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
+  List<ConnectionInfo> dco_decode_list_connection_info(dynamic raw);
 
   @protected
   List<DriveSample> dco_decode_list_drive_sample(dynamic raw);
@@ -83,6 +93,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ProcessSample> dco_decode_list_process_sample(dynamic raw);
+
+  @protected
+  NetProtocol dco_decode_net_protocol(dynamic raw);
+
+  @protected
+  NetState dco_decode_net_state(dynamic raw);
 
   @protected
   NetworkSample dco_decode_network_sample(dynamic raw);
@@ -101,6 +117,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessPriority? dco_decode_opt_box_autoadd_process_priority(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
@@ -125,6 +144,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SystemSample dco_decode_system_sample(dynamic raw);
+
+  @protected
+  int dco_decode_u_16(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
@@ -172,7 +194,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  int sse_decode_box_autoadd_u_16(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  ConnectionInfo sse_decode_connection_info(SseDeserializer deserializer);
 
   @protected
   DriveSample sse_decode_drive_sample(SseDeserializer deserializer);
@@ -185,6 +213,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
+  List<ConnectionInfo> sse_decode_list_connection_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<DriveSample> sse_decode_list_drive_sample(SseDeserializer deserializer);
@@ -204,6 +237,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ProcessSample> sse_decode_list_process_sample(
     SseDeserializer deserializer,
   );
+
+  @protected
+  NetProtocol sse_decode_net_protocol(SseDeserializer deserializer);
+
+  @protected
+  NetState sse_decode_net_state(SseDeserializer deserializer);
 
   @protected
   NetworkSample sse_decode_network_sample(SseDeserializer deserializer);
@@ -226,6 +265,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProcessPriority? sse_decode_opt_box_autoadd_process_priority(
     SseDeserializer deserializer,
   );
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
@@ -256,6 +298,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SystemSample sse_decode_system_sample(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_u_16(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -312,7 +357,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_connection_info(
+    ConnectionInfo self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_drive_sample(DriveSample self, SseSerializer serializer);
@@ -325,6 +379,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_connection_info(
+    List<ConnectionInfo> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_drive_sample(
@@ -357,6 +417,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_net_protocol(NetProtocol self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_net_state(NetState self, SseSerializer serializer);
+
+  @protected
   void sse_encode_network_sample(NetworkSample self, SseSerializer serializer);
 
   @protected
@@ -382,6 +448,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ProcessPriority? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
@@ -418,6 +487,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_system_sample(SystemSample self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_16(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);

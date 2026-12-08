@@ -602,8 +602,14 @@
   "storageSpaceSteady": "Unverändert seit {time}",
   "storageSpaceAt": "{time}: {used} belegt",
   "storageSpaceSemantics": "Belegter Platz ging seit {time} von {from} auf {to}",
-  "storageDailyScan": "Feste Laufwerke täglich analysieren",
-  "storageDailyScanHint": "Im Hintergrund, nur wenn der Computer nichts zu tun hat und am Netz hängt, mit niedrigster Priorität – so zeigt die nächste Analyse, was seit dem Vortag gewachsen ist.",
   "storageAnalysingNow": "Wird im Hintergrund analysiert …",
-  "storageAnalysedAt": "Zuletzt analysiert {time}"
+  "storageAnalysedAt": "Zuletzt analysiert {time}",
+  "storageAutoScan": "Feste Laufwerke im Hintergrund analysieren",
+  "storageAutoScanOff": "Aus",
+  "storageAutoScanHourly": "Stündlich",
+  "storageAutoScanSixHours": "Alle 6 h",
+  "storageAutoScanDaily": "Täglich",
+  "storageAutoScanHint": "Nur wenn der Computer nichts zu tun hat und am Netz hängt, mit niedrigster Priorität. Jede Analyse wird aufgehoben – so siehst du, welche Ordner wann gewachsen sind.",
+  "storageGrowthSince": "Ordner {from} → {to}: {change}",
+  "storageGrowthLater": "Nach der nächsten Analyse stehen hier die Ordner, die gewachsen sind."
 }

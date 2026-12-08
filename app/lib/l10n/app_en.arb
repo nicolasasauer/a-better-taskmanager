@@ -2352,8 +2352,6 @@
       }
     }
   },
-  "storageDailyScan": "Analyse fixed drives daily",
-  "storageDailyScanHint": "In the background, only while the computer is idle and plugged in, at the lowest priority – so the next analysis shows what grew since the day before.",
   "storageAnalysingNow": "Being analysed in the background …",
   "storageAnalysedAt": "Last analysed {time}",
   "@storageAnalysedAt": {
@@ -2362,5 +2360,26 @@
         "type": "String"
       }
     }
-  }
+  },
+  "storageAutoScan": "Analyse fixed drives in the background",
+  "storageAutoScanOff": "Off",
+  "storageAutoScanHourly": "Hourly",
+  "storageAutoScanSixHours": "Every 6 h",
+  "storageAutoScanDaily": "Daily",
+  "storageAutoScanHint": "Only while the computer is idle and plugged in, at the lowest priority. Each analysis is kept, so you see which folders grew and when.",
+  "storageGrowthSince": "Folders {from} → {to}: {change}",
+  "@storageGrowthSince": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "change": {
+        "type": "String"
+      }
+    }
+  },
+  "storageGrowthLater": "After the next analysis, the folders that grew show here."
 }

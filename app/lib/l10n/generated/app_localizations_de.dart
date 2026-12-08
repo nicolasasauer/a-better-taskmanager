@@ -794,4 +794,57 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get historyDeleteBody =>
       'Alles bisher Aufgezeichnete wird entfernt. Die Aufzeichnung läuft weiter.';
+
+  @override
+  String timeRangeHours(int hours) {
+    return '$hours Std.';
+  }
+
+  @override
+  String timeRangeDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days Tage',
+      one: '1 Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hoursAgo(int hours) {
+    return 'vor $hours Std.';
+  }
+
+  @override
+  String daysAgo(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'vor $days Tagen',
+      one: 'vor 1 Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chartAverage => 'Durchschnitt';
+
+  @override
+  String get chartPeak => 'Spitze';
+
+  @override
+  String get chartLegendHint =>
+      'Aus dem gespeicherten Verlauf: Die Fläche zeigt den Durchschnitt je Abschnitt, die Linie den Höchstwert.';
+
+  @override
+  String tooltipAveragePeak(String time, String average, String peak) {
+    return '$time\nDurchschnitt $average\nSpitze $peak';
+  }
+
+  @override
+  String get historyLoading => 'Wird geladen …';
+
+  @override
+  String get chartRangeTooltip => 'Zeitraum';
 }

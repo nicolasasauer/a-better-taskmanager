@@ -129,6 +129,7 @@ class _HomeShellState extends State<HomeShell> {
               key: _dashboard,
               controller: widget.controller,
               settings: _settings,
+              history: widget.history,
             ),
             ProcessesPage(
               controller: widget.controller,

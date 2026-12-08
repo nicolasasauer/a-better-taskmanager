@@ -1276,6 +1276,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Everything recorded so far is removed. Recording goes on.'**
   String get historyDeleteBody;
+
+  /// No description provided for @timeRangeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h'**
+  String timeRangeHours(int hours);
+
+  /// No description provided for @timeRangeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day} other{{days} days}}'**
+  String timeRangeDays(int days);
+
+  /// No description provided for @hoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h ago'**
+  String hoursAgo(int hours);
+
+  /// No description provided for @daysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day ago} other{{days} days ago}}'**
+  String daysAgo(int days);
+
+  /// No description provided for @chartAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average'**
+  String get chartAverage;
+
+  /// No description provided for @chartPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak'**
+  String get chartPeak;
+
+  /// No description provided for @chartLegendHint.
+  ///
+  /// In en, this message translates to:
+  /// **'From the stored history: the area is the average of each span, the line its highest value.'**
+  String get chartLegendHint;
+
+  /// No description provided for @tooltipAveragePeak.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}\nAverage {average}\nPeak {peak}'**
+  String tooltipAveragePeak(String time, String average, String peak);
+
+  /// No description provided for @historyLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get historyLoading;
+
+  /// No description provided for @chartRangeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Time span'**
+  String get chartRangeTooltip;
 }
 
 class _AppLocalizationsDelegate

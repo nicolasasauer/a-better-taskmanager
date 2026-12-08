@@ -1,6 +1,6 @@
 //! Local history on disk (see `tm_core::history_store`).
 
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use tm_core::history_store::{estimate_bytes, StoredEvent};
@@ -32,10 +32,15 @@ pub fn open_history(
 ) -> anyhow::Result<()> {
     let dir = std::path::PathBuf::from(directory);
     std::fs::create_dir_all(&dir)?;
-    let store = HistoryStore::open(&dir, retention(full_seconds, downsampled_seconds))?;
+    let retention = retention(full_seconds, downsampled_seconds);
+    let store = HistoryStore::open(&dir, retention)?;
+    let reader = HistoryStore::open(&dir, retention)?;
     let recorder = Arc::new(HistoryRecorder::start(store)?);
     if let Ok(mut slot) = RECORDER.write() {
         *slot = Some(recorder);
+    }
+    if let Ok(mut slot) = READER.lock() {
+        *slot = Some(reader);
     }
     Ok(())
 }
@@ -108,6 +113,9 @@ pub(crate) fn record_sample(snapshot: &SystemSnapshot) {
 /// Writes what is buffered and closes the history (e.g. before its files
 /// are moved or deleted). Recording stops until it is opened again.
 pub fn close_history() {
+    if let Ok(mut reader) = READER.lock() {
+        *reader = None;
+    }
     let Some(mut recorder) = RECORDER.write().ok().and_then(|mut slot| slot.take()) else {
         return;
     };
@@ -120,4 +128,140 @@ pub fn close_history() {
         }
         std::thread::sleep(Duration::from_millis(5));
     }
+}
+/// A second connection for reading, so queries never wait behind the
+/// writer's queue.
+static READER: Mutex<Option<HistoryStore>> = Mutex::new(None);
+
+fn with_reader<T>(f: impl FnOnce(&HistoryStore) -> anyhow::Result<T>) -> anyhow::Result<T> {
+    let reader = READER
+        .lock()
+        .map_err(|_| anyhow::anyhow!("history reader unavailable"))?;
+    match reader.as_ref() {
+        Some(store) => f(store),
+        None => Err(anyhow::anyhow!("no history open")),
+    }
+}
+
+fn u64_of(v: i64) -> u64 {
+    u64::try_from(v).unwrap_or(0)
+}
+
+fn i64_of(v: u64) -> i64 {
+    i64::try_from(v).unwrap_or(i64::MAX)
+}
+
+/// System totals over a span: average and peak.
+pub struct HistoryPointSample {
+    /// Start of the span.
+    pub timestamp_ms: i64,
+    pub cpu_avg: f32,
+    pub cpu_max: f32,
+    pub memory_used_avg: i64,
+    pub memory_used_max: i64,
+    pub memory_total: i64,
+    pub page_out_avg: Option<i64>,
+    pub page_out_max: Option<i64>,
+    pub disk_active_avg: Option<f32>,
+    pub disk_active_max: Option<f32>,
+    /// Read + write over all drives.
+    pub disk_avg: Option<i64>,
+    pub disk_max: Option<i64>,
+    /// Received + sent over all adapters.
+    pub net_avg: Option<i64>,
+    pub net_max: Option<i64>,
+    pub gpu_avg: Option<f32>,
+    pub gpu_max: Option<f32>,
+}
+
+/// A process as stored in the history.
+pub struct HistoryProcess {
+    pub pid: u32,
+    pub name: String,
+    pub cpu: f32,
+    pub memory: i64,
+    /// Read + write bytes per second.
+    pub disk: i64,
+    pub gpu: Option<f32>,
+}
+
+/// System totals between `from_ms` and `to_ms` in at most `max_points` spans.
+pub fn history_points(
+    from_ms: i64,
+    to_ms: i64,
+    max_points: u32,
+) -> anyhow::Result<Vec<HistoryPointSample>> {
+    with_reader(|store| {
+        let opt = |v: Option<u64>| v.map(i64_of);
+        Ok(store
+            .points(u64_of(from_ms), u64_of(to_ms), max_points)?
+            .into_iter()
+            .map(|p| HistoryPointSample {
+                timestamp_ms: i64_of(p.timestamp_ms),
+                cpu_avg: p.cpu_avg,
+                cpu_max: p.cpu_max,
+                memory_used_avg: i64_of(p.memory_used_avg),
+                memory_used_max: i64_of(p.memory_used_max),
+                memory_total: i64_of(p.memory_total),
+                page_out_avg: opt(p.page_out_avg),
+                page_out_max: opt(p.page_out_max),
+                disk_active_avg: p.disk_active_avg,
+                disk_active_max: p.disk_active_max,
+                disk_avg: opt(p.disk_avg),
+                disk_max: opt(p.disk_max),
+                net_avg: opt(p.net_avg),
+                net_max: opt(p.net_max),
+                gpu_avg: p.gpu_avg,
+                gpu_max: p.gpu_max,
+            })
+            .collect())
+    })
+}
+
+/// The processes stored for the moment closest to `timestamp_ms` (within
+/// `tolerance_ms`, else the minute summary), busiest by CPU first.
+pub fn history_processes_at(
+    timestamp_ms: i64,
+    tolerance_ms: u32,
+) -> anyhow::Result<Vec<HistoryProcess>> {
+    with_reader(|store| {
+        Ok(store
+            .processes_at(
+                u64_of(timestamp_ms),
+                Duration::from_millis(tolerance_ms.into()),
+            )?
+            .into_iter()
+            .map(|p| HistoryProcess {
+                pid: p.pid,
+                name: p.name,
+                cpu: p.cpu,
+                memory: i64_of(p.memory),
+                disk: i64_of(p.disk),
+                gpu: p.gpu,
+            })
+            .collect())
+    })
+}
+
+/// Stored events between `from_ms` and `to_ms`, oldest first.
+pub fn history_events(from_ms: i64, to_ms: i64) -> anyhow::Result<Vec<HistoryEvent>> {
+    with_reader(|store| {
+        Ok(store
+            .events(u64_of(from_ms), u64_of(to_ms))?
+            .into_iter()
+            .map(|e| HistoryEvent {
+                timestamp_ms: i64_of(e.timestamp_ms),
+                kind: e.kind,
+                process: e.process,
+                pid: e.pid,
+                percent: e.percent,
+                detail: e.detail,
+            })
+            .collect())
+    })
+}
+
+/// Timestamp of the oldest stored data, if any.
+pub fn history_oldest_ms() -> anyhow::Result<Option<i64>> {
+    with_reader(|store| Ok(store.oldest_ms()?.map(i64_of)))
 }

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 599306787;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 625335271;
 
 // Section: executor
 
@@ -185,6 +185,157 @@ fn wire__crate__api__history__estimate_history_bytes_impl(
                 ))?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__history__history_events_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "history_events",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_from_ms = <i64>::sse_decode(&mut deserializer);
+            let api_to_ms = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok =
+                            crate::api::history::history_events(api_from_ms, api_to_ms)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__history__history_oldest_ms_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "history_oldest_ms",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::history::history_oldest_ms()?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__history__history_points_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "history_points",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_from_ms = <i64>::sse_decode(&mut deserializer);
+            let api_to_ms = <i64>::sse_decode(&mut deserializer);
+            let api_max_points = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::history::history_points(
+                            api_from_ms,
+                            api_to_ms,
+                            api_max_points,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__history__history_processes_at_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "history_processes_at",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_timestamp_ms = <i64>::sse_decode(&mut deserializer);
+            let api_tolerance_ms = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::history::history_processes_at(
+                            api_timestamp_ms,
+                            api_tolerance_ms,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
         },
     )
 }
@@ -823,6 +974,66 @@ impl SseDecode for crate::api::history::HistoryEvent {
     }
 }
 
+impl SseDecode for crate::api::history::HistoryPointSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_timestampMs = <i64>::sse_decode(deserializer);
+        let mut var_cpuAvg = <f32>::sse_decode(deserializer);
+        let mut var_cpuMax = <f32>::sse_decode(deserializer);
+        let mut var_memoryUsedAvg = <i64>::sse_decode(deserializer);
+        let mut var_memoryUsedMax = <i64>::sse_decode(deserializer);
+        let mut var_memoryTotal = <i64>::sse_decode(deserializer);
+        let mut var_pageOutAvg = <Option<i64>>::sse_decode(deserializer);
+        let mut var_pageOutMax = <Option<i64>>::sse_decode(deserializer);
+        let mut var_diskActiveAvg = <Option<f32>>::sse_decode(deserializer);
+        let mut var_diskActiveMax = <Option<f32>>::sse_decode(deserializer);
+        let mut var_diskAvg = <Option<i64>>::sse_decode(deserializer);
+        let mut var_diskMax = <Option<i64>>::sse_decode(deserializer);
+        let mut var_netAvg = <Option<i64>>::sse_decode(deserializer);
+        let mut var_netMax = <Option<i64>>::sse_decode(deserializer);
+        let mut var_gpuAvg = <Option<f32>>::sse_decode(deserializer);
+        let mut var_gpuMax = <Option<f32>>::sse_decode(deserializer);
+        return crate::api::history::HistoryPointSample {
+            timestamp_ms: var_timestampMs,
+            cpu_avg: var_cpuAvg,
+            cpu_max: var_cpuMax,
+            memory_used_avg: var_memoryUsedAvg,
+            memory_used_max: var_memoryUsedMax,
+            memory_total: var_memoryTotal,
+            page_out_avg: var_pageOutAvg,
+            page_out_max: var_pageOutMax,
+            disk_active_avg: var_diskActiveAvg,
+            disk_active_max: var_diskActiveMax,
+            disk_avg: var_diskAvg,
+            disk_max: var_diskMax,
+            net_avg: var_netAvg,
+            net_max: var_netMax,
+            gpu_avg: var_gpuAvg,
+            gpu_max: var_gpuMax,
+        };
+    }
+}
+
+impl SseDecode for crate::api::history::HistoryProcess {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_pid = <u32>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_cpu = <f32>::sse_decode(deserializer);
+        let mut var_memory = <i64>::sse_decode(deserializer);
+        let mut var_disk = <i64>::sse_decode(deserializer);
+        let mut var_gpu = <Option<f32>>::sse_decode(deserializer);
+        return crate::api::history::HistoryProcess {
+            pid: var_pid,
+            name: var_name,
+            cpu: var_cpu,
+            memory: var_memory,
+            disk: var_disk,
+            gpu: var_gpu,
+        };
+    }
+}
+
 impl SseDecode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -896,6 +1107,34 @@ impl SseDecode for Vec<crate::api::history::HistoryEvent> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::history::HistoryEvent>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::history::HistoryPointSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::history::HistoryPointSample>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::history::HistoryProcess> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::history::HistoryProcess>::sse_decode(
                 deserializer,
             ));
         }
@@ -1277,29 +1516,35 @@ fn pde_ffi_dispatcher_primary_impl(
         1 => wire__crate__api__history__clear_history_impl(port, ptr, rust_vec_len, data_len),
         2 => wire__crate__api__history__close_history_impl(port, ptr, rust_vec_len, data_len),
         3 => wire__crate__api__actions__end_process_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__history__history_size_bytes_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__app__init_app_impl(port, ptr, rust_vec_len, data_len),
-        7 => {
+        5 => wire__crate__api__history__history_events_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__history__history_oldest_ms_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__history__history_points_impl(port, ptr, rust_vec_len, data_len),
+        8 => {
+            wire__crate__api__history__history_processes_at_impl(port, ptr, rust_vec_len, data_len)
+        }
+        9 => wire__crate__api__history__history_size_bytes_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__app__init_app_impl(port, ptr, rust_vec_len, data_len),
+        11 => {
             wire__crate__api__connections__list_connections_impl(port, ptr, rust_vec_len, data_len)
         }
-        9 => wire__crate__api__history__open_history_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__actions__process_priority_impl(port, ptr, rust_vec_len, data_len),
-        11 => {
+        13 => wire__crate__api__history__open_history_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__actions__process_priority_impl(port, ptr, rust_vec_len, data_len),
+        15 => {
             wire__crate__api__history__record_history_events_impl(port, ptr, rust_vec_len, data_len)
         }
-        12 => wire__crate__api__actions__reveal_in_file_manager_impl(
+        16 => wire__crate__api__actions__reveal_in_file_manager_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        14 => {
+        18 => {
             wire__crate__api__history__set_history_retention_impl(port, ptr, rust_vec_len, data_len)
         }
-        15 => {
+        19 => {
             wire__crate__api__actions__set_process_priority_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1313,9 +1558,9 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         4 => wire__crate__api__history__estimate_history_bytes_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__monitor__min_sample_interval_ms_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__monitor__sample_interval_ms_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__monitor__min_sample_interval_ms_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__monitor__sample_interval_ms_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1514,6 +1759,66 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::history::HistoryEvent>
     for crate::api::history::HistoryEvent
 {
     fn into_into_dart(self) -> crate::api::history::HistoryEvent {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::history::HistoryPointSample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.timestamp_ms.into_into_dart().into_dart(),
+            self.cpu_avg.into_into_dart().into_dart(),
+            self.cpu_max.into_into_dart().into_dart(),
+            self.memory_used_avg.into_into_dart().into_dart(),
+            self.memory_used_max.into_into_dart().into_dart(),
+            self.memory_total.into_into_dart().into_dart(),
+            self.page_out_avg.into_into_dart().into_dart(),
+            self.page_out_max.into_into_dart().into_dart(),
+            self.disk_active_avg.into_into_dart().into_dart(),
+            self.disk_active_max.into_into_dart().into_dart(),
+            self.disk_avg.into_into_dart().into_dart(),
+            self.disk_max.into_into_dart().into_dart(),
+            self.net_avg.into_into_dart().into_dart(),
+            self.net_max.into_into_dart().into_dart(),
+            self.gpu_avg.into_into_dart().into_dart(),
+            self.gpu_max.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::history::HistoryPointSample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::history::HistoryPointSample>
+    for crate::api::history::HistoryPointSample
+{
+    fn into_into_dart(self) -> crate::api::history::HistoryPointSample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::history::HistoryProcess {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.pid.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.cpu.into_into_dart().into_dart(),
+            self.memory.into_into_dart().into_dart(),
+            self.disk.into_into_dart().into_dart(),
+            self.gpu.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::history::HistoryProcess
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::history::HistoryProcess>
+    for crate::api::history::HistoryProcess
+{
+    fn into_into_dart(self) -> crate::api::history::HistoryProcess {
         self
     }
 }
@@ -1844,6 +2149,40 @@ impl SseEncode for crate::api::history::HistoryEvent {
     }
 }
 
+impl SseEncode for crate::api::history::HistoryPointSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.timestamp_ms, serializer);
+        <f32>::sse_encode(self.cpu_avg, serializer);
+        <f32>::sse_encode(self.cpu_max, serializer);
+        <i64>::sse_encode(self.memory_used_avg, serializer);
+        <i64>::sse_encode(self.memory_used_max, serializer);
+        <i64>::sse_encode(self.memory_total, serializer);
+        <Option<i64>>::sse_encode(self.page_out_avg, serializer);
+        <Option<i64>>::sse_encode(self.page_out_max, serializer);
+        <Option<f32>>::sse_encode(self.disk_active_avg, serializer);
+        <Option<f32>>::sse_encode(self.disk_active_max, serializer);
+        <Option<i64>>::sse_encode(self.disk_avg, serializer);
+        <Option<i64>>::sse_encode(self.disk_max, serializer);
+        <Option<i64>>::sse_encode(self.net_avg, serializer);
+        <Option<i64>>::sse_encode(self.net_max, serializer);
+        <Option<f32>>::sse_encode(self.gpu_avg, serializer);
+        <Option<f32>>::sse_encode(self.gpu_max, serializer);
+    }
+}
+
+impl SseEncode for crate::api::history::HistoryProcess {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.pid, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <f32>::sse_encode(self.cpu, serializer);
+        <i64>::sse_encode(self.memory, serializer);
+        <i64>::sse_encode(self.disk, serializer);
+        <Option<f32>>::sse_encode(self.gpu, serializer);
+    }
+}
+
 impl SseEncode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1904,6 +2243,26 @@ impl SseEncode for Vec<crate::api::history::HistoryEvent> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::history::HistoryEvent>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::history::HistoryPointSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::history::HistoryPointSample>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::history::HistoryProcess> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::history::HistoryProcess>::sse_encode(item, serializer);
         }
     }
 }

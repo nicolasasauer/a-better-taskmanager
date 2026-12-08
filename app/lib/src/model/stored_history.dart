@@ -1,0 +1,87 @@
+import '../rust/api/history.dart';
+import 'events.dart';
+import 'monitor_controller.dart';
+
+/// Averages and peaks of one metric over a time window.
+class StoredSeries {
+  const StoredSeries(this.average, this.peak);
+
+  static const empty = StoredSeries([], []);
+
+  final List<ChartPoint> average;
+  final List<ChartPoint> peak;
+
+  bool get isEmpty => average.isEmpty;
+}
+
+/// A time window read from the history on disk, prepared for the charts.
+class StoredWindow {
+  StoredWindow({
+    required this.fromMs,
+    required this.toMs,
+    required List<HistoryPointSample> points,
+    this.events = const [],
+    this.oldestMs,
+  }) : _points = points,
+       cpu = _series(points, (p) => (p.cpuAvg, p.cpuMax)),
+       memory = _series(points, (p) {
+         if (p.memoryTotal <= 0) return (null, null);
+         return (
+           p.memoryUsedAvg / p.memoryTotal * 100,
+           p.memoryUsedMax / p.memoryTotal * 100,
+         );
+       }),
+       paging = _series(points, (p) => (p.pageOutAvg, p.pageOutMax)),
+       diskActive = _series(points, (p) => (p.diskActiveAvg, p.diskActiveMax)),
+       disk = _series(points, (p) => (p.diskAvg, p.diskMax)),
+       network = _series(points, (p) => (p.netAvg, p.netMax)),
+       gpu = _series(points, (p) => (p.gpuAvg, p.gpuMax));
+
+  final int fromMs;
+  final int toMs;
+  final List<HistoryPointSample> _points;
+  final List<MonitorEvent> events;
+
+  /// When the oldest stored data was recorded, if any.
+  final int? oldestMs;
+
+  final StoredSeries cpu;
+  final StoredSeries memory;
+  final StoredSeries paging;
+  final StoredSeries diskActive;
+  final StoredSeries disk;
+  final StoredSeries network;
+  final StoredSeries gpu;
+
+  /// The span starting at [timestampMs] (as given by a chart point).
+  HistoryPointSample? at(int timestampMs) {
+    var lo = 0;
+    var hi = _points.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (_points[mid].timestampMs < timestampMs) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo < _points.length && _points[lo].timestampMs == timestampMs
+        ? _points[lo]
+        : null;
+  }
+
+  static StoredSeries _series(
+    List<HistoryPointSample> points,
+    (num?, num?) Function(HistoryPointSample) values,
+  ) {
+    final average = <ChartPoint>[];
+    final peak = <ChartPoint>[];
+    for (final p in points) {
+      final (avg, max) = values(p);
+      if (avg == null) continue;
+      average.add(ChartPoint(p.timestampMs, avg.toDouble()));
+      peak.add(ChartPoint(p.timestampMs, (max ?? avg).toDouble()));
+    }
+    return average.isEmpty ? StoredSeries.empty : StoredSeries(average, peak);
+  }
+}

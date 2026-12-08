@@ -38,3 +38,10 @@ String formatPercentPrecise(double percent, String locale) =>
 String formatClockTime(int timestampMs, String locale) =>
     DateFormat.Hms(locale)
         .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));
+
+/// Weekday and time without seconds, e.g. `Mon 14:03` (`Mo. 14:03` in
+/// German), for moments that can lie days back.
+String formatDayTime(int timestampMs, String locale) =>
+    DateFormat.E(locale)
+        .add_Hm()
+        .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));

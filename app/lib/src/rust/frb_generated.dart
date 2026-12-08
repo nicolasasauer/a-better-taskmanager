@@ -72,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 599306787;
+  int get rustContentHash => 625335271;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -97,6 +97,24 @@ abstract class RustLibApi extends BaseApi {
   BigInt crateApiHistoryEstimateHistoryBytes({
     required int fullSeconds,
     required int downsampledSeconds,
+  });
+
+  Future<List<HistoryEvent>> crateApiHistoryHistoryEvents({
+    required PlatformInt64 fromMs,
+    required PlatformInt64 toMs,
+  });
+
+  Future<PlatformInt64?> crateApiHistoryHistoryOldestMs();
+
+  Future<List<HistoryPointSample>> crateApiHistoryHistoryPoints({
+    required PlatformInt64 fromMs,
+    required PlatformInt64 toMs,
+    required int maxPoints,
+  });
+
+  Future<List<HistoryProcess>> crateApiHistoryHistoryProcessesAt({
+    required PlatformInt64 timestampMs,
+    required int toleranceMs,
   });
 
   Future<BigInt> crateApiHistoryHistorySizeBytes();
@@ -273,6 +291,140 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<List<HistoryEvent>> crateApiHistoryHistoryEvents({
+    required PlatformInt64 fromMs,
+    required PlatformInt64 toMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(fromMs, serializer);
+          sse_encode_i_64(toMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_history_event,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiHistoryHistoryEventsConstMeta,
+        argValues: [fromMs, toMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiHistoryHistoryEventsConstMeta =>
+      const TaskConstMeta(
+        debugName: "history_events",
+        argNames: ["fromMs", "toMs"],
+      );
+
+  @override
+  Future<PlatformInt64?> crateApiHistoryHistoryOldestMs() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 6,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_i_64,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiHistoryHistoryOldestMsConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiHistoryHistoryOldestMsConstMeta =>
+      const TaskConstMeta(debugName: "history_oldest_ms", argNames: []);
+
+  @override
+  Future<List<HistoryPointSample>> crateApiHistoryHistoryPoints({
+    required PlatformInt64 fromMs,
+    required PlatformInt64 toMs,
+    required int maxPoints,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(fromMs, serializer);
+          sse_encode_i_64(toMs, serializer);
+          sse_encode_u_32(maxPoints, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 7,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_history_point_sample,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiHistoryHistoryPointsConstMeta,
+        argValues: [fromMs, toMs, maxPoints],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiHistoryHistoryPointsConstMeta =>
+      const TaskConstMeta(
+        debugName: "history_points",
+        argNames: ["fromMs", "toMs", "maxPoints"],
+      );
+
+  @override
+  Future<List<HistoryProcess>> crateApiHistoryHistoryProcessesAt({
+    required PlatformInt64 timestampMs,
+    required int toleranceMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(timestampMs, serializer);
+          sse_encode_u_32(toleranceMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_history_process,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiHistoryHistoryProcessesAtConstMeta,
+        argValues: [timestampMs, toleranceMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiHistoryHistoryProcessesAtConstMeta =>
+      const TaskConstMeta(
+        debugName: "history_processes_at",
+        argNames: ["timestampMs", "toleranceMs"],
+      );
+
+  @override
   Future<BigInt> crateApiHistoryHistorySizeBytes() {
     return handler.executeNormal(
       NormalTask(
@@ -281,7 +433,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 9,
             port: port_,
           );
         },
@@ -308,7 +460,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 10,
             port: port_,
           );
         },
@@ -335,7 +487,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 11,
             port: port_,
           );
         },
@@ -359,7 +511,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_32,
@@ -391,7 +543,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 13,
             port: port_,
           );
         },
@@ -425,7 +577,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 14,
             port: port_,
           );
         },
@@ -458,7 +610,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 15,
             port: port_,
           );
         },
@@ -491,7 +643,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 16,
             port: port_,
           );
         },
@@ -518,7 +670,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_32,
@@ -548,7 +700,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 18,
             port: port_,
           );
         },
@@ -585,7 +737,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 19,
             port: port_,
           );
         },
@@ -613,7 +765,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_32(intervalMs, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_32,
@@ -644,7 +796,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 17,
+              funcId: 21,
               port: port_,
             );
           },
@@ -834,6 +986,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  HistoryPointSample dco_decode_history_point_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 16)
+      throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
+    return HistoryPointSample(
+      timestampMs: dco_decode_i_64(arr[0]),
+      cpuAvg: dco_decode_f_32(arr[1]),
+      cpuMax: dco_decode_f_32(arr[2]),
+      memoryUsedAvg: dco_decode_i_64(arr[3]),
+      memoryUsedMax: dco_decode_i_64(arr[4]),
+      memoryTotal: dco_decode_i_64(arr[5]),
+      pageOutAvg: dco_decode_opt_box_autoadd_i_64(arr[6]),
+      pageOutMax: dco_decode_opt_box_autoadd_i_64(arr[7]),
+      diskActiveAvg: dco_decode_opt_box_autoadd_f_32(arr[8]),
+      diskActiveMax: dco_decode_opt_box_autoadd_f_32(arr[9]),
+      diskAvg: dco_decode_opt_box_autoadd_i_64(arr[10]),
+      diskMax: dco_decode_opt_box_autoadd_i_64(arr[11]),
+      netAvg: dco_decode_opt_box_autoadd_i_64(arr[12]),
+      netMax: dco_decode_opt_box_autoadd_i_64(arr[13]),
+      gpuAvg: dco_decode_opt_box_autoadd_f_32(arr[14]),
+      gpuMax: dco_decode_opt_box_autoadd_f_32(arr[15]),
+    );
+  }
+
+  @protected
+  HistoryProcess dco_decode_history_process(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return HistoryProcess(
+      pid: dco_decode_u_32(arr[0]),
+      name: dco_decode_String(arr[1]),
+      cpu: dco_decode_f_32(arr[2]),
+      memory: dco_decode_i_64(arr[3]),
+      disk: dco_decode_i_64(arr[4]),
+      gpu: dco_decode_opt_box_autoadd_f_32(arr[5]),
+    );
+  }
+
+  @protected
   int dco_decode_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
@@ -873,6 +1067,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<HistoryEvent> dco_decode_list_history_event(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_history_event).toList();
+  }
+
+  @protected
+  List<HistoryPointSample> dco_decode_list_history_point_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_history_point_sample).toList();
+  }
+
+  @protected
+  List<HistoryProcess> dco_decode_list_history_process(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_history_process).toList();
   }
 
   @protected
@@ -1266,6 +1472,66 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  HistoryPointSample sse_decode_history_point_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_timestampMs = sse_decode_i_64(deserializer);
+    var var_cpuAvg = sse_decode_f_32(deserializer);
+    var var_cpuMax = sse_decode_f_32(deserializer);
+    var var_memoryUsedAvg = sse_decode_i_64(deserializer);
+    var var_memoryUsedMax = sse_decode_i_64(deserializer);
+    var var_memoryTotal = sse_decode_i_64(deserializer);
+    var var_pageOutAvg = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_pageOutMax = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_diskActiveAvg = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_diskActiveMax = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_diskAvg = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_diskMax = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_netAvg = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_netMax = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_gpuAvg = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_gpuMax = sse_decode_opt_box_autoadd_f_32(deserializer);
+    return HistoryPointSample(
+      timestampMs: var_timestampMs,
+      cpuAvg: var_cpuAvg,
+      cpuMax: var_cpuMax,
+      memoryUsedAvg: var_memoryUsedAvg,
+      memoryUsedMax: var_memoryUsedMax,
+      memoryTotal: var_memoryTotal,
+      pageOutAvg: var_pageOutAvg,
+      pageOutMax: var_pageOutMax,
+      diskActiveAvg: var_diskActiveAvg,
+      diskActiveMax: var_diskActiveMax,
+      diskAvg: var_diskAvg,
+      diskMax: var_diskMax,
+      netAvg: var_netAvg,
+      netMax: var_netMax,
+      gpuAvg: var_gpuAvg,
+      gpuMax: var_gpuMax,
+    );
+  }
+
+  @protected
+  HistoryProcess sse_decode_history_process(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_pid = sse_decode_u_32(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_cpu = sse_decode_f_32(deserializer);
+    var var_memory = sse_decode_i_64(deserializer);
+    var var_disk = sse_decode_i_64(deserializer);
+    var var_gpu = sse_decode_opt_box_autoadd_f_32(deserializer);
+    return HistoryProcess(
+      pid: var_pid,
+      name: var_name,
+      cpu: var_cpu,
+      memory: var_memory,
+      disk: var_disk,
+      gpu: var_gpu,
+    );
+  }
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
@@ -1339,6 +1605,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <HistoryEvent>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_history_event(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<HistoryPointSample> sse_decode_list_history_point_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <HistoryPointSample>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_history_point_sample(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<HistoryProcess> sse_decode_list_history_process(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <HistoryProcess>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_history_process(deserializer));
     }
     return ans_;
   }
@@ -1826,6 +2120,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_history_point_sample(
+    HistoryPointSample self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.timestampMs, serializer);
+    sse_encode_f_32(self.cpuAvg, serializer);
+    sse_encode_f_32(self.cpuMax, serializer);
+    sse_encode_i_64(self.memoryUsedAvg, serializer);
+    sse_encode_i_64(self.memoryUsedMax, serializer);
+    sse_encode_i_64(self.memoryTotal, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.pageOutAvg, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.pageOutMax, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.diskActiveAvg, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.diskActiveMax, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.diskAvg, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.diskMax, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.netAvg, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.netMax, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.gpuAvg, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.gpuMax, serializer);
+  }
+
+  @protected
+  void sse_encode_history_process(
+    HistoryProcess self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.pid, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_f_32(self.cpu, serializer);
+    sse_encode_i_64(self.memory, serializer);
+    sse_encode_i_64(self.disk, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.gpu, serializer);
+  }
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
@@ -1894,6 +2226,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_history_event(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_history_point_sample(
+    List<HistoryPointSample> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_history_point_sample(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_history_process(
+    List<HistoryProcess> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_history_process(item, serializer);
     }
   }
 

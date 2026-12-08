@@ -142,19 +142,36 @@ void main() {
     );
     final subscription = watchSystem().listen((_) {});
     final file = File('${dir.path}/history.sqlite3');
-    var size = BigInt.zero;
-    // The writer flushes about once a second.
-    for (var i = 0; i < 50 && size == BigInt.zero; i++) {
+    // The writer flushes about once a second; wait until data can be read.
+    final now = DateTime.now().millisecondsSinceEpoch;
+    var points = <HistoryPointSample>[];
+    for (var i = 0; i < 50 && points.isEmpty; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 200)),
       );
-      size = await historySizeBytes();
+      points = await historyPoints(
+        fromMs: now - 60000,
+        toMs: DateTime.now().millisecondsSinceEpoch,
+        maxPoints: 60,
+      );
     }
     expect(file.existsSync(), isTrue);
-    expect(size, greaterThan(BigInt.zero));
+    expect(await historySizeBytes(), greaterThan(BigInt.zero));
+    expect(points, isNotEmpty);
+    expect(points.first.memoryTotal, greaterThan(0));
+    expect(await historyOldestMs(), isNotNull);
     await recordHistoryEvents(
-      events: [HistoryEvent(timestampMs: 1, kind: 'cpuSpike', percent: 95)],
+      events: [HistoryEvent(timestampMs: now, kind: 'cpuSpike', percent: 95)],
     );
+    // Events are written in the background; wait until one can be read.
+    var stored = <HistoryEvent>[];
+    for (var i = 0; i < 25 && stored.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      stored = await historyEvents(fromMs: now - 1, toMs: now + 1);
+    }
+    expect(stored.single.kind, 'cpuSpike');
     await clearHistory();
     await subscription.cancel();
   });

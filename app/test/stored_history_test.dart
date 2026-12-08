@@ -1,0 +1,227 @@
+import 'dart:async';
+
+import 'package:a_better_taskmanager/src/model/app_settings.dart';
+import 'package:a_better_taskmanager/src/model/events.dart';
+import 'package:a_better_taskmanager/src/model/history.dart';
+import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
+import 'package:a_better_taskmanager/src/model/stored_history.dart';
+import 'package:a_better_taskmanager/src/rust/api/history.dart';
+import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/ui/home_shell.dart';
+import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_history.dart';
+import 'helpers.dart';
+
+const hour = 3600 * 1000;
+
+/// "Now" in these tests: a day after the epoch, so a week back is valid.
+const now = 8 * 24 * hour;
+
+void main() {
+  late StreamController<SystemSample> stream;
+  late MonitorController controller;
+  late FakeHistory history;
+  late AppSettings settings;
+
+  setUp(() {
+    stream = StreamController<SystemSample>();
+    controller = MonitorController(stream.stream);
+    history = FakeHistory()
+      // An hour of one-minute spans with one spike.
+      ..stored = [
+        for (var i = 0; i < 60; i++)
+          historyPoint(
+            now - hour + i * 60000,
+            cpu: 10,
+            cpuMax: i == 30 ? 97 : 15,
+          ),
+      ]
+      ..storedEvents = [
+        MonitorEvent(
+          now - 30 * 60000,
+          EventKind.cpuSpike,
+          process: 'cl.exe',
+          percent: 97,
+        ),
+      ]
+      ..storedProcesses = [
+        HistoryProcess(
+          pid: 7,
+          name: 'cl.exe',
+          cpu: 60,
+          memory: 300 << 20,
+          disk: 0,
+        ),
+        HistoryProcess(
+          pid: 8,
+          name: 'explorer.exe',
+          cpu: 1,
+          memory: 100 << 20,
+          disk: 0,
+        ),
+      ];
+    settings = AppSettings.inMemory();
+  });
+  tearDown(() async {
+    controller.dispose();
+    await stream.close();
+  });
+
+  Future<void> pump(
+    WidgetTester tester, {
+    HistoryService? service,
+    bool withHistory = true,
+    Locale locale = const Locale('en'),
+    Size size = const Size(1400, 1600),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      localizedApp(
+        HomeShell(
+          controller: controller,
+          settings: settings,
+          history: withHistory ? service ?? history : null,
+          sampleInterval: const Duration(milliseconds: 100),
+          onSampleIntervalChanged: (_) {},
+        ),
+        locale: locale,
+      ),
+    );
+    stream.add(sample(t: now, processes: [process(1, 'init')]));
+    await tester.pumpAndSettle();
+  }
+
+  LiveAreaChart cpuChart(WidgetTester tester) =>
+      tester.widgetList<LiveAreaChart>(find.byType(LiveAreaChart)).first;
+
+  testWidgets('longer spans are offered only with a history', (tester) async {
+    await pump(tester, withHistory: false);
+    expect(find.text('1 h'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+
+    await pump(tester);
+    expect(find.text('1 h'), findsOneWidget);
+    expect(find.text('24 h'), findsOneWidget);
+    expect(find.text('7 days'), findsOneWidget);
+  });
+
+  testWidgets('a stored span shows averages with their peaks', (tester) async {
+    await pump(tester);
+    expect(find.byKey(const Key('average-peak-legend')), findsNothing);
+    await tester.tap(find.text('1 h'));
+    await tester.pumpAndSettle();
+
+    expect(history.queries.last, (now - hour, now));
+    final chart = cpuChart(tester);
+    expect(chart.points, hasLength(60));
+    expect(chart.points.map((p) => p.value).toSet(), {10});
+    expect(chart.peaks[30].value, 97, reason: 'the spike survives');
+    expect(chart.window, const Duration(hours: 1));
+    expect(find.byKey(const Key('average-peak-legend')), findsWidgets);
+    expect(chart.startLabel, '1 h ago');
+    expect(settings.chartRange, const Duration(hours: 1));
+
+    // Stored events are listed and marked.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('events')),
+        matching: find.textContaining('mostly cl.exe'),
+      ),
+      findsOneWidget,
+    );
+    expect(chart.markers, [now - 30 * 60000]);
+  });
+
+  testWidgets('clicking a stored moment loads its processes', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('1 h'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(LiveAreaChart).first);
+    await tester.pumpAndSettle();
+    expect(history.processQueries, hasLength(1));
+    final card = find.byKey(const Key('top-processes'));
+    expect(card, findsOneWidget);
+    expect(
+      find.descendant(of: card, matching: find.text('cl.exe')),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('a live stored span refreshes as time goes on', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('1 h'));
+    await tester.pumpAndSettle();
+    final before = history.queries.length;
+    stream.add(sample(t: now + 1000));
+    await tester.pumpAndSettle();
+    expect(history.queries.length, before, reason: 'not on every sample');
+    stream.add(sample(t: now + 6000));
+    await tester.pumpAndSettle();
+    expect(history.queries.length, before + 1);
+    expect(history.queries.last.$2, now + 5000);
+  });
+
+  testWidgets('the remembered span needs the history', (tester) async {
+    settings.chartRange = const Duration(days: 7);
+    await pump(tester);
+    expect(cpuChart(tester).window, const Duration(days: 7));
+    await tester.pumpWidget(const SizedBox());
+
+    await pump(tester, withHistory: false);
+    expect(cpuChart(tester).window, const Duration(minutes: 1));
+  });
+
+  testWidgets('a phone picks the span from a menu, in German', (tester) async {
+    await pump(tester, locale: const Locale('de'), size: const Size(380, 1400));
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('chart-range')), findsNothing);
+    await tester.tap(find.byKey(const Key('chart-range-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('7 Tage').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    expect(cpuChart(tester).window, const Duration(days: 7));
+    expect(cpuChart(tester).startLabel, 'vor 7 Tagen');
+    expect(find.text('Spitze'), findsWidgets);
+  });
+
+  test('a stored window converts spans into chart series', () {
+    final w = StoredWindow(
+      fromMs: 0,
+      toMs: 120000,
+      points: [
+        historyPoint(0, cpu: 20, cpuMax: 80, memoryUsed: 4 << 30),
+        historyPoint(60000, cpu: 30, memoryUsed: 8 << 30),
+      ],
+    );
+    expect(w.cpu.average.map((p) => p.value), [20, 30]);
+    expect(w.cpu.peak.map((p) => p.value), [80, 30]);
+    expect(w.memory.average.map((p) => p.value), [25, 50]);
+    expect(w.gpu.isEmpty, isTrue, reason: 'no GPU values stored');
+    expect(w.at(60000)?.cpuAvg, 30);
+    expect(w.at(30000), isNull);
+  });
+
+  test('stored events of unknown kinds are skipped', () {
+    expect(
+      eventFromStored(HistoryEvent(timestampMs: 1, kind: 'fromTheFuture')),
+      isNull,
+    );
+    final e = eventFromStored(
+      HistoryEvent(
+        timestampMs: 1,
+        kind: 'diskBusy',
+        detail: 'sda',
+        percent: 99,
+      ),
+    )!;
+    expect(e.kind, EventKind.diskBusy);
+    expect(e.drive!.name, 'sda');
+  });
+}

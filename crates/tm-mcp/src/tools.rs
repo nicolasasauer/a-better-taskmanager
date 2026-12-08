@@ -1,0 +1,977 @@
+//! The tools: what each one reads and how it answers. All of them only read.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use serde_json::{json, Map, Value};
+use tm_core::actions::ProcessRef;
+use tm_core::history_store::HistoryStore;
+use tm_core::mcp::McpSettings;
+use tm_core::{Collector, SystemSnapshot};
+
+const MIB: f64 = 1024.0 * 1024.0;
+const KIB: f64 = 1024.0;
+
+/// What the tools keep between calls: the collector, so CPU usage (a
+/// difference between two readings) is ready without waiting each time.
+pub struct Context {
+    collector: Option<Collector>,
+    last: Option<(Instant, SystemSnapshot)>,
+    agent_history: Option<PathBuf>,
+}
+
+impl Context {
+    pub fn new(agent_history: Option<PathBuf>) -> Self {
+        Self {
+            collector: None,
+            last: None,
+            agent_history,
+        }
+    }
+
+    /// A reading of the system with CPU usage over at least half a second.
+    fn snapshot(&mut self) -> Result<SystemSnapshot, String> {
+        if let Some((at, snap)) = &self.last {
+            if at.elapsed() < Duration::from_millis(500) {
+                return Ok(snap.clone());
+            }
+        }
+        if self.collector.is_none() {
+            let mut c = Collector::new().map_err(|e| format!("cannot read the system: {e}"))?;
+            c.set_process_interval(Duration::ZERO);
+            self.collector = Some(c);
+        }
+        let collector = self.collector.as_mut().expect("just created");
+        // A long pause (or none before) makes the next difference meaningless.
+        if self
+            .last
+            .as_ref()
+            .is_none_or(|(at, _)| at.elapsed() > Duration::from_secs(10))
+        {
+            collector.sample();
+            std::thread::sleep(Duration::from_millis(700));
+        }
+        let snap = collector.sample();
+        self.last = Some((Instant::now(), snap.clone()));
+        Ok(snap)
+    }
+
+    /// The histories to read, the app's first: it samples more often.
+    fn histories(&self, settings: &McpSettings) -> Vec<(&'static str, HistoryStore)> {
+        let mut found = Vec::new();
+        if let Some(dir) = &settings.history_dir {
+            if let Ok(store) = HistoryStore::open_read_only(dir) {
+                found.push(("app", store));
+            }
+        }
+        if let Some(dir) = &self.agent_history {
+            if let Ok(store) = HistoryStore::open_read_only(dir) {
+                found.push(("background service", store));
+            }
+        }
+        found
+    }
+}
+
+/// The tool definitions, in the order of [`tm_core::mcp::READ_TOOLS`].
+pub fn definitions() -> Vec<Value> {
+    let none = json!({"type": "object", "properties": {}});
+    let minutes = |default: u32, what: &str| {
+        json!({"type": "number", "minimum": 1, "default": default,
+               "description": format!("How many minutes back {what}.")})
+    };
+    let limit = |default: u32, max: u32| json!({"type": "integer", "minimum": 1, "maximum": max, "default": default});
+    let defs = [
+        (
+            "system_overview",
+            "System overview",
+            "What the computer is doing right now: CPU (total and per core), memory and swap, \
+             paging, each drive's activity, network traffic, GPU usage and video memory, the \
+             number of processes and the five busiest.",
+            none.clone(),
+        ),
+        (
+            "list_processes",
+            "List processes",
+            "The running processes with CPU (share of the whole machine, 0–100), memory, disk \
+             and GPU use, sorted by what is asked. Optionally filtered by name or grouped by \
+             program (one entry for all browser processes, for example).",
+            json!({"type": "object", "properties": {
+                "sort_by": {"type": "string", "enum": ["cpu", "memory", "disk", "gpu"], "default": "cpu"},
+                "name": {"type": "string", "description": "Only processes whose name contains this (any case)."},
+                "group_by_program": {"type": "boolean", "default": false},
+                "limit": limit(15, 200),
+            }}),
+        ),
+        (
+            "process_details",
+            "Process details",
+            "Everything known about one process: program file, command line, working folder, \
+             user, start time, state, threads, and who published and signed the program \
+             (Windows). Command lines can contain private data such as file names.",
+            json!({"type": "object", "required": ["pid"], "properties": {
+                "pid": {"type": "integer", "minimum": 0},
+            }}),
+        ),
+        (
+            "network_connections",
+            "Network connections",
+            "TCP and UDP connections and listening ports, with the owning process. \
+             Optionally for one process or one state.",
+            json!({"type": "object", "properties": {
+                "pid": {"type": "integer", "minimum": 0},
+                "state": {"type": "string", "enum": ["listen", "established", "other"]},
+                "limit": limit(100, 1000),
+            }}),
+        ),
+        (
+            "history",
+            "System history",
+            "CPU, memory, swap, disk, network and GPU over the last minutes, hours or days, \
+             from the local history (average and maximum per interval, so short spikes stay \
+             visible). Use it to find out when the computer was busy.",
+            json!({"type": "object", "properties": {
+                "minutes": minutes(60, "to look"),
+                "points": limit(30, 240),
+            }}),
+        ),
+        (
+            "processes_at",
+            "Processes at a moment",
+            "Which processes were busiest at a moment in the past, from the local history: \
+             the answer to 'what was slowing my computer down then?'.",
+            json!({"type": "object", "required": ["minutes_ago"], "properties": {
+                "minutes_ago": {"type": "number", "minimum": 0,
+                                "description": "How many minutes ago the moment was."},
+                "sort_by": {"type": "string", "enum": ["cpu", "memory", "disk", "gpu"], "default": "cpu"},
+                "limit": limit(10, 100),
+            }}),
+        ),
+        (
+            "events",
+            "Notable events",
+            "Notable moments the app recorded: CPU spikes, busy drives, swapping, programs \
+             that started or ended or crashed, and background work such as virus scans, \
+             updates and indexing – each with the process involved where known.",
+            json!({"type": "object", "properties": {
+                "minutes": minutes(60, "to look"),
+                "limit": limit(50, 500),
+            }}),
+        ),
+        (
+            "file_users",
+            "Who uses a file",
+            "Which processes have a file or folder open (and so may keep it from being \
+             deleted, moved or renamed).",
+            json!({"type": "object", "required": ["path"], "properties": {
+                "path": {"type": "string", "description": "Full path of the file or folder."},
+            }}),
+        ),
+        (
+            "startup_programs",
+            "Startup programs",
+            "Programs that start with the computer or at sign-in, with their command and \
+             whether they are turned on.",
+            none.clone(),
+        ),
+        (
+            "services",
+            "Services",
+            "System services (Windows services, systemd units) with their state and start \
+             mode. Optionally filtered by state or name.",
+            json!({"type": "object", "properties": {
+                "state": {"type": "string", "enum": ["running", "stopped", "failed", "other"]},
+                "name": {"type": "string", "description": "Only services whose name contains this (any case)."},
+                "limit": limit(50, 1000),
+            }}),
+        ),
+    ];
+    defs.into_iter()
+        .map(|(name, title, description, schema)| {
+            json!({
+                "name": name,
+                "title": title,
+                "description": description,
+                "inputSchema": schema,
+                "annotations": {
+                    "title": title,
+                    "readOnlyHint": true,
+                    "destructiveHint": false,
+                    "idempotentHint": true,
+                    "openWorldHint": false,
+                },
+            })
+        })
+        .collect()
+}
+
+/// Runs `name`; an `Err` is shown to the assistant as the tool's answer.
+pub fn call(
+    name: &str,
+    args: &Value,
+    ctx: &mut Context,
+    settings: &McpSettings,
+) -> Result<Value, String> {
+    match name {
+        "system_overview" => system_overview(ctx),
+        "list_processes" => list_processes(args, ctx),
+        "process_details" => process_details(args, ctx),
+        "network_connections" => network_connections(args, ctx),
+        "history" => history(args, ctx, settings),
+        "processes_at" => processes_at(args, ctx, settings),
+        "events" => events(args, ctx, settings),
+        "file_users" => file_users(args),
+        "startup_programs" => Ok(startup_programs()),
+        "services" => services(args),
+        _ => Err(format!("unknown tool: {name}")),
+    }
+}
+
+fn system_overview(ctx: &mut Context) -> Result<Value, String> {
+    let s = ctx.snapshot()?;
+    let mut busiest = s.processes.clone().unwrap_or_default();
+    busiest.sort_by(|a, b| b.cpu_percent.total_cmp(&a.cpu_percent));
+    let mut out = json!({
+        "time": iso(s.timestamp_ms),
+        "cpu": {
+            "percent": r1(s.cpu.total),
+            "logical_cores": s.cpu.per_core.len(),
+            "per_core_percent": s.cpu.per_core.iter().map(|&c| r0(c)).collect::<Vec<_>>(),
+        },
+        "memory": {
+            "used_mib": mib(s.memory.used),
+            "total_mib": mib(s.memory.total),
+            "percent": r1(s.memory.used_percent()),
+            "swap_used_mib": mib(s.memory.swap_used),
+            "swap_total_mib": mib(s.memory.swap_total),
+        },
+        "process_count": s.process_count,
+        "busiest_processes": busiest.iter().take(5).map(|p| json!({
+            "pid": p.pid, "name": p.name, "cpu_percent": r1(p.cpu_percent),
+            "memory_mib": mib(p.memory_bytes),
+        })).collect::<Vec<_>>(),
+    });
+    let o = out.as_object_mut().expect("object");
+    if let Some(p) = &s.paging {
+        let mut paging = Map::new();
+        put(
+            &mut paging,
+            "page_in_kib_per_s",
+            p.page_in_bytes_per_sec.map(kib),
+        );
+        put(
+            &mut paging,
+            "page_out_kib_per_s",
+            p.page_out_bytes_per_sec.map(kib),
+        );
+        put(&mut paging, "commit_used_mib", p.commit_used.map(mib));
+        put(&mut paging, "commit_limit_mib", p.commit_limit.map(mib));
+        put(
+            &mut paging,
+            "page_file_percent",
+            p.page_file_usage_percent.map(r1),
+        );
+        if !paging.is_empty() {
+            o.insert("paging".into(), Value::Object(paging));
+        }
+    }
+    if let Some(drives) = &s.drives {
+        o.insert(
+            "drives".into(),
+            drives
+                .iter()
+                .map(|d| {
+                    json!({"name": d.name, "model": d.model, "active_percent": r1(d.active_percent),
+                       "read_kib_per_s": kib(d.read_bytes_per_sec),
+                       "write_kib_per_s": kib(d.write_bytes_per_sec)})
+                })
+                .collect(),
+        );
+    }
+    if let Some(nets) = &s.networks {
+        o.insert(
+            "network".into(),
+            nets.iter()
+                .filter(|n| n.received_bytes_per_sec + n.sent_bytes_per_sec > 0)
+                .map(|n| {
+                    json!({"adapter": n.name,
+                       "received_kib_per_s": kib(n.received_bytes_per_sec),
+                       "sent_kib_per_s": kib(n.sent_bytes_per_sec)})
+                })
+                .collect(),
+        );
+    }
+    if let Some(gpus) = &s.gpus {
+        o.insert(
+            "gpus".into(),
+            gpus.iter()
+                .map(|g| {
+                    let mut m = Map::new();
+                    m.insert("name".into(), json!(g.name));
+                    put(&mut m, "usage_percent", g.usage().map(r1));
+                    put(&mut m, "video_memory_used_mib", g.dedicated_used.map(mib));
+                    put(&mut m, "video_memory_total_mib", g.dedicated_total.map(mib));
+                    Value::Object(m)
+                })
+                .collect(),
+        );
+    }
+    Ok(out)
+}
+
+fn list_processes(args: &Value, ctx: &mut Context) -> Result<Value, String> {
+    let s = ctx.snapshot()?;
+    let sort = str_arg(args, "sort_by").unwrap_or("cpu");
+    let limit = int_arg(args, "limit", 15, 200);
+    let filter = str_arg(args, "name").map(str::to_lowercase);
+    let mut list: Vec<_> = s
+        .processes
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|p| {
+            filter
+                .as_ref()
+                .is_none_or(|f| p.name.to_lowercase().contains(f))
+        })
+        .collect();
+
+    let key = |cpu: f32, mem: u64, disk: u64, gpu: Option<f32>| match sort {
+        "memory" => mem as f64,
+        "disk" => disk as f64,
+        "gpu" => f64::from(gpu.unwrap_or(0.0)),
+        _ => f64::from(cpu),
+    };
+    if args
+        .get("group_by_program")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        struct Group {
+            name: String,
+            pids: Vec<u32>,
+            cpu: f32,
+            mem: u64,
+            disk: u64,
+            gpu: Option<f32>,
+        }
+        let mut groups: HashMap<String, Group> = HashMap::new();
+        for p in &list {
+            let g = groups.entry(program_key(&p.name)).or_insert_with(|| Group {
+                name: p.name.clone(),
+                pids: Vec::new(),
+                cpu: 0.0,
+                mem: 0,
+                disk: 0,
+                gpu: None,
+            });
+            g.pids.push(p.pid);
+            g.cpu += p.cpu_percent;
+            g.mem += p.memory_bytes;
+            g.disk += p.disk_read_bytes_per_sec + p.disk_write_bytes_per_sec;
+            if let Some(v) = p.gpu_percent {
+                g.gpu = Some(g.gpu.unwrap_or(0.0) + v);
+            }
+        }
+        let mut groups: Vec<Group> = groups.into_values().collect();
+        groups.sort_by(|a, b| {
+            key(b.cpu, b.mem, b.disk, b.gpu).total_cmp(&key(a.cpu, a.mem, a.disk, a.gpu))
+        });
+        let total = groups.len();
+        return Ok(json!({
+            "time": iso(s.timestamp_ms),
+            "programs_total": total,
+            "programs": groups.into_iter().take(limit).map(|g| {
+                let mut m = Map::new();
+                m.insert("program".into(), json!(g.name));
+                m.insert("processes".into(), json!(g.pids.len()));
+                m.insert("pids".into(), json!(g.pids.iter().take(20).collect::<Vec<_>>()));
+                m.insert("cpu_percent".into(), json!(r1(g.cpu)));
+                m.insert("memory_mib".into(), json!(mib(g.mem)));
+                m.insert("disk_kib_per_s".into(), json!(kib(g.disk)));
+                put(&mut m, "gpu_percent", g.gpu.map(r1));
+                Value::Object(m)
+            }).collect::<Vec<_>>(),
+        }));
+    }
+
+    list.sort_by(|a, b| {
+        key(
+            b.cpu_percent,
+            b.memory_bytes,
+            b.disk_read_bytes_per_sec + b.disk_write_bytes_per_sec,
+            b.gpu_percent,
+        )
+        .total_cmp(&key(
+            a.cpu_percent,
+            a.memory_bytes,
+            a.disk_read_bytes_per_sec + a.disk_write_bytes_per_sec,
+            a.gpu_percent,
+        ))
+    });
+    let total = list.len();
+    Ok(json!({
+        "time": iso(s.timestamp_ms),
+        "processes_total": total,
+        "processes": list.iter().take(limit).map(|p| {
+            let mut m = Map::new();
+            m.insert("pid".into(), json!(p.pid));
+            m.insert("name".into(), json!(p.name));
+            m.insert("cpu_percent".into(), json!(r1(p.cpu_percent)));
+            m.insert("memory_mib".into(), json!(mib(p.memory_bytes)));
+            m.insert("disk_read_kib_per_s".into(), json!(kib(p.disk_read_bytes_per_sec)));
+            m.insert("disk_write_kib_per_s".into(), json!(kib(p.disk_write_bytes_per_sec)));
+            put(&mut m, "gpu_percent", p.gpu_percent.map(r1));
+            put(&mut m, "swapped_mib", p.swap_bytes.map(mib));
+            put(&mut m, "parent_pid", p.parent_pid);
+            put(&mut m, "program", p.exe_path.clone());
+            m.insert("started".into(), json!(iso(p.start_time_s * 1000)));
+            Value::Object(m)
+        }).collect::<Vec<_>>(),
+    }))
+}
+
+fn process_details(args: &Value, ctx: &mut Context) -> Result<Value, String> {
+    let pid = args
+        .get("pid")
+        .and_then(Value::as_u64)
+        .and_then(|p| u32::try_from(p).ok())
+        .ok_or("pid is required")?;
+    let s = ctx.snapshot()?;
+    let p = s
+        .processes
+        .unwrap_or_default()
+        .into_iter()
+        .find(|p| p.pid == pid)
+        .ok_or_else(|| format!("no process with pid {pid}"))?;
+    let d = tm_core::process_details::details(ProcessRef {
+        pid,
+        start_time_s: p.start_time_s,
+    })
+    .map_err(|e| format!("cannot read process {pid}: {e:?}"))?;
+    let mut m = Map::new();
+    m.insert("pid".into(), json!(d.pid));
+    m.insert("name".into(), json!(d.name));
+    put(&mut m, "parent_pid", d.parent_pid);
+    put(&mut m, "program", d.exe_path);
+    if !d.command_line.is_empty() {
+        m.insert("command_line".into(), json!(d.command_line));
+    }
+    put(&mut m, "working_folder", d.working_dir);
+    put(&mut m, "user", d.user);
+    m.insert("started".into(), json!(iso(d.start_time_s * 1000)));
+    m.insert("state".into(), json!(snake(&format!("{:?}", d.state))));
+    put(&mut m, "threads", d.threads);
+    put(&mut m, "handles", d.handles);
+    m.insert("cpu_percent".into(), json!(r1(p.cpu_percent)));
+    m.insert("memory_mib".into(), json!(mib(p.memory_bytes)));
+    let f = d.file;
+    let mut file = Map::new();
+    put(&mut file, "company", f.company);
+    put(&mut file, "description", f.description);
+    put(&mut file, "version", f.version);
+    if f.signature != tm_core::file_info::SignatureState::Unknown {
+        file.insert(
+            "signature".into(),
+            json!(snake(&format!("{:?}", f.signature))),
+        );
+    }
+    put(&mut file, "signed_by", f.signer);
+    if !file.is_empty() {
+        m.insert("program_file".into(), Value::Object(file));
+    }
+    Ok(Value::Object(m))
+}
+
+fn network_connections(args: &Value, ctx: &mut Context) -> Result<Value, String> {
+    let names: HashMap<u32, String> = ctx
+        .snapshot()?
+        .processes
+        .unwrap_or_default()
+        .into_iter()
+        .map(|p| (p.pid, p.name))
+        .collect();
+    let pid = args
+        .get("pid")
+        .and_then(Value::as_u64)
+        .and_then(|p| u32::try_from(p).ok());
+    let state = str_arg(args, "state");
+    let limit = int_arg(args, "limit", 100, 1000);
+    let all = tm_core::connections();
+    if all.is_empty() && !cfg!(any(target_os = "linux", windows)) {
+        return Err("Network connections are not supported on this system yet.".into());
+    }
+    let list: Vec<_> = all
+        .into_iter()
+        .filter(|c| pid.is_none_or(|p| c.pid == Some(p)))
+        .filter(|c| match state {
+            Some("listen") => c.state == tm_core::ConnectionState::Listen,
+            Some("established") => c.state == tm_core::ConnectionState::Established,
+            Some("other") => !matches!(
+                c.state,
+                tm_core::ConnectionState::Listen | tm_core::ConnectionState::Established
+            ),
+            _ => true,
+        })
+        .collect();
+    let total = list.len();
+    Ok(json!({
+        "connections_total": total,
+        "connections": list.into_iter().take(limit).map(|c| {
+            let mut m = Map::new();
+            m.insert("protocol".into(), json!(snake(&format!("{:?}", c.protocol))));
+            m.insert("local".into(), json!(c.local.to_string()));
+            put(&mut m, "remote", c.remote.map(|r| r.to_string()));
+            m.insert("state".into(), json!(snake(&format!("{:?}", c.state))));
+            put(&mut m, "pid", c.pid);
+            put(&mut m, "process", c.pid.and_then(|p| names.get(&p).cloned()));
+            Value::Object(m)
+        }).collect::<Vec<_>>(),
+    }))
+}
+
+fn history(args: &Value, ctx: &Context, settings: &McpSettings) -> Result<Value, String> {
+    let minutes = num_arg(args, "minutes", 60.0).clamp(1.0, 60.0 * 24.0 * 90.0);
+    let points = int_arg(args, "points", 30, 240) as u32;
+    let to = now_ms();
+    let from = to.saturating_sub((minutes * 60_000.0) as u64);
+    let stores = ctx.histories(settings);
+    if stores.is_empty() {
+        return Err(no_history());
+    }
+    for (source, store) in &stores {
+        let list = store.points(from, to, points).map_err(|e| e.to_string())?;
+        if list.is_empty() {
+            continue;
+        }
+        return Ok(json!({
+            "source": source,
+            "from": iso(from),
+            "to": iso(to),
+            "interval_seconds": ((to - from) / u64::from(points.max(1)) / 1000).max(1),
+            "points": list.iter().map(|p| {
+                let mut m = Map::new();
+                m.insert("time".into(), json!(iso(p.timestamp_ms)));
+                m.insert("cpu_avg_percent".into(), json!(r1(p.cpu_avg)));
+                m.insert("cpu_max_percent".into(), json!(r1(p.cpu_max)));
+                m.insert("memory_used_avg_mib".into(), json!(mib(p.memory_used_avg)));
+                m.insert("memory_used_max_mib".into(), json!(mib(p.memory_used_max)));
+                m.insert("memory_total_mib".into(), json!(mib(p.memory_total)));
+                m.insert("swap_used_max_mib".into(), json!(mib(p.swap_used_max)));
+                put(&mut m, "page_out_max_kib_per_s", p.page_out_max.map(kib));
+                put(&mut m, "disk_active_max_percent", p.disk_active_max.map(r1));
+                put(&mut m, "disk_avg_kib_per_s", p.disk_avg.map(kib));
+                put(&mut m, "network_avg_kib_per_s", p.net_avg.map(kib));
+                put(&mut m, "gpu_max_percent", p.gpu_max.map(r1));
+                Value::Object(m)
+            }).collect::<Vec<_>>(),
+        }));
+    }
+    Err(format!(
+        "The history has nothing for the last {minutes} minutes{}.",
+        oldest_note(&stores)
+    ))
+}
+
+fn processes_at(args: &Value, ctx: &Context, settings: &McpSettings) -> Result<Value, String> {
+    let ago = args
+        .get("minutes_ago")
+        .and_then(Value::as_f64)
+        .ok_or("minutes_ago is required")?
+        .max(0.0);
+    let sort = str_arg(args, "sort_by").unwrap_or("cpu");
+    let limit = int_arg(args, "limit", 10, 100);
+    let at = now_ms().saturating_sub((ago * 60_000.0) as u64);
+    let stores = ctx.histories(settings);
+    if stores.is_empty() {
+        return Err(no_history());
+    }
+    for (source, store) in &stores {
+        let mut list = store
+            .processes_at(at, Duration::from_secs(90))
+            .map_err(|e| e.to_string())?;
+        if list.is_empty() {
+            continue;
+        }
+        let key = |p: &tm_core::history_store::StoredProcess| match sort {
+            "memory" => p.memory as f64,
+            "disk" => p.disk as f64,
+            "gpu" => f64::from(p.gpu.unwrap_or(0.0)),
+            _ => f64::from(p.cpu),
+        };
+        list.sort_by(|a, b| key(b).total_cmp(&key(a)));
+        return Ok(json!({
+            "source": source,
+            "time": iso(at),
+            "processes": list.into_iter().take(limit).map(|p| {
+                let mut m = Map::new();
+                m.insert("pid".into(), json!(p.pid));
+                m.insert("name".into(), json!(p.name));
+                m.insert("cpu_percent".into(), json!(r1(p.cpu)));
+                m.insert("memory_mib".into(), json!(mib(p.memory)));
+                m.insert("disk_kib_per_s".into(), json!(kib(p.disk)));
+                put(&mut m, "gpu_percent", p.gpu.map(r1));
+                put(&mut m, "swapped_mib", p.swap.map(mib));
+                Value::Object(m)
+            }).collect::<Vec<_>>(),
+        }));
+    }
+    Err(format!(
+        "The history has no processes around {}{}.",
+        iso(at),
+        oldest_note(&stores)
+    ))
+}
+
+fn events(args: &Value, ctx: &Context, settings: &McpSettings) -> Result<Value, String> {
+    let minutes = num_arg(args, "minutes", 60.0).clamp(1.0, 60.0 * 24.0 * 90.0);
+    let limit = int_arg(args, "limit", 50, 500);
+    let to = now_ms();
+    let from = to.saturating_sub((minutes * 60_000.0) as u64);
+    let stores = ctx.histories(settings);
+    if stores.is_empty() {
+        return Err(no_history());
+    }
+    // Events are recorded by the app only.
+    let mut list = Vec::new();
+    for (_, store) in &stores {
+        list.extend(store.events(from, to).map_err(|e| e.to_string())?);
+    }
+    list.sort_by_key(|e| std::cmp::Reverse(e.timestamp_ms));
+    let total = list.len();
+    Ok(json!({
+        "from": iso(from),
+        "to": iso(to),
+        "events_total": total,
+        "events": list.into_iter().take(limit).map(|e| {
+            let mut m = Map::new();
+            m.insert("time".into(), json!(iso(e.timestamp_ms)));
+            m.insert("seconds_ago".into(), json!(to.saturating_sub(e.timestamp_ms) / 1000));
+            m.insert("kind".into(), json!(snake(&e.kind)));
+            put(&mut m, "process", e.process);
+            put(&mut m, "pid", e.pid);
+            put(&mut m, "percent", e.percent.map(r1));
+            put(&mut m, "detail", e.detail);
+            Value::Object(m)
+        }).collect::<Vec<_>>(),
+    }))
+}
+
+fn file_users(args: &Value) -> Result<Value, String> {
+    let path = str_arg(args, "path").ok_or("path is required")?;
+    let report = tm_core::file_users(Path::new(path)).map_err(|e| e.to_string())?;
+    let mut out = json!({
+        "path": path,
+        "users": report.users.iter().map(|u| {
+            let mut m = Map::new();
+            m.insert("pid".into(), json!(u.pid));
+            m.insert("process".into(), json!(u.name));
+            m.insert("uses".into(), json!(u.uses.iter().map(|x| snake(&format!("{x:?}"))).collect::<Vec<_>>()));
+            m.insert("path".into(), json!(u.path));
+            put(&mut m, "description", u.description.clone());
+            put(&mut m, "service", u.service.clone());
+            Value::Object(m)
+        }).collect::<Vec<_>>(),
+    });
+    let o = out.as_object_mut().expect("object");
+    if report.truncated {
+        o.insert("truncated".into(), json!(true));
+    }
+    if report.unchecked_processes > 0 {
+        o.insert(
+            "processes_not_checked".into(),
+            json!(report.unchecked_processes),
+        );
+        o.insert(
+            "note".into(),
+            json!("Some processes could not be checked without administrator rights."),
+        );
+    }
+    Ok(out)
+}
+
+fn startup_programs() -> Value {
+    json!({
+        "programs": tm_core::startup_items().into_iter().map(|i| {
+            let mut m = Map::new();
+            m.insert("name".into(), json!(i.name));
+            m.insert("command".into(), json!(i.command));
+            m.insert("enabled".into(), json!(i.enabled));
+            m.insert("where".into(), json!(i.location));
+            m.insert("for".into(), json!(match i.scope {
+                tm_core::StartupScope::User => "this user",
+                tm_core::StartupScope::AllUsers => "all users",
+            }));
+            Value::Object(m)
+        }).collect::<Vec<_>>(),
+    })
+}
+
+fn services(args: &Value) -> Result<Value, String> {
+    use tm_core::ServiceState as S;
+    let state = str_arg(args, "state");
+    let filter = str_arg(args, "name").map(str::to_lowercase);
+    let limit = int_arg(args, "limit", 50, 1000);
+    let list: Vec<_> = tm_core::services()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .filter(|s| match state {
+            Some("running") => s.state == S::Running,
+            Some("stopped") => s.state == S::Stopped,
+            Some("failed") => s.state == S::Failed,
+            Some("other") => !matches!(s.state, S::Running | S::Stopped | S::Failed),
+            _ => true,
+        })
+        .filter(|s| {
+            filter.as_ref().is_none_or(|f| {
+                s.name.to_lowercase().contains(f) || s.display_name.to_lowercase().contains(f)
+            })
+        })
+        .collect();
+    let total = list.len();
+    Ok(json!({
+        "services_total": total,
+        "services": list.into_iter().take(limit).map(|s| {
+            let mut m = Map::new();
+            m.insert("name".into(), json!(s.name));
+            if s.display_name != s.name {
+                m.insert("display_name".into(), json!(s.display_name));
+            }
+            m.insert("state".into(), json!(snake(&format!("{:?}", s.state))));
+            m.insert("start".into(), json!(snake(&format!("{:?}", s.start_mode))));
+            put(&mut m, "pid", s.pid);
+            if s.user_service {
+                m.insert("user_service".into(), json!(true));
+            }
+            put(&mut m, "description", s.description);
+            Value::Object(m)
+        }).collect::<Vec<_>>(),
+    }))
+}
+
+// --- helpers ---------------------------------------------------------------
+
+fn no_history() -> String {
+    "There is no history yet. It is recorded while the app a-better-taskmanager runs \
+     (or by its optional background service); open the app once and try again later."
+        .into()
+}
+
+fn oldest_note(stores: &[(&str, HistoryStore)]) -> String {
+    let oldest = stores
+        .iter()
+        .filter_map(|(_, s)| s.oldest_ms().ok().flatten())
+        .min();
+    match oldest {
+        Some(ms) => format!("; it starts at {}", iso(ms)),
+        None => String::new(),
+    }
+}
+
+/// Groups `chrome.exe`, `Chrome` and `chrome` together.
+fn program_key(name: &str) -> String {
+    let lower = name.to_lowercase();
+    lower.strip_suffix(".exe").unwrap_or(&lower).to_string()
+}
+
+fn put<T: Into<Value>>(m: &mut Map<String, Value>, key: &str, value: Option<T>) {
+    if let Some(v) = value {
+        m.insert(key.into(), v.into());
+    }
+}
+
+fn str_arg<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
+    args.get(key)
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+}
+
+fn int_arg(args: &Value, key: &str, default: usize, max: usize) -> usize {
+    args.get(key)
+        .and_then(Value::as_u64)
+        .map_or(default, |v| v as usize)
+        .clamp(1, max)
+}
+
+fn num_arg(args: &Value, key: &str, default: f64) -> f64 {
+    args.get(key)
+        .and_then(Value::as_f64)
+        .filter(|v| v.is_finite())
+        .unwrap_or(default)
+}
+
+fn r0(v: f32) -> f64 {
+    f64::from(v).round()
+}
+
+fn r1(v: f32) -> f64 {
+    (f64::from(v) * 10.0).round() / 10.0
+}
+
+fn mib(bytes: u64) -> f64 {
+    (bytes as f64 / MIB * 10.0).round() / 10.0
+}
+
+fn kib(bytes: u64) -> f64 {
+    (bytes as f64 / KIB * 10.0).round() / 10.0
+}
+
+/// `CpuSpike` and `cpuSpike` → `cpu_spike`.
+fn snake(name: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in name.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Milliseconds since the epoch as `2026-12-08T16:30:05Z`.
+fn iso(ms: u64) -> String {
+    let secs = ms / 1000;
+    let (days, rest) = (secs / 86_400, secs % 86_400);
+    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        rest / 3600,
+        rest % 3600 / 60,
+        rest % 60
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tm_core::history_store::{Retention, StoredEvent};
+
+    #[test]
+    fn formats_times_as_utc() {
+        assert_eq!(iso(0), "1970-01-01T00:00:00Z");
+        assert_eq!(iso(951_782_400_000), "2000-02-29T00:00:00Z");
+        assert_eq!(iso(1_796_747_405_000), "2026-12-08T16:30:05Z");
+    }
+
+    #[test]
+    fn names_are_snake_case() {
+        assert_eq!(snake("cpuSpike"), "cpu_spike");
+        assert_eq!(snake("Established"), "established");
+        assert_eq!(snake("AutomaticDelayed"), "automatic_delayed");
+    }
+
+    #[test]
+    fn groups_program_names_regardless_of_case_and_extension() {
+        assert_eq!(program_key("Chrome.exe"), program_key("chrome"));
+    }
+
+    #[test]
+    fn every_tool_has_a_definition_in_the_shared_order() {
+        let names: Vec<String> = definitions()
+            .iter()
+            .map(|d| d["name"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(names, tm_core::mcp::READ_TOOLS);
+    }
+
+    #[test]
+    fn lists_this_process() {
+        let mut ctx = Context::new(None);
+        let me = std::process::id();
+        let r = list_processes(&json!({"sort_by": "memory", "limit": 200}), &mut ctx).unwrap();
+        let all = r["processes"].as_array().unwrap();
+        assert!(!all.is_empty());
+        let mem: Vec<f64> = all
+            .iter()
+            .map(|p| p["memory_mib"].as_f64().unwrap())
+            .collect();
+        assert!(mem.windows(2).all(|w| w[0] >= w[1]), "sorted by memory");
+
+        let name = all
+            .iter()
+            .find(|p| p["pid"] == me)
+            .map(|p| p["name"].as_str().unwrap().to_string());
+        if let Some(name) = name {
+            let r = list_processes(&json!({"name": name}), &mut ctx).unwrap();
+            assert!(r["processes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["pid"] == me));
+            let r =
+                list_processes(&json!({"name": name, "group_by_program": true}), &mut ctx).unwrap();
+            assert!(r["programs"][0]["processes"].as_u64().unwrap() >= 1);
+        }
+    }
+
+    #[test]
+    fn describes_this_process_and_refuses_a_missing_one() {
+        let mut ctx = Context::new(None);
+        let me = std::process::id();
+        let r = process_details(&json!({"pid": me}), &mut ctx).unwrap();
+        assert_eq!(r["pid"], me);
+        assert!(r["started"].as_str().unwrap().ends_with('Z'));
+        assert!(process_details(&json!({}), &mut ctx).is_err());
+        assert!(process_details(&json!({"pid": u32::MAX - 1}), &mut ctx).is_err());
+    }
+
+    #[test]
+    fn without_a_history_the_history_tools_explain_why() {
+        let ctx = Context::new(None);
+        let settings = McpSettings::default();
+        for f in [history, processes_at, events] {
+            let e = f(&json!({"minutes_ago": 1}), &ctx, &settings).unwrap_err();
+            assert!(e.contains("no history"), "{e}");
+        }
+    }
+
+    #[test]
+    fn reads_events_from_the_apps_history() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let mut store = HistoryStore::open(dir.path(), Retention::default()).unwrap();
+            store
+                .record_events(&[StoredEvent {
+                    timestamp_ms: now_ms() - 120_000,
+                    kind: "cpuSpike".into(),
+                    process: Some("build.exe".into()),
+                    pid: Some(42),
+                    percent: Some(97.5),
+                    detail: None,
+                }])
+                .unwrap();
+        }
+        let ctx = Context::new(None);
+        let settings = McpSettings {
+            history_dir: Some(dir.path().to_path_buf()),
+            ..Default::default()
+        };
+        let r = events(&json!({"minutes": 5}), &ctx, &settings).unwrap();
+        assert_eq!(r["events_total"], 1);
+        let e = &r["events"][0];
+        assert_eq!(e["kind"], "cpu_spike");
+        assert_eq!(e["process"], "build.exe");
+        assert!((115..=125).contains(&e["seconds_ago"].as_u64().unwrap()));
+        let r = events(&json!({"minutes": 1}), &ctx, &settings).unwrap();
+        assert_eq!(r["events_total"], 0);
+    }
+}

@@ -305,8 +305,7 @@ pub fn history_device_points(
         (Err(e), None) => return Err(e),
     };
     // Merge the app's and the service's series of a device by span start.
-    let mut merged: BTreeMap<(u8, String), (Option<String>, BTreeMap<u64, (f32, f32)>)> =
-        BTreeMap::new();
+    let mut merged: BTreeMap<(u8, String), MergedDevice> = BTreeMap::new();
     for s in all {
         let entry = merged
             .entry((s.kind as u8, s.device))
@@ -330,6 +329,9 @@ pub fn history_device_points(
         })
         .collect())
 }
+
+/// A device's label and its (average, peak) per span start.
+type MergedDevice = (Option<String>, std::collections::BTreeMap<u64, (f32, f32)>);
 
 /// The processes stored for the moment closest to `timestamp_ms` (within
 /// `tolerance_ms`, else the minute summary), busiest by CPU first.

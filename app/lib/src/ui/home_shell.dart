@@ -262,7 +262,30 @@ class _HomeShellState extends State<HomeShell> {
             final wide = constraints.maxWidth >= 640;
             return Scaffold(
               appBar: AppBar(
-                title: Text(l10n.appTitle),
+                // Brand on wide windows; on a phone the page's name, as
+                // the bottom bar shows only short labels.
+                titleSpacing: 16,
+                title: Row(
+                  children: [
+                    Image.asset(
+                      'assets/icon/app_icon.png',
+                      key: const Key('app-icon'),
+                      width: 28,
+                      height: 28,
+                      filterQuality: FilterQuality.medium,
+                      excludeFromSemantics: true,
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        wide ? l10n.appTitle : destinations[_page].$3,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
                 actions: [
                   SampleIntervalMenu(
                     current: widget.sampleInterval,

@@ -43,3 +43,63 @@ fn explains_its_usage() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("usage"));
 }
+
+/// Needs root (fanotify on Linux, the change journal on Windows); skipped
+/// otherwise.
+#[test]
+fn notes_big_new_files_on_the_whole_drive() {
+    use std::io::{BufRead, BufReader};
+    use std::process::Stdio;
+
+    let data = tempfile::tempdir().unwrap();
+    let mut agent = Command::new(env!("CARGO_BIN_EXE_tm-agent"))
+        .args(["run", "--data"])
+        .arg(data.path())
+        .args(["--for", "12"])
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stderr = BufReader::new(agent.stderr.take().unwrap());
+    let mut line = String::new();
+    stderr.read_line(&mut line).unwrap();
+    if !line.contains("noticing file changes") {
+        let _ = agent.kill();
+        let _ = agent.wait();
+        eprintln!("no rights to read file changes here: skipped");
+        return;
+    }
+    let files = tempfile::tempdir().unwrap();
+    let big = files.path().join("big.bin");
+    std::fs::write(
+        &big,
+        vec![0u8; (tm_core::file_watch::BIG_FILE + 1) as usize],
+    )
+    .unwrap();
+    assert!(agent.wait().unwrap().success());
+
+    let path = big.to_string_lossy().into_owned();
+    let store = HistoryStore::open_read_only(&agent::history_dir(data.path())).unwrap();
+    let events = store.events(0, agent::now_ms()).unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|e| e.kind == "bigFile" && e.detail.as_deref().is_some_and(|d| d.ends_with(&path))),
+        "the big file is an event: {events:?}"
+    );
+    let mounts: Vec<String> = tm_core::storage::volumes()
+        .into_iter()
+        .map(|v| v.mount_point)
+        .collect();
+    let root = tm_core::storage::mount_of(&mounts, &path).unwrap();
+    let history =
+        tm_core::storage_history::StorageHistory::open_read_only(&agent::history_dir(data.path()))
+            .unwrap();
+    assert!(
+        history
+            .recent_files(root, 100)
+            .unwrap()
+            .iter()
+            .any(|f| f.path == path),
+        "and a new file"
+    );
+}

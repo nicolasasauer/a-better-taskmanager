@@ -2351,7 +2351,8 @@ impl SseDecode for crate::api::capabilities::CapabilityFeature {
             13 => crate::api::capabilities::CapabilityFeature::FileLevelIo,
             14 => crate::api::capabilities::CapabilityFeature::BandwidthPerProcess,
             15 => crate::api::capabilities::CapabilityFeature::BackgroundHistory,
-            16 => crate::api::capabilities::CapabilityFeature::RemoteAccess,
+            16 => crate::api::capabilities::CapabilityFeature::FileChangesAnytime,
+            17 => crate::api::capabilities::CapabilityFeature::RemoteAccess,
             _ => unreachable!("Invalid variant for CapabilityFeature: {}", inner),
         };
     }
@@ -4375,7 +4376,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityFeatu
             Self::FileLevelIo => 13.into_dart(),
             Self::BandwidthPerProcess => 14.into_dart(),
             Self::BackgroundHistory => 15.into_dart(),
-            Self::RemoteAccess => 16.into_dart(),
+            Self::FileChangesAnytime => 16.into_dart(),
+            Self::RemoteAccess => 17.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -5872,7 +5874,8 @@ impl SseEncode for crate::api::capabilities::CapabilityFeature {
                 crate::api::capabilities::CapabilityFeature::FileLevelIo => 13,
                 crate::api::capabilities::CapabilityFeature::BandwidthPerProcess => 14,
                 crate::api::capabilities::CapabilityFeature::BackgroundHistory => 15,
-                crate::api::capabilities::CapabilityFeature::RemoteAccess => 16,
+                crate::api::capabilities::CapabilityFeature::FileChangesAnytime => 16,
+                crate::api::capabilities::CapabilityFeature::RemoteAccess => 17,
                 _ => {
                     unimplemented!("");
                 }

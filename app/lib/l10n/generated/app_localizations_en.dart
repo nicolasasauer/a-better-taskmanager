@@ -1448,6 +1448,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get capBackgroundHistory => 'Record history while the app is closed';
 
   @override
+  String get capFileChangesAnytime =>
+      'Notice big new files on whole drives, also while the app is closed';
+
+  @override
   String get capRemoteAccess => 'Remote access from a phone';
 
   @override
@@ -1681,8 +1685,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String agentExplain(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
-      'windows': 'Records the system history while the app is closed, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.',
-      'other': 'Records the system history while the app is closed, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.',
+      'windows': 'Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.',
+      'other': 'Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.',
     });
     return '$_temp0';
   }
@@ -2522,7 +2526,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageWatchFilesHint =>
-      'The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs.';
+      'The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs; with the background service on whole drives, also while the app is closed.';
 
   @override
   String get storageShowAnalysis => 'Show analysis';

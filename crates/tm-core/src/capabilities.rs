@@ -23,6 +23,9 @@ pub enum Feature {
     FileLevelIo,
     BandwidthPerProcess,
     BackgroundHistory,
+    /// Big new files and growing caches on whole drives, also while the
+    /// app is closed (the service's file journal).
+    FileChangesAnytime,
     RemoteAccess,
 }
 
@@ -135,6 +138,12 @@ fn evaluate(p: &Probe, windows: bool) -> Vec<CapabilityItem> {
             item(feature, Partial, Reason::OwnProcessesOnly)
         }
     };
+    // What the background service brings: there while it runs.
+    let service = |feature| match p.agent {
+        AgentState::Running(_) => item(feature, Available, Reason::None),
+        AgentState::Stopped => item(feature, Missing, Reason::ServiceStopped),
+        AgentState::NotInstalled => item(feature, Missing, Reason::NeedsService),
+    };
 
     let other_details = if p.elevated || (!windows && p.others_readable) {
         item(Feature::OtherProcessDetails, Available, Reason::None)
@@ -193,14 +202,12 @@ fn evaluate(p: &Probe, windows: bool) -> Vec<CapabilityItem> {
         item(Feature::StorageFast, Missing, Reason::Planned),
         item(Feature::FileLevelIo, Missing, Reason::Planned),
         item(Feature::BandwidthPerProcess, Missing, Reason::Planned),
-        match p.agent {
-            AgentState::Running(_) => item(Feature::BackgroundHistory, Available, Reason::None),
-            AgentState::Stopped => {
-                item(Feature::BackgroundHistory, Missing, Reason::ServiceStopped)
-            }
-            AgentState::NotInstalled => {
-                item(Feature::BackgroundHistory, Missing, Reason::NeedsService)
-            }
+        service(Feature::BackgroundHistory),
+        // The service reads file changes on Windows and Linux.
+        if cfg!(any(windows, target_os = "linux")) {
+            service(Feature::FileChangesAnytime)
+        } else {
+            item(Feature::FileChangesAnytime, Missing, Reason::Planned)
         },
         item(Feature::RemoteAccess, Missing, Reason::Planned),
     ]
@@ -378,6 +385,10 @@ mod tests {
             find(&evaluate(&running, true), Feature::BackgroundHistory).0,
             Availability::Available
         );
+        assert_eq!(
+            find(&evaluate(&running, true), Feature::FileChangesAnytime).0,
+            Availability::Available
+        );
         let stopped = Probe {
             agent: AgentState::Stopped,
             ..probe()
@@ -404,7 +415,7 @@ mod tests {
     #[test]
     fn checks_this_computer() {
         let report = capabilities();
-        assert_eq!(report.items.len(), 17);
+        assert_eq!(report.items.len(), 18);
         assert_eq!(
             report.items[0].availability,
             Availability::Available,

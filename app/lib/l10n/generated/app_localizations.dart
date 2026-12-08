@@ -98,7 +98,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'a better taskmanager'**
+  /// **'A Better Taskmanager'**
   String get appTitle;
 
   /// No description provided for @cpu.

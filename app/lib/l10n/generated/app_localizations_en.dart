@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'a better taskmanager';
+  String get appTitle => 'A Better Taskmanager';
 
   @override
   String get cpu => 'CPU';

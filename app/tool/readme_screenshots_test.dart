@@ -445,6 +445,7 @@ void main() {
     double pixelRatio = 1,
     String folder = 'docs/screenshots',
     Locale locale = const Locale('en'),
+    ProcessView processView = ProcessView.list,
     Future<void> Function(WidgetTester tester)? then,
   }) async {
     await tester.runAsync(_loadFonts);
@@ -459,8 +460,9 @@ void main() {
       addTearDown(controller.dispose);
       final settings = AppSettings.inMemory()
         ..chartRange = const Duration(minutes: 5)
-        // Single processes, so the details open on one browser process.
-        ..processView = ProcessView.list
+        // Single processes by default, so the details open on one browser
+        // process.
+        ..processView = processView
         ..themeMode = brightness == Brightness.dark
             ? ThemeMode.dark
             : ThemeMode.light;
@@ -545,6 +547,7 @@ void main() {
         WidgetTester tester,
         String name,
         Brightness brightness, {
+        ProcessView processView = ProcessView.list,
         Future<void> Function(WidgetTester tester)? then,
       }) => shoot(
         tester,
@@ -554,14 +557,26 @@ void main() {
         size: const Size(1920, 1080),
         pixelRatio: 1.25,
         locale: locale,
+        processView: processView,
         then: then,
       );
 
-      testWidgets('$lang overview, dark', (tester) async {
-        await store(tester, '1-overview-dark', Brightness.dark);
+      testWidgets('$lang the moment it got slow', (tester) async {
+        await store(
+          tester,
+          '1-moment-dark',
+          Brightness.dark,
+          then: _selectBuild,
+        );
       });
-      testWidgets('$lang overview, light', (tester) async {
-        await store(tester, '2-overview-light', Brightness.light);
+      testWidgets('$lang apps', (tester) async {
+        await store(
+          tester,
+          '2-apps-light',
+          Brightness.light,
+          processView: ProcessView.apps,
+          then: _openProcesses,
+        );
       });
       testWidgets('$lang process details', (tester) async {
         await store(
@@ -571,6 +586,27 @@ void main() {
           then: _openDetails,
         );
       });
+      testWidgets('$lang overview, light', (tester) async {
+        await store(tester, '4-overview-light', Brightness.light);
+      });
     }
   });
+}
+
+/// Clicks the CPU chart in the middle of the build, so the busiest processes
+/// of that moment show.
+Future<void> _selectBuild(WidgetTester tester) async {
+  final chart = tester.getRect(find.byKey(const Key('chart-cpu')));
+  // The chart shows the last five minutes (180–480 s); the build peaks
+  // around 270 s. Left of the plot are the axis labels.
+  const plotLeft = 100.0, plotRight = 25.0;
+  final x = chart.left + plotLeft + (chart.width - plotLeft - plotRight) * 0.3;
+  await tester.tapAt(Offset(x, chart.center.dy));
+  await tester.pumpAndSettle();
+}
+
+/// Opens the process list.
+Future<void> _openProcesses(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.list_alt_outlined).first);
+  await tester.pumpAndSettle();
 }

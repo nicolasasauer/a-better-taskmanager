@@ -2260,4 +2260,74 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get mcpConnectAfter =>
       'Erlaube zuerst das Lesen – dann steht hier, wie du einen Assistenten verbindest.';
+
+  @override
+  String get eventTrackTitle => 'Ereignis-Spur';
+
+  @override
+  String get eventTrackHint =>
+      'Eine Zeile pro Programm oder Art von Ereignis im Zeitraum der Diagramme. Balken zeigen, wann ein Programm lief, Striche einzelne Ereignisse. Zeig auf eine Zeile, um ihre Ereignisse in den Diagrammen zu sehen; klick auf einen Namen, um das Programm zu öffnen, auf einen Balken oder Strich, um zu diesem Moment zu springen.';
+
+  @override
+  String get eventsShownAll => 'Alle';
+
+  @override
+  String get eventsShownImportant => 'Wichtige';
+
+  @override
+  String get eventsShownOff => 'Aus';
+
+  @override
+  String get eventTrackNone => 'In diesem Zeitraum ist nichts passiert';
+
+  @override
+  String get eventTrackOff =>
+      'Ereignisse sind in den Diagrammen ausgeblendet – die Liste unten zeigt sie weiter.';
+
+  @override
+  String eventRowCount(int count) {
+    return '×$count';
+  }
+
+  @override
+  String eventRowOpenHint(String name) {
+    return '$name öffnen';
+  }
+
+  @override
+  String eventRowShowHint(String name) {
+    return '$name: das neueste zeigen';
+  }
+
+  @override
+  String eventRowSemantics(String name, int count, String time) {
+    return '$name, $count-mal, zuletzt um $time';
+  }
+
+  @override
+  String get eventKindCpuSpike => 'CPU-Spitze';
+
+  @override
+  String get eventKindDiskBusy => 'Laufwerk ausgelastet';
+
+  @override
+  String get eventKindSwapping => 'Auslagern';
+
+  @override
+  String get eventKindSwapGrew => 'Auslagerung gewachsen';
+
+  @override
+  String get eventKindAntivirusScan => 'Virenscan';
+
+  @override
+  String get eventKindSystemUpdate => 'Systemupdate';
+
+  @override
+  String get eventKindSearchIndexing => 'Suchindizierung';
+
+  @override
+  String get eventKindMaintenance => 'Wartung';
+
+  @override
+  String get eventKindCrashReport => 'Absturz';
 }

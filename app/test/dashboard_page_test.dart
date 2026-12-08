@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
@@ -276,6 +275,8 @@ void main() {
     }
     await tester.pumpAndSettle();
     final events = find.byKey(const Key('events'));
+    await tester.scrollUntilVisible(events, 300, scrollable: _page);
+    await tester.pumpAndSettle();
     Finder inEvents(String text) =>
         find.descendant(of: events, matching: find.text(text));
     expect(inEvents('3 events'), findsOneWidget);
@@ -287,10 +288,22 @@ void main() {
       tester.getTopLeft(inEvents('compiler ended')).dy,
       lessThan(tester.getTopLeft(inEvents('compiler started')).dy),
     );
-    // Marked in the charts too.
+    // The spike is marked in the charts; the compiler starting and ending
+    // has its own row in the event track, with one run.
     expect(
-      tester.widget<LiveAreaChart>(find.byType(LiveAreaChart).first).markers,
-      hasLength(3),
+      tester
+          .widget<LiveAreaChart>(
+            find.byType(LiveAreaChart, skipOffstage: false).first,
+          )
+          .markers,
+      hasLength(1),
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('event-row-p:compiler')),
+        matching: find.text('×1'),
+      ),
+      findsOneWidget,
     );
 
     await tester.ensureVisible(inEvents('CPU at 95% – mostly compiler'));
@@ -340,8 +353,8 @@ void main() {
 
     const text = 'Swap grew by 2.0 GB – most from browser (+2.0 GB)';
     final event = find.descendant(
-      of: find.byKey(const Key('events')),
-      matching: find.text(text),
+      of: find.byKey(const Key('events'), skipOffstage: false),
+      matching: find.text(text, skipOffstage: false),
     );
     await tester.ensureVisible(event);
     await tester.pumpAndSettle();
@@ -369,6 +382,8 @@ void main() {
     stream.add(sample(t: 0, processes: [process(1, 'idle')]));
     await tester.pumpAndSettle();
     final events = find.byKey(const Key('events'));
+    await tester.scrollUntilVisible(events, 300, scrollable: _page);
+    await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: events,
@@ -825,22 +840,109 @@ void main() {
         );
       }
       await tester.pumpAndSettle();
-      final ended = cpuChart(tester).markers.reduce(math.max);
-      final y = tester.getCenter(find.byType(LiveAreaChart).first).dy;
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
+      // Only the spike is marked; the compiler has its row in the track.
+      expect(cpuChart(tester).markers, hasLength(1));
+      final spikeMs = cpuChart(tester).markers.single;
+      final y = tester.getCenter(find.byType(LiveAreaChart).first).dy;
+      const text = 'CPU at 95% – mostly compiler';
       // Far from the marker: just the value.
-      await mouse.moveTo(Offset(xOf(tester, ended + 15000, 60000, 60000), y));
+      await mouse.moveTo(Offset(xOf(tester, spikeMs + 20000, 60000, 60000), y));
       await tester.pump();
       expect(
-        find.textContaining('compiler ended'),
+        find.textContaining(text, skipOffstage: false),
         findsOneWidget,
         reason: 'only in the events card',
       );
       // A few pixels beside it: the event too.
-      await mouse.moveTo(Offset(xOf(tester, ended, 60000, 60000) + 4, y));
+      await mouse.moveTo(Offset(xOf(tester, spikeMs, 60000, 60000) + 4, y));
       await tester.pump();
-      expect(find.textContaining('compiler ended'), findsNWidgets(2));
+      expect(find.textContaining(text, skipOffstage: false), findsNWidgets(2));
+    });
+
+    testWidgets('pointing at a row of the event track marks its events', (
+      tester,
+    ) async {
+      await tester.pumpWidget(shell());
+      bool running(int t) => (t >= 10000 && t <= 20000) || t >= 40000;
+      for (var t = 0; t <= 60000; t += 1000) {
+        stream.add(
+          sample(
+            t: t,
+            processes: [
+              process(1, 'idle', cpu: 1),
+              if (running(t)) process(t < 30000 ? 2 : 3, 'rustc', cpu: 20),
+            ],
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      final row = find.byKey(const Key('event-row-p:rustc'));
+      await tester.scrollUntilVisible(row, 300, scrollable: _page);
+      await tester.pumpAndSettle();
+      // Two runs, the second still going.
+      expect(
+        find.descendant(of: row, matching: find.text('×2')),
+        findsOneWidget,
+      );
+      expect(cpuChart(tester).markers, isEmpty);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(row));
+      await tester.pump();
+      expect(cpuChart(tester).highlightedMarkers, hasLength(3));
+      expect(cpuChart(tester).markers, hasLength(3));
+      // Leaving the track: unmarked again.
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      expect(cpuChart(tester).highlightedMarkers, isEmpty);
+    });
+
+    testWidgets('events can be limited to important ones or hidden', (
+      tester,
+    ) async {
+      final settings = AppSettings.inMemory();
+      await tester.pumpWidget(shell(settings: settings));
+      bool spike(int t) => t >= 20000 && t <= 30000;
+      for (var t = 0; t <= 60000; t += 1000) {
+        stream.add(
+          sample(
+            t: t,
+            cpu: spike(t) ? 95 : 10,
+            processes: [
+              process(1, 'idle', cpu: 1),
+              if (spike(t)) process(2, 'compiler', cpu: 90),
+            ],
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      final track = find.byKey(const Key('event-track'));
+      await tester.scrollUntilVisible(track, 300, scrollable: _page);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('event-row-p:compiler')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('events-shown-important')));
+      await tester.pumpAndSettle();
+      expect(settings.eventsShown, EventsShown.important);
+      expect(find.byKey(const Key('event-row-p:compiler')), findsNothing);
+      expect(find.byKey(const Key('event-row-k:cpuSpike')), findsOneWidget);
+      expect(cpuChart(tester).markers, hasLength(1));
+
+      await tester.tap(find.byKey(const Key('events-shown-off')));
+      await tester.pumpAndSettle();
+      expect(settings.eventsShown, EventsShown.off);
+      expect(find.byKey(const Key('event-track-rows')), findsNothing);
+      expect(cpuChart(tester).markers, isEmpty);
+      // The list keeps them.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('events'), skipOffstage: false),
+          matching: find.text('3 events', skipOffstage: false),
+        ),
+        findsOneWidget,
+      );
     });
   });
 

@@ -60,6 +60,7 @@ class AppSettings extends ChangeNotifier {
   static const _livePanelKey = 'livePanel';
   static const _themeModeKey = 'themeMode';
   static const _lineStyleKey = 'chartLineStyle';
+  static const _eventsShownKey = 'eventsShown';
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) {
     final stored = _store.read(key);
@@ -115,6 +116,11 @@ class AppSettings extends ChangeNotifier {
       _enum(_lineStyleKey, ChartLineStyle.values, ChartLineStyle.smooth);
   set chartLineStyle(ChartLineStyle value) => _set(_lineStyleKey, value.name);
 
+  /// Which events the event track and the charts' markers show.
+  EventsShown get eventsShown =>
+      _enum(_eventsShownKey, EventsShown.values, EventsShown.all);
+  set eventsShown(EventsShown value) => _set(_eventsShownKey, value.name);
+
   /// Whether the live panel with small charts is shown beside the pages.
   bool get livePanel => _store.read(_livePanelKey) != 'false';
   set livePanel(bool value) => _set(_livePanelKey, '$value');
@@ -157,4 +163,17 @@ enum ChartLineStyle {
 
   /// Each value held until the next one.
   step,
+}
+
+/// Which events the event track and the charts' markers show.
+enum EventsShown {
+  /// Every event; programs starting and ending only in the track (and in
+  /// the charts while their row is pointed at), so they don't crowd them.
+  all,
+
+  /// Only what usually explains load: scans, updates, crashes, spikes…
+  important,
+
+  /// No track and no markers (the list of events stays).
+  off,
 }

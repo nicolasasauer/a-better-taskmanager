@@ -3526,6 +3526,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow reading first – then this shows how to connect an assistant.'**
   String get mcpConnectAfter;
+
+  /// Overview: heading of the event track
+  ///
+  /// In en, this message translates to:
+  /// **'Event track'**
+  String get eventTrackTitle;
+
+  /// Overview: event track info
+  ///
+  /// In en, this message translates to:
+  /// **'One row per program or kind of event in the time span of the charts. Bars show when a program ran, marks single events. Point at a row to see its events in the charts; click a name to open the program, a bar or mark to go to that moment.'**
+  String get eventTrackHint;
+
+  /// Event track: show all events
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get eventsShownAll;
+
+  /// Event track: only important events (scans, updates, crashes, spikes)
+  ///
+  /// In en, this message translates to:
+  /// **'Important'**
+  String get eventsShownImportant;
+
+  /// Event track: no track and no markers
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get eventsShownOff;
+
+  /// Event track: empty
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing happened in this time span'**
+  String get eventTrackNone;
+
+  /// Event track: turned off
+  ///
+  /// In en, this message translates to:
+  /// **'Events are hidden in the charts – the list below still has them.'**
+  String get eventTrackOff;
+
+  /// Event track: how often (runs of a program, events of a kind)
+  ///
+  /// In en, this message translates to:
+  /// **'×{count}'**
+  String eventRowCount(int count);
+
+  /// Event track: tooltip of a row's name
+  ///
+  /// In en, this message translates to:
+  /// **'Open {name}'**
+  String eventRowOpenHint(String name);
+
+  /// Event track: tooltip of a row's name when nothing can be opened
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: show the newest one'**
+  String eventRowShowHint(String name);
+
+  /// Event track: screen reader text of a row
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {count} times, last at {time}'**
+  String eventRowSemantics(String name, int count, String time);
+
+  /// Event track row
+  ///
+  /// In en, this message translates to:
+  /// **'CPU spike'**
+  String get eventKindCpuSpike;
+
+  /// Event track row
+  ///
+  /// In en, this message translates to:
+  /// **'Drive fully busy'**
+  String get eventKindDiskBusy;
+
+  /// Event track row
+  ///
+  /// In en, this message translates to:
+  /// **'Swapping'**
+  String get eventKindSwapping;
+
+  /// Event track row
+  ///
+  /// In en, this message translates to:
+  /// **'Swap grew'**
+  String get eventKindSwapGrew;
+
+  /// Event track row
+  ///
+  /// In en, this message translates to:
+  /// **'Virus scan'**
+  String get eventKindAntivirusScan;
+
+  /// Event track row
+  ///
+  /// In en, this message translates to:
+  /// **'System update'**
+  String get eventKindSystemUpdate;
+
+  /// Event track row
+  ///
+  /// In en, this message translates to:
+  /// **'Search indexing'**
+  String get eventKindSearchIndexing;
+
+  /// Event track row
+  ///
+  /// In en, this message translates to:
+  /// **'Maintenance'**
+  String get eventKindMaintenance;
+
+  /// Event track row
+  ///
+  /// In en, this message translates to:
+  /// **'Crash'**
+  String get eventKindCrashReport;
 }
 
 class _AppLocalizationsDelegate

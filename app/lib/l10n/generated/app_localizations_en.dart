@@ -2247,4 +2247,74 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mcpConnectAfter =>
       'Allow reading first – then this shows how to connect an assistant.';
+
+  @override
+  String get eventTrackTitle => 'Event track';
+
+  @override
+  String get eventTrackHint =>
+      'One row per program or kind of event in the time span of the charts. Bars show when a program ran, marks single events. Point at a row to see its events in the charts; click a name to open the program, a bar or mark to go to that moment.';
+
+  @override
+  String get eventsShownAll => 'All';
+
+  @override
+  String get eventsShownImportant => 'Important';
+
+  @override
+  String get eventsShownOff => 'Off';
+
+  @override
+  String get eventTrackNone => 'Nothing happened in this time span';
+
+  @override
+  String get eventTrackOff =>
+      'Events are hidden in the charts – the list below still has them.';
+
+  @override
+  String eventRowCount(int count) {
+    return '×$count';
+  }
+
+  @override
+  String eventRowOpenHint(String name) {
+    return 'Open $name';
+  }
+
+  @override
+  String eventRowShowHint(String name) {
+    return '$name: show the newest one';
+  }
+
+  @override
+  String eventRowSemantics(String name, int count, String time) {
+    return '$name, $count times, last at $time';
+  }
+
+  @override
+  String get eventKindCpuSpike => 'CPU spike';
+
+  @override
+  String get eventKindDiskBusy => 'Drive fully busy';
+
+  @override
+  String get eventKindSwapping => 'Swapping';
+
+  @override
+  String get eventKindSwapGrew => 'Swap grew';
+
+  @override
+  String get eventKindAntivirusScan => 'Virus scan';
+
+  @override
+  String get eventKindSystemUpdate => 'System update';
+
+  @override
+  String get eventKindSearchIndexing => 'Search indexing';
+
+  @override
+  String get eventKindMaintenance => 'Maintenance';
+
+  @override
+  String get eventKindCrashReport => 'Crash';
 }

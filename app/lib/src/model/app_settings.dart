@@ -62,6 +62,7 @@ class AppSettings extends ChangeNotifier {
   static const _lineStyleKey = 'chartLineStyle';
   static const _eventsShownKey = 'eventsShown';
   static const _dailyScanKey = 'dailyStorageScan';
+  static const _watchFilesKey = 'watchFiles';
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) {
     final stored = _store.read(key);
@@ -128,6 +129,11 @@ class AppSettings extends ChangeNotifier {
       ? AutoScan.daily
       : _enum(_dailyScanKey, AutoScan.values, AutoScan.off);
   set autoScan(AutoScan value) => _set(_dailyScanKey, value.name);
+
+  /// Whether big new files and fast-growing caches are noticed as they
+  /// appear (on by default).
+  bool get watchFiles => _store.read(_watchFilesKey) != 'false';
+  set watchFiles(bool value) => _set(_watchFilesKey, '$value');
 
   /// Whether the live panel with small charts is shown beside the pages.
   bool get livePanel => _store.read(_livePanelKey) != 'false';

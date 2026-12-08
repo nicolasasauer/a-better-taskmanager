@@ -639,5 +639,11 @@
   "storageFilesMore": "{count} weitere zeigen",
   "storageFilesJustNow": "gerade eben",
   "storageFilesMinutesAgo": "vor {count} Min.",
-  "storageFilesHoursAgo": "vor {count} Std."
+  "storageFilesHoursAgo": "vor {count} Std.",
+  "eventKindBigFile": "Große neue Dateien",
+  "eventKindCacheGrew": "Wachsende Caches",
+  "eventBigFile": "Große neue Datei: {name} ({size})",
+  "eventCacheGrew": "Cache um {size} gewachsen: {folder}",
+  "storageWatchFiles": "Große neue Dateien und wachsende Caches sofort bemerken",
+  "storageWatchFilesHint": "Das System meldet geänderte Dateien an die App – es wird nichts durchsucht. Dateien ab 100 MB und Caches, die in 15 Minuten um 256 MB wachsen, erscheinen mit Uhrzeit in der Ereignisspur; neue Dateien ab 1 MB in der Liste der neuen Dateien. Solange die App läuft."
 }

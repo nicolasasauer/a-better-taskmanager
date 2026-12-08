@@ -360,6 +360,39 @@ class _StoragePageState extends State<StoragePage> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.storageWatchFiles,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.storageWatchFilesHint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Switch(
+                key: const Key('storage-watch-files'),
+                value: _settings.watchFiles,
+                onChanged: (on) {
+                  setState(() => _settings.watchFiles = on);
+                  unawaited(widget.source.setFileWatch(on));
+                },
+              ),
+            ],
+          ),
         ],
       ),
     );

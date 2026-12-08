@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 135962231;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1317984460;
 
 // Section: executor
 
@@ -1493,6 +1493,39 @@ fn wire__crate__api__storage__set_auto_scan_impl(
         },
     )
 }
+fn wire__crate__api__storage__set_file_watch_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_file_watch",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_enabled = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::storage::set_file_watch(api_enabled))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__history__set_history_retention_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1957,6 +1990,38 @@ fn wire__crate__api__actions__suspend_process_impl(
                         api_start_time_s,
                         api_suspend,
                     ))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__storage__take_file_activity_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "take_file_activity",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::storage::take_file_activity())?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2429,6 +2494,22 @@ impl SseDecode for f32 {
     }
 }
 
+impl SseDecode for crate::api::storage::FileActivityInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <String>::sse_decode(deserializer);
+        let mut var_atMs = <i64>::sse_decode(deserializer);
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_bytes = <i64>::sse_decode(deserializer);
+        return crate::api::storage::FileActivityInfo {
+            kind: var_kind,
+            at_ms: var_atMs,
+            path: var_path,
+            bytes: var_bytes,
+        };
+    }
+}
+
 impl SseDecode for crate::api::file_locks::FileLockResult {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2814,6 +2895,20 @@ impl SseDecode for Vec<crate::api::monitor::DriveSample> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::monitor::DriveSample>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::storage::FileActivityInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::storage::FileActivityInfo>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -3982,27 +4077,29 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        43 => {
+        43 => wire__crate__api__storage__set_file_watch_impl(port, ptr, rust_vec_len, data_len),
+        44 => {
             wire__crate__api__history__set_history_retention_impl(port, ptr, rust_vec_len, data_len)
         }
-        44 => wire__crate__api__mcp__set_mcp_settings_impl(port, ptr, rust_vec_len, data_len),
-        45 => {
+        45 => wire__crate__api__mcp__set_mcp_settings_impl(port, ptr, rust_vec_len, data_len),
+        46 => {
             wire__crate__api__actions__set_process_affinity_impl(port, ptr, rust_vec_len, data_len)
         }
-        46 => {
+        47 => {
             wire__crate__api__actions__set_process_priority_impl(port, ptr, rust_vec_len, data_len)
         }
-        48 => {
+        49 => {
             wire__crate__api__startup__set_startup_enabled_impl(port, ptr, rust_vec_len, data_len)
         }
-        49 => wire__crate__api__storage__start_storage_scan_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__storage__storage_changes_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__storage__storage_clean_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__storage__storage_cleanup_impl(port, ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__actions__suspend_process_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__agent__uninstall_agent_impl(port, ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__storage__volume_space_impl(port, ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__storage__start_storage_scan_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__storage__storage_changes_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__storage__storage_clean_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__storage__storage_cleanup_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__actions__suspend_process_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__storage__take_file_activity_impl(port, ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__agent__uninstall_agent_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__storage__volume_space_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4024,9 +4121,9 @@ fn pde_ffi_dispatcher_sync_impl(
         28 => wire__crate__api__monitor__min_sample_interval_ms_impl(ptr, rust_vec_len, data_len),
         41 => wire__crate__api__monitor__sample_interval_ms_impl(ptr, rust_vec_len, data_len),
         42 => wire__crate__api__storage__set_auto_scan_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__storage__storage_folder_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__storage__storage_largest_files_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__storage__storage_folder_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__storage__storage_largest_files_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4468,6 +4565,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::DriveSample>
     for crate::api::monitor::DriveSample
 {
     fn into_into_dart(self) -> crate::api::monitor::DriveSample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::storage::FileActivityInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.kind.into_into_dart().into_dart(),
+            self.at_ms.into_into_dart().into_dart(),
+            self.path.into_into_dart().into_dart(),
+            self.bytes.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::storage::FileActivityInfo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::storage::FileActivityInfo>
+    for crate::api::storage::FileActivityInfo
+{
+    fn into_into_dart(self) -> crate::api::storage::FileActivityInfo {
         self
     }
 }
@@ -5860,6 +5980,16 @@ impl SseEncode for f32 {
     }
 }
 
+impl SseEncode for crate::api::storage::FileActivityInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.kind, serializer);
+        <i64>::sse_encode(self.at_ms, serializer);
+        <String>::sse_encode(self.path, serializer);
+        <i64>::sse_encode(self.bytes, serializer);
+    }
+}
+
 impl SseEncode for crate::api::file_locks::FileLockResult {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6138,6 +6268,16 @@ impl SseEncode for Vec<crate::api::monitor::DriveSample> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::monitor::DriveSample>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::storage::FileActivityInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::storage::FileActivityInfo>::sse_encode(item, serializer);
         }
     }
 }

@@ -30,6 +30,14 @@ enum EventKind {
 
   /// The system's crash reporter ran: a program crashed.
   crashReport,
+
+  /// A big file appeared (a download, a copy…), seen by the live file
+  /// watch: [MonitorEvent.path] and its size in [MonitorEvent.bytes].
+  bigFile,
+
+  /// A cache folder ([MonitorEvent.path]) grew fast, by
+  /// [MonitorEvent.bytes].
+  cacheGrew,
 }
 
 /// Something notable at one moment, shown as a marker on the charts and in
@@ -45,6 +53,7 @@ class MonitorEvent {
     this.drive,
     this.bytes,
     this.processBytes,
+    this.path,
   });
 
   final int timestampMs;
@@ -62,6 +71,9 @@ class MonitorEvent {
   /// of that was [process]'s.
   final int? bytes;
   final int? processBytes;
+
+  /// For [EventKind.bigFile] the file, for [EventKind.cacheGrew] the folder.
+  final String? path;
 
   @override
   String toString() => 'MonitorEvent($timestampMs, $kind, $process)';

@@ -263,6 +263,20 @@ class MonitorController extends ChangeNotifier {
   /// work), oldest first, within [retention].
   List<MonitorEvent> get events => _events;
 
+  /// Adds events found outside the samples (the live file watch): shown
+  /// like the others and handed to [onEvents] to be kept.
+  void addEvents(List<MonitorEvent> found) {
+    if (found.isEmpty) return;
+    onEvents?.call(found);
+    final oldest =
+        DateTime.now().millisecondsSinceEpoch - retention.inMilliseconds;
+    _events = [
+      for (final e in [..._events, ...found])
+        if (e.timestampMs >= oldest) e,
+    ]..sort((a, b) => a.timestampMs.compareTo(b.timestampMs));
+    notifyListeners();
+  }
+
   /// Per-core usage, smoothed over roughly 300 ms (see [_smooth]).
   List<double> get smoothedCores => _smoothedCores;
   Object? get error => _error;

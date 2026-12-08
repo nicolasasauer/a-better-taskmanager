@@ -3934,6 +3934,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} h ago'**
   String storageFilesHoursAgo(int count);
+
+  /// No description provided for @eventKindBigFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Big new files'**
+  String get eventKindBigFile;
+
+  /// No description provided for @eventKindCacheGrew.
+  ///
+  /// In en, this message translates to:
+  /// **'Growing caches'**
+  String get eventKindCacheGrew;
+
+  /// No description provided for @eventBigFile.
+  ///
+  /// In en, this message translates to:
+  /// **'New big file: {name} ({size})'**
+  String eventBigFile(String name, String size);
+
+  /// No description provided for @eventCacheGrew.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache grew by {size}: {folder}'**
+  String eventCacheGrew(String size, String folder);
+
+  /// No description provided for @storageWatchFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Notice big new files and growing caches right away'**
+  String get storageWatchFiles;
+
+  /// No description provided for @storageWatchFilesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The system reports changed files to the app – nothing is scanned. Files of 100 MB or more and caches that grow by 256 MB within 15 minutes appear in the event track, with the time; new files of 1 MB or more in the list of new files. While the app runs.'**
+  String get storageWatchFilesHint;
 }
 
 class _AppLocalizationsDelegate

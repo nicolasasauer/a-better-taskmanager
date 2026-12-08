@@ -16,6 +16,8 @@ const _kindOrder = [
   EventKind.systemUpdate,
   EventKind.cpuSpike,
   EventKind.diskBusy,
+  EventKind.bigFile,
+  EventKind.cacheGrew,
   EventKind.swapping,
   EventKind.swapGrew,
   EventKind.searchIndexing,

@@ -300,6 +300,27 @@ void main() {
     expect(back.drive, isNull);
   });
 
+  test('file events keep their size and path when stored', () {
+    for (final kind in [EventKind.bigFile, EventKind.cacheGrew]) {
+      final e = MonitorEvent(
+        7,
+        kind,
+        bytes: 5 << 30,
+        path: r'C:\Users\me\My Downloads\game setup.iso',
+      );
+      final back = eventFromStored(
+        HistoryEvent(
+          timestampMs: e.timestampMs,
+          kind: e.kind.name,
+          detail: storedDetail(e),
+        ),
+      )!;
+      expect(back.kind, kind);
+      expect(back.bytes, 5 << 30);
+      expect(back.path, r'C:\Users\me\My Downloads\game setup.iso');
+    }
+  });
+
   test('stored spans give the swap in use', () {
     final w = StoredWindow(
       fromMs: 0,

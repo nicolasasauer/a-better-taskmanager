@@ -260,19 +260,7 @@ impl StorageHistory {
             rows.collect::<rusqlite::Result<_>>()?
         };
         {
-            let mut upsert = tx.prepare(
-                "INSERT INTO files (root, path, bytes, changed_ms) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT (root, path) DO UPDATE
-                 SET bytes = excluded.bytes, changed_ms = excluded.changed_ms",
-            )?;
-            for f in &scan.recent_files {
-                upsert.execute(params![
-                    scan.root_path,
-                    f.path,
-                    i64_of(f.size),
-                    i64_of(f.changed_ms)
-                ])?;
-            }
+            upsert_files(&tx, &scan.root_path, &scan.recent_files)?;
             let oldest = at_ms.saturating_sub(KEEP_FILES.as_millis() as u64);
             tx.execute(
                 "DELETE FROM files WHERE root = ?1 AND (changed_ms < ?2 OR path NOT IN
@@ -380,6 +368,15 @@ impl StorageHistory {
         )?;
         let rows = stmt.query_map([root, path], |r| Ok((u64_of(r.get(0)?), u64_of(r.get(1)?))))?;
         rows.collect()
+    }
+
+    /// Notes larger files that were seen to come or grow outside of an
+    /// analysis (by the live file watch), under the analysed folder `root`
+    /// they are in.
+    pub fn note_files(&mut self, root: &str, files: &[RecentFile]) -> rusqlite::Result<()> {
+        let tx = self.conn.transaction()?;
+        upsert_files(&tx, root, files)?;
+        tx.commit()
     }
 
     /// The most recently added or changed larger files found by the
@@ -506,6 +503,18 @@ impl StorageHistory {
              PRAGMA incremental_vacuum;",
         )
     }
+}
+
+fn upsert_files(conn: &Connection, root: &str, files: &[RecentFile]) -> rusqlite::Result<()> {
+    let mut upsert = conn.prepare(
+        "INSERT INTO files (root, path, bytes, changed_ms) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (root, path) DO UPDATE
+         SET bytes = excluded.bytes, changed_ms = MAX(changed_ms, excluded.changed_ms)",
+    )?;
+    for f in files {
+        upsert.execute(params![root, f.path, i64_of(f.size), i64_of(f.changed_ms)])?;
+    }
+    Ok(())
 }
 
 /// Which of a folder's summaries (id, time; the newest first) to drop: all

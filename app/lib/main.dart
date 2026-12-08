@@ -6,7 +6,7 @@ import 'src/rust/frb_generated.dart';
 import 'src/model/app_settings.dart';
 import 'src/model/history.dart';
 import 'src/model/monitor_controller.dart';
-import 'src/ui/chart_colors.dart';
+import 'src/ui/app_theme.dart';
 import 'src/ui/dashboard_page.dart';
 import 'src/ui/home_shell.dart';
 
@@ -79,20 +79,6 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
     super.dispose();
   }
 
-  static ThemeData _theme(Brightness brightness, ChartColors chart) =>
-      ThemeData(
-        colorSchemeSeed: const Color(0xFF338CED),
-        brightness: brightness,
-        extensions: [chart],
-        cardTheme: CardThemeData(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: chart.grid),
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -101,8 +87,8 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
       supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.system,
-      theme: _theme(Brightness.light, ChartColors.light),
-      darkTheme: _theme(Brightness.dark, ChartColors.dark),
+      theme: appTheme(Brightness.light),
+      darkTheme: appTheme(Brightness.dark),
       home: HomeShell(
         controller: _controller,
         settings: _settings,

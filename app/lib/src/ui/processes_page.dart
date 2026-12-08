@@ -9,6 +9,7 @@ import '../model/process_arrangement.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'process_icon.dart';
 import 'process_menu.dart';
 
 /// Searchable, sortable list of all processes, as a flat list, a process
@@ -195,6 +196,8 @@ class _ProcessesPageState extends State<ProcessesPage> {
         final showGpu = processes.any((p) => p.gpuPercent != null);
         final memoryTotal = widget.controller.latest?.memoryTotalBytes ?? 0;
         final compact = MediaQuery.sizeOf(context).width < 720;
+        // A phone shows name, CPU and memory only.
+        final narrow = MediaQuery.sizeOf(context).width < 600;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -261,7 +264,8 @@ class _ProcessesPageState extends State<ProcessesPage> {
               sortKey: _sortKey,
               descending: _descending,
               onSort: _sortBy,
-              showGpu: showGpu,
+              showGpu: showGpu && !narrow,
+              showDetails: !narrow,
               frozen: _hovering,
             ),
             const Divider(height: 1),
@@ -285,7 +289,8 @@ class _ProcessesPageState extends State<ProcessesPage> {
                             itemBuilder: (context, i) => _ProcessRow(
                               row: shown[i],
                               memoryTotal: memoryTotal,
-                              showGpu: showGpu,
+                              showGpu: showGpu && !narrow,
+                              showDetails: !narrow,
                               selected: shown[i].key == _selectedKey,
                               onToggle: _toggle,
                               onSelect: _select,
@@ -312,6 +317,9 @@ class _Cols {
   static const gpu = 80.0;
   static const indent = 16.0;
   static const toggle = 28.0;
+
+  /// The program icon and its gap to the name.
+  static const icon = 26.0;
   static const menu = 36.0;
   static const padding = EdgeInsets.symmetric(horizontal: 16);
 }
@@ -322,6 +330,7 @@ class _HeaderRow extends StatelessWidget {
     required this.descending,
     required this.onSort,
     required this.showGpu,
+    required this.showDetails,
     required this.frozen,
   });
 
@@ -329,6 +338,9 @@ class _HeaderRow extends StatelessWidget {
   final bool descending;
   final ValueChanged<ProcessSortKey> onSort;
   final bool showGpu;
+
+  /// The PID and disk columns.
+  final bool showDetails;
   final bool frozen;
 
   @override
@@ -374,7 +386,7 @@ class _HeaderRow extends StatelessWidget {
       padding: _Cols.padding,
       child: Row(
         children: [
-          const SizedBox(width: _Cols.toggle),
+          const SizedBox(width: _Cols.toggle + _Cols.icon),
           cell(l10n.columnName, ProcessSortKey.name),
           if (frozen)
             Tooltip(
@@ -394,10 +406,12 @@ class _HeaderRow extends StatelessWidget {
                 ),
               ),
             ),
-          cell(l10n.columnPid, ProcessSortKey.pid, width: _Cols.pid),
+          if (showDetails)
+            cell(l10n.columnPid, ProcessSortKey.pid, width: _Cols.pid),
           cell(l10n.columnCpu, ProcessSortKey.cpu, width: _Cols.cpu),
           cell(l10n.columnMemory, ProcessSortKey.memory, width: _Cols.memory),
-          cell(l10n.columnDisk, ProcessSortKey.disk, width: _Cols.disk),
+          if (showDetails)
+            cell(l10n.columnDisk, ProcessSortKey.disk, width: _Cols.disk),
           if (showGpu)
             cell(l10n.columnGpu, ProcessSortKey.gpu, width: _Cols.gpu),
           const SizedBox(width: _Cols.menu),
@@ -412,6 +426,7 @@ class _ProcessRow extends StatelessWidget {
     required this.row,
     required this.memoryTotal,
     required this.showGpu,
+    required this.showDetails,
     required this.selected,
     required this.onToggle,
     required this.onSelect,
@@ -421,6 +436,9 @@ class _ProcessRow extends StatelessWidget {
   final ProcessRow row;
   final int memoryTotal;
   final bool showGpu;
+
+  /// The PID and disk columns.
+  final bool showDetails;
   final bool selected;
   final ValueChanged<ProcessRow> onToggle;
   final ValueChanged<ProcessRow> onSelect;
@@ -476,6 +494,8 @@ class _ProcessRow extends StatelessWidget {
                         )
                       : null,
                 ),
+                ProcessIcon(name: r.iconName, exePath: r.iconExePath),
+                const SizedBox(width: _Cols.icon - 18),
                 Expanded(
                   child: Text(
                     name,
@@ -485,14 +505,15 @@ class _ProcessRow extends StatelessWidget {
                         : text,
                   ),
                 ),
-                SizedBox(
-                  width: _Cols.pid,
-                  child: Text(
-                    r.pid?.toString() ?? '',
-                    textAlign: TextAlign.right,
-                    style: text,
+                if (showDetails)
+                  SizedBox(
+                    width: _Cols.pid,
+                    child: Text(
+                      r.pid?.toString() ?? '',
+                      textAlign: TextAlign.right,
+                      style: text,
+                    ),
                   ),
-                ),
                 SizedBox(
                   width: _Cols.cpu,
                   child: _BarCell(
@@ -511,14 +532,17 @@ class _ProcessRow extends StatelessWidget {
                     label: formatBytes(r.memoryBytes, locale),
                   ),
                 ),
-                SizedBox(
-                  width: _Cols.disk,
-                  child: Text(
-                    disk == 0 ? '–' : l10n.perSecond(formatBytes(disk, locale)),
-                    textAlign: TextAlign.right,
-                    style: text,
+                if (showDetails)
+                  SizedBox(
+                    width: _Cols.disk,
+                    child: Text(
+                      disk == 0
+                          ? '–'
+                          : l10n.perSecond(formatBytes(disk, locale)),
+                      textAlign: TextAlign.right,
+                      style: text,
+                    ),
                   ),
-                ),
                 if (showGpu)
                   SizedBox(
                     width: _Cols.gpu,

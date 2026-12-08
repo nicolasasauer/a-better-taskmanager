@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/process_arrangement.dart';
+import 'package:a_better_taskmanager/src/model/process_icons.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/ui/process_icon.dart';
 import 'package:a_better_taskmanager/src/ui/processes_page.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -201,4 +205,89 @@ void main() {
     await pumpPage(tester, settings: settings);
     expect(_rowNames(tester), ['shell', 'editor', 'browser']);
   });
+
+  testWidgets('fits every width, in German', (tester) async {
+    for (final width in [400.0, 730.0, 900.0, 1100.0, 1600.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpPage(tester, locale: const Locale('de'));
+      expect(tester.takeException(), isNull, reason: 'at $width px');
+    }
+  });
+
+  testWidgets('shows program icons, with a placeholder where there is none', (
+    tester,
+  ) async {
+    // A 1×1 PNG.
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    );
+    final source = _FakeIcons({'/usr/bin/editor': png});
+    final cache = ProcessIconCache(source);
+    addTearDown(cache.dispose);
+    await tester.pumpWidget(
+      localizedApp(
+        ProcessIconScope(
+          cache: cache,
+          child: Scaffold(body: ProcessesPage(controller: controller)),
+        ),
+      ),
+    );
+    stream.add(
+      sample(
+        t: 1000,
+        processes: [
+          process(10, 'browser', cpu: 20),
+          process(20, 'editor', cpu: 50, exe: '/usr/bin/editor'),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    Finder iconOf(String key) => find.descendant(
+      of: find.byKey(Key(key)),
+      matching: find.byType(ProcessIcon),
+    );
+    final editor = iconOf('row-p:20');
+    final browser = iconOf('row-p:10');
+    expect(find.descendant(of: editor, matching: find.byType(Image)), findsOne);
+    expect(
+      find.descendant(
+        of: browser,
+        matching: find.byIcon(Icons.web_asset_outlined),
+      ),
+      findsOne,
+    );
+    expect(tester.getSize(editor), tester.getSize(browser));
+    expect(
+      source.asked,
+      unorderedEquals(['browser|null', 'editor|/usr/bin/editor']),
+    );
+
+    // Asked once per program, however often the list updates.
+    stream.add(
+      sample(
+        t: 2000,
+        processes: [
+          process(10, 'browser', cpu: 30),
+          process(20, 'editor', cpu: 40, exe: '/usr/bin/editor'),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(source.asked, hasLength(2));
+  });
+}
+
+class _FakeIcons implements ProcessIconSource {
+  _FakeIcons(this.icons);
+
+  final Map<String, Uint8List> icons;
+  final asked = <String>[];
+
+  @override
+  Future<Uint8List?> icon(String name, String? exePath) async {
+    asked.add('$name|$exePath');
+    return icons[exePath];
+  }
 }

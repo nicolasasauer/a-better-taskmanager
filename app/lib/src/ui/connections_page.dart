@@ -97,7 +97,8 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
     if (connections == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final compact = MediaQuery.sizeOf(context).width < 720;
+    // The full columns need about 770 px plus room for the name.
+    final compact = MediaQuery.sizeOf(context).width < 860;
     return ValueListenableBuilder<int?>(
       valueListenable: _pid,
       builder: (context, pid, _) =>
@@ -221,18 +222,24 @@ class _Toolbar extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: controls,
     );
-    if (compact) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [search, const SizedBox(height: 8), wrapped],
-      );
-    }
-    return Row(
-      children: [
-        Expanded(child: search),
-        const SizedBox(width: 16),
-        wrapped,
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The filters need about 1000 px; beside them the search field
+        // keeps a usable width only from here on.
+        if (compact || constraints.maxWidth < 1280) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [search, const SizedBox(height: 8), wrapped],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: search),
+            const SizedBox(width: 16),
+            wrapped,
+          ],
+        );
+      },
     );
   }
 }

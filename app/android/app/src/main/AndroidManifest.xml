@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="a_better_taskmanager"
+        android:label="a better taskmanager"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

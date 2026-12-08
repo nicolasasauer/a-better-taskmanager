@@ -1,0 +1,73 @@
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../rust/api/icons.dart' as rust;
+
+/// Where program icons come from.
+abstract class ProcessIconSource {
+  /// PNG bytes of the icon of process [name] running [exePath], or `null`.
+  Future<Uint8List?> icon(String name, String? exePath);
+}
+
+class RustProcessIconSource implements ProcessIconSource {
+  const RustProcessIconSource();
+
+  @override
+  Future<Uint8List?> icon(String name, String? exePath) async {
+    try {
+      return await rust.processIcon(name: name, exePath: exePath);
+    } catch (_) {
+      // No icon is no reason to fail: the row shows a placeholder.
+      return null;
+    }
+  }
+}
+
+/// Program icons, loaded once per program and kept as decoded-once images.
+class ProcessIconCache extends ChangeNotifier {
+  ProcessIconCache(this.source);
+
+  final ProcessIconSource source;
+  final _images = <String, ImageProvider?>{};
+  final _loading = <String>{};
+
+  static String keyOf(String name, String? exePath) =>
+      (exePath ?? name).toLowerCase();
+
+  /// Whether the icon of this program has been looked up.
+  bool isKnown(String name, String? exePath) =>
+      _images.containsKey(keyOf(name, exePath));
+
+  /// The icon, or `null` while loading or when there is none.
+  ImageProvider? imageFor(String name, String? exePath) =>
+      _images[keyOf(name, exePath)];
+
+  /// Looks the icon up (once); listeners hear when it's there.
+  void load(String name, String? exePath) {
+    final key = keyOf(name, exePath);
+    if (_images.containsKey(key) || !_loading.add(key)) return;
+    source.icon(name, exePath).then((bytes) {
+      _loading.remove(key);
+      _images[key] = bytes == null || bytes.isEmpty ? null : MemoryImage(bytes);
+      notifyListeners();
+    });
+  }
+}
+
+/// Makes a [ProcessIconCache] available to [ProcessIcon]s below.
+class ProcessIconScope extends InheritedWidget {
+  const ProcessIconScope({
+    super.key,
+    required this.cache,
+    required super.child,
+  });
+
+  final ProcessIconCache cache;
+
+  static ProcessIconCache? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ProcessIconScope>()?.cache;
+
+  @override
+  bool updateShouldNotify(ProcessIconScope old) => old.cache != cache;
+}

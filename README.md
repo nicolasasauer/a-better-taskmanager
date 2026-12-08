@@ -15,6 +15,7 @@ Rust core + Flutter UI. Concept, roadmap and decisions: [docs/CONCEPT.md](docs/C
 | `app/` | Flutter app (Windows, Linux, Android) |
 | `app/rust/` | Bridge crate `tm_bridge`: exposes `tm-core` to Dart via `flutter_rust_bridge` |
 | `app/lib/src/rust/` | Generated Dart bindings (do not edit by hand) |
+| `tools/make_icon.py` | Draws the app icon in every size the platforms need (needs Pillow) |
 
 ## Development
 

@@ -166,7 +166,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selectMomentHint =>
-      'Click a chart to see which processes were busy at that moment.';
+      'Click a chart to see which processes were busy at that moment; drag across it or use Ctrl + mouse wheel to zoom in.';
 
   @override
   String get diskActivityTitle => 'Disk activity (all processes)';
@@ -1677,4 +1677,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get agentRemoveBody =>
       'It stops, and the history it recorded is deleted. The history the app records while it\'s open stays.';
+
+  @override
+  String zoomedTo(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String zoomedStatus(String span) {
+    return 'Zoomed in: $span';
+  }
+
+  @override
+  String get zoomReset => 'Whole span';
+
+  @override
+  String get disk => 'Disk';
+
+  @override
+  String get livePanelTitle => 'Live';
+
+  @override
+  String get livePanelHide => 'Hide the live panel';
+
+  @override
+  String get livePanelShow => 'Show the live panel';
 }

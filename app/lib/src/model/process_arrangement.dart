@@ -28,6 +28,7 @@ class ProcessRow {
     required this.memoryBytes,
     required this.diskBytesPerSec,
     this.process,
+    this.appExePath,
     this.gpuPercent,
     this.depth = 0,
     this.childCount = 0,
@@ -41,6 +42,9 @@ class ProcessRow {
 
   /// The process this row shows, or `null` for an application group.
   final ProcessSample? process;
+
+  /// The program of an application group, for its icon.
+  final String? appExePath;
   final double cpuPercent;
   final int memoryBytes;
   final int diskBytesPerSec;
@@ -57,6 +61,10 @@ class ProcessRow {
   bool get expandable => childCount > 0;
   int? get pid => process?.pid;
   String? get exePath => process?.exePath;
+
+  /// Program and name to look the row's icon up by.
+  String get iconName => process?.name ?? label;
+  String? get iconExePath => process?.exePath ?? appExePath;
 }
 
 /// Row key of a single process.
@@ -303,6 +311,7 @@ List<ProcessRow> _appRows(
       ProcessRow(
         key: key,
         label: members.first.name,
+        appExePath: members.first.exePath,
         cpuPercent: members.fold(0, (sum, p) => sum + p.cpuPercent),
         memoryBytes: members.fold(0, (sum, p) => sum + p.memoryBytes),
         diskBytesPerSec: members.fold(0, (sum, p) => sum + diskBytesPerSec(p)),

@@ -224,4 +224,23 @@ void main() {
     expect(e.kind, EventKind.diskBusy);
     expect(e.drive!.name, 'sda');
   });
+
+  testWidgets('zooming into a stored span reads it in finer detail', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.text('1 h'));
+    await tester.pumpAndSettle();
+    final chart = cpuChart(tester);
+    final from = now - hour ~/ 2, to = now - hour ~/ 4;
+    chart.onZoom!(from, to);
+    await tester.pumpAndSettle();
+
+    final zoomed = cpuChart(tester);
+    expect(zoomed.window, const Duration(minutes: 15));
+    final (qFrom, qTo) = history.queries.last;
+    expect(qTo - qFrom, 15 * 60 * 1000, reason: 'only the zoomed span');
+    expect((qTo - to).abs(), lessThan(5000));
+    expect(find.byKey(const Key('zoom-banner')), findsOneWidget);
+  });
 }

@@ -35,6 +35,11 @@ A new Flutter FFI plugin project.
     # created by this build step.
     :output_files => ["${BUILT_PRODUCTS_DIR}/libtm_bridge.a"],
   }
+  # System libraries the Rust code links against (from
+  # `cargo rustc --crate-type staticlib -- --print native-static-libs`);
+  # a static library does not carry them, so the app has to.
+  s.frameworks = 'CoreFoundation', 'Foundation', 'IOKit', 'OpenDirectory'
+  s.libraries = 'iconv', 'objc'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     # Flutter.framework does not contain a i386 slice.

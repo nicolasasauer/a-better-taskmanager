@@ -5,6 +5,8 @@ import '../rust/api/storage.dart'
         CleanupItem,
         FolderInfo,
         LargeFileInfo,
+        AnalysisInfo,
+        FolderSizeAt,
         ScanUpdate,
         SpacePointInfo,
         StorageChangesInfo,
@@ -12,8 +14,10 @@ import '../rust/api/storage.dart'
 
 export '../rust/api/storage.dart'
     show
+        AnalysisInfo,
         CleanOutcome,
         CleanStatus,
+        FolderSizeAt,
         CleanupItem,
         CleanupKindInfo,
         FolderChild,
@@ -65,6 +69,15 @@ abstract interface class StorageSource {
   /// What changed on [root] between the analysis before [sinceMs] (or the
   /// oldest kept) and its newest one; `null` without an analysis.
   Future<StorageChangesInfo?> driveChanges(String root, int sinceMs);
+
+  /// The stored analyses of [root], the newest first.
+  Future<List<AnalysisInfo>> analyses(String root);
+
+  /// What changed on [root] between analysis [beforeId] and its newest.
+  Future<StorageChangesInfo?> changesFrom(String root, int beforeId);
+
+  /// The size of [path] in each analysis of [root], oldest first.
+  Future<List<FolderSizeAt>> folderHistory(String root, String path);
 
   /// The drive the daily analysis reads right now, if any.
   String? dailyScanRunning();
@@ -125,6 +138,18 @@ class RustStorageSource implements StorageSource {
   @override
   Future<StorageChangesInfo?> driveChanges(String root, int sinceMs) =>
       rust.driveChanges(root: root, sinceMs: sinceMs, limit: 3);
+
+  @override
+  Future<List<AnalysisInfo>> analyses(String root) =>
+      rust.driveAnalyses(root: root);
+
+  @override
+  Future<StorageChangesInfo?> changesFrom(String root, int beforeId) =>
+      rust.driveChangesFrom(root: root, beforeId: beforeId, limit: 50);
+
+  @override
+  Future<List<FolderSizeAt>> folderHistory(String root, String path) =>
+      rust.folderHistory(root: root, path: path);
 
   @override
   String? dailyScanRunning() => rust.dailyScanRunning();

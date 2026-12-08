@@ -113,6 +113,27 @@ class FakeStorage implements StorageSource {
   Map<String, StorageChangesInfo> driveChangesOf = {};
   final driveChangesAsked = <(String, int)>[];
 
+  /// Stored analyses per drive (newest first), and what each comparison
+  /// and folder history answers.
+  Map<String, List<AnalysisInfo>> analysesOf = {};
+  Map<int, StorageChangesInfo> changesFromOf = {};
+  Map<String, List<FolderSizeAt>> folderHistoryOf = {};
+  final changesFromAsked = <int>[];
+
+  @override
+  Future<List<AnalysisInfo>> analyses(String root) =>
+      Future.value(analysesOf[root] ?? const []);
+
+  @override
+  Future<StorageChangesInfo?> changesFrom(String root, int beforeId) {
+    changesFromAsked.add(beforeId);
+    return Future.value(changesFromOf[beforeId]);
+  }
+
+  @override
+  Future<List<FolderSizeAt>> folderHistory(String root, String path) =>
+      Future.value(folderHistoryOf[path] ?? const []);
+
   @override
   void setAutoScan(int everyHours) => autoScan.add(everyHours);
 
@@ -452,6 +473,77 @@ void main() {
       find.byKey(const Key('storage-growth-later-/media/usb')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('compares any two analyses and tells when a folder grew', (
+    tester,
+  ) async {
+    AnalysisInfo analysis(int id, int hoursAgo, int totalGb) => AnalysisInfo(
+      id: id,
+      atMs: nowMs - hoursAgo * hourMs,
+      totalBytes: totalGb * gb,
+    );
+    StorageChangesInfo changes(int beforeHoursAgo, int beforeGb, int grewGb) =>
+        StorageChangesInfo(
+          scans: 3,
+          beforeMs: nowMs - beforeHoursAgo * hourMs,
+          afterMs: nowMs - hourMs,
+          beforeTotal: beforeGb * gb,
+          afterTotal: 312 * gb,
+          changes: [
+            StorageChangeInfo(
+              path: '/home/me/Downloads',
+              before: 1 * gb,
+              after: (1 + grewGb) * gb,
+              delta: grewGb * gb,
+              isCache: false,
+            ),
+          ],
+        );
+    source
+      ..analysed = {'/': nowMs - hourMs}
+      ..driveChangesOf = {'/': changes(48, 300, 12)}
+      ..analysesOf = {
+        '/': [analysis(3, 1, 312), analysis(2, 24, 305), analysis(1, 48, 300)],
+      }
+      ..changesFromOf = {2: changes(24, 305, 7), 1: changes(48, 300, 12)}
+      ..folderHistoryOf = {
+        '/home/me/Downloads': [
+          FolderSizeAt(atMs: nowMs - 48 * hourMs, bytes: 1 * gb),
+          FolderSizeAt(atMs: nowMs - 24 * hourMs, bytes: 6 * gb),
+          FolderSizeAt(atMs: nowMs - hourMs, bytes: 13 * gb),
+        ],
+      };
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('storage-history-open-/')));
+    await tester.pumpAndSettle();
+    expect(find.text('Changes on /'), findsOneWidget);
+    // The previous analysis first.
+    expect(source.changesFromAsked, [2]);
+    expect(find.textContaining('+7.0 GB in total'), findsOneWidget);
+
+    // Any earlier one can be chosen.
+    await tester.tap(find.byKey(const Key('storage-history-before')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('300.0 GB').last);
+    await tester.pumpAndSettle();
+    expect(source.changesFromAsked, [2, 1]);
+    expect(find.textContaining('+12.0 GB in total'), findsOneWidget);
+
+    // A folder's history says when it grew most.
+    await tester.tap(
+      find.byKey(const Key('storage-history-row-/home/me/Downloads')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('storage-folder-timeline')), findsOneWidget);
+    expect(
+      find.text('Grew most (+7.0 GB) between Dec 7 12:00 and Dec 8 11:00'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('storage-history-back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('storage-growth-/')), findsOneWidget);
   });
 
   testWidgets('an unchanged drive says so', (tester) async {

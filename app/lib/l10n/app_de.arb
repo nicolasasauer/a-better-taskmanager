@@ -611,5 +611,16 @@
   "storageAutoScanDaily": "Täglich",
   "storageAutoScanHint": "Nur wenn der Computer nichts zu tun hat und am Netz hängt, mit niedrigster Priorität. Jede Analyse wird aufgehoben – so siehst du, welche Ordner wann gewachsen sind.",
   "storageGrowthSince": "Ordner {from} → {to}: {change}",
-  "storageGrowthLater": "Nach der nächsten Analyse stehen hier die Ordner, die gewachsen sind."
+  "storageGrowthLater": "Nach der nächsten Analyse stehen hier die Ordner, die gewachsen sind.",
+  "storageHistoryAll": "Alle Veränderungen …",
+  "storageHistoryBack": "Laufwerke",
+  "storageHistoryTitle": "Veränderungen auf {root}",
+  "storageHistoryTooFew": "Von diesem Laufwerk gibt es bisher nur eine Analyse. Nach der nächsten kannst du sie hier vergleichen.",
+  "storageHistoryCompare": "Vergleichen",
+  "storageHistoryWith": "mit der neuesten Analyse ({time} · {size})",
+  "storageHistoryChange": "Insgesamt {change} – die Ordner, die das erklären ({count}):",
+  "storageFolderAt": "{time}: {size}",
+  "storageFolderSmall": "unter 16 MB",
+  "storageFolderGrewMost": "Am stärksten gewachsen ({change}) zwischen {from} und {to}",
+  "storageFolderSteady": "Zwischen den Analysen nicht gewachsen"
 }

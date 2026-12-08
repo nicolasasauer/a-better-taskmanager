@@ -123,7 +123,7 @@ class _StorageChangesViewState extends State<StorageChangesView> {
                 const Key('storage-changes-none'),
               ),
             for (final c in changes)
-              _ChangeRow(
+              StorageChangeRow(
                 key: Key('storage-change-${c.path}'),
                 change: c,
                 deltaText: signed(c.delta),
@@ -140,13 +140,16 @@ class _StorageChangesViewState extends State<StorageChangesView> {
   }
 }
 
-class _ChangeRow extends StatelessWidget {
-  const _ChangeRow({
+/// A folder that grew or shrank: name, change as a bar, path and tags.
+class StorageChangeRow extends StatelessWidget {
+  const StorageChangeRow({
     super.key,
     required this.change,
     required this.deltaText,
     required this.share,
     this.onReveal,
+    this.onTap,
+    this.expanded = false,
   });
 
   final StorageChangeInfo change;
@@ -155,6 +158,10 @@ class _ChangeRow extends StatelessWidget {
   /// 0–1, relative to the largest change.
   final double share;
   final VoidCallback? onReveal;
+
+  /// Shows or hides the folder's history; the row shows which.
+  final VoidCallback? onTap;
+  final bool expanded;
 
   @override
   Widget build(BuildContext context) {
@@ -187,7 +194,7 @@ class _ChangeRow extends StatelessWidget {
       return tooltip == null ? chip : Tooltip(message: tooltip, child: chip);
     }
 
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       child: Row(
         children: [
@@ -263,6 +270,21 @@ class _ChangeRow extends StatelessWidget {
                     onPressed: onReveal,
                     icon: const Icon(Icons.open_in_new),
                   ),
+          ),
+        ],
+      ),
+    );
+    final tap = onTap;
+    if (tap == null) return row;
+    return InkWell(
+      onTap: tap,
+      borderRadius: BorderRadius.circular(8),
+      child: Row(
+        children: [
+          Expanded(child: row),
+          Icon(
+            expanded ? Icons.expand_less : Icons.expand_more,
+            color: scheme.onSurfaceVariant,
           ),
         ],
       ),

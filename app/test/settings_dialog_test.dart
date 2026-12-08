@@ -34,6 +34,8 @@ void main() {
     WidgetTester tester, {
     Locale locale = const Locale('en'),
     Size size = const Size(1200, 900),
+    ThemeMode? themeMode,
+    ValueChanged<ThemeMode>? onThemeMode,
   }) async {
     final view = tester.view;
     view.physicalSize = size;
@@ -46,6 +48,8 @@ void main() {
           history: history,
           sampleInterval: const Duration(milliseconds: 100),
           onSampleIntervalChanged: (_) {},
+          themeMode: themeMode,
+          onThemeModeChanged: onThemeMode,
         ),
         locale: locale,
       ),
@@ -181,5 +185,33 @@ void main() {
     expect(events.map((e) => e.kind), [EventKind.antivirusScan]);
     c.dispose();
     await s.close();
+  });
+
+  testWidgets('appearance: back to following the system, applied at once', (
+    tester,
+  ) async {
+    final chosen = <ThemeMode>[];
+    await open(tester, themeMode: ThemeMode.dark, onThemeMode: chosen.add);
+    final dark = find.text('Dark');
+    expect(dark, findsOneWidget);
+    await tester.tap(find.text('System'));
+    await tester.pumpAndSettle();
+    expect(chosen, [ThemeMode.system]);
+    // Nothing to save for it: it is already applied.
+    final save = tester.widget<FilledButton>(
+      find.byKey(const Key('settings-save')),
+    );
+    expect(save.onPressed, isNull);
+  });
+
+  testWidgets('appearance in German', (tester) async {
+    await open(
+      tester,
+      locale: const Locale('de'),
+      themeMode: ThemeMode.system,
+      onThemeMode: (_) {},
+    );
+    expect(find.text('Darstellung'), findsOneWidget);
+    expect(find.text('Dunkel'), findsOneWidget);
   });
 }

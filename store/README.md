@@ -1,0 +1,48 @@
+# Microsoft Store
+
+Everything the Store listing needs, kept in the repository so it is reviewed like code:
+
+| Path | Contents |
+|---|---|
+| `listing.md` | Name, descriptions, features, search terms, captions – English and German |
+| `screenshots/en/`, `screenshots/de/` | 1920 × 1080 screenshots, rendered from the scripted demo |
+
+The screenshots come from `app/tool/readme_screenshots_test.dart` (group "store"), like the README pictures:
+`cd app && flutter test tool/readme_screenshots_test.dart --update-goldens`.
+
+## First submission (once, in Partner Center)
+
+The first submission has to be made in Partner Center; later versions are uploaded by the release workflow
+(planned, see `docs/CONCEPT.md`). Name reserved: **A Better Taskmanager**.
+
+1. **Package:** run the Release workflow (Actions → Release), download the `windows` artifact and upload
+   `a-better-taskmanager-<version>-windows-x64.msix` under *Packages*. It carries the identity from the
+   repository variables `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER` and `MSIX_PUBLISHER_DISPLAY_NAME`, and is
+   unsigned on purpose: the Store signs it.
+2. **Store listings:** Partner Center can import listings from a CSV file. Export the (empty) listing once
+   (*Store listings → Export listings*), fill in the columns from `listing.md`, put the CSV and the folder
+   `screenshots/` in one folder and import it (*Import listings*). Without CSV: copy the texts from
+   `listing.md` into both languages (English, German) and upload the screenshots of each language.
+   App icon / Store logo: `app/assets/icon/app_icon.png`.
+3. **Properties:**
+   - Category: *Utilities & tools*, subcategory none.
+   - Privacy policy URL: `https://taskmanager.nicolas-iot.eu/privacy` (covers the app: no account,
+     no telemetry, local history only).
+   - Website: `https://taskmanager.nicolas-iot.eu/`; support: `https://github.com/nicolasasauer/a-better-taskmanager/issues`.
+   - Product declarations: no access to or collection of personal information; works with keyboard and mouse.
+4. **Restricted capability `runFullTrust`:** the package runs as a normal desktop app. Justification to give:
+   *"A task manager has to read and manage the processes of the whole system (list processes, end, suspend,
+   set priority and CPU cores, find file locks). This is not possible from an app container."*
+5. **Age ratings:** IARC questionnaire, category *Utility*: no violence, no user interaction, no sharing of
+   location, no purchases – results in the lowest rating.
+6. **Pricing and availability:** free, all markets, visible in the Store.
+7. **Submit for certification.** It usually takes 1–3 days.
+
+The background service `tm-agent` is not part of the MSIX yet; the zip on the GitHub release contains it.
+
+## After the first release
+
+Later versions go through the Store submission API (`msstore publish`), from the release workflow, as in the
+KernTeX project. That needs, once: an Entra ID app with the *Manager* role in Partner Center, the secrets
+`AZURE_AD_TENANT_ID`, `AZURE_AD_CLIENT_ID`, `AZURE_AD_CLIENT_SECRET`, `SELLER_ID` and the variable
+`MSSTORE_PRODUCT_ID` (Store ID of the app).

@@ -10,9 +10,16 @@ Future<HistoryRetention?> showSettingsDialog(
   BuildContext context, {
   required HistoryRetention current,
   required HistoryService history,
+  ThemeMode? themeMode,
+  ValueChanged<ThemeMode>? onThemeMode,
 }) => showDialog<HistoryRetention>(
   context: context,
-  builder: (context) => SettingsDialog(current: current, history: history),
+  builder: (context) => SettingsDialog(
+    current: current,
+    history: history,
+    themeMode: themeMode,
+    onThemeMode: onThemeMode,
+  ),
 );
 
 /// A duration as it is offered in the settings, e.g. "1 hour", "7 days".
@@ -31,10 +38,17 @@ class SettingsDialog extends StatefulWidget {
     super.key,
     required this.current,
     required this.history,
+    this.themeMode,
+    this.onThemeMode,
   });
 
   final HistoryRetention current;
   final HistoryService history;
+
+  /// The appearance; shown (and applied right away) when [onThemeMode] is
+  /// given.
+  final ThemeMode? themeMode;
+  final ValueChanged<ThemeMode>? onThemeMode;
 
   @override
   State<SettingsDialog> createState() => _SettingsDialogState();
@@ -42,6 +56,7 @@ class SettingsDialog extends StatefulWidget {
 
 class _SettingsDialogState extends State<SettingsDialog> {
   late HistoryRetention _draft = widget.current;
+  late ThemeMode _theme = widget.themeMode ?? ThemeMode.system;
 
   /// Space used now; `null` while it is being measured.
   int? _size;
@@ -186,6 +201,55 @@ class _SettingsDialogState extends State<SettingsDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (widget.onThemeMode case final setTheme?) ...[
+              Text(l10n.appearanceTitle, style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              // Icons only where the labels still fit beside them (the
+              // dialog measures its content, so no LayoutBuilder here).
+              Builder(
+                builder: (context) {
+                  final icons = MediaQuery.sizeOf(context).width >= 420;
+                  ButtonSegment<ThemeMode> segment(
+                    ThemeMode mode,
+                    IconData icon,
+                    String label,
+                  ) => ButtonSegment(
+                    value: mode,
+                    icon: icons ? Icon(icon) : null,
+                    label: Text(label, maxLines: 1, softWrap: false),
+                  );
+                  return SegmentedButton<ThemeMode>(
+                    key: const Key('theme-mode'),
+                    showSelectedIcon: false,
+                    segments: [
+                      segment(
+                        ThemeMode.system,
+                        Icons.brightness_auto_outlined,
+                        l10n.themeSystem,
+                      ),
+                      segment(
+                        ThemeMode.light,
+                        Icons.light_mode_outlined,
+                        l10n.themeLight,
+                      ),
+                      segment(
+                        ThemeMode.dark,
+                        Icons.dark_mode_outlined,
+                        l10n.themeDark,
+                      ),
+                    ],
+                    selected: {_theme},
+                    onSelectionChanged: (s) {
+                      setState(() => _theme = s.single);
+                      setTheme(s.single);
+                    },
+                  );
+                },
+              ),
+              const SizedBox(height: 4),
+              Text(l10n.appearanceHint, style: secondary),
+              const SizedBox(height: 24),
+            ],
             Text(l10n.historyTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Row(

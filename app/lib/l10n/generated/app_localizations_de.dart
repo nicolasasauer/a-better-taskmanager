@@ -1722,6 +1722,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get livePanelShow => 'Live-Leiste einblenden';
 
   @override
+  String get appearanceTitle => 'Darstellung';
+
+  @override
+  String get appearanceHint =>
+      'Wirkt sofort. „System“ folgt der hellen oder dunklen Einstellung deines Computers.';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeLight => 'Hell';
+
+  @override
+  String get themeDark => 'Dunkel';
+
+  @override
   String get themeToDark => 'Zum dunklen Design wechseln';
 
   @override

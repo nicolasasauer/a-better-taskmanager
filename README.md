@@ -62,7 +62,7 @@ Windows and Linux, no admin rights needed:
 - Network connections per process, disk active time per drive, GPU per engine and video memory.
 - Who is locking a file, startup programs, services, a storage analyser with cleanup suggestions.
 - A page that says what works on this computer and what the optional background service adds.
-- Light and dark theme, English and German, layouts from phone to wide screen.
+- Light and dark theme (following Windows or chosen), English and German, layouts from phone to wide screen.
 
 ## Layout
 

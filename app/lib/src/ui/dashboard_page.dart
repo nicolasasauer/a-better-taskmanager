@@ -1133,8 +1133,9 @@ class _TimelineBar extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        // The slider sits beside the controls only where it stays long.
-        final wide = constraints.maxWidth >= (ranges.length > 3 ? 960 : 720);
+        // The slider sits beside the controls only where it stays long
+        // (and the German labels of six spans still fit).
+        final wide = constraints.maxWidth >= (ranges.length > 3 ? 1120 : 720);
         final compact = constraints.maxWidth < 84.0 * ranges.length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

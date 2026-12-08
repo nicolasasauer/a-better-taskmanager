@@ -424,12 +424,26 @@ Future<void> _loadFonts() async {
   )..addFont(Future.value(bytes('MaterialIcons-Regular.otf')))).load();
 }
 
+/// Opens the details of a browser process from the process list.
+Future<void> _openDetails(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.list_alt_outlined).first);
+  await tester.pumpAndSettle();
+  final row = find.byKey(const Key('row-p:5411'));
+  await tester.tap(row);
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+  expect(find.byType(ProcessDetailsSheet), findsOne);
+}
+
 void main() {
   Future<void> shoot(
     WidgetTester tester, {
     required String file,
     required Brightness brightness,
     Size size = const Size(1440, 900),
+    double pixelRatio = 1,
+    String folder = 'docs/screenshots',
     Locale locale = const Locale('en'),
     Future<void> Function(WidgetTester tester)? then,
   }) async {
@@ -437,7 +451,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
+      tester.view.devicePixelRatio = pixelRatio;
       addTearDown(tester.view.reset);
       final demo = _Demo();
       final stream = StreamController<SystemSample>();
@@ -484,7 +498,7 @@ void main() {
       await then?.call(tester);
       await expectLater(
         find.byType(MaterialApp),
-        matchesGoldenFile('../../docs/screenshots/$file.png'),
+        matchesGoldenFile('../../$folder/$file.png'),
       );
       await stream.close();
     } finally {
@@ -506,16 +520,7 @@ void main() {
       tester,
       file: 'process-details',
       brightness: Brightness.light,
-      then: (tester) async {
-        await tester.tap(find.byIcon(Icons.list_alt_outlined).first);
-        await tester.pumpAndSettle();
-        final row = find.byKey(const Key('row-p:5411'));
-        await tester.tap(row);
-        await tester.pump(const Duration(milliseconds: 50));
-        await tester.tap(row);
-        await tester.pumpAndSettle();
-        expect(find.byType(ProcessDetailsSheet), findsOne);
-      },
+      then: _openDetails,
     );
   });
 
@@ -527,5 +532,45 @@ void main() {
       size: const Size(400, 860),
       locale: const Locale('de'),
     );
+  });
+
+  // Microsoft Store screenshots: 1920 × 1080 at 125 % scaling, as on a
+  // typical laptop, in both languages.
+  group('store', () {
+    for (final (lang, locale) in [
+      ('en', const Locale('en')),
+      ('de', const Locale('de')),
+    ]) {
+      Future<void> store(
+        WidgetTester tester,
+        String name,
+        Brightness brightness, {
+        Future<void> Function(WidgetTester tester)? then,
+      }) => shoot(
+        tester,
+        file: '$lang/$name',
+        folder: 'store/screenshots',
+        brightness: brightness,
+        size: const Size(1920, 1080),
+        pixelRatio: 1.25,
+        locale: locale,
+        then: then,
+      );
+
+      testWidgets('$lang overview, dark', (tester) async {
+        await store(tester, '1-overview-dark', Brightness.dark);
+      });
+      testWidgets('$lang overview, light', (tester) async {
+        await store(tester, '2-overview-light', Brightness.light);
+      });
+      testWidgets('$lang process details', (tester) async {
+        await store(
+          tester,
+          '3-process-details',
+          Brightness.dark,
+          then: _openDetails,
+        );
+      });
+    }
   });
 }

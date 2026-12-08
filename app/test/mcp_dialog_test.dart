@@ -27,10 +27,13 @@ const _tools = [
 ];
 
 class FakeMcp implements McpSource {
-  FakeMcp({this.read = true, List<String>? disabled, this.serverPath})
-    : disabled = disabled ?? [];
+  FakeMcp({
+    this.access = McpAccessLevel.read,
+    List<String>? disabled,
+    this.serverPath,
+  }) : disabled = disabled ?? [];
 
-  bool read;
+  McpAccessLevel access;
   List<String> disabled;
   String? serverPath;
   int saves = 0;
@@ -38,7 +41,7 @@ class FakeMcp implements McpSource {
 
   @override
   McpSettingsInfo load() => McpSettingsInfo(
-    read: read,
+    access: access,
     disabled: [...disabled],
     tools: _tools,
     serverPath: serverPath,
@@ -46,12 +49,12 @@ class FakeMcp implements McpSource {
 
   @override
   Future<void> save({
-    required bool read,
+    required McpAccessLevel access,
     required List<String> disabled,
   }) async {
     saves++;
     if (failWith case final e?) throw e;
-    this.read = read;
+    this.access = access;
     this.disabled = [...disabled];
   }
 }
@@ -83,22 +86,36 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('reading is switched off and on, and saved at once', (
-    tester,
-  ) async {
+  testWidgets('one access level, saved at once', (tester) async {
     final mcp = FakeMcp();
     await openDialog(tester, mcp);
     expect(find.text('10 of 10 allowed'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('mcp-read')));
+    await tester.tap(find.byKey(const Key('mcp-access-off')));
     await tester.pumpAndSettle();
-    expect(mcp.read, isFalse);
+    expect(mcp.access, McpAccessLevel.off);
     expect(mcp.saves, 1);
-    expect(find.text("Off – assistants can't read anything"), findsOneWidget);
+    expect(find.text('Off – assistants get no answer'), findsOneWidget);
+    expect(find.text('Assistants get no answer.'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('mcp-read')));
+    await tester.tap(find.byKey(const Key('mcp-access-read')));
     await tester.pumpAndSettle();
-    expect(mcp.read, isTrue);
+    expect(mcp.access, McpAccessLevel.read);
+
+    // Nothing changes anything yet: writing can't be chosen.
+    await tester.tap(find.byKey(const Key('mcp-access-readWrite')));
+    await tester.pumpAndSettle();
+    expect(mcp.access, McpAccessLevel.read);
+    expect(mcp.saves, 2);
+  });
+
+  testWidgets('off until allowed, with no setup to copy', (tester) async {
+    await openDialog(
+      tester,
+      FakeMcp(access: McpAccessLevel.off, serverPath: 'tm-mcp.exe'),
+    );
+    expect(find.byKey(const Key('mcp-connect-after')), findsOneWidget);
+    expect(find.byKey(const Key('mcp-copy-desktop')), findsNothing);
   });
 
   testWidgets('single commands are turned off in the collapsed list', (
@@ -122,9 +139,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(mcp.disabled, isEmpty);
 
-    // With reading off, the single switches can't be used.
-    await tester.ensureVisible(find.byKey(const Key('mcp-read')));
-    await tester.tap(find.byKey(const Key('mcp-read')));
+    // Off, the single switches can't be used.
+    await tester.ensureVisible(find.byKey(const Key('mcp-access-off')));
+    await tester.tap(find.byKey(const Key('mcp-access-off')));
     await tester.pumpAndSettle();
     final tile = tester.widget<SwitchListTile>(details);
     expect(tile.onChanged, isNull);
@@ -177,7 +194,7 @@ void main() {
   testWidgets('a failed save is shown', (tester) async {
     final mcp = FakeMcp()..failWith = Exception('read-only folder');
     await openDialog(tester, mcp);
-    await tester.tap(find.byKey(const Key('mcp-read')));
+    await tester.tap(find.byKey(const Key('mcp-access-off')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('mcp-error')), findsOneWidget);
     expect(find.textContaining('read-only folder'), findsOneWidget);
@@ -242,12 +259,12 @@ void main() {
 
       await tester.tap(entry);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('mcp-read')));
+      await tester.tap(find.byKey(const Key('mcp-access-off')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('mcp-close')));
       await tester.pumpAndSettle();
       // The summary follows the change.
-      expect(find.text("Off – assistants can't read anything"), findsOneWidget);
+      expect(find.text('Off – assistants get no answer'), findsOneWidget);
     });
 
     testWidgets('is not shown where there is no server (Android)', (

@@ -74,6 +74,16 @@ jobs:
           else
             cp ../target/release/tm-agent ../target/release/tm-mcp build/linux/x64/release/bundle/
           fi
+      - name: MSIX with the MCP server's command
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          # Unsigned, as for the Store; MakeAppx checks the manifest.
+          args=(--store --publisher CN=a-better-taskmanager --output-path "$RUNNER_TEMP/msix")
+          dart run msix:build "${args[@]}"
+          dart run tool/msix_mcp_alias.dart build/windows/x64/runner/Release/AppxManifest.xml
+          dart run msix:pack "${args[@]}"
+          ls "$RUNNER_TEMP/msix"
       - name: MCP server answers over stdio
         shell: bash
         run: |

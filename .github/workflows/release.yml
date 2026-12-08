@@ -96,6 +96,11 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build windows --release --build-name="$VERSION" --build-number="$BUILD"
+      - name: Background service and MCP server
+        run: |
+          cargo build --release -p tm-agent -p tm-mcp
+          # The MCP server goes into the MSIX too (command `tm-mcp`).
+          cp ../target/release/tm-mcp.exe build/windows/x64/runner/Release/
       - name: MSIX
         env:
           CERTIFICATE: ${{ secrets.MSIX_CERTIFICATE_BASE64 }}
@@ -119,12 +124,14 @@ jobs:
             args+=(--store --publisher "${PUBLISHER:-CN=a-better-taskmanager}")
             echo "MSIX not signed: for uploading to the Microsoft Store; to install it directly, use the zip." >> ../dist/notes-windows.md
           fi
-          dart run msix:create "${args[@]}"
+          dart run msix:build "${args[@]}"
+          dart run tool/msix_mcp_alias.dart build/windows/x64/runner/Release/AppxManifest.xml
+          dart run msix:pack "${args[@]}"
           rm -f "$RUNNER_TEMP/msix.pfx"
       - name: Zip with the background service and the MCP server
         run: |
-          cargo build --release -p tm-agent -p tm-mcp
-          cp ../target/release/tm-agent.exe ../target/release/tm-mcp.exe build/windows/x64/runner/Release/
+          cp ../target/release/tm-agent.exe build/windows/x64/runner/Release/
+          rm -f build/windows/x64/runner/Release/AppxManifest.xml
           name="a-better-taskmanager-$VERSION-windows-x64"
           mv build/windows/x64/runner/Release "build/windows/x64/runner/$name"
           (cd build/windows/x64/runner && 7z a -tzip "$GITHUB_WORKSPACE/dist/$name.zip" "$name" > /dev/null)

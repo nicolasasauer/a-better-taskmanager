@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
-use tm_core::mcp::McpSettings;
+use tm_core::mcp::{McpAccess, McpSettings};
 
 use crate::tools::{self, Context};
 
@@ -99,6 +99,12 @@ impl Server {
             return Err((-32602, format!("unknown tool: {name}")));
         }
         let settings = (self.settings)();
+        if settings.access == McpAccess::Off {
+            return Ok(tool_error(
+                "a-better-taskmanager doesn't allow AI assistants right now \
+                 (Settings → AI assistants). Ask the user to allow reading there.",
+            ));
+        }
         if !settings.allows(name) {
             return Ok(tool_error(&format!(
                 "The tool {name} is turned off in the settings of a-better-taskmanager \
@@ -152,6 +158,14 @@ fn error(id: Value, code: i64, message: &str) -> Value {
 mod tests {
     use super::*;
 
+    /// Reading allowed, nothing turned off.
+    fn reading() -> McpSettings {
+        McpSettings {
+            access: McpAccess::Read,
+            ..Default::default()
+        }
+    }
+
     fn server(settings: McpSettings) -> Server {
         Server::with(Box::new(move || settings.clone()), None)
     }
@@ -196,7 +210,7 @@ mod tests {
 
     #[test]
     fn lists_only_the_tools_the_user_allowed() {
-        let all = call(&mut server(McpSettings::default()), "tools/list", json!({}));
+        let all = call(&mut server(reading()), "tools/list", json!({}));
         let names: Vec<&str> = all["result"]["tools"]
             .as_array()
             .unwrap()
@@ -211,7 +225,7 @@ mod tests {
 
         let some = McpSettings {
             disabled: vec!["process_details".into()],
-            ..Default::default()
+            ..reading()
         };
         let r = call(&mut server(some), "tools/list", json!({}));
         assert_eq!(
@@ -219,11 +233,7 @@ mod tests {
             names.len() - 1
         );
 
-        let none = McpSettings {
-            read: false,
-            ..Default::default()
-        };
-        let r = call(&mut server(none), "tools/list", json!({}));
+        let r = call(&mut server(McpSettings::default()), "tools/list", json!({}));
         assert_eq!(r["result"]["tools"], json!([]));
     }
 
@@ -231,7 +241,7 @@ mod tests {
     fn a_disabled_tool_explains_where_to_turn_it_on() {
         let settings = McpSettings {
             disabled: vec!["services".into()],
-            ..Default::default()
+            ..reading()
         };
         let mut s = server(settings);
         let r = call(&mut s, "tools/call", json!({"name": "services"}));
@@ -244,8 +254,17 @@ mod tests {
     }
 
     #[test]
-    fn a_call_answers_with_text_and_structured_content() {
+    fn says_when_assistants_are_not_allowed_at_all() {
         let mut s = server(McpSettings::default());
+        let r = call(&mut s, "tools/call", json!({"name": "services"}));
+        assert_eq!(r["result"]["isError"], true);
+        let text = r["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("allow reading"), "{text}");
+    }
+
+    #[test]
+    fn a_call_answers_with_text_and_structured_content() {
+        let mut s = server(reading());
         let r = call(&mut s, "tools/call", json!({"name": "system_overview"}));
         let result = &r["result"];
         assert_eq!(result["isError"], false, "{result}");

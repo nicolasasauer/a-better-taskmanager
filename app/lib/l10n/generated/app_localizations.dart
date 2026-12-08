@@ -3176,7 +3176,7 @@ abstract class AppLocalizations {
   /// Settings: MCP state
   ///
   /// In en, this message translates to:
-  /// **'Off – assistants can\'t read anything'**
+  /// **'Off – assistants get no answer'**
   String get mcpSettingsOff;
 
   /// Settings: MCP state
@@ -3188,19 +3188,13 @@ abstract class AppLocalizations {
   /// MCP dialog: intro
   ///
   /// In en, this message translates to:
-  /// **'An AI assistant on this computer (for example Claude Desktop or Claude Code) can ask this task manager what is going on – now and earlier. It can only read: nothing is ended, changed or deleted.'**
+  /// **'An AI assistant on this computer (for example Claude Desktop or Claude Code) can ask this task manager what is going on – now and earlier. It stays off until you allow it.'**
   String get mcpIntro;
-
-  /// MCP dialog: master switch
-  ///
-  /// In en, this message translates to:
-  /// **'Let assistants read'**
-  String get mcpRead;
 
   /// MCP dialog: master switch subtitle
   ///
   /// In en, this message translates to:
-  /// **'System, processes and the history'**
+  /// **'System, processes and the history – nothing is ended, changed or deleted.'**
   String get mcpReadHint;
 
   /// MCP dialog: list of commands
@@ -3254,7 +3248,7 @@ abstract class AppLocalizations {
   /// MCP dialog: no server
   ///
   /// In en, this message translates to:
-  /// **'This build doesn\'t include the MCP server (tm-mcp). It comes with the Windows zip, the Linux archive and the macOS app of each release, not with the Microsoft Store version yet.'**
+  /// **'This build doesn\'t include the MCP server (tm-mcp). It comes with every release: the Windows zip and app package, the Linux archive and the macOS app.'**
   String get mcpNoServer;
 
   /// MCP dialog: error
@@ -3484,6 +3478,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{device}: {average} (peak {peak})'**
   String deviceAveragePeak(String device, String average, String peak);
+
+  /// Settings: MCP state
+  ///
+  /// In en, this message translates to:
+  /// **'Reading and changing allowed · {count} of {total} commands'**
+  String mcpSettingsWrite(int count, int total);
+
+  /// MCP dialog: access level heading
+  ///
+  /// In en, this message translates to:
+  /// **'What assistants may do'**
+  String get mcpAccess;
+
+  /// MCP access level
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get mcpAccessOff;
+
+  /// MCP access level
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get mcpAccessRead;
+
+  /// MCP access level
+  ///
+  /// In en, this message translates to:
+  /// **'Read & write'**
+  String get mcpAccessReadWrite;
+
+  /// MCP dialog: hint when off
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants get no answer.'**
+  String get mcpAccessOffHint;
+
+  /// MCP dialog: why read & write can't be chosen yet
+  ///
+  /// In en, this message translates to:
+  /// **'Commands that change something (end, suspend, priority) come later – each one off until you turn it on, and confirmed in the app every time.'**
+  String get mcpWriteLater;
+
+  /// MCP dialog: connect section while off
+  ///
+  /// In en, this message translates to:
+  /// **'Allow reading first – then this shows how to connect an assistant.'**
+  String get mcpConnectAfter;
 }
 
 class _AppLocalizationsDelegate

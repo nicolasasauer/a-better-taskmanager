@@ -6,7 +6,7 @@
 //! text in the user's configuration folder:
 //!
 //! ```text
-//! read=true
+//! access=read
 //! disabled=process_details,file_users
 //! history_dir=/home/me/.local/share/io.github.abettertaskmanager
 //! ```
@@ -37,31 +37,54 @@ pub const READ_TOOLS: &[&str] = &[
     "services",
 ];
 
+/// How far an assistant may go. Writing always includes reading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum McpAccess {
+    /// The server answers no command. The default.
+    #[default]
+    Off,
+    /// The reading commands.
+    Read,
+    /// Reading, and the commands that change something (each confirmed in
+    /// the app). None exists yet.
+    ReadWrite,
+}
+
+impl McpAccess {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Read => "read",
+            Self::ReadWrite => "write",
+        }
+    }
+
+    fn parse(name: &str) -> Self {
+        match name {
+            "read" => Self::Read,
+            "write" => Self::ReadWrite,
+            _ => Self::Off,
+        }
+    }
+}
+
 /// Which commands an assistant may use.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct McpSettings {
-    /// Master switch for all reading commands. On unless turned off.
-    pub read: bool,
+    /// How far assistants may go; off unless the user turns it on.
+    pub access: McpAccess,
     /// Commands turned off one by one.
     pub disabled: Vec<String>,
     /// The app's history (its support folder), once the app has run.
     pub history_dir: Option<PathBuf>,
 }
 
-impl Default for McpSettings {
-    fn default() -> Self {
-        Self {
-            read: true,
-            disabled: Vec::new(),
-            history_dir: None,
-        }
-    }
-}
-
 impl McpSettings {
     /// Whether `tool` may be used now.
     pub fn allows(&self, tool: &str) -> bool {
-        READ_TOOLS.contains(&tool) && self.read && !self.disabled.iter().any(|d| d == tool)
+        READ_TOOLS.contains(&tool)
+            && self.access != McpAccess::Off
+            && !self.disabled.iter().any(|d| d == tool)
     }
 
     /// Reads the settings file; missing or unreadable means the defaults.
@@ -89,7 +112,10 @@ impl McpSettings {
                 continue;
             };
             match key.trim() {
-                "read" => s.read = value.trim() != "false",
+                "access" => s.access = McpAccess::parse(value.trim()),
+                // Before the access level, `read=true` was the default and
+                // the app wrote it on every start, so it says nothing about
+                // a choice: it stays off until turned on.
                 "disabled" => {
                     s.disabled = value
                         .split(',')
@@ -108,8 +134,8 @@ impl McpSettings {
     fn to_text(&self) -> String {
         let mut text = format!(
             "# Written by a-better-taskmanager; change it in the app's settings.\n\
-             read={}\ndisabled={}\n",
-            self.read,
+             access={}\ndisabled={}\n",
+            self.access.name(),
             self.disabled.join(",")
         );
         if let Some(dir) = &self.history_dir {
@@ -165,11 +191,29 @@ pub fn remember_history_dir(dir: &Path) -> io::Result<()> {
     save(&settings)
 }
 
-/// The server program shipped next to the running program, if any.
+/// The server program shipped next to the running program, if any. In the
+/// Windows app package (MSIX) that is the command `tm-mcp.exe`: the
+/// package's own folder can't be started from outside, its alias can.
 pub fn bundled_server() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let path = exe.parent()?.join(SERVER_EXE);
-    path.is_file().then_some(path)
+    if !path.is_file() {
+        return None;
+    }
+    Some(if is_packaged(&exe) {
+        PathBuf::from(SERVER_EXE)
+    } else {
+        path
+    })
+}
+
+/// Whether `exe` runs from an installed Windows app package.
+fn is_packaged(exe: &Path) -> bool {
+    exe.components().any(|c| {
+        c.as_os_str()
+            .to_str()
+            .is_some_and(|s| s.eq_ignore_ascii_case("WindowsApps"))
+    })
 }
 
 #[cfg(test)]
@@ -177,21 +221,34 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reading_is_on_and_nothing_disabled_by_default() {
+    fn off_by_default() {
         let s = McpSettings::default();
-        assert!(READ_TOOLS.iter().all(|t| s.allows(t)));
-        assert!(!s.allows("end_process"), "only known commands");
+        assert_eq!(s.access, McpAccess::Off);
+        assert!(READ_TOOLS.iter().all(|t| !s.allows(t)));
+    }
+
+    #[test]
+    fn reading_and_writing_allow_every_reading_command() {
+        for access in [McpAccess::Read, McpAccess::ReadWrite] {
+            let s = McpSettings {
+                access,
+                ..Default::default()
+            };
+            assert!(READ_TOOLS.iter().all(|t| s.allows(t)));
+            assert!(!s.allows("end_process"), "only known commands");
+        }
     }
 
     #[test]
     fn the_master_switch_and_single_commands_turn_tools_off() {
         let mut s = McpSettings {
+            access: McpAccess::Read,
             disabled: vec!["process_details".into()],
             ..Default::default()
         };
         assert!(!s.allows("process_details"));
         assert!(s.allows("list_processes"));
-        s.read = false;
+        s.access = McpAccess::Off;
         assert!(READ_TOOLS.iter().all(|t| !s.allows(t)));
     }
 
@@ -201,7 +258,7 @@ mod tests {
         let path = dir.path().join("sub").join(SETTINGS_FILE);
         assert_eq!(McpSettings::load_from(&path), McpSettings::default());
         let s = McpSettings {
-            read: false,
+            access: McpAccess::ReadWrite,
             disabled: vec!["services".into(), "events".into()],
             history_dir: Some(dir.path().join("a b")),
         };
@@ -212,9 +269,28 @@ mod tests {
 
     #[test]
     fn ignores_what_it_does_not_know() {
-        let s = McpSettings::parse("# comment\nread = false\nfoo=bar\ndisabled=,events,\n");
-        assert!(!s.read);
+        let s = McpSettings::parse("# comment\naccess = read\nfoo=bar\ndisabled=,events,\n");
+        assert_eq!(s.access, McpAccess::Read);
         assert_eq!(s.disabled, ["events"]);
         assert_eq!(s.history_dir, None);
+        assert_eq!(McpSettings::parse("access=sideways").access, McpAccess::Off);
+    }
+
+    #[test]
+    fn knows_an_app_package_by_its_folder() {
+        assert!(is_packaged(Path::new(
+            "C:/Program Files/WindowsApps/ABetterTaskmanager_1.0.0.0_x64__abc/app.exe"
+        )));
+        assert!(is_packaged(Path::new("/x/windowsapps/y/app.exe")));
+        assert!(!is_packaged(Path::new(
+            "C:/Apps/a-better-taskmanager/app.exe"
+        )));
+    }
+
+    #[test]
+    fn the_old_read_switch_turns_into_off() {
+        for old in ["read=true\n", "read=false\n"] {
+            assert_eq!(McpSettings::parse(old).access, McpAccess::Off);
+        }
     }
 }

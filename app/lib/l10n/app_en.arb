@@ -1950,7 +1950,7 @@
   "@mcpTitle": {
     "description": "Settings: section and dialog title"
   },
-  "mcpSettingsOff": "Off – assistants can't read anything",
+  "mcpSettingsOff": "Off – assistants get no answer",
   "@mcpSettingsOff": {
     "description": "Settings: MCP state"
   },
@@ -1966,15 +1966,11 @@
       }
     }
   },
-  "mcpIntro": "An AI assistant on this computer (for example Claude Desktop or Claude Code) can ask this task manager what is going on – now and earlier. It can only read: nothing is ended, changed or deleted.",
+  "mcpIntro": "An AI assistant on this computer (for example Claude Desktop or Claude Code) can ask this task manager what is going on – now and earlier. It stays off until you allow it.",
   "@mcpIntro": {
     "description": "MCP dialog: intro"
   },
-  "mcpRead": "Let assistants read",
-  "@mcpRead": {
-    "description": "MCP dialog: master switch"
-  },
-  "mcpReadHint": "System, processes and the history",
+  "mcpReadHint": "System, processes and the history – nothing is ended, changed or deleted.",
   "@mcpReadHint": {
     "description": "MCP dialog: master switch subtitle"
   },
@@ -2018,7 +2014,7 @@
   "@mcpCopied": {
     "description": "MCP dialog: after copying"
   },
-  "mcpNoServer": "This build doesn't include the MCP server (tm-mcp). It comes with the Windows zip, the Linux archive and the macOS app of each release, not with the Microsoft Store version yet.",
+  "mcpNoServer": "This build doesn't include the MCP server (tm-mcp). It comes with every release: the Windows zip and app package, the Linux archive and the macOS app.",
   "@mcpNoServer": {
     "description": "MCP dialog: no server"
   },
@@ -2159,5 +2155,45 @@
         "type": "String"
       }
     }
+  },
+  "mcpSettingsWrite": "Reading and changing allowed · {count} of {total} commands",
+  "@mcpSettingsWrite": {
+    "description": "Settings: MCP state",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpAccess": "What assistants may do",
+  "@mcpAccess": {
+    "description": "MCP dialog: access level heading"
+  },
+  "mcpAccessOff": "Off",
+  "@mcpAccessOff": {
+    "description": "MCP access level"
+  },
+  "mcpAccessRead": "Read",
+  "@mcpAccessRead": {
+    "description": "MCP access level"
+  },
+  "mcpAccessReadWrite": "Read & write",
+  "@mcpAccessReadWrite": {
+    "description": "MCP access level"
+  },
+  "mcpAccessOffHint": "Assistants get no answer.",
+  "@mcpAccessOffHint": {
+    "description": "MCP dialog: hint when off"
+  },
+  "mcpWriteLater": "Commands that change something (end, suspend, priority) come later – each one off until you turn it on, and confirmed in the app every time.",
+  "@mcpWriteLater": {
+    "description": "MCP dialog: why read & write can't be chosen yet"
+  },
+  "mcpConnectAfter": "Allow reading first – then this shows how to connect an assistant.",
+  "@mcpConnectAfter": {
+    "description": "MCP dialog: connect section while off"
   }
 }

@@ -215,7 +215,7 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<void> crateApiMcpSetMcpSettings({
-    required bool read,
+    required McpAccessLevel access,
     required List<String> disabled,
   });
 
@@ -1337,14 +1337,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @override
   Future<void> crateApiMcpSetMcpSettings({
-    required bool read,
+    required McpAccessLevel access,
     required List<String> disabled,
   }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_bool(read, serializer);
+          sse_encode_mcp_access_level(access, serializer);
           sse_encode_list_String(disabled, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
@@ -1358,7 +1358,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiMcpSetMcpSettingsConstMeta,
-        argValues: [read, disabled],
+        argValues: [access, disabled],
         apiImpl: this,
       ),
     );
@@ -1366,7 +1366,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiMcpSetMcpSettingsConstMeta => const TaskConstMeta(
     debugName: "set_mcp_settings",
-    argNames: ["read", "disabled"],
+    argNames: ["access", "disabled"],
   );
 
   @override
@@ -2446,13 +2446,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  McpAccessLevel dco_decode_mcp_access_level(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return McpAccessLevel.values[raw as int];
+  }
+
+  @protected
   McpSettingsInfo dco_decode_mcp_settings_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
     if (arr.length != 4)
       throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return McpSettingsInfo(
-      read: dco_decode_bool(arr[0]),
+      access: dco_decode_mcp_access_level(arr[0]),
       disabled: dco_decode_list_String(arr[1]),
       tools: dco_decode_list_String(arr[2]),
       serverPath: dco_decode_opt_String(arr[3]),
@@ -3784,14 +3790,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  McpAccessLevel sse_decode_mcp_access_level(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return McpAccessLevel.values[inner];
+  }
+
+  @protected
   McpSettingsInfo sse_decode_mcp_settings_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_read = sse_decode_bool(deserializer);
+    var var_access = sse_decode_mcp_access_level(deserializer);
     var var_disabled = sse_decode_list_String(deserializer);
     var var_tools = sse_decode_list_String(deserializer);
     var var_serverPath = sse_decode_opt_String(deserializer);
     return McpSettingsInfo(
-      read: var_read,
+      access: var_access,
       disabled: var_disabled,
       tools: var_tools,
       serverPath: var_serverPath,
@@ -5199,12 +5212,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_mcp_access_level(
+    McpAccessLevel self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_mcp_settings_info(
     McpSettingsInfo self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bool(self.read, serializer);
+    sse_encode_mcp_access_level(self.access, serializer);
     sse_encode_list_String(self.disabled, serializer);
     sse_encode_list_String(self.tools, serializer);
     sse_encode_opt_String(self.serverPath, serializer);

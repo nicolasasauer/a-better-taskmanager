@@ -119,12 +119,13 @@ which the app reads. The Windows zip and the Linux archive of each release inclu
 An AI assistant on the same computer – Claude Desktop, Claude Code or any other
 [MCP](https://modelcontextprotocol.io) client – can ask the task manager what is going on: "Why was my PC slow ten
 minutes ago?", "What is using the network?", "Which program keeps this file open?". The optional server `tm-mcp`
-ships next to the app in the Windows zip, the Linux archive and the macOS app (not in the Store version yet). It
-**only reads** – system overview, processes and their details, connections, the history with its events, file
+ships next to the app in the Windows zip, the Linux archive and the macOS app; the Windows app package (MSIX) has it
+as the command `tm-mcp`. It needs no administrator rights and **only reads** – system overview, processes and their details, connections, the history with its events, file
 users, startup programs and services – and changes nothing.
 
-In the app, *Settings → AI assistants (MCP)* turns reading on or off, turns single commands off, and has the
-configuration to copy, for example:
+It is **off until you allow it**: in the app, *Settings → AI assistants (MCP)* sets what assistants may do – *Off*,
+*Read* or later *Read & write* (changing commands, each confirmed in the app) –, turns single commands off, and has
+the configuration to copy, for example:
 
 ```json
 { "mcpServers": { "a-better-taskmanager": { "command": "C:\\Program Files\\a-better-taskmanager\\tm-mcp.exe" } } }

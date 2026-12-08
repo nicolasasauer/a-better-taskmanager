@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/generated/app_localizations.dart';
@@ -16,6 +18,7 @@ import 'src/ui/theme_reveal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _registerFontLicenses();
   await RustLib.init();
   final settings = await AppSettings.load();
   final stored = settings.sampleInterval;
@@ -142,5 +145,19 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
         ),
       ),
     );
+  }
+}
+
+/// The bundled fonts' licences, shown with the others in the About dialog.
+void _registerFontLicenses() {
+  for (final (family, file) in [
+    ('Inter', 'assets/fonts/Inter-OFL.txt'),
+    ('JetBrains Mono', 'assets/fonts/JetBrainsMono-OFL.txt'),
+  ]) {
+    LicenseRegistry.addLicense(() async* {
+      yield LicenseEntryWithLineBreaks([
+        family,
+      ], await rootBundle.loadString(file));
+    });
   }
 }

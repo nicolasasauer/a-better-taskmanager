@@ -17,7 +17,9 @@ name: Release
 # Microsoft Store: with the variable MSSTORE_PRODUCT_ID (the app's Store ID,
 # 9…) and the secrets AZURE_AD_TENANT_ID, AZURE_AD_CLIENT_ID,
 # AZURE_AD_CLIENT_SECRET and SELLER_ID (an Entra ID app with the Manager role
-# in Partner Center), each release is submitted to the Store as well.
+# in Partner Center), each release is submitted to the Store as well. They
+# may be repository values or live in the environment "microsoft-store"
+# (Settings → Environments), which the Windows and Store jobs use.
 
 on:
   workflow_dispatch:
@@ -84,6 +86,8 @@ jobs:
   windows:
     name: Windows (zip, MSIX)
     needs: version
+    # Sees the Store's ID there, so a package for the Store stays unsigned.
+    environment: microsoft-store
     runs-on: windows-latest
     defaults:
       run:
@@ -327,7 +331,10 @@ jobs:
   store:
     name: Microsoft Store
     needs: [version, publish]
-    if: ${{ !inputs.dry_run && vars.MSSTORE_PRODUCT_ID != '' }}
+    # An environment's variables can't be read in a job's condition: the
+    # first step checks for the Store ID.
+    if: ${{ !inputs.dry_run }}
+    environment: microsoft-store
     runs-on: windows-latest
     defaults:
       run:
@@ -335,12 +342,25 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
+      - name: Store ID set?
+        id: store
+        env:
+          PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
+        run: |
+          if [ -n "$PRODUCT_ID" ]; then
+            echo "submit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::MSSTORE_PRODUCT_ID is not set: nothing is submitted to the Store."
+          fi
       - uses: actions/download-artifact@v4
+        if: steps.store.outputs.submit == 'true'
         with:
           name: windows
           path: dist
       - uses: microsoft/setup-msstore-cli@v1
+        if: steps.store.outputs.submit == 'true'
       - name: Sign in to Partner Center
+        if: steps.store.outputs.submit == 'true'
         env:
           TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
           CLIENT_ID: ${{ secrets.AZURE_AD_CLIENT_ID }}
@@ -356,6 +376,7 @@ jobs:
           msstore reconfigure --tenantId "$TENANT_ID" --sellerId "$SELLER_ID" \
             --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET"
       - name: Submit v${{ needs.version.outputs.version }}
+        if: steps.store.outputs.submit == 'true'
         env:
           PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
         run: |

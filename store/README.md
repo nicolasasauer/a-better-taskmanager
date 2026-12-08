@@ -64,6 +64,9 @@ release, never on a dry run, and only when the variable below is set. Set up onc
 3. **Repository variable** `MSSTORE_PRODUCT_ID`: the app's Store ID (12 characters, starting with `9`),
    under *Product identity* in Partner Center.
 
+Instead of repository values, the secrets and the variable can live in the environment **`microsoft-store`**
+(Settings → Environments), which the Windows and Store jobs use – for example to approve each submission there.
+
 While `MSSTORE_PRODUCT_ID` is set, the MSIX is never signed with `MSIX_CERTIFICATE_BASE64`: the Store signs it.
 Each release needs a higher version than the one in the Store, which a new release always has. A submission
 that is still in certification blocks the next one; the job then fails and can be re-run later. The Store CLI

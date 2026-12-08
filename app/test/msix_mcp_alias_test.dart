@@ -15,19 +15,34 @@ const _manifest = '''
   </Package>''';
 
 void main() {
-  test('adds the server as a hidden console program with an alias', () {
+  test('gives the app an alias that starts the server, no second app', () {
     final out = addMcpAlias(_manifest);
     expect(out, contains('xmlns:uap5="http://schemas.microsoft.com/'));
     expect(out, contains('Executable="tm-mcp.exe"'));
-    expect(out, contains('AppListEntry="none"'));
     expect(out, contains('<uap5:ExecutionAlias Alias="tm-mcp.exe"/>'));
     expect(out, contains('desktop4:Subsystem="console"'));
-    // The app stays first, both inside <Applications>.
-    final app = out.indexOf('a_better_taskmanager.exe');
-    final server = out.indexOf('Id="McpServer"');
-    expect(app, lessThan(server));
-    expect(server, lessThan(out.indexOf('</Applications>')));
-    expect('</Applications>'.allMatches(out), hasLength(1));
+    // The Store refuses hidden ("headless") applications.
+    expect(out, isNot(contains('AppListEntry="none"')));
+    expect('<Application '.allMatches(out), hasLength(1));
+    // Inside the app's own <Extensions>.
+    final alias = out.indexOf('windows.appExecutionAlias');
+    expect(out.indexOf('<Extensions>'), lessThan(alias));
+    expect(alias, lessThan(out.indexOf('</Extensions>')));
+    expect(
+      out.indexOf('</Extensions>'),
+      lessThan(out.indexOf('</Application>')),
+    );
+  });
+
+  test('joins extensions the app already has', () {
+    final withAlias = _manifest.replaceFirst(
+      '</Application>',
+      '<Extensions><uap3:Extension Category="windows.protocol"/></Extensions>\n      </Application>',
+    );
+    final out = addMcpAlias(withAlias);
+    expect('<Extensions>'.allMatches(out), hasLength(1));
+    expect(out, contains('windows.protocol'));
+    expect(out, contains('<uap5:ExecutionAlias Alias="tm-mcp.exe"/>'));
   });
 
   test('running it twice changes nothing', () {

@@ -9,8 +9,11 @@ repository.workspace = true
 [dependencies]
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 sysinfo = "0.40.5"
-trash = "5"
 png = "0.17"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+# No recycle bin on Android.
+trash = "5"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

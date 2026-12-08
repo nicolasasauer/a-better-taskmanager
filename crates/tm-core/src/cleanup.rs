@@ -245,12 +245,10 @@ pub fn clean(s: &CleanupSuggestion) -> Result<CleanResult, CleanError> {
         return Err(CleanError::Refused);
     }
     match s.mode {
-        CleanupMode::Folder => trash::delete(&s.path)
-            .map(|()| CleanResult {
-                moved: 1,
-                failed: 0,
-            })
-            .map_err(trash_error),
+        CleanupMode::Folder => move_to_trash(&s.path).map(|()| CleanResult {
+            moved: 1,
+            failed: 0,
+        }),
         _ => {
             let mut result = CleanResult::default();
             for entry in std::fs::read_dir(&s.path).map_err(io_error)? {
@@ -258,7 +256,7 @@ pub fn clean(s: &CleanupSuggestion) -> Result<CleanResult, CleanError> {
                     result.failed += 1;
                     continue;
                 };
-                match trash::delete(entry.path()) {
+                match move_to_trash(&entry.path()) {
                     Ok(()) => result.moved += 1,
                     Err(_) => result.failed += 1,
                 }
@@ -295,6 +293,18 @@ fn empty_recycle_bin() -> Result<CleanResult, CleanError> {
     Err(CleanError::Failed("unsupported".into()))
 }
 
+/// Moves one file or folder to the recycle bin. Android has no recycle bin
+/// (and the app is only a remote viewer there).
+#[cfg(not(target_os = "android"))]
+fn move_to_trash(path: &std::path::Path) -> Result<(), CleanError> {
+    trash::delete(path).map_err(trash_error)
+}
+
+#[cfg(target_os = "android")]
+fn move_to_trash(_path: &std::path::Path) -> Result<(), CleanError> {
+    Err(CleanError::Failed("unsupported".into()))
+}
+
 fn io_error(e: std::io::Error) -> CleanError {
     match e.kind() {
         std::io::ErrorKind::NotFound => CleanError::NotFound,
@@ -303,6 +313,7 @@ fn io_error(e: std::io::Error) -> CleanError {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 fn trash_error(e: trash::Error) -> CleanError {
     let text = e.to_string();
     if text.contains("ermission") || text.contains("denied") {

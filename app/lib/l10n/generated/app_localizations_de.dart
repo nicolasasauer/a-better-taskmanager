@@ -1716,4 +1716,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get livePanelShow => 'Live-Leiste einblenden';
+
+  @override
+  String get themeToDark => 'Zum dunklen Design wechseln';
+
+  @override
+  String get themeToLight => 'Zum hellen Design wechseln';
 }

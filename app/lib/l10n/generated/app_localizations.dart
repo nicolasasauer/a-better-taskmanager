@@ -2620,6 +2620,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show the live panel'**
   String get livePanelShow;
+
+  /// No description provided for @themeToDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to dark mode'**
+  String get themeToDark;
+
+  /// No description provided for @themeToLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to light mode'**
+  String get themeToLight;
 }
 
 class _AppLocalizationsDelegate

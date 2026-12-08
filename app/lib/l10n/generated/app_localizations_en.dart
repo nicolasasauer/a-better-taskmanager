@@ -1702,4 +1702,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get livePanelShow => 'Show the live panel';
+
+  @override
+  String get themeToDark => 'Switch to dark mode';
+
+  @override
+  String get themeToLight => 'Switch to light mode';
 }

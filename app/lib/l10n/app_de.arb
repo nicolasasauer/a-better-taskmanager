@@ -420,5 +420,7 @@
   "disk": "Datenträger",
   "livePanelTitle": "Live",
   "livePanelHide": "Live-Leiste ausblenden",
-  "livePanelShow": "Live-Leiste einblenden"
+  "livePanelShow": "Live-Leiste einblenden",
+  "themeToDark": "Zum dunklen Design wechseln",
+  "themeToLight": "Zum hellen Design wechseln"
 }

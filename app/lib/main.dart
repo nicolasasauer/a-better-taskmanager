@@ -9,6 +9,7 @@ import 'src/model/monitor_controller.dart';
 import 'src/ui/app_theme.dart';
 import 'src/ui/dashboard_page.dart';
 import 'src/ui/home_shell.dart';
+import 'src/ui/theme_reveal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +73,29 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
     onEvents: widget.history?.recordEvents,
   );
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
+  late ThemeMode _themeMode = _settings.themeMode;
+  final _reveal = GlobalKey<ThemeRevealState>();
+
+  /// Whether the toggle switched the theme last: [ThemeReveal] shows the
+  /// change (or, without animations, it is immediate), so the theme itself
+  /// doesn't blend. A change of the system's mode still blends.
+  bool _toggled = false;
+
+  /// Switches between light and dark, revealed from [origin].
+  void _toggleTheme(Offset origin) {
+    final dark = switch (_themeMode) {
+      ThemeMode.dark => true,
+      ThemeMode.light => false,
+      ThemeMode.system =>
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+    };
+    _reveal.currentState?.capture(origin);
+    setState(() {
+      _toggled = true;
+      _themeMode = dark ? ThemeMode.light : ThemeMode.dark;
+      _settings.themeMode = _themeMode;
+    });
+  }
 
   @override
   void dispose() {
@@ -81,23 +105,30 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.system,
-      theme: appTheme(Brightness.light),
-      darkTheme: appTheme(Brightness.dark),
-      home: HomeShell(
-        controller: _controller,
-        settings: _settings,
-        history: widget.history,
-        sampleInterval: _sampleInterval,
-        onSampleIntervalChanged: (requested) => setState(() {
-          _sampleInterval = widget.setSampleInterval(requested);
-          _settings.sampleInterval = _sampleInterval;
-        }),
+    return ThemeReveal(
+      key: _reveal,
+      child: MaterialApp(
+        onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        debugShowCheckedModeBanner: false,
+        themeMode: _themeMode,
+        themeAnimationDuration: _toggled
+            ? Duration.zero
+            : kThemeAnimationDuration,
+        theme: appTheme(Brightness.light),
+        darkTheme: appTheme(Brightness.dark),
+        home: HomeShell(
+          controller: _controller,
+          settings: _settings,
+          history: widget.history,
+          sampleInterval: _sampleInterval,
+          onSampleIntervalChanged: (requested) => setState(() {
+            _sampleInterval = widget.setSampleInterval(requested);
+            _settings.sampleInterval = _sampleInterval;
+          }),
+          onToggleTheme: _toggleTheme,
+        ),
       ),
     );
   }

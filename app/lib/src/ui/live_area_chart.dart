@@ -39,6 +39,7 @@ class LiveAreaChart extends StatefulWidget {
     this.valueLabel,
     this.axisLabel,
     this.tooltipBuilder,
+    this.hoverDetail,
     this.startLabel,
     this.endLabel,
     this.selectedMs,
@@ -80,6 +81,10 @@ class LiveAreaChart extends StatefulWidget {
 
   /// Text for the tooltip of [point]. Defaults to [valueLabel].
   final String Function(ChartPoint point)? tooltipBuilder;
+
+  /// More for the tooltip at a moment, under its text, e.g. the processes
+  /// that were busiest then; `null` for none.
+  final Widget? Function(int timestampMs)? hoverDetail;
 
   /// Labels under the left and right end of the x-axis. Default to "x s ago"
   /// and "now".
@@ -232,6 +237,9 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
         if (tooltip != null && hoverMarker != null) {
           tooltip = '$tooltip\n${widget.markerLabel!(hoverMarker)}';
         }
+        final detail = hoverIndex == null
+            ? null
+            : widget.hoverDetail?.call(points[hoverIndex].timestampMs);
 
         final select = widget.onSelect;
         final zoom = widget.onZoom;
@@ -353,8 +361,12 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                       anchor: geometry.pointFor(points[hoverIndex]),
                       bounds: size,
                       colors: colors,
-                      wide: hoverMarker != null || lines.length > 1,
+                      wide:
+                          hoverMarker != null ||
+                          lines.length > 1 ||
+                          detail != null,
                       text: tooltip!,
+                      detail: detail,
                     ),
                 ],
               ),
@@ -796,6 +808,7 @@ class _Tooltip extends StatelessWidget {
     required this.colors,
     required this.text,
     this.wide = false,
+    this.detail,
   });
 
   final Offset anchor;
@@ -803,46 +816,82 @@ class _Tooltip extends StatelessWidget {
   final ChartColors colors;
   final String text;
 
-  /// Room for an event's description.
+  /// Room for an event's description or a [detail].
   final bool wide;
+
+  /// Shown under [text].
+  final Widget? detail;
 
   @override
   Widget build(BuildContext context) {
     final width = math.min(wide ? 240.0 : 140.0, bounds.width);
-    // Prefer the left side of the crosshair, flip right near the left edge.
-    var left = anchor.dx - width - 12;
-    if (left < 0) left = anchor.dx + 12;
-    left = left.clamp(0.0, math.max(0.0, bounds.width - width)).toDouble();
-    final top = (anchor.dy - 20)
-        .clamp(0.0, math.max(0.0, bounds.height - 40))
-        .toDouble();
-
-    return Positioned(
-      left: left,
-      top: top,
-      width: width,
+    final detail = this.detail;
+    return Positioned.fill(
       child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.surface,
-            border: Border.all(color: colors.grid),
-            borderRadius: BorderRadius.circular(6),
-            boxShadow: const [
-              BoxShadow(blurRadius: 8, color: Color(0x33000000)),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: colors.textPrimary),
+        child: CustomSingleChildLayout(
+          delegate: _TooltipLayout(anchor, width),
+          child: DecoratedBox(
+            key: const Key('chart-tooltip'),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              border: Border.all(color: colors.grid),
+              borderRadius: BorderRadius.circular(6),
+              boxShadow: const [
+                BoxShadow(blurRadius: 8, color: Color(0x33000000)),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    text,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textPrimary),
+                  ),
+                  if (detail != null) ...[
+                    Divider(height: 10, thickness: 1, color: colors.grid),
+                    detail,
+                  ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Places the tooltip beside the crosshair at [anchor] – left of it, or
+/// right near the left edge – and keeps it inside the chart where it fits
+/// (a tooltip taller than the chart runs over its lower edge).
+class _TooltipLayout extends SingleChildLayoutDelegate {
+  _TooltipLayout(this.anchor, this.width);
+
+  final Offset anchor;
+  final double width;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints(minWidth: width, maxWidth: width);
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    var left = anchor.dx - child.width - 12;
+    if (left < 0) left = anchor.dx + 12;
+    left = left.clamp(0.0, math.max(0.0, size.width - child.width)).toDouble();
+    final top = (anchor.dy - 20)
+        .clamp(0.0, math.max(0.0, size.height - child.height))
+        .toDouble();
+    return Offset(left, top);
+  }
+
+  @override
+  bool shouldRelayout(_TooltipLayout old) =>
+      old.anchor != anchor || old.width != width;
 }
 
 /// [points] as offsets, at most two per pixel column of [width]: where

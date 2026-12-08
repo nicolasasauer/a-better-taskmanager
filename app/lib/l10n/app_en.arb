@@ -130,6 +130,17 @@
   "diskActivityTitle": "Disk activity (all processes)",
   "topProcessesAt": "Busiest processes at {time}",
   "noBusyProcesses": "None",
+  "chartTooltipProcesses": "Busiest processes",
+  "chartTooltipClickHint": "Click for details",
+  "chartTooltipCount": "×{count}",
+  "@chartTooltipCount": {
+    "description": "After a process name in the chart tooltip: how many processes of that name were added up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "close": "Close",
   "@minutesAgo": {
     "placeholders": {

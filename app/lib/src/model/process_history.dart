@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../rust/api/monitor.dart';
 
 /// What a process contributed to, for "who caused this?" lookups.
-enum ProcessMetric { cpu, memory, disk, swap }
+enum ProcessMetric { cpu, memory, disk, swap, gpu }
 
 /// A process and its value of one [ProcessMetric] at a point in time.
 @immutable
@@ -15,12 +15,13 @@ class ProcessContribution {
   final int pid;
   final String name;
 
-  /// CPU in percent, memory and swap in bytes, disk in bytes per second.
+  /// CPU and GPU in percent, memory and swap in bytes, disk in bytes per
+  /// second.
   final double value;
 }
 
 /// One stored process list, packed into typed arrays to keep a long history
-/// small (roughly 33 bytes per process instead of a full object).
+/// small (roughly 37 bytes per process instead of a full object).
 class _Frame {
   _Frame(this.timestampMs, List<ProcessSample> list)
     : pids = Int32List.fromList([for (final p in list) p.pid]),
@@ -29,7 +30,8 @@ class _Frame {
       disk = Int64List.fromList([
         for (final p in list) p.diskReadBytesPerSec + p.diskWriteBytesPerSec,
       ]),
-      swap = Int64List.fromList([for (final p in list) p.swapBytes ?? 0]);
+      swap = Int64List.fromList([for (final p in list) p.swapBytes ?? 0]),
+      gpu = Float32List.fromList([for (final p in list) p.gpuPercent ?? 0]);
 
   final int timestampMs;
   final Int32List pids;
@@ -37,12 +39,14 @@ class _Frame {
   final Int64List memory;
   final Int64List disk;
   final Int64List swap;
+  final Float32List gpu;
 
   double valueAt(ProcessMetric metric, int i) => switch (metric) {
     ProcessMetric.cpu => cpu[i],
     ProcessMetric.memory => memory[i].toDouble(),
     ProcessMetric.disk => disk[i].toDouble(),
     ProcessMetric.swap => swap[i].toDouble(),
+    ProcessMetric.gpu => gpu[i],
   };
 
   int get totalDisk => disk.fold(0, (sum, d) => sum + d);

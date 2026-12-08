@@ -258,6 +258,63 @@ void main() {
     expect(cpuChart().endMs, 35000);
   });
 
+  testWidgets('hovering a chart lists the busiest processes of that moment', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          cpu: 50,
+          processes: [
+            process(1, 'idle', cpu: 1, memory: 1 << 20),
+            process(2, 'compiler', cpu: 45, memory: 2 << 20),
+            process(3, 'compiler', cpu: 4, memory: 2 << 20),
+          ],
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    final rect = tester.getRect(find.byType(LiveAreaChart).first);
+    await mouse.moveTo(Offset(rect.right - 20, rect.center.dy));
+    await tester.pumpAndSettle();
+    final popup = find.byKey(const Key('chart-tooltip-processes'));
+    expect(popup, findsOneWidget);
+    expect(
+      find.descendant(of: popup, matching: find.text('Busiest processes')),
+      findsOneWidget,
+    );
+    final names = tester
+        .widgetList<Text>(
+          find.descendant(of: popup, matching: find.byType(Text)),
+        )
+        .map((t) => t.data)
+        .toList();
+    // Ordered by CPU, processes of one name added up, with the value beside
+    // each name.
+    expect(names.indexOf('compiler'), lessThan(names.indexOf('idle')));
+    expect(names, contains(' ×2'));
+    expect(names.any((n) => n != null && n.startsWith('49')), isTrue);
+
+    // The popup follows the mouse and stays inside the chart.
+    final first = tester.getRect(find.byKey(const Key('chart-tooltip')));
+    await mouse.moveTo(Offset(rect.center.dx, rect.center.dy));
+    await tester.pumpAndSettle();
+    final second = tester.getRect(find.byKey(const Key('chart-tooltip')));
+    expect(second.left, isNot(first.left));
+    expect(second.left, greaterThanOrEqualTo(rect.left));
+    expect(second.right, lessThanOrEqualTo(rect.right));
+
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(popup, findsNothing);
+  });
+
   testWidgets('lists events and jumps to one', (tester) async {
     await tester.pumpWidget(shell());
     bool spike(int t) => t >= 25000 && t <= 35000;

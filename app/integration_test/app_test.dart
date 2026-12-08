@@ -6,6 +6,7 @@ import 'package:a_better_taskmanager/src/rust/api/connections.dart';
 import 'package:a_better_taskmanager/src/rust/api/file_locks.dart';
 import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/rust/api/startup.dart';
 import 'package:a_better_taskmanager/src/rust/frb_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -148,6 +149,16 @@ void main() {
 
     final missing = await findFileUsers(path: '${dir.path}/missing.txt');
     expect(missing.notFound, isTrue);
+  });
+
+  test('reads the startup programs', () async {
+    final entries = await listStartupItems();
+    expect(entries.map((e) => e.id).toSet(), hasLength(entries.length));
+    final missing = await setStartupEnabled(
+      id: Platform.isWindows ? 'hkcu-run|tm-missing' : 'tm-missing.desktop',
+      enabled: false,
+    );
+    expect(missing.status, ActionStatus.gone);
   });
 
   testWidgets('records the history on disk while sampling', (tester) async {

@@ -8,15 +8,17 @@ import '../model/file_locks.dart';
 import '../model/history.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
+import '../model/startup.dart';
 import 'connections_page.dart';
 import 'dashboard_page.dart';
 import 'file_locks_page.dart';
 import 'processes_page.dart';
 import 'settings_dialog.dart';
+import 'startup_page.dart';
 
 /// App frame: app bar with the sampling-interval menu, and navigation
-/// between the overview, the process list, the connections and the file
-/// lock lookup.
+/// between the overview, the process list, the connections, the file lock
+/// lookup and the startup programs.
 ///
 /// Keyboard: Ctrl+F jumps to the search of the process list (or of the
 /// connections, when they are shown), Escape leaves it, and
@@ -32,6 +34,7 @@ class HomeShell extends StatefulWidget {
     this.history,
     this.connectionSource = const RustConnectionSource(),
     this.fileLockSource = const RustFileLockSource(),
+    this.startupSource = const RustStartupSource(),
     this.processActions = const RustProcessActions(),
   });
 
@@ -42,6 +45,7 @@ class HomeShell extends StatefulWidget {
   final HistoryService? history;
   final ConnectionSource connectionSource;
   final FileLockSource fileLockSource;
+  final StartupSource startupSource;
   final ProcessActions processActions;
   final Duration sampleInterval;
   final ValueChanged<Duration> onSampleIntervalChanged;
@@ -115,10 +119,37 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final destinations = [
-      (Icons.dashboard_outlined, Icons.dashboard, l10n.navOverview),
-      (Icons.list_alt_outlined, Icons.list_alt, l10n.navProcesses),
-      (Icons.lan_outlined, Icons.lan, l10n.navConnections),
-      (Icons.lock_outline, Icons.lock, l10n.navFileLocks),
+      // The last entry is the label for the narrow bottom bar.
+      (
+        Icons.dashboard_outlined,
+        Icons.dashboard,
+        l10n.navOverview,
+        l10n.navOverview,
+      ),
+      (
+        Icons.list_alt_outlined,
+        Icons.list_alt,
+        l10n.navProcesses,
+        l10n.navProcesses,
+      ),
+      (
+        Icons.lan_outlined,
+        Icons.lan,
+        l10n.navConnections,
+        l10n.navConnectionsShort,
+      ),
+      (
+        Icons.lock_outline,
+        Icons.lock,
+        l10n.navFileLocks,
+        l10n.navFileLocksShort,
+      ),
+      (
+        Icons.rocket_launch_outlined,
+        Icons.rocket_launch,
+        l10n.navStartup,
+        l10n.navStartup,
+      ),
     ];
     final body = ListenableBuilder(
       listenable: widget.controller,
@@ -153,6 +184,11 @@ class _HomeShellState extends State<HomeShell> {
             FileLocksPage(
               controller: widget.controller,
               source: widget.fileLockSource,
+              actions: widget.processActions,
+            ),
+            StartupPage(
+              controller: widget.controller,
+              source: widget.startupSource,
               actions: widget.processActions,
             ),
           ].indexed)
@@ -200,7 +236,8 @@ class _HomeShellState extends State<HomeShell> {
                               setState(() => _page = i),
                           labelType: NavigationRailLabelType.all,
                           destinations: [
-                            for (final (icon, selected, label) in destinations)
+                            for (final (icon, selected, label, _)
+                                in destinations)
                               NavigationRailDestination(
                                 icon: Icon(icon),
                                 selectedIcon: Icon(selected),
@@ -219,11 +256,13 @@ class _HomeShellState extends State<HomeShell> {
                       selectedIndex: _page,
                       onDestinationSelected: (i) => setState(() => _page = i),
                       destinations: [
-                        for (final (icon, selected, label) in destinations)
+                        for (final (icon, selected, label, short)
+                            in destinations)
                           NavigationDestination(
                             icon: Icon(icon),
                             selectedIcon: Icon(selected),
-                            label: label,
+                            label: short,
+                            tooltip: label,
                           ),
                       ],
                     ),

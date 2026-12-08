@@ -8,6 +8,7 @@ import 'api/connections.dart';
 import 'api/file_locks.dart';
 import 'api/history.dart';
 import 'api/monitor.dart';
+import 'api/startup.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -145,6 +146,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ProcessSample> dco_decode_list_process_sample(dynamic raw);
 
   @protected
+  List<StartupEntry> dco_decode_list_startup_entry(dynamic raw);
+
+  @protected
   NetProtocol dco_decode_net_protocol(dynamic raw);
 
   @protected
@@ -194,6 +198,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessSample dco_decode_process_sample(dynamic raw);
+
+  @protected
+  StartupEntry dco_decode_startup_entry(dynamic raw);
+
+  @protected
+  StartupScopeKind dco_decode_startup_scope_kind(dynamic raw);
+
+  @protected
+  StartupSourceKind dco_decode_startup_source_kind(dynamic raw);
 
   @protected
   SystemSample dco_decode_system_sample(dynamic raw);
@@ -355,6 +368,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<StartupEntry> sse_decode_list_startup_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   NetProtocol sse_decode_net_protocol(SseDeserializer deserializer);
 
   @protected
@@ -414,6 +432,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessSample sse_decode_process_sample(SseDeserializer deserializer);
+
+  @protected
+  StartupEntry sse_decode_startup_entry(SseDeserializer deserializer);
+
+  @protected
+  StartupScopeKind sse_decode_startup_scope_kind(SseDeserializer deserializer);
+
+  @protected
+  StartupSourceKind sse_decode_startup_source_kind(
+    SseDeserializer deserializer,
+  );
 
   @protected
   SystemSample sse_decode_system_sample(SseDeserializer deserializer);
@@ -620,6 +649,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_startup_entry(
+    List<StartupEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_net_protocol(NetProtocol self, SseSerializer serializer);
 
   @protected
@@ -693,6 +728,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_process_sample(ProcessSample self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_startup_entry(StartupEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_startup_scope_kind(
+    StartupScopeKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_startup_source_kind(
+    StartupSourceKind self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_system_sample(SystemSample self, SseSerializer serializer);

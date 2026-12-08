@@ -930,5 +930,88 @@
         "type": "String"
       }
     }
-  }
+  },
+  "navStartup": "Startup",
+  "startupTitle": "Programs that start with the computer",
+  "startupIntro": "They start when you sign in and can make starting up slower. Switching one off doesn't uninstall it – it only stops it from starting by itself.",
+  "startupSummary": "{on} of {total} start automatically",
+  "@startupSummary": {
+    "placeholders": {
+      "on": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "startupEmpty": "No programs start with the computer.",
+  "startupLoading": "Looking for startup programs…",
+  "startupScopeUser": "Only you",
+  "startupScopeAll": "All users",
+  "startupRunning": "Running now · {memory}",
+  "@startupRunning": {
+    "placeholders": {
+      "memory": {
+        "type": "String"
+      }
+    }
+  },
+  "startupNeedsAdmin": "Changing it needs administrator rights",
+  "startupSwitchLabel": "Start {name} automatically",
+  "@startupSwitchLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "startupResultOn": "{name} now starts with the computer.",
+  "@startupResultOn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "startupResultOff": "{name} no longer starts by itself.",
+  "@startupResultOff": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "startupResultGone": "{name} is no longer in the startup list.",
+  "@startupResultGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "startupResultDenied": "Changing {name} needs administrator rights.",
+  "@startupResultDenied": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "startupResultFailed": "{name} could not be changed: {error}",
+  "@startupResultFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "startupCopyCommand": "Copy command",
+  "startupCommandCopied": "Command copied.",
+  "startupRefresh": "Refresh",
+  "navConnectionsShort": "Network",
+  "navFileLocksShort": "Locks"
 }

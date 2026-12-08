@@ -17,6 +17,7 @@ mod paging;
 mod pdh;
 mod process;
 mod snapshot;
+mod startup;
 
 pub use collector::{Collector, CollectorError};
 pub use connections::{connections, Connection, ConnectionState, Protocol};
@@ -31,6 +32,10 @@ pub use network::{NetworkReader, NetworkSnapshot};
 pub use paging::{PagingReader, PagingSnapshot};
 pub use process::ProcessSnapshot;
 pub use snapshot::{CpuSnapshot, MemorySnapshot, SystemSnapshot};
+pub use startup::{
+    executable_of, set_startup_enabled, startup_items, StartupError, StartupItem, StartupScope,
+    StartupSource,
+};
 
 use std::time::Duration;
 

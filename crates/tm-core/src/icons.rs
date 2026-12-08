@@ -149,9 +149,11 @@ mod imp {
             }
             // Old icons without an alpha channel: whatever was drawn is
             // opaque.
-            let has_alpha = bgra.chunks_exact(4).any(|p| p[3] != 0);
+            let (pixels, _) = bgra.as_chunks::<4>();
+            let has_alpha = pixels.iter().any(|p| p[3] != 0);
             Some(
-                bgra.chunks_exact(4)
+                pixels
+                    .iter()
                     .flat_map(|p| {
                         let a = if has_alpha {
                             p[3]

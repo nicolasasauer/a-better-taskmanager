@@ -194,8 +194,10 @@ pub fn usn_records(records: &[u8]) -> Vec<UsnRecord> {
             continue;
         }
         let name: Vec<u16> = r[name_at..name_at + name_len]
-            .chunks_exact(2)
-            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
             .collect();
         // FILETIME: 100 ns since 1601.
         let at_ms = (u64_at(r, 32) / 10_000).saturating_sub(11_644_473_600_000);

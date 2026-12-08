@@ -406,16 +406,37 @@ Future<void> _loadFonts() async {
   final fonts = '${dir.path}/artifacts/material_fonts';
   ByteData bytes(String file) =>
       ByteData.sublistView(File('$fonts/$file').readAsBytesSync());
-  // Segoe UI isn't available here, Roboto stands in for it.
-  for (final family in ['Roboto', 'Segoe UI']) {
+  final roboto = FontLoader('Roboto');
+  for (final f in [
+    'Roboto-Regular.ttf',
+    'Roboto-Medium.ttf',
+    'Roboto-Bold.ttf',
+    'Roboto-Italic.ttf',
+  ]) {
+    roboto.addFont(Future.value(bytes(f)));
+  }
+  await roboto.load();
+  // The app's own fonts, from its assets.
+  ByteData asset(String file) =>
+      ByteData.sublistView(File('assets/fonts/$file').readAsBytesSync());
+  for (final (family, files) in [
+    (
+      'Inter',
+      [
+        'Inter-Regular.ttf',
+        'Inter-Medium.ttf',
+        'Inter-SemiBold.ttf',
+        'Inter-Bold.ttf',
+      ],
+    ),
+    (
+      'JetBrains Mono',
+      ['JetBrainsMono-Regular.ttf', 'JetBrainsMono-Medium.ttf'],
+    ),
+  ]) {
     final loader = FontLoader(family);
-    for (final f in [
-      'Roboto-Regular.ttf',
-      'Roboto-Medium.ttf',
-      'Roboto-Bold.ttf',
-      'Roboto-Italic.ttf',
-    ]) {
-      loader.addFont(Future.value(bytes(f)));
+    for (final f in files) {
+      loader.addFont(Future.value(asset(f)));
     }
     await loader.load();
   }

@@ -185,3 +185,7 @@ at your option.
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project
 shall be dual licensed as above, without any additional terms or conditions.
+
+The app bundles the fonts [Inter](https://github.com/rsms/inter) and
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), both under the SIL Open Font License 1.1
+(`app/assets/fonts/*-OFL.txt`); the About dialog lists their licences.

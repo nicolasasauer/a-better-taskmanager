@@ -62,6 +62,25 @@ class ChartColors extends ThemeExtension<ChartColors> {
     gpu: Color(0xFFE24D8B),
   );
 
+  /// The same series colours on other surfaces: chart backgrounds, grid
+  /// and text follow the app's panels.
+  ChartColors onSurfaces({
+    required Color surface,
+    required Color grid,
+    required Color textPrimary,
+    required Color textSecondary,
+  }) => ChartColors(
+    surface: surface,
+    textPrimary: textPrimary,
+    textSecondary: textSecondary,
+    grid: grid,
+    cpu: cpu,
+    memory: memory,
+    disk: disk,
+    network: network,
+    gpu: gpu,
+  );
+
   static ChartColors of(BuildContext context) =>
       Theme.of(context).extension<ChartColors>() ??
       (Theme.of(context).brightness == Brightness.dark ? dark : light);

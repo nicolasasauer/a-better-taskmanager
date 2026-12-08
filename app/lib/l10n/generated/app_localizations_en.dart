@@ -1291,4 +1291,161 @@ class AppLocalizationsEn extends AppLocalizations {
   String durationSeconds(int count) {
     return '$count s';
   }
+
+  @override
+  String get capTitle => 'What works on this computer';
+
+  @override
+  String get capIntro =>
+      'Checked live on this computer. Some features need more rights, others the optional background service.';
+
+  @override
+  String capRunningElevated(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Running as administrator',
+      'other': 'Running as root',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capRunningStandard(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Running without administrator rights',
+      'other': 'Running without root rights',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capElevateHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Start the app as administrator (right-click, then “Run as administrator”) to unlock the features that need it.',
+      'other': 'Root rights unlock the features that need them. Running the whole app as root is not recommended – the planned background service will do that more safely.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capSummary(int available, int partial, int missing) {
+    final intl.NumberFormat availableNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String availableString = availableNumberFormat.format(available);
+    final intl.NumberFormat partialNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String partialString = partialNumberFormat.format(partial);
+    final intl.NumberFormat missingNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String missingString = missingNumberFormat.format(missing);
+
+    return '$availableString available · $partialString partly · $missingString not available';
+  }
+
+  @override
+  String get capCheckAgain => 'Check again';
+
+  @override
+  String get capAvailable => 'Available';
+
+  @override
+  String get capPartial => 'Partly';
+
+  @override
+  String get capMissing => 'Not available';
+
+  @override
+  String capReasonNeedsAdmin(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'administrator',
+      'other': 'root',
+    });
+    return 'Needs $_temp0 rights.';
+  }
+
+  @override
+  String capReasonSomeNeedAdmin(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'administrator',
+      'other': 'root',
+    });
+    return 'Some items need $_temp0 rights.';
+  }
+
+  @override
+  String get capReasonOwnProcessesOnly =>
+      'Only for your own processes; other users\' processes need root rights.';
+
+  @override
+  String get capReasonUserServicesOnly =>
+      'Only your own user services; system services need root rights.';
+
+  @override
+  String get capReasonDriverDependent =>
+      'Depends on the graphics driver; not every driver reports usage per process.';
+
+  @override
+  String get capReasonNoGpu => 'No supported graphics card found.';
+
+  @override
+  String get capReasonNoServiceManager =>
+      'No service manager found on this system.';
+
+  @override
+  String get capReasonNeedsService =>
+      'Needs the optional background service – planned, not available yet.';
+
+  @override
+  String get capSystemTotals => 'CPU, memory and swap totals';
+
+  @override
+  String get capProcessList => 'Process list with CPU and memory';
+
+  @override
+  String get capOtherProcessDetails =>
+      'Path and command line of other users\' processes';
+
+  @override
+  String get capDiskIoPerProcess => 'Disk reads and writes per process';
+
+  @override
+  String get capConnectionsPerProcess => 'Network connections per process';
+
+  @override
+  String get capFileLocks => 'Which program is using a file';
+
+  @override
+  String get capGpuPerProcess => 'GPU usage per process';
+
+  @override
+  String get capEndOtherProcesses => 'End other users\' processes';
+
+  @override
+  String get capServicesView => 'View services';
+
+  @override
+  String get capServicesControl => 'Start and stop services';
+
+  @override
+  String get capStartupChange => 'Switch startup programs on and off';
+
+  @override
+  String get capStorageScan => 'Storage analysis (reads the folders)';
+
+  @override
+  String get capStorageFast => 'Fast storage analysis and space history';
+
+  @override
+  String get capFileLevelIo => 'Which file is being read or written';
+
+  @override
+  String get capBandwidthPerProcess => 'Bandwidth per process';
+
+  @override
+  String get capBackgroundHistory => 'Record history while the app is closed';
+
+  @override
+  String get capRemoteAccess => 'Remote access from a phone';
+
+  @override
+  String get capTitleShort => 'This computer';
 }

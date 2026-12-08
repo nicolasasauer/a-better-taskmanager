@@ -1224,5 +1224,92 @@
         "type": "int"
       }
     }
-  }
+  },
+  "capTitle": "What works on this computer",
+  "capIntro": "Checked live on this computer. Some features need more rights, others the optional background service.",
+  "capRunningElevated": "{os, select, windows{Running as administrator} other{Running as root}}",
+  "@capRunningElevated": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "capRunningStandard": "{os, select, windows{Running without administrator rights} other{Running without root rights}}",
+  "@capRunningStandard": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "capElevateHint": "{os, select, windows{Start the app as administrator (right-click, then “Run as administrator”) to unlock the features that need it.} other{Root rights unlock the features that need them. Running the whole app as root is not recommended – the planned background service will do that more safely.}}",
+  "@capElevateHint": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "capSummary": "{available} available · {partial} partly · {missing} not available",
+  "@capSummary": {
+    "placeholders": {
+      "available": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "partial": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "missing": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "capCheckAgain": "Check again",
+  "capAvailable": "Available",
+  "capPartial": "Partly",
+  "capMissing": "Not available",
+  "capReasonNeedsAdmin": "Needs {os, select, windows{administrator} other{root}} rights.",
+  "@capReasonNeedsAdmin": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "capReasonSomeNeedAdmin": "Some items need {os, select, windows{administrator} other{root}} rights.",
+  "@capReasonSomeNeedAdmin": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "capReasonOwnProcessesOnly": "Only for your own processes; other users' processes need root rights.",
+  "capReasonUserServicesOnly": "Only your own user services; system services need root rights.",
+  "capReasonDriverDependent": "Depends on the graphics driver; not every driver reports usage per process.",
+  "capReasonNoGpu": "No supported graphics card found.",
+  "capReasonNoServiceManager": "No service manager found on this system.",
+  "capReasonNeedsService": "Needs the optional background service – planned, not available yet.",
+  "capSystemTotals": "CPU, memory and swap totals",
+  "capProcessList": "Process list with CPU and memory",
+  "capOtherProcessDetails": "Path and command line of other users' processes",
+  "capDiskIoPerProcess": "Disk reads and writes per process",
+  "capConnectionsPerProcess": "Network connections per process",
+  "capFileLocks": "Which program is using a file",
+  "capGpuPerProcess": "GPU usage per process",
+  "capEndOtherProcesses": "End other users' processes",
+  "capServicesView": "View services",
+  "capServicesControl": "Start and stop services",
+  "capStartupChange": "Switch startup programs on and off",
+  "capStorageScan": "Storage analysis (reads the folders)",
+  "capStorageFast": "Fast storage analysis and space history",
+  "capFileLevelIo": "Which file is being read or written",
+  "capBandwidthPerProcess": "Bandwidth per process",
+  "capBackgroundHistory": "Record history while the app is closed",
+  "capRemoteAccess": "Remote access from a phone",
+  "capTitleShort": "This computer"
 }

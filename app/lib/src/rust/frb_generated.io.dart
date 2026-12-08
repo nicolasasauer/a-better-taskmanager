@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/actions.dart';
+import 'api/capabilities.dart';
 import 'api/connections.dart';
 import 'api/file_locks.dart';
 import 'api/history.dart';
@@ -73,6 +74,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
+  CapabilityEntry dco_decode_capability_entry(dynamic raw);
+
+  @protected
+  CapabilityFeature dco_decode_capability_feature(dynamic raw);
+
+  @protected
+  CapabilityReason dco_decode_capability_reason(dynamic raw);
+
+  @protected
+  CapabilityReport dco_decode_capability_report(dynamic raw);
+
+  @protected
+  CapabilityStatus dco_decode_capability_status(dynamic raw);
+
+  @protected
   ConnectionInfo dco_decode_connection_info(dynamic raw);
 
   @protected
@@ -122,6 +138,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LargeFileInfo dco_decode_large_file_info(dynamic raw);
+
+  @protected
+  List<CapabilityEntry> dco_decode_list_capability_entry(dynamic raw);
 
   @protected
   List<ConnectionInfo> dco_decode_list_connection_info(dynamic raw);
@@ -333,6 +352,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  CapabilityEntry sse_decode_capability_entry(SseDeserializer deserializer);
+
+  @protected
+  CapabilityFeature sse_decode_capability_feature(SseDeserializer deserializer);
+
+  @protected
+  CapabilityReason sse_decode_capability_reason(SseDeserializer deserializer);
+
+  @protected
+  CapabilityReport sse_decode_capability_report(SseDeserializer deserializer);
+
+  @protected
+  CapabilityStatus sse_decode_capability_status(SseDeserializer deserializer);
+
+  @protected
   ConnectionInfo sse_decode_connection_info(SseDeserializer deserializer);
 
   @protected
@@ -384,6 +418,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LargeFileInfo sse_decode_large_file_info(SseDeserializer deserializer);
+
+  @protected
+  List<CapabilityEntry> sse_decode_list_capability_entry(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<ConnectionInfo> sse_decode_list_connection_info(
@@ -644,6 +683,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_capability_entry(
+    CapabilityEntry self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_capability_feature(
+    CapabilityFeature self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_capability_reason(
+    CapabilityReason self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_capability_report(
+    CapabilityReport self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_capability_status(
+    CapabilityStatus self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_connection_info(
     ConnectionInfo self,
     SseSerializer serializer,
@@ -708,6 +777,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_large_file_info(LargeFileInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_capability_entry(
+    List<CapabilityEntry> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_connection_info(

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/capabilities.dart';
 import '../model/connections.dart';
 import '../model/file_locks.dart';
 import '../model/history.dart';
@@ -11,6 +12,7 @@ import '../model/process_actions.dart';
 import '../model/services.dart';
 import '../model/startup.dart';
 import '../model/storage.dart';
+import 'capabilities_page.dart';
 import 'connections_page.dart';
 import 'dashboard_page.dart';
 import 'file_locks_page.dart';
@@ -40,6 +42,7 @@ class HomeShell extends StatefulWidget {
     this.startupSource = const RustStartupSource(),
     this.serviceSource = const RustServiceSource(),
     this.storageSource = const RustStorageSource(),
+    this.capabilitySource = const RustCapabilitySource(),
     this.processActions = const RustProcessActions(),
   });
 
@@ -53,6 +56,7 @@ class HomeShell extends StatefulWidget {
   final StartupSource startupSource;
   final ServiceSource serviceSource;
   final StorageSource storageSource;
+  final CapabilitySource capabilitySource;
   final ProcessActions processActions;
   final Duration sampleInterval;
   final ValueChanged<Duration> onSampleIntervalChanged;
@@ -263,6 +267,15 @@ class _HomeShellState extends State<HomeShell> {
                   SampleIntervalMenu(
                     current: widget.sampleInterval,
                     onSelected: widget.onSampleIntervalChanged,
+                  ),
+                  IconButton(
+                    key: const Key('capabilities'),
+                    tooltip: l10n.capTitle,
+                    icon: const Icon(Icons.fact_check_outlined),
+                    onPressed: () => showCapabilitiesPage(
+                      context,
+                      source: widget.capabilitySource,
+                    ),
                   ),
                   if (widget.history case final history?)
                     IconButton(

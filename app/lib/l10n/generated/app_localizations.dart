@@ -2020,6 +2020,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} s'**
   String durationSeconds(int count);
+
+  /// No description provided for @capTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What works on this computer'**
+  String get capTitle;
+
+  /// No description provided for @capIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked live on this computer. Some features need more rights, others the optional background service.'**
+  String get capIntro;
+
+  /// No description provided for @capRunningElevated.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Running as administrator} other{Running as root}}'**
+  String capRunningElevated(String os);
+
+  /// No description provided for @capRunningStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Running without administrator rights} other{Running without root rights}}'**
+  String capRunningStandard(String os);
+
+  /// No description provided for @capElevateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Start the app as administrator (right-click, then “Run as administrator”) to unlock the features that need it.} other{Root rights unlock the features that need them. Running the whole app as root is not recommended – the planned background service will do that more safely.}}'**
+  String capElevateHint(String os);
+
+  /// No description provided for @capSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{available} available · {partial} partly · {missing} not available'**
+  String capSummary(int available, int partial, int missing);
+
+  /// No description provided for @capCheckAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get capCheckAgain;
+
+  /// No description provided for @capAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get capAvailable;
+
+  /// No description provided for @capPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partly'**
+  String get capPartial;
+
+  /// No description provided for @capMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get capMissing;
+
+  /// No description provided for @capReasonNeedsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs {os, select, windows{administrator} other{root}} rights.'**
+  String capReasonNeedsAdmin(String os);
+
+  /// No description provided for @capReasonSomeNeedAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Some items need {os, select, windows{administrator} other{root}} rights.'**
+  String capReasonSomeNeedAdmin(String os);
+
+  /// No description provided for @capReasonOwnProcessesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only for your own processes; other users\' processes need root rights.'**
+  String get capReasonOwnProcessesOnly;
+
+  /// No description provided for @capReasonUserServicesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only your own user services; system services need root rights.'**
+  String get capReasonUserServicesOnly;
+
+  /// No description provided for @capReasonDriverDependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Depends on the graphics driver; not every driver reports usage per process.'**
+  String get capReasonDriverDependent;
+
+  /// No description provided for @capReasonNoGpu.
+  ///
+  /// In en, this message translates to:
+  /// **'No supported graphics card found.'**
+  String get capReasonNoGpu;
+
+  /// No description provided for @capReasonNoServiceManager.
+  ///
+  /// In en, this message translates to:
+  /// **'No service manager found on this system.'**
+  String get capReasonNoServiceManager;
+
+  /// No description provided for @capReasonNeedsService.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs the optional background service – planned, not available yet.'**
+  String get capReasonNeedsService;
+
+  /// No description provided for @capSystemTotals.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU, memory and swap totals'**
+  String get capSystemTotals;
+
+  /// No description provided for @capProcessList.
+  ///
+  /// In en, this message translates to:
+  /// **'Process list with CPU and memory'**
+  String get capProcessList;
+
+  /// No description provided for @capOtherProcessDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Path and command line of other users\' processes'**
+  String get capOtherProcessDetails;
+
+  /// No description provided for @capDiskIoPerProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk reads and writes per process'**
+  String get capDiskIoPerProcess;
+
+  /// No description provided for @capConnectionsPerProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Network connections per process'**
+  String get capConnectionsPerProcess;
+
+  /// No description provided for @capFileLocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Which program is using a file'**
+  String get capFileLocks;
+
+  /// No description provided for @capGpuPerProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'GPU usage per process'**
+  String get capGpuPerProcess;
+
+  /// No description provided for @capEndOtherProcesses.
+  ///
+  /// In en, this message translates to:
+  /// **'End other users\' processes'**
+  String get capEndOtherProcesses;
+
+  /// No description provided for @capServicesView.
+  ///
+  /// In en, this message translates to:
+  /// **'View services'**
+  String get capServicesView;
+
+  /// No description provided for @capServicesControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Start and stop services'**
+  String get capServicesControl;
+
+  /// No description provided for @capStartupChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch startup programs on and off'**
+  String get capStartupChange;
+
+  /// No description provided for @capStorageScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage analysis (reads the folders)'**
+  String get capStorageScan;
+
+  /// No description provided for @capStorageFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast storage analysis and space history'**
+  String get capStorageFast;
+
+  /// No description provided for @capFileLevelIo.
+  ///
+  /// In en, this message translates to:
+  /// **'Which file is being read or written'**
+  String get capFileLevelIo;
+
+  /// No description provided for @capBandwidthPerProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Bandwidth per process'**
+  String get capBandwidthPerProcess;
+
+  /// No description provided for @capBackgroundHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Record history while the app is closed'**
+  String get capBackgroundHistory;
+
+  /// No description provided for @capRemoteAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote access from a phone'**
+  String get capRemoteAccess;
+
+  /// No description provided for @capTitleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer'**
+  String get capTitleShort;
 }
 
 class _AppLocalizationsDelegate

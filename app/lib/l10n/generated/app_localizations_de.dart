@@ -1303,4 +1303,163 @@ class AppLocalizationsDe extends AppLocalizations {
   String durationSeconds(int count) {
     return '$count s';
   }
+
+  @override
+  String get capTitle => 'Was auf diesem Computer funktioniert';
+
+  @override
+  String get capIntro =>
+      'Live auf diesem Computer geprüft. Manche Funktionen brauchen mehr Rechte, andere den optionalen Hintergrunddienst.';
+
+  @override
+  String capRunningElevated(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Läuft als Administrator',
+      'other': 'Läuft als Root',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capRunningStandard(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Läuft ohne Administrator-Rechte',
+      'other': 'Läuft ohne Root-Rechte',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capElevateHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Starte die App als Administrator (Rechtsklick, dann „Als Administrator ausführen“), um die Funktionen freizuschalten, die das brauchen.',
+      'other': 'Root-Rechte schalten die Funktionen frei, die sie brauchen. Die ganze App als Root zu starten wird nicht empfohlen – der geplante Hintergrunddienst erledigt das sicherer.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capSummary(int available, int partial, int missing) {
+    final intl.NumberFormat availableNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String availableString = availableNumberFormat.format(available);
+    final intl.NumberFormat partialNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String partialString = partialNumberFormat.format(partial);
+    final intl.NumberFormat missingNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String missingString = missingNumberFormat.format(missing);
+
+    return '$availableString verfügbar · $partialString teilweise · $missingString nicht verfügbar';
+  }
+
+  @override
+  String get capCheckAgain => 'Erneut prüfen';
+
+  @override
+  String get capAvailable => 'Verfügbar';
+
+  @override
+  String get capPartial => 'Teilweise';
+
+  @override
+  String get capMissing => 'Nicht verfügbar';
+
+  @override
+  String capReasonNeedsAdmin(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Administrator',
+      'other': 'Root',
+    });
+    return 'Braucht $_temp0-Rechte.';
+  }
+
+  @override
+  String capReasonSomeNeedAdmin(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Administrator',
+      'other': 'Root',
+    });
+    return 'Einige Einträge brauchen $_temp0-Rechte.';
+  }
+
+  @override
+  String get capReasonOwnProcessesOnly =>
+      'Nur für deine eigenen Prozesse; die anderer Benutzer brauchen Root-Rechte.';
+
+  @override
+  String get capReasonUserServicesOnly =>
+      'Nur deine eigenen Benutzerdienste; Systemdienste brauchen Root-Rechte.';
+
+  @override
+  String get capReasonDriverDependent =>
+      'Hängt vom Grafiktreiber ab; nicht jeder Treiber meldet die Auslastung pro Prozess.';
+
+  @override
+  String get capReasonNoGpu => 'Keine unterstützte Grafikkarte gefunden.';
+
+  @override
+  String get capReasonNoServiceManager =>
+      'Auf diesem System wurde keine Dienstverwaltung gefunden.';
+
+  @override
+  String get capReasonNeedsService =>
+      'Braucht den optionalen Hintergrunddienst – geplant, noch nicht verfügbar.';
+
+  @override
+  String get capSystemTotals => 'CPU, Arbeitsspeicher und Auslagerung (gesamt)';
+
+  @override
+  String get capProcessList => 'Prozessliste mit CPU und Speicher';
+
+  @override
+  String get capOtherProcessDetails =>
+      'Pfad und Befehlszeile von Prozessen anderer Benutzer';
+
+  @override
+  String get capDiskIoPerProcess => 'Lesen und Schreiben pro Prozess';
+
+  @override
+  String get capConnectionsPerProcess => 'Netzwerkverbindungen pro Prozess';
+
+  @override
+  String get capFileLocks => 'Welches Programm eine Datei benutzt';
+
+  @override
+  String get capGpuPerProcess => 'GPU-Auslastung pro Prozess';
+
+  @override
+  String get capEndOtherProcesses => 'Prozesse anderer Benutzer beenden';
+
+  @override
+  String get capServicesView => 'Dienste anzeigen';
+
+  @override
+  String get capServicesControl => 'Dienste starten und stoppen';
+
+  @override
+  String get capStartupChange => 'Autostart-Programme ein- und ausschalten';
+
+  @override
+  String get capStorageScan => 'Speicheranalyse (liest die Ordner)';
+
+  @override
+  String get capStorageFast => 'Schnelle Speicheranalyse und Platzverlauf';
+
+  @override
+  String get capFileLevelIo =>
+      'Welche Datei gerade gelesen oder geschrieben wird';
+
+  @override
+  String get capBandwidthPerProcess => 'Bandbreite pro Prozess';
+
+  @override
+  String get capBackgroundHistory =>
+      'Verlauf aufzeichnen, während die App geschlossen ist';
+
+  @override
+  String get capRemoteAccess => 'Fernzugriff vom Handy';
+
+  @override
+  String get capTitleShort => 'Dieser Computer';
 }

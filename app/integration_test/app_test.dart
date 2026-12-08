@@ -7,6 +7,7 @@ import 'package:a_better_taskmanager/src/rust/api/file_locks.dart';
 import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/rust/api/services.dart';
+import 'package:a_better_taskmanager/src/rust/api/capabilities.dart';
 import 'package:a_better_taskmanager/src/rust/api/startup.dart';
 import 'package:a_better_taskmanager/src/rust/api/storage.dart';
 import 'package:a_better_taskmanager/src/rust/frb_generated.dart';
@@ -181,6 +182,12 @@ void main() {
       command: ServiceCommand.start,
     );
     expect(missing.status, isNot(ActionStatus.done));
+  });
+
+  test('checks what works on this computer', () async {
+    final report = await readCapabilities();
+    expect(report.entries, hasLength(CapabilityFeature.values.length));
+    expect(report.entries.first.status, CapabilityStatus.available);
   });
 
   test('analyses the space a folder takes', () async {

@@ -4,6 +4,7 @@
 //! plain data types that any frontend (Flutter, CLI, remote agent) can use.
 
 pub mod actions;
+mod capabilities;
 mod collector;
 mod connections;
 mod drives;
@@ -21,6 +22,7 @@ mod snapshot;
 mod startup;
 pub mod storage;
 
+pub use capabilities::{capabilities, Availability, Capabilities, CapabilityItem, Feature, Reason};
 pub use collector::{Collector, CollectorError};
 pub use connections::{connections, Connection, ConnectionState, Protocol};
 pub use drives::{DriveReader, DriveSnapshot};

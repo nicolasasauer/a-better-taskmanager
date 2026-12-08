@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2050133425;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1567243294;
 
 // Section: executor
 
@@ -745,6 +745,38 @@ fn wire__crate__api__actions__process_priority_impl(
         },
     )
 }
+fn wire__crate__api__capabilities__read_capabilities_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "read_capabilities",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::capabilities::read_capabilities())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__history__record_history_events_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1206,6 +1238,93 @@ impl SseDecode for bool {
     }
 }
 
+impl SseDecode for crate::api::capabilities::CapabilityEntry {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_feature =
+            <crate::api::capabilities::CapabilityFeature>::sse_decode(deserializer);
+        let mut var_status = <crate::api::capabilities::CapabilityStatus>::sse_decode(deserializer);
+        let mut var_reason = <crate::api::capabilities::CapabilityReason>::sse_decode(deserializer);
+        return crate::api::capabilities::CapabilityEntry {
+            feature: var_feature,
+            status: var_status,
+            reason: var_reason,
+        };
+    }
+}
+
+impl SseDecode for crate::api::capabilities::CapabilityFeature {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::capabilities::CapabilityFeature::SystemTotals,
+            1 => crate::api::capabilities::CapabilityFeature::ProcessList,
+            2 => crate::api::capabilities::CapabilityFeature::OtherProcessDetails,
+            3 => crate::api::capabilities::CapabilityFeature::DiskIoPerProcess,
+            4 => crate::api::capabilities::CapabilityFeature::ConnectionsPerProcess,
+            5 => crate::api::capabilities::CapabilityFeature::FileLocks,
+            6 => crate::api::capabilities::CapabilityFeature::GpuPerProcess,
+            7 => crate::api::capabilities::CapabilityFeature::EndOtherProcesses,
+            8 => crate::api::capabilities::CapabilityFeature::ServicesView,
+            9 => crate::api::capabilities::CapabilityFeature::ServicesControl,
+            10 => crate::api::capabilities::CapabilityFeature::StartupChange,
+            11 => crate::api::capabilities::CapabilityFeature::StorageScan,
+            12 => crate::api::capabilities::CapabilityFeature::StorageFast,
+            13 => crate::api::capabilities::CapabilityFeature::FileLevelIo,
+            14 => crate::api::capabilities::CapabilityFeature::BandwidthPerProcess,
+            15 => crate::api::capabilities::CapabilityFeature::BackgroundHistory,
+            16 => crate::api::capabilities::CapabilityFeature::RemoteAccess,
+            _ => unreachable!("Invalid variant for CapabilityFeature: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::capabilities::CapabilityReason {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::capabilities::CapabilityReason::None,
+            1 => crate::api::capabilities::CapabilityReason::NeedsAdmin,
+            2 => crate::api::capabilities::CapabilityReason::SomeNeedAdmin,
+            3 => crate::api::capabilities::CapabilityReason::OwnProcessesOnly,
+            4 => crate::api::capabilities::CapabilityReason::UserServicesOnly,
+            5 => crate::api::capabilities::CapabilityReason::DriverDependent,
+            6 => crate::api::capabilities::CapabilityReason::NoGpu,
+            7 => crate::api::capabilities::CapabilityReason::NoServiceManager,
+            8 => crate::api::capabilities::CapabilityReason::NeedsService,
+            _ => unreachable!("Invalid variant for CapabilityReason: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::capabilities::CapabilityReport {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_elevated = <bool>::sse_decode(deserializer);
+        let mut var_entries =
+            <Vec<crate::api::capabilities::CapabilityEntry>>::sse_decode(deserializer);
+        return crate::api::capabilities::CapabilityReport {
+            elevated: var_elevated,
+            entries: var_entries,
+        };
+    }
+}
+
+impl SseDecode for crate::api::capabilities::CapabilityStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::capabilities::CapabilityStatus::Available,
+            1 => crate::api::capabilities::CapabilityStatus::Partial,
+            2 => crate::api::capabilities::CapabilityStatus::Missing,
+            _ => unreachable!("Invalid variant for CapabilityStatus: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::connections::ConnectionInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1512,6 +1631,20 @@ impl SseDecode for crate::api::storage::LargeFileInfo {
             path: var_path,
             size: var_size,
         };
+    }
+}
+
+impl SseDecode for Vec<crate::api::capabilities::CapabilityEntry> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::capabilities::CapabilityEntry>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
     }
 }
 
@@ -2297,26 +2430,32 @@ fn pde_ffi_dispatcher_primary_impl(
         16 => wire__crate__api__startup__list_startup_items_impl(port, ptr, rust_vec_len, data_len),
         19 => wire__crate__api__history__open_history_impl(port, ptr, rust_vec_len, data_len),
         20 => wire__crate__api__actions__process_priority_impl(port, ptr, rust_vec_len, data_len),
-        21 => {
-            wire__crate__api__history__record_history_events_impl(port, ptr, rust_vec_len, data_len)
-        }
-        22 => wire__crate__api__actions__reveal_in_file_manager_impl(
+        21 => wire__crate__api__capabilities__read_capabilities_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        24 => {
+        22 => {
+            wire__crate__api__history__record_history_events_impl(port, ptr, rust_vec_len, data_len)
+        }
+        23 => wire__crate__api__actions__reveal_in_file_manager_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        25 => {
             wire__crate__api__history__set_history_retention_impl(port, ptr, rust_vec_len, data_len)
         }
-        25 => {
+        26 => {
             wire__crate__api__actions__set_process_priority_impl(port, ptr, rust_vec_len, data_len)
         }
-        27 => {
+        28 => {
             wire__crate__api__startup__set_startup_enabled_impl(port, ptr, rust_vec_len, data_len)
         }
-        28 => wire__crate__api__storage__start_storage_scan_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__storage__start_storage_scan_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2332,10 +2471,10 @@ fn pde_ffi_dispatcher_sync_impl(
         6 => wire__crate__api__history__estimate_history_bytes_impl(ptr, rust_vec_len, data_len),
         17 => wire__crate__api__storage__list_volumes_impl(ptr, rust_vec_len, data_len),
         18 => wire__crate__api__monitor__min_sample_interval_ms_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__monitor__sample_interval_ms_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__storage__storage_folder_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__storage__storage_largest_files_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__monitor__sample_interval_ms_impl(ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__storage__storage_folder_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__storage__storage_largest_files_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2385,6 +2524,135 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::actions::ActionStatus>
     for crate::api::actions::ActionStatus
 {
     fn into_into_dart(self) -> crate::api::actions::ActionStatus {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityEntry {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.feature.into_into_dart().into_dart(),
+            self.status.into_into_dart().into_dart(),
+            self.reason.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::capabilities::CapabilityEntry
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::capabilities::CapabilityEntry>
+    for crate::api::capabilities::CapabilityEntry
+{
+    fn into_into_dart(self) -> crate::api::capabilities::CapabilityEntry {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityFeature {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::SystemTotals => 0.into_dart(),
+            Self::ProcessList => 1.into_dart(),
+            Self::OtherProcessDetails => 2.into_dart(),
+            Self::DiskIoPerProcess => 3.into_dart(),
+            Self::ConnectionsPerProcess => 4.into_dart(),
+            Self::FileLocks => 5.into_dart(),
+            Self::GpuPerProcess => 6.into_dart(),
+            Self::EndOtherProcesses => 7.into_dart(),
+            Self::ServicesView => 8.into_dart(),
+            Self::ServicesControl => 9.into_dart(),
+            Self::StartupChange => 10.into_dart(),
+            Self::StorageScan => 11.into_dart(),
+            Self::StorageFast => 12.into_dart(),
+            Self::FileLevelIo => 13.into_dart(),
+            Self::BandwidthPerProcess => 14.into_dart(),
+            Self::BackgroundHistory => 15.into_dart(),
+            Self::RemoteAccess => 16.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::capabilities::CapabilityFeature
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::capabilities::CapabilityFeature>
+    for crate::api::capabilities::CapabilityFeature
+{
+    fn into_into_dart(self) -> crate::api::capabilities::CapabilityFeature {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityReason {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::None => 0.into_dart(),
+            Self::NeedsAdmin => 1.into_dart(),
+            Self::SomeNeedAdmin => 2.into_dart(),
+            Self::OwnProcessesOnly => 3.into_dart(),
+            Self::UserServicesOnly => 4.into_dart(),
+            Self::DriverDependent => 5.into_dart(),
+            Self::NoGpu => 6.into_dart(),
+            Self::NoServiceManager => 7.into_dart(),
+            Self::NeedsService => 8.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::capabilities::CapabilityReason
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::capabilities::CapabilityReason>
+    for crate::api::capabilities::CapabilityReason
+{
+    fn into_into_dart(self) -> crate::api::capabilities::CapabilityReason {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityReport {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.elevated.into_into_dart().into_dart(),
+            self.entries.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::capabilities::CapabilityReport
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::capabilities::CapabilityReport>
+    for crate::api::capabilities::CapabilityReport
+{
+    fn into_into_dart(self) -> crate::api::capabilities::CapabilityReport {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityStatus {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Available => 0.into_dart(),
+            Self::Partial => 1.into_dart(),
+            Self::Missing => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::capabilities::CapabilityStatus
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::capabilities::CapabilityStatus>
+    for crate::api::capabilities::CapabilityStatus
+{
+    fn into_into_dart(self) -> crate::api::capabilities::CapabilityStatus {
         self
     }
 }
@@ -3263,6 +3531,94 @@ impl SseEncode for bool {
     }
 }
 
+impl SseEncode for crate::api::capabilities::CapabilityEntry {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::capabilities::CapabilityFeature>::sse_encode(self.feature, serializer);
+        <crate::api::capabilities::CapabilityStatus>::sse_encode(self.status, serializer);
+        <crate::api::capabilities::CapabilityReason>::sse_encode(self.reason, serializer);
+    }
+}
+
+impl SseEncode for crate::api::capabilities::CapabilityFeature {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::capabilities::CapabilityFeature::SystemTotals => 0,
+                crate::api::capabilities::CapabilityFeature::ProcessList => 1,
+                crate::api::capabilities::CapabilityFeature::OtherProcessDetails => 2,
+                crate::api::capabilities::CapabilityFeature::DiskIoPerProcess => 3,
+                crate::api::capabilities::CapabilityFeature::ConnectionsPerProcess => 4,
+                crate::api::capabilities::CapabilityFeature::FileLocks => 5,
+                crate::api::capabilities::CapabilityFeature::GpuPerProcess => 6,
+                crate::api::capabilities::CapabilityFeature::EndOtherProcesses => 7,
+                crate::api::capabilities::CapabilityFeature::ServicesView => 8,
+                crate::api::capabilities::CapabilityFeature::ServicesControl => 9,
+                crate::api::capabilities::CapabilityFeature::StartupChange => 10,
+                crate::api::capabilities::CapabilityFeature::StorageScan => 11,
+                crate::api::capabilities::CapabilityFeature::StorageFast => 12,
+                crate::api::capabilities::CapabilityFeature::FileLevelIo => 13,
+                crate::api::capabilities::CapabilityFeature::BandwidthPerProcess => 14,
+                crate::api::capabilities::CapabilityFeature::BackgroundHistory => 15,
+                crate::api::capabilities::CapabilityFeature::RemoteAccess => 16,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::capabilities::CapabilityReason {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::capabilities::CapabilityReason::None => 0,
+                crate::api::capabilities::CapabilityReason::NeedsAdmin => 1,
+                crate::api::capabilities::CapabilityReason::SomeNeedAdmin => 2,
+                crate::api::capabilities::CapabilityReason::OwnProcessesOnly => 3,
+                crate::api::capabilities::CapabilityReason::UserServicesOnly => 4,
+                crate::api::capabilities::CapabilityReason::DriverDependent => 5,
+                crate::api::capabilities::CapabilityReason::NoGpu => 6,
+                crate::api::capabilities::CapabilityReason::NoServiceManager => 7,
+                crate::api::capabilities::CapabilityReason::NeedsService => 8,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::capabilities::CapabilityReport {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.elevated, serializer);
+        <Vec<crate::api::capabilities::CapabilityEntry>>::sse_encode(self.entries, serializer);
+    }
+}
+
+impl SseEncode for crate::api::capabilities::CapabilityStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::capabilities::CapabilityStatus::Available => 0,
+                crate::api::capabilities::CapabilityStatus::Partial => 1,
+                crate::api::capabilities::CapabilityStatus::Missing => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::connections::ConnectionInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3473,6 +3829,16 @@ impl SseEncode for crate::api::storage::LargeFileInfo {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.path, serializer);
         <i64>::sse_encode(self.size, serializer);
+    }
+}
+
+impl SseEncode for Vec<crate::api::capabilities::CapabilityEntry> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::capabilities::CapabilityEntry>::sse_encode(item, serializer);
+        }
     }
 }
 

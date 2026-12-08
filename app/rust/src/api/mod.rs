@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod app;
+pub mod capabilities;
 pub mod connections;
 pub mod file_locks;
 pub mod history;

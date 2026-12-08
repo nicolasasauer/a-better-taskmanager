@@ -595,7 +595,7 @@ mod tests {
         let (a, _) = t.settle(400 * S, sizes(&table));
         assert_eq!(a.len(), 1);
         assert_eq!(a[0].kind, ActivityKind::CacheGrew);
-        assert_eq!(a[0].path, "/home/me/.cache/chrome");
+        assert_eq!(Path::new(&a[0].path), Path::new("/home/me/.cache/chrome"));
         assert!(a[0].bytes >= CACHE_GROWTH);
     }
 

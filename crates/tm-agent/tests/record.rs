@@ -77,7 +77,11 @@ fn notes_big_new_files_on_the_whole_drive() {
     .unwrap();
     assert!(agent.wait().unwrap().success());
 
-    let path = big.to_string_lossy().into_owned();
+    // The full path, as the system reports it (not e.g. a Windows short
+    // name like `RUNNER~1` the temporary folder may have).
+    let full = std::fs::canonicalize(&big).unwrap();
+    let full = full.to_string_lossy();
+    let path = full.strip_prefix(r"\\?\").unwrap_or(&full).to_owned();
     let store = HistoryStore::open_read_only(&agent::history_dir(data.path())).unwrap();
     let events = store.events(0, agent::now_ms()).unwrap();
     assert!(

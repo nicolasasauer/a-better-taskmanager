@@ -1044,4 +1044,141 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get navFileLocksShort => 'Sperren';
+
+  @override
+  String get startupTabPrograms => 'Programme';
+
+  @override
+  String get startupTabServices => 'Dienste';
+
+  @override
+  String get servicesTitle => 'Hintergrunddienste';
+
+  @override
+  String get servicesIntro =>
+      'Dienste laufen ohne Fenster im Hintergrund, viele davon für das System selbst. Wird einer gestoppt, funktioniert anderes womöglich nicht mehr.';
+
+  @override
+  String get servicesLoading => 'Dienste werden gelesen …';
+
+  @override
+  String servicesUnavailable(String reason) {
+    return 'Dienste lassen sich hier nicht lesen: $reason';
+  }
+
+  @override
+  String get servicesSearch => 'Dienste durchsuchen';
+
+  @override
+  String get servicesFilterRunning => 'Laufend';
+
+  @override
+  String get servicesFilterAll => 'Alle';
+
+  @override
+  String servicesCount(int shown, int total) {
+    return '$shown von $total Diensten';
+  }
+
+  @override
+  String get servicesNoMatch => 'Kein Dienst passt.';
+
+  @override
+  String get serviceRunning => 'Läuft';
+
+  @override
+  String get serviceStopped => 'Gestoppt';
+
+  @override
+  String get serviceStarting => 'Startet …';
+
+  @override
+  String get serviceStopping => 'Stoppt …';
+
+  @override
+  String get servicePaused => 'Angehalten';
+
+  @override
+  String get serviceFailed => 'Fehlgeschlagen';
+
+  @override
+  String get serviceOther => 'Unbekannt';
+
+  @override
+  String get serviceStartAutomatic => 'Startet automatisch';
+
+  @override
+  String get serviceStartDelayed => 'Startet automatisch, verzögert';
+
+  @override
+  String get serviceStartManual => 'Startet bei Bedarf';
+
+  @override
+  String get serviceStartDisabled => 'Deaktiviert';
+
+  @override
+  String get serviceUserService => 'Deine Sitzung';
+
+  @override
+  String get serviceStart => 'Starten';
+
+  @override
+  String get serviceStop => 'Stoppen';
+
+  @override
+  String get serviceRestart => 'Neu starten';
+
+  @override
+  String get serviceCopyName => 'Dienstnamen kopieren';
+
+  @override
+  String get serviceNameCopied => 'Dienstname kopiert.';
+
+  @override
+  String serviceConfirmStopTitle(String name) {
+    return '$name stoppen?';
+  }
+
+  @override
+  String serviceConfirmRestartTitle(String name) {
+    return '$name neu starten?';
+  }
+
+  @override
+  String get serviceConfirmBody =>
+      'Programme und Teile des Systems, die diesen Dienst nutzen, funktionieren womöglich nicht, bis er wieder läuft.';
+
+  @override
+  String serviceResultStarted(String name) {
+    return '$name wird gestartet.';
+  }
+
+  @override
+  String serviceResultStopped(String name) {
+    return '$name wird gestoppt.';
+  }
+
+  @override
+  String serviceResultRestarted(String name) {
+    return '$name wird neu gestartet.';
+  }
+
+  @override
+  String serviceResultGone(String name) {
+    return '$name existiert nicht mehr.';
+  }
+
+  @override
+  String serviceResultDenied(String name) {
+    return '$name zu starten oder zu stoppen erfordert Administratorrechte.';
+  }
+
+  @override
+  String serviceResultFailed(String name, String error) {
+    return '$name konnte nicht geändert werden: $error';
+  }
+
+  @override
+  String get servicesNeedAdmin =>
+      'Dienste zu starten und zu stoppen erfordert Administratorrechte.';
 }

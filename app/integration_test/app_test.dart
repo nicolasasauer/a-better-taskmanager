@@ -6,6 +6,7 @@ import 'package:a_better_taskmanager/src/rust/api/connections.dart';
 import 'package:a_better_taskmanager/src/rust/api/file_locks.dart';
 import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/rust/api/services.dart';
 import 'package:a_better_taskmanager/src/rust/api/startup.dart';
 import 'package:a_better_taskmanager/src/rust/frb_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,6 +160,26 @@ void main() {
       enabled: false,
     );
     expect(missing.status, ActionStatus.gone);
+  });
+
+  test('reads the services, or says why it can\'t', () async {
+    final list = await listServices();
+    if (Platform.isWindows) {
+      expect(list.unavailable, isNull);
+      expect(
+        list.services.where((s) => s.state == ServiceRunState.running),
+        isNotEmpty,
+      );
+    } else {
+      // Containers may have no systemd; then the reason is given.
+      expect(list.services.isNotEmpty || list.unavailable != null, isTrue);
+    }
+    final missing = await controlService(
+      name: 'tm-no-such-service${Platform.isWindows ? '' : '.service'}',
+      userService: !Platform.isWindows,
+      command: ServiceCommand.start,
+    );
+    expect(missing.status, isNot(ActionStatus.done));
   });
 
   testWidgets('records the history on disk while sampling', (tester) async {

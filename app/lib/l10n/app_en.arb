@@ -1013,5 +1013,119 @@
   "startupCommandCopied": "Command copied.",
   "startupRefresh": "Refresh",
   "navConnectionsShort": "Network",
-  "navFileLocksShort": "Locks"
+  "navFileLocksShort": "Locks",
+  "startupTabPrograms": "Programs",
+  "startupTabServices": "Services",
+  "servicesTitle": "Background services",
+  "servicesIntro": "Services run in the background without a window, many of them for the system itself. Stopping one can make other things stop working.",
+  "servicesLoading": "Reading the services…",
+  "servicesUnavailable": "Services can't be read here: {reason}",
+  "@servicesUnavailable": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "servicesSearch": "Search services",
+  "servicesFilterRunning": "Running",
+  "servicesFilterAll": "All",
+  "servicesCount": "{shown} of {total} services",
+  "@servicesCount": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "servicesNoMatch": "No service matches.",
+  "serviceRunning": "Running",
+  "serviceStopped": "Stopped",
+  "serviceStarting": "Starting…",
+  "serviceStopping": "Stopping…",
+  "servicePaused": "Paused",
+  "serviceFailed": "Failed",
+  "serviceOther": "Unknown",
+  "serviceStartAutomatic": "Starts automatically",
+  "serviceStartDelayed": "Starts automatically, delayed",
+  "serviceStartManual": "Starts when needed",
+  "serviceStartDisabled": "Disabled",
+  "serviceUserService": "Your session",
+  "serviceStart": "Start",
+  "serviceStop": "Stop",
+  "serviceRestart": "Restart",
+  "serviceCopyName": "Copy service name",
+  "serviceNameCopied": "Service name copied.",
+  "serviceConfirmStopTitle": "Stop {name}?",
+  "@serviceConfirmStopTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceConfirmRestartTitle": "Restart {name}?",
+  "@serviceConfirmRestartTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceConfirmBody": "Programs and parts of the system that use this service may stop working until it runs again.",
+  "serviceResultStarted": "{name} is starting.",
+  "@serviceResultStarted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceResultStopped": "{name} is stopping.",
+  "@serviceResultStopped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceResultRestarted": "{name} is restarting.",
+  "@serviceResultRestarted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceResultGone": "{name} no longer exists.",
+  "@serviceResultGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceResultDenied": "Starting or stopping {name} needs administrator rights.",
+  "@serviceResultDenied": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceResultFailed": "{name} could not be changed: {error}",
+  "@serviceResultFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "servicesNeedAdmin": "Starting and stopping services needs administrator rights."
 }

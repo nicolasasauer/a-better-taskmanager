@@ -11,6 +11,7 @@ import 'api/connections.dart';
 import 'api/file_locks.dart';
 import 'api/history.dart';
 import 'api/monitor.dart';
+import 'api/services.dart';
 import 'api/startup.dart';
 
 import 'dart:async';
@@ -148,6 +149,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ProcessSample> dco_decode_list_process_sample(dynamic raw);
 
   @protected
+  List<ServiceEntry> dco_decode_list_service_entry(dynamic raw);
+
+  @protected
   List<StartupEntry> dco_decode_list_startup_entry(dynamic raw);
 
   @protected
@@ -200,6 +204,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessSample dco_decode_process_sample(dynamic raw);
+
+  @protected
+  ServiceCommand dco_decode_service_command(dynamic raw);
+
+  @protected
+  ServiceEntry dco_decode_service_entry(dynamic raw);
+
+  @protected
+  ServiceList dco_decode_service_list(dynamic raw);
+
+  @protected
+  ServiceRunState dco_decode_service_run_state(dynamic raw);
+
+  @protected
+  ServiceStartKind dco_decode_service_start_kind(dynamic raw);
 
   @protected
   StartupEntry dco_decode_startup_entry(dynamic raw);
@@ -370,6 +389,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ServiceEntry> sse_decode_list_service_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<StartupEntry> sse_decode_list_startup_entry(
     SseDeserializer deserializer,
   );
@@ -434,6 +458,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessSample sse_decode_process_sample(SseDeserializer deserializer);
+
+  @protected
+  ServiceCommand sse_decode_service_command(SseDeserializer deserializer);
+
+  @protected
+  ServiceEntry sse_decode_service_entry(SseDeserializer deserializer);
+
+  @protected
+  ServiceList sse_decode_service_list(SseDeserializer deserializer);
+
+  @protected
+  ServiceRunState sse_decode_service_run_state(SseDeserializer deserializer);
+
+  @protected
+  ServiceStartKind sse_decode_service_start_kind(SseDeserializer deserializer);
 
   @protected
   StartupEntry sse_decode_startup_entry(SseDeserializer deserializer);
@@ -651,6 +690,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_service_entry(
+    List<ServiceEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_startup_entry(
     List<StartupEntry> self,
     SseSerializer serializer,
@@ -730,6 +775,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_process_sample(ProcessSample self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_service_command(
+    ServiceCommand self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_service_entry(ServiceEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_service_list(ServiceList self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_service_run_state(
+    ServiceRunState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_service_start_kind(
+    ServiceStartKind self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_startup_entry(StartupEntry self, SseSerializer serializer);

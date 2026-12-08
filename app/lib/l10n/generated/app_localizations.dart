@@ -1630,6 +1630,234 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Locks'**
   String get navFileLocksShort;
+
+  /// No description provided for @startupTabPrograms.
+  ///
+  /// In en, this message translates to:
+  /// **'Programs'**
+  String get startupTabPrograms;
+
+  /// No description provided for @startupTabServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get startupTabServices;
+
+  /// No description provided for @servicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background services'**
+  String get servicesTitle;
+
+  /// No description provided for @servicesIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Services run in the background without a window, many of them for the system itself. Stopping one can make other things stop working.'**
+  String get servicesIntro;
+
+  /// No description provided for @servicesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the services…'**
+  String get servicesLoading;
+
+  /// No description provided for @servicesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Services can\'t be read here: {reason}'**
+  String servicesUnavailable(String reason);
+
+  /// No description provided for @servicesSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search services'**
+  String get servicesSearch;
+
+  /// No description provided for @servicesFilterRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get servicesFilterRunning;
+
+  /// No description provided for @servicesFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get servicesFilterAll;
+
+  /// No description provided for @servicesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total} services'**
+  String servicesCount(int shown, int total);
+
+  /// No description provided for @servicesNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No service matches.'**
+  String get servicesNoMatch;
+
+  /// No description provided for @serviceRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get serviceRunning;
+
+  /// No description provided for @serviceStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get serviceStopped;
+
+  /// No description provided for @serviceStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting…'**
+  String get serviceStarting;
+
+  /// No description provided for @serviceStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping…'**
+  String get serviceStopping;
+
+  /// No description provided for @servicePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get servicePaused;
+
+  /// No description provided for @serviceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get serviceFailed;
+
+  /// No description provided for @serviceOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get serviceOther;
+
+  /// No description provided for @serviceStartAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts automatically'**
+  String get serviceStartAutomatic;
+
+  /// No description provided for @serviceStartDelayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts automatically, delayed'**
+  String get serviceStartDelayed;
+
+  /// No description provided for @serviceStartManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts when needed'**
+  String get serviceStartManual;
+
+  /// No description provided for @serviceStartDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get serviceStartDisabled;
+
+  /// No description provided for @serviceUserService.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session'**
+  String get serviceUserService;
+
+  /// No description provided for @serviceStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get serviceStart;
+
+  /// No description provided for @serviceStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get serviceStop;
+
+  /// No description provided for @serviceRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get serviceRestart;
+
+  /// No description provided for @serviceCopyName.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy service name'**
+  String get serviceCopyName;
+
+  /// No description provided for @serviceNameCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Service name copied.'**
+  String get serviceNameCopied;
+
+  /// No description provided for @serviceConfirmStopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop {name}?'**
+  String serviceConfirmStopTitle(String name);
+
+  /// No description provided for @serviceConfirmRestartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart {name}?'**
+  String serviceConfirmRestartTitle(String name);
+
+  /// No description provided for @serviceConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Programs and parts of the system that use this service may stop working until it runs again.'**
+  String get serviceConfirmBody;
+
+  /// No description provided for @serviceResultStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is starting.'**
+  String serviceResultStarted(String name);
+
+  /// No description provided for @serviceResultStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is stopping.'**
+  String serviceResultStopped(String name);
+
+  /// No description provided for @serviceResultRestarted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is restarting.'**
+  String serviceResultRestarted(String name);
+
+  /// No description provided for @serviceResultGone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} no longer exists.'**
+  String serviceResultGone(String name);
+
+  /// No description provided for @serviceResultDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting or stopping {name} needs administrator rights.'**
+  String serviceResultDenied(String name);
+
+  /// No description provided for @serviceResultFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} could not be changed: {error}'**
+  String serviceResultFailed(String name, String error);
+
+  /// No description provided for @servicesNeedAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting and stopping services needs administrator rights.'**
+  String get servicesNeedAdmin;
 }
 
 class _AppLocalizationsDelegate

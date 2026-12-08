@@ -8,6 +8,7 @@ import '../model/file_locks.dart';
 import '../model/history.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
+import '../model/services.dart';
 import '../model/startup.dart';
 import 'connections_page.dart';
 import 'dashboard_page.dart';
@@ -35,6 +36,7 @@ class HomeShell extends StatefulWidget {
     this.connectionSource = const RustConnectionSource(),
     this.fileLockSource = const RustFileLockSource(),
     this.startupSource = const RustStartupSource(),
+    this.serviceSource = const RustServiceSource(),
     this.processActions = const RustProcessActions(),
   });
 
@@ -46,6 +48,7 @@ class HomeShell extends StatefulWidget {
   final ConnectionSource connectionSource;
   final FileLockSource fileLockSource;
   final StartupSource startupSource;
+  final ServiceSource serviceSource;
   final ProcessActions processActions;
   final Duration sampleInterval;
   final ValueChanged<Duration> onSampleIntervalChanged;
@@ -190,6 +193,7 @@ class _HomeShellState extends State<HomeShell> {
               controller: widget.controller,
               source: widget.startupSource,
               actions: widget.processActions,
+              serviceSource: widget.serviceSource,
             ),
           ].indexed)
             TickerMode(enabled: i == _page, child: page),

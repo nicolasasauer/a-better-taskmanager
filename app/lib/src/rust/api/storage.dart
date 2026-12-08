@@ -7,11 +7,26 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `clear_storage_history`, `close_storage_history`, `i`, `now_ms`, `of`, `open_storage_history`, `record_volume_space`
+// These functions are ignored because they are not marked as `pub`: `clear_storage_history`, `close_storage_history`, `cpu_avg`, `daily_scans`, `i`, `note_load`, `now_ms`, `of`, `open_storage_history`, `record_volume_space`
 
 /// The drives (Windows) or mounted file systems (Linux) worth analysing.
 List<VolumeInfo> listVolumes() =>
     RustLib.instance.api.crateApiStorageListVolumes();
+
+/// Turns the daily analysis of the fixed drives on or off. While on, a
+/// drive not analysed for a day is read in the background – only when the
+/// computer is idle and not on battery, at background priority, stopping
+/// as soon as other work needs the computer or an analysis is started.
+void setDailyScan({required bool enabled}) =>
+    RustLib.instance.api.crateApiStorageSetDailyScan(enabled: enabled);
+
+/// The drive the daily analysis is reading right now, if any.
+String? dailyScanRunning() =>
+    RustLib.instance.api.crateApiStorageDailyScanRunning();
+
+/// When `root` was last analysed completely (by hand or daily), if it was.
+PlatformInt64? lastAnalysisMs({required String root}) =>
+    RustLib.instance.api.crateApiStorageLastAnalysisMs(root: root);
 
 /// How full the drive at `mount_point` was between `from_ms` and `to_ms`,
 /// oldest first (with the value just before `from_ms`). Empty without a

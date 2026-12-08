@@ -3706,6 +3706,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Used space went from {from} to {to} since {time}'**
   String storageSpaceSemantics(String from, String to, String time);
+
+  /// No description provided for @storageDailyScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyse fixed drives daily'**
+  String get storageDailyScan;
+
+  /// No description provided for @storageDailyScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In the background, only while the computer is idle and plugged in, at the lowest priority – so the next analysis shows what grew since the day before.'**
+  String get storageDailyScanHint;
+
+  /// No description provided for @storageAnalysingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Being analysed in the background …'**
+  String get storageAnalysingNow;
+
+  /// No description provided for @storageAnalysedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Last analysed {time}'**
+  String storageAnalysedAt(String time);
 }
 
 class _AppLocalizationsDelegate

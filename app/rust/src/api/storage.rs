@@ -111,6 +111,114 @@ pub(crate) fn record_volume_space() {
     }
 }
 
+/// Average system CPU usage of the last minute or so (f32 bits), kept up
+/// by [note_load] with every sample.
+static CPU_AVG: AtomicU32 = AtomicU32::new(0);
+static DAILY_ON: AtomicBool = AtomicBool::new(false);
+static DAILY_STARTED: AtomicBool = AtomicBool::new(false);
+/// The drive the daily analysis is reading now.
+static DAILY_RUNNING: Mutex<Option<String>> = Mutex::new(None);
+
+fn cpu_avg() -> f32 {
+    f32::from_bits(CPU_AVG.load(Ordering::Relaxed))
+}
+
+/// Notes the system's CPU usage of a sample, for the daily analysis to
+/// tell an idle computer.
+pub(crate) fn note_load(cpu_percent: f32) {
+    let avg = cpu_avg() * 0.97 + cpu_percent * 0.03;
+    CPU_AVG.store(avg.to_bits(), Ordering::Relaxed);
+}
+
+/// Turns the daily analysis of the fixed drives on or off. While on, a
+/// drive not analysed for a day is read in the background – only when the
+/// computer is idle and not on battery, at background priority, stopping
+/// as soon as other work needs the computer or an analysis is started.
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_daily_scan(enabled: bool) {
+    DAILY_ON.store(enabled, Ordering::Relaxed);
+    if enabled && !DAILY_STARTED.swap(true, Ordering::AcqRel) {
+        let started = std::thread::Builder::new()
+            .name("tm-daily-scan".into())
+            .spawn(daily_scans);
+        if started.is_err() {
+            DAILY_STARTED.store(false, Ordering::Release);
+        }
+    }
+}
+
+/// The drive the daily analysis is reading right now, if any.
+#[flutter_rust_bridge::frb(sync)]
+pub fn daily_scan_running() -> Option<String> {
+    DAILY_RUNNING.lock().unwrap().clone()
+}
+
+/// When `root` was last analysed completely (by hand or daily), if it was.
+#[flutter_rust_bridge::frb(sync)]
+pub fn last_analysis_ms(root: String) -> Option<i64> {
+    let guard = HISTORY.lock().unwrap();
+    let scans = guard.as_ref()?.scans(&root).ok()?;
+    scans.iter().map(|s| s.at_ms).max().map(i)
+}
+
+fn daily_scans() {
+    use tm_core::daily_scan::{next_root, on_battery, BUSY_CPU, IDLE_CPU};
+    // Give the app time to settle (and the load average to fill) first.
+    let mut wait = std::time::Duration::from_secs(5 * 60);
+    loop {
+        std::thread::sleep(wait);
+        wait = std::time::Duration::from_secs(60);
+        let user_scan = CANCEL.lock().unwrap().is_some();
+        if !DAILY_ON.load(Ordering::Relaxed)
+            || user_scan
+            || cpu_avg() >= IDLE_CPU
+            || on_battery() == Some(true)
+        {
+            continue;
+        }
+        let root = {
+            let guard = HISTORY.lock().unwrap();
+            let Some(h) = guard.as_ref() else { continue };
+            next_root(
+                &tm_core::storage::volumes(),
+                |r| h.scans(r).ok()?.iter().map(|s| s.at_ms).max(),
+                now_ms(),
+            )
+        };
+        let Some(root) = root else {
+            wait = std::time::Duration::from_secs(30 * 60);
+            continue;
+        };
+        *DAILY_RUNNING.lock().unwrap() = Some(root.clone());
+        let cancel = AtomicBool::new(false);
+        let mut checked = std::time::Instant::now();
+        let result = tm_core::storage::scan(Path::new(&root), &cancel, |_| {
+            let busy = !DAILY_ON.load(Ordering::Relaxed)
+                || CANCEL.lock().unwrap().is_some()
+                || cpu_avg() > BUSY_CPU;
+            // Asking for the battery may start a process (macOS): rarely.
+            let battery = checked.elapsed() > std::time::Duration::from_secs(30) && {
+                checked = std::time::Instant::now();
+                on_battery() == Some(true)
+            };
+            if busy || battery {
+                cancel.store(true, Ordering::Relaxed);
+            }
+        });
+        if let Ok(scan) = &result {
+            if let Some(h) = HISTORY.lock().unwrap().as_mut() {
+                // Not kept when it was stopped (see save).
+                let _ = h.save(scan, now_ms());
+            }
+        }
+        *DAILY_RUNNING.lock().unwrap() = None;
+        if !matches!(&result, Ok(scan) if !scan.cancelled) {
+            // Stopped or failed: try again later, not at once.
+            wait = std::time::Duration::from_secs(30 * 60);
+        }
+    }
+}
+
 /// How full a drive was at a moment.
 pub struct SpacePointInfo {
     pub at_ms: i64,
@@ -122,13 +230,30 @@ pub struct SpacePointInfo {
 /// oldest first (with the value just before `from_ms`). Empty without a
 /// history.
 pub fn volume_space(mount_point: String, from_ms: i64, to_ms: i64) -> Vec<SpacePointInfo> {
-    let guard = HISTORY.lock().unwrap();
-    let Some(h) = guard.as_ref() else {
-        return Vec::new();
-    };
     let u = |v: i64| u64::try_from(v).unwrap_or(0);
-    h.space_series(&mount_point, u(from_ms), u(to_ms))
-        .unwrap_or_default()
+    let (from, to) = (u(from_ms), u(to_ms));
+    let mut points = HISTORY
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|h| h.space_series(&mount_point, from, to).ok())
+        .unwrap_or_default();
+    // While the app was closed, the background service may have noted it.
+    let service = tm_core::agent::history_dir(&tm_core::agent::data_dir());
+    if let Ok(h) = StorageHistory::open_read_only(&service) {
+        points.extend(h.space_series(&mount_point, from, to).unwrap_or_default());
+        points.sort_by_key(|p| p.at_ms);
+        // Each source starts with its value before the span: keep only the
+        // latest of those.
+        let inside = points
+            .iter()
+            .position(|p| p.at_ms >= from)
+            .unwrap_or(points.len());
+        if inside > 1 {
+            points.drain(..inside - 1);
+        }
+    }
+    points
         .into_iter()
         .map(|p| SpacePointInfo {
             at_ms: i(p.at_ms),

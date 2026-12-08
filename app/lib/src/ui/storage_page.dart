@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../model/app_settings.dart';
 import '../model/process_actions.dart';
 import '../model/storage.dart';
 import '../util/format.dart';
@@ -26,6 +27,7 @@ class StoragePage extends StatefulWidget {
     this.actions = const RustProcessActions(),
     this.pickFolder = _pickFolder,
     this.now = _now,
+    this.settings,
   });
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -36,6 +38,9 @@ class StoragePage extends StatefulWidget {
 
   /// The current time in ms (tests fix it).
   final int Function() now;
+
+  /// Where the daily analysis is switched on; kept in memory without.
+  final AppSettings? settings;
 
   @override
   State<StoragePage> createState() => _StoragePageState();
@@ -71,12 +76,31 @@ class _StoragePageState extends State<StoragePage> {
 
   SpaceRange _range = SpaceRange.week;
 
+  late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
+
+  /// When each drive was last analysed, and which one the daily analysis
+  /// reads now; read with the drives.
+  Map<String, int?> _lastAnalysis = const {};
+  String? _dailyRunning;
+
+  @override
+  void initState() {
+    super.initState();
+    // Off is the default in the core too.
+    if (_settings.dailyScan) widget.source.setDailyScan(true);
+  }
+
   /// The shown span and each drive's fill level in it (by mount point).
   (int, int) _span = (0, 0);
   Map<String, List<SpacePointInfo>> _space = const {};
 
   void _readVolumes() {
-    _volumes = widget.source.volumes();
+    final volumes = _volumes = widget.source.volumes();
+    _lastAnalysis = {
+      for (final v in volumes)
+        v.mountPoint: widget.source.lastAnalysis(v.mountPoint),
+    };
+    _dailyRunning = widget.source.dailyScanRunning();
     unawaited(_loadSpace());
   }
 
@@ -229,7 +253,10 @@ class _StoragePageState extends State<StoragePage> {
           space: _space[v.mountPoint],
           fromMs: _span.$1,
           toMs: _span.$2,
+          lastAnalysis: _lastAnalysis[v.mountPoint],
+          analysing: _dailyRunning == v.mountPoint,
         ),
+      if (volumes.isNotEmpty) _dailyScanSwitch(context),
       const SizedBox(height: 8),
       Align(
         alignment: AlignmentDirectional.centerStart,
@@ -241,6 +268,21 @@ class _StoragePageState extends State<StoragePage> {
         ),
       ),
     ];
+  }
+
+  Widget _dailyScanSwitch(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return SwitchListTile(
+      key: const Key('storage-daily-scan'),
+      contentPadding: const EdgeInsetsDirectional.only(start: 12, end: 4),
+      title: Text(l10n.storageDailyScan),
+      subtitle: Text(l10n.storageDailyScanHint),
+      value: _settings.dailyScan,
+      onChanged: (on) {
+        setState(() => _settings.dailyScan = on);
+        widget.source.setDailyScan(on);
+      },
+    );
   }
 
   Widget _rangeChooser(BuildContext context) {
@@ -611,9 +653,17 @@ class _VolumeCard extends StatelessWidget {
     required this.space,
     required this.fromMs,
     required this.toMs,
+    required this.lastAnalysis,
+    required this.analysing,
   });
 
   final VolumeInfo volume;
+
+  /// When the drive was last analysed completely, if ever.
+  final int? lastAnalysis;
+
+  /// The daily analysis reads it right now.
+  final bool analysing;
   final VoidCallback onAnalyze;
 
   /// The fill level over time; `null` while it is read.
@@ -675,6 +725,22 @@ class _VolumeCard extends StatelessWidget {
                         ),
                         style: theme.textTheme.bodySmall,
                       ),
+                      if (analysing || lastAnalysis != null)
+                        Text(
+                          analysing
+                              ? l10n.storageAnalysingNow
+                              : l10n.storageAnalysedAt(
+                                  formatDateTime(lastAnalysis!, locale),
+                                ),
+                          key: Key(
+                            'storage-volume-status-${volume.mountPoint}',
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                     ],
                   ),
                 ),

@@ -2351,5 +2351,16 @@
         "type": "String"
       }
     }
+  },
+  "storageDailyScan": "Analyse fixed drives daily",
+  "storageDailyScanHint": "In the background, only while the computer is idle and plugged in, at the lowest priority – so the next analysis shows what grew since the day before.",
+  "storageAnalysingNow": "Being analysed in the background …",
+  "storageAnalysedAt": "Last analysed {time}",
+  "@storageAnalysedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -61,6 +61,7 @@ class AppSettings extends ChangeNotifier {
   static const _themeModeKey = 'themeMode';
   static const _lineStyleKey = 'chartLineStyle';
   static const _eventsShownKey = 'eventsShown';
+  static const _dailyScanKey = 'dailyStorageScan';
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) {
     final stored = _store.read(key);
@@ -120,6 +121,11 @@ class AppSettings extends ChangeNotifier {
   EventsShown get eventsShown =>
       _enum(_eventsShownKey, EventsShown.values, EventsShown.all);
   set eventsShown(EventsShown value) => _set(_eventsShownKey, value.name);
+
+  /// Whether the fixed drives are analysed daily in the background (off
+  /// until the user turns it on).
+  bool get dailyScan => _store.read(_dailyScanKey) == 'true';
+  set dailyScan(bool value) => _set(_dailyScanKey, '$value');
 
   /// Whether the live panel with small charts is shown beside the pages.
   bool get livePanel => _store.read(_livePanelKey) != 'false';

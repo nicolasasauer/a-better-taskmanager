@@ -9,6 +9,7 @@ mod capabilities;
 pub mod cleanup;
 mod collector;
 mod connections;
+pub mod daily_scan;
 mod drives;
 pub mod file_info;
 mod file_locks;

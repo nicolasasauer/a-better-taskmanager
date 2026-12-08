@@ -52,6 +52,15 @@ abstract interface class StorageSource {
   /// How full the drive at [mountPoint] was between [fromMs] and [toMs],
   /// oldest first; empty without a history.
   Future<List<SpacePointInfo>> space(String mountPoint, int fromMs, int toMs);
+
+  /// Turns the daily background analysis of the fixed drives on or off.
+  void setDailyScan(bool enabled);
+
+  /// The drive the daily analysis reads right now, if any.
+  String? dailyScanRunning();
+
+  /// When [root] was last analysed completely, by hand or daily.
+  int? lastAnalysis(String root);
 }
 
 /// The real implementation, backed by the Rust core.
@@ -90,4 +99,13 @@ class RustStorageSource implements StorageSource {
   @override
   Future<List<SpacePointInfo>> space(String mountPoint, int fromMs, int toMs) =>
       rust.volumeSpace(mountPoint: mountPoint, fromMs: fromMs, toMs: toMs);
+
+  @override
+  void setDailyScan(bool enabled) => rust.setDailyScan(enabled: enabled);
+
+  @override
+  String? dailyScanRunning() => rust.dailyScanRunning();
+
+  @override
+  int? lastAnalysis(String root) => rust.lastAnalysisMs(root: root);
 }

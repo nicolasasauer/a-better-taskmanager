@@ -100,6 +100,19 @@ class FakeStorage implements StorageSource {
     ]);
   }
 
+  final dailyScan = <bool>[];
+  String? dailyRunning;
+  Map<String, int> analysed = {};
+
+  @override
+  void setDailyScan(bool enabled) => dailyScan.add(enabled);
+
+  @override
+  String? dailyScanRunning() => dailyRunning;
+
+  @override
+  int? lastAnalysis(String root) => analysed[root];
+
   @override
   Stream<ScanUpdate> scan(String path) {
     scans.add(path);
@@ -344,6 +357,31 @@ void main() {
     // Within the day only the value before it and the last one: +12 GB.
     expect(find.textContaining('+12.0 GB since'), findsOneWidget);
   });
+
+  testWidgets(
+    'the daily analysis is off until turned on, and says when it ran',
+    (tester) async {
+      source
+        ..analysed = {'/': nowMs - 9 * hourMs}
+        ..dailyRunning = '/media/usb';
+      await pumpPage(tester);
+      expect(source.dailyScan, isEmpty);
+      expect(find.text('Last analysed Dec 8 03:00'), findsOneWidget);
+      expect(find.text('Being analysed in the background …'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('storage-daily-scan')),
+        100,
+      );
+      await tester.tap(find.byKey(const Key('storage-daily-scan')));
+      await tester.pump();
+      expect(source.dailyScan, [true]);
+      final switchTile = tester.widget<SwitchListTile>(
+        find.byKey(const Key('storage-daily-scan')),
+      );
+      expect(switchTile.value, isTrue);
+    },
+  );
 
   testWidgets('an unchanged drive says so', (tester) async {
     source.spaceOf = {

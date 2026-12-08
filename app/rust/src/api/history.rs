@@ -110,6 +110,7 @@ pub(crate) fn record_sample(snapshot: &SystemSnapshot) {
     if let Some(r) = recorder() {
         r.record(Record::of(snapshot));
         super::storage::record_volume_space();
+        super::storage::note_load(snapshot.cpu.total);
     }
 }
 

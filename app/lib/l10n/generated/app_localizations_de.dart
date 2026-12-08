@@ -2369,4 +2369,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String storageSpaceSemantics(String from, String to, String time) {
     return 'Belegter Platz ging seit $time von $from auf $to';
   }
+
+  @override
+  String get storageDailyScan => 'Feste Laufwerke täglich analysieren';
+
+  @override
+  String get storageDailyScanHint =>
+      'Im Hintergrund, nur wenn der Computer nichts zu tun hat und am Netz hängt, mit niedrigster Priorität – so zeigt die nächste Analyse, was seit dem Vortag gewachsen ist.';
+
+  @override
+  String get storageAnalysingNow => 'Wird im Hintergrund analysiert …';
+
+  @override
+  String storageAnalysedAt(String time) {
+    return 'Zuletzt analysiert $time';
+  }
 }

@@ -13,7 +13,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 
 use crate::storage::StorageScan;
 
@@ -154,6 +154,19 @@ impl StorageHistory {
     /// Opens (or creates) the database in `dir`.
     pub fn open(dir: &Path) -> rusqlite::Result<Self> {
         Self::init(Connection::open(dir.join(DATABASE_FILE))?)
+    }
+
+    /// Opens the database in `dir` for reading only (another process's, e.g.
+    /// the background service's). Fails when it is missing or has no drive
+    /// fill levels yet.
+    pub fn open_read_only(dir: &Path) -> rusqlite::Result<Self> {
+        let conn = Connection::open_with_flags(
+            dir.join(DATABASE_FILE),
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        conn.busy_timeout(Duration::from_secs(2))?;
+        conn.query_row("SELECT COUNT(*) FROM space", [], |_| Ok(()))?;
+        Ok(Self { conn })
     }
 
     /// A database that lives only in memory (tests).
@@ -524,6 +537,20 @@ mod tests {
             .map(|p| p.at_ms / MIN)
             .collect();
         assert_eq!(at, vec![20, 40]);
+    }
+
+    #[test]
+    fn another_process_reads_the_fill_levels() {
+        let dir = std::env::temp_dir().join(format!("tm-space-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(StorageHistory::open_read_only(&dir).is_err());
+        let mut writer = StorageHistory::open(&dir).unwrap();
+        writer.record_space(0, &vol(60 * GB)).unwrap();
+        let reader = StorageHistory::open_read_only(&dir).unwrap();
+        assert_eq!(reader.space_series("C:", 0, MIN).unwrap().len(), 1);
+        drop((reader, writer));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

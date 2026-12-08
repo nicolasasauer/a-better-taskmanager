@@ -115,6 +115,7 @@ pub(crate) fn record_sample(snapshot: &SystemSnapshot) {
 /// Writes what is buffered and closes the history (e.g. before its files
 /// are moved or deleted). Recording stops until it is opened again.
 pub fn close_history() {
+    super::storage::close_storage_history();
     if let Ok(mut reader) = READER.lock() {
         *reader = None;
     }

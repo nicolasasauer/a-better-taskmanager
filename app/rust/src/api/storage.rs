@@ -29,6 +29,12 @@ pub(crate) fn open_storage_history(dir: &Path) {
     }
 }
 
+/// Closes the storage history (with the metrics history), so its file can
+/// be moved or deleted.
+pub(crate) fn close_storage_history() {
+    *HISTORY.lock().unwrap() = None;
+}
+
 /// Deletes the remembered scans (with the rest of the history).
 pub(crate) fn clear_storage_history() {
     if let Some(h) = HISTORY.lock().unwrap().as_mut() {

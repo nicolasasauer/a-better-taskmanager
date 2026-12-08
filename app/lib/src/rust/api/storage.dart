@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `clear_storage_history`, `i`, `now_ms`, `of`, `open_storage_history`
+// These functions are ignored because they are not marked as `pub`: `clear_storage_history`, `close_storage_history`, `i`, `now_ms`, `of`, `open_storage_history`
 
 /// The drives (Windows) or mounted file systems (Linux) worth analysing.
 List<VolumeInfo> listVolumes() =>

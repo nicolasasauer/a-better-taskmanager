@@ -2167,4 +2167,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mcpToolServicesHint =>
       'System services with their state and start mode';
+
+  @override
+  String get searchShortcut => 'Search processes';
+
+  @override
+  String get searchShortcutKey => 'Ctrl+F';
 }

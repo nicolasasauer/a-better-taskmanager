@@ -2330,4 +2330,43 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventKindCrashReport => 'Absturz';
+
+  @override
+  String get storageSpaceTitle => 'Belegung im Verlauf';
+
+  @override
+  String get storageSpaceDay => '24 h';
+
+  @override
+  String get storageSpaceWeek => '7 Tage';
+
+  @override
+  String get storageSpaceMonth => '30 Tage';
+
+  @override
+  String get storageSpaceYear => '1 Jahr';
+
+  @override
+  String get storageSpaceCollecting =>
+      'Wird ab jetzt aufgezeichnet, solange die App läuft – schau später wieder rein.';
+
+  @override
+  String storageSpaceChange(String change, String time) {
+    return '$change seit $time';
+  }
+
+  @override
+  String storageSpaceSteady(String time) {
+    return 'Unverändert seit $time';
+  }
+
+  @override
+  String storageSpaceAt(String time, String used) {
+    return '$time: $used belegt';
+  }
+
+  @override
+  String storageSpaceSemantics(String from, String to, String time) {
+    return 'Belegter Platz ging seit $time von $from auf $to';
+  }
 }

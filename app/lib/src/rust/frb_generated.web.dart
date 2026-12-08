@@ -251,6 +251,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ServiceEntry> dco_decode_list_service_entry(dynamic raw);
 
   @protected
+  List<SpacePointInfo> dco_decode_list_space_point_info(dynamic raw);
+
+  @protected
   List<StartupEntry> dco_decode_list_startup_entry(dynamic raw);
 
   @protected
@@ -371,6 +374,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ServiceStartKind dco_decode_service_start_kind(dynamic raw);
+
+  @protected
+  SpacePointInfo dco_decode_space_point_info(dynamic raw);
 
   @protected
   StartupEntry dco_decode_startup_entry(dynamic raw);
@@ -667,6 +673,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<SpacePointInfo> sse_decode_list_space_point_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<StartupEntry> sse_decode_list_startup_entry(
     SseDeserializer deserializer,
   );
@@ -815,6 +826,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ServiceStartKind sse_decode_service_start_kind(SseDeserializer deserializer);
+
+  @protected
+  SpacePointInfo sse_decode_space_point_info(SseDeserializer deserializer);
 
   @protected
   StartupEntry sse_decode_startup_entry(SseDeserializer deserializer);
@@ -1210,6 +1224,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_space_point_info(
+    List<SpacePointInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_startup_entry(
     List<StartupEntry> self,
     SseSerializer serializer,
@@ -1407,6 +1427,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_service_start_kind(
     ServiceStartKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_space_point_info(
+    SpacePointInfo self,
     SseSerializer serializer,
   );
 

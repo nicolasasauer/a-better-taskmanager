@@ -45,3 +45,10 @@ String formatDayTime(int timestampMs, String locale) =>
     DateFormat.E(locale)
         .add_Hm()
         .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));
+
+/// Date and time without seconds, e.g. `Dec 1, 14:03` (`1. Dez., 14:03`),
+/// for moments that can lie weeks back.
+String formatDateTime(int timestampMs, String locale) =>
+    DateFormat.MMMd(locale)
+        .add_Hm()
+        .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));

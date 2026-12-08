@@ -5,6 +5,10 @@
 //! SQLite database next to the metrics history. Comparing the newest summary
 //! of a folder with an earlier one shows where space was added or freed.
 //! Only folder paths and sizes are stored, never file names or contents.
+//!
+//! It also keeps how full each drive was over time ([`SpacePoint`]): one
+//! row per drive every [`SPACE_EVERY`], sooner when the free space changed
+//! by [`SPACE_CHANGE`] of the drive, for [`KEEP_SPACE`].
 
 use std::path::Path;
 use std::time::Duration;
@@ -24,6 +28,29 @@ pub const MAX_FOLDERS: usize = 4000;
 
 /// Summaries kept per scanned folder; older ones are dropped.
 pub const KEEP_SCANS: usize = 30;
+
+/// A drive's used space is written at least this often…
+pub const SPACE_EVERY: Duration = Duration::from_secs(10 * 60);
+
+/// …and sooner when its free space changed by this share of the drive.
+pub const SPACE_CHANGE: f64 = 0.01;
+
+/// How long a drive's used space is kept.
+pub const KEEP_SPACE: Duration = Duration::from_secs(366 * 24 * 3600);
+
+/// How full a drive was at a moment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpacePoint {
+    pub at_ms: u64,
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+}
+
+impl SpacePoint {
+    pub fn used_bytes(&self) -> u64 {
+        self.total_bytes.saturating_sub(self.free_bytes)
+    }
+}
 
 /// A stored analysis of one folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,6 +122,13 @@ CREATE TABLE IF NOT EXISTS folders (
     path TEXT NOT NULL,
     bytes INTEGER NOT NULL,
     PRIMARY KEY (scan, path)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS space (
+    volume TEXT NOT NULL,
+    at_ms INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    free INTEGER NOT NULL,
+    PRIMARY KEY (volume, at_ms)
 ) WITHOUT ROWID;
 ";
 
@@ -269,10 +303,88 @@ impl StorageHistory {
         rows.collect()
     }
 
-    /// Deletes every stored analysis.
+    /// Notes how full each drive (mount point, total, free) is at `at_ms`;
+    /// only what changed noticeably or is due (see [`SPACE_EVERY`]) is
+    /// written. Drops what is older than [`KEEP_SPACE`]. Returns the rows
+    /// written.
+    pub fn record_space(
+        &mut self,
+        at_ms: u64,
+        volumes: &[(String, u64, u64)],
+    ) -> rusqlite::Result<usize> {
+        let tx = self.conn.transaction()?;
+        let mut written = 0;
+        {
+            let mut last = tx.prepare_cached(
+                "SELECT at_ms, total, free FROM space WHERE volume = ?1
+                 ORDER BY at_ms DESC LIMIT 1",
+            )?;
+            let mut insert =
+                tx.prepare_cached("INSERT OR REPLACE INTO space VALUES (?1, ?2, ?3, ?4)")?;
+            for (volume, total, free) in volumes {
+                let previous = last
+                    .query_row([volume], |r| {
+                        Ok((u64_of(r.get(0)?), u64_of(r.get(1)?), u64_of(r.get(2)?)))
+                    })
+                    .optional()?;
+                let due = match previous {
+                    None => true,
+                    Some((when, t, f)) => {
+                        at_ms.saturating_sub(when) >= SPACE_EVERY.as_millis() as u64
+                            || at_ms < when
+                            || t != *total
+                            || f.abs_diff(*free) as f64 >= *total as f64 * SPACE_CHANGE
+                    }
+                };
+                if due {
+                    insert.execute(params![
+                        volume,
+                        i64_of(at_ms),
+                        i64_of(*total),
+                        i64_of(*free)
+                    ])?;
+                    written += 1;
+                }
+            }
+            let cutoff = at_ms.saturating_sub(KEEP_SPACE.as_millis() as u64);
+            tx.execute("DELETE FROM space WHERE at_ms < ?1", [i64_of(cutoff)])?;
+        }
+        tx.commit()?;
+        Ok(written)
+    }
+
+    /// How full `volume` was from `from_ms` to `to_ms`, oldest first; with
+    /// the last value before `from_ms`, so a line can start at the left edge.
+    pub fn space_series(
+        &self,
+        volume: &str,
+        from_ms: u64,
+        to_ms: u64,
+    ) -> rusqlite::Result<Vec<SpacePoint>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT at_ms, total, free FROM (
+                 SELECT * FROM (SELECT * FROM space WHERE volume = ?1 AND at_ms < ?2
+                                ORDER BY at_ms DESC LIMIT 1)
+                 UNION ALL
+                 SELECT * FROM space WHERE volume = ?1 AND at_ms >= ?2 AND at_ms <= ?3
+             ) ORDER BY at_ms",
+        )?;
+        let rows = stmt.query_map(params![volume, i64_of(from_ms), i64_of(to_ms)], |r| {
+            Ok(SpacePoint {
+                at_ms: u64_of(r.get(0)?),
+                total_bytes: u64_of(r.get(1)?),
+                free_bytes: u64_of(r.get(2)?),
+            })
+        })?;
+        rows.collect()
+    }
+
+    /// Deletes every stored analysis and drive fill level.
     pub fn clear(&mut self) -> rusqlite::Result<()> {
-        self.conn
-            .execute_batch("DELETE FROM folders; DELETE FROM scans; PRAGMA incremental_vacuum;")
+        self.conn.execute_batch(
+            "DELETE FROM folders; DELETE FROM scans; DELETE FROM space;
+             PRAGMA incremental_vacuum;",
+        )
     }
 }
 
@@ -374,6 +486,55 @@ mod tests {
 
     fn sep() -> &'static str {
         std::path::MAIN_SEPARATOR_STR
+    }
+
+    const GB: u64 = 1 << 30;
+    const MIN: u64 = 60_000;
+
+    fn vol(free: u64) -> Vec<(String, u64, u64)> {
+        vec![("C:".to_owned(), 100 * GB, free)]
+    }
+
+    #[test]
+    fn writes_space_when_due_or_changed() {
+        let mut h = StorageHistory::open_in_memory().unwrap();
+        assert_eq!(h.record_space(0, &vol(50 * GB)).unwrap(), 1);
+        // A minute later, almost unchanged: nothing written.
+        assert_eq!(h.record_space(MIN, &vol(50 * GB - MB)).unwrap(), 0);
+        // A copy of 2 GB: written at once.
+        assert_eq!(h.record_space(2 * MIN, &vol(48 * GB)).unwrap(), 1);
+        // Unchanged, but due.
+        assert_eq!(h.record_space(12 * MIN, &vol(48 * GB)).unwrap(), 1);
+        let series = h.space_series("C:", 0, 60 * MIN).unwrap();
+        let used: Vec<u64> = series.iter().map(|p| p.used_bytes() / GB).collect();
+        assert_eq!(used, vec![50, 52, 52]);
+        assert!(h.space_series("D:", 0, 60 * MIN).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_series_starts_with_the_value_before_it() {
+        let mut h = StorageHistory::open_in_memory().unwrap();
+        h.record_space(0, &vol(60 * GB)).unwrap();
+        h.record_space(20 * MIN, &vol(40 * GB)).unwrap();
+        h.record_space(40 * MIN, &vol(30 * GB)).unwrap();
+        let at: Vec<u64> = h
+            .space_series("C:", 30 * MIN, 60 * MIN)
+            .unwrap()
+            .iter()
+            .map(|p| p.at_ms / MIN)
+            .collect();
+        assert_eq!(at, vec![20, 40]);
+    }
+
+    #[test]
+    fn old_space_is_dropped_and_cleared() {
+        let mut h = StorageHistory::open_in_memory().unwrap();
+        h.record_space(0, &vol(60 * GB)).unwrap();
+        let later = KEEP_SPACE.as_millis() as u64 + MIN;
+        h.record_space(later, &vol(60 * GB)).unwrap();
+        assert_eq!(h.space_series("C:", 0, later).unwrap().len(), 1);
+        h.clear().unwrap();
+        assert!(h.space_series("C:", 0, later).unwrap().is_empty());
     }
 
     #[test]

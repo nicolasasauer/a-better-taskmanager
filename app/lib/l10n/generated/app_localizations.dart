@@ -3646,6 +3646,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Crash'**
   String get eventKindCrashReport;
+
+  /// No description provided for @storageSpaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Used space over time'**
+  String get storageSpaceTitle;
+
+  /// No description provided for @storageSpaceDay.
+  ///
+  /// In en, this message translates to:
+  /// **'24 h'**
+  String get storageSpaceDay;
+
+  /// No description provided for @storageSpaceWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get storageSpaceWeek;
+
+  /// No description provided for @storageSpaceMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'30 days'**
+  String get storageSpaceMonth;
+
+  /// No description provided for @storageSpaceYear.
+  ///
+  /// In en, this message translates to:
+  /// **'1 year'**
+  String get storageSpaceYear;
+
+  /// No description provided for @storageSpaceCollecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded from now on while the app runs – check back later.'**
+  String get storageSpaceCollecting;
+
+  /// No description provided for @storageSpaceChange.
+  ///
+  /// In en, this message translates to:
+  /// **'{change} since {time}'**
+  String storageSpaceChange(String change, String time);
+
+  /// No description provided for @storageSpaceSteady.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchanged since {time}'**
+  String storageSpaceSteady(String time);
+
+  /// No description provided for @storageSpaceAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}: {used} used'**
+  String storageSpaceAt(String time, String used);
+
+  /// No description provided for @storageSpaceSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Used space went from {from} to {to} since {time}'**
+  String storageSpaceSemantics(String from, String to, String time);
 }
 
 class _AppLocalizationsDelegate

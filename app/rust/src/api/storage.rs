@@ -77,6 +77,67 @@ pub fn list_volumes() -> Vec<VolumeInfo> {
         .collect()
 }
 
+/// When the drives' fill level was last noted (ms), see [record_volume_space].
+static SPACE_CHECKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static SPACE_BUSY: AtomicBool = AtomicBool::new(false);
+
+/// Notes how full each drive is, at most once a minute, off the caller's
+/// thread (a network drive can take a while to answer). Called with every
+/// sample while the history is open.
+pub(crate) fn record_volume_space() {
+    let now = now_ms();
+    let last = SPACE_CHECKED.load(Ordering::Relaxed);
+    if now.saturating_sub(last) < 60_000 || HISTORY.lock().unwrap().is_none() {
+        return;
+    }
+    if SPACE_BUSY.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    SPACE_CHECKED.store(now, Ordering::Relaxed);
+    let spawned = std::thread::Builder::new()
+        .name("volume-space".into())
+        .spawn(|| {
+            let volumes: Vec<(String, u64, u64)> = tm_core::storage::volumes()
+                .into_iter()
+                .map(|v| (v.mount_point, v.total_bytes, v.available_bytes))
+                .collect();
+            if let Some(h) = HISTORY.lock().unwrap().as_mut() {
+                let _ = h.record_space(now_ms(), &volumes);
+            }
+            SPACE_BUSY.store(false, Ordering::Release);
+        });
+    if spawned.is_err() {
+        SPACE_BUSY.store(false, Ordering::Release);
+    }
+}
+
+/// How full a drive was at a moment.
+pub struct SpacePointInfo {
+    pub at_ms: i64,
+    pub total_bytes: i64,
+    pub free_bytes: i64,
+}
+
+/// How full the drive at `mount_point` was between `from_ms` and `to_ms`,
+/// oldest first (with the value just before `from_ms`). Empty without a
+/// history.
+pub fn volume_space(mount_point: String, from_ms: i64, to_ms: i64) -> Vec<SpacePointInfo> {
+    let guard = HISTORY.lock().unwrap();
+    let Some(h) = guard.as_ref() else {
+        return Vec::new();
+    };
+    let u = |v: i64| u64::try_from(v).unwrap_or(0);
+    h.space_series(&mount_point, u(from_ms), u(to_ms))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|p| SpacePointInfo {
+            at_ms: i(p.at_ms),
+            total_bytes: i(p.total_bytes),
+            free_bytes: i(p.free_bytes),
+        })
+        .collect()
+}
+
 pub enum ScanUpdateKind {
     /// Still running; see the counters.
     Progress,

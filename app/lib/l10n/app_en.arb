@@ -2301,5 +2301,55 @@
   "eventKindCrashReport": "Crash",
   "@eventKindCrashReport": {
     "description": "Event track row"
+  },
+  "storageSpaceTitle": "Used space over time",
+  "storageSpaceDay": "24 h",
+  "storageSpaceWeek": "7 days",
+  "storageSpaceMonth": "30 days",
+  "storageSpaceYear": "1 year",
+  "storageSpaceCollecting": "Recorded from now on while the app runs – check back later.",
+  "storageSpaceChange": "{change} since {time}",
+  "@storageSpaceChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "storageSpaceSteady": "Unchanged since {time}",
+  "@storageSpaceSteady": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "storageSpaceAt": "{time}: {used} used",
+  "@storageSpaceAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "used": {
+        "type": "String"
+      }
+    }
+  },
+  "storageSpaceSemantics": "Used space went from {from} to {to} since {time}",
+  "@storageSpaceSemantics": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

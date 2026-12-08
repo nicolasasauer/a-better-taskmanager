@@ -5,6 +5,7 @@ import 'package:a_better_taskmanager/src/model/storage.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/storage_page.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +13,18 @@ import 'helpers.dart';
 import 'process_actions_test.dart' show FakeActions;
 
 const mb = 1 << 20;
+const gb = 1 << 30;
+
+/// The page's "now": 8 Dec 2026, 12:00 local time.
+final nowMs = DateTime(2026, 12, 8, 12).millisecondsSinceEpoch;
+const hourMs = 3600000;
+
+SpacePointInfo spacePoint(int hoursAgo, int usedGb, {int totalGb = 512}) =>
+    SpacePointInfo(
+      atMs: nowMs - hoursAgo * hourMs,
+      totalBytes: totalGb * gb,
+      freeBytes: (totalGb - usedGb) * gb,
+    );
 
 ScanUpdate update(
   ScanUpdateKind kind, {
@@ -69,6 +82,22 @@ class FakeStorage implements StorageSource {
         removable: true,
       ),
     ];
+  }
+
+  /// Fill levels by mount point; the asked spans are noted.
+  Map<String, List<SpacePointInfo>> spaceOf = {};
+  final spaceAsked = <(String, int, int)>[];
+
+  @override
+  Future<List<SpacePointInfo>> space(String mountPoint, int fromMs, int toMs) {
+    spaceAsked.add((mountPoint, fromMs, toMs));
+    // Like the store: the last value before the span, then those in it.
+    final all = spaceOf[mountPoint] ?? const <SpacePointInfo>[];
+    final before = all.where((p) => p.atMs < fromMs);
+    return Future.value([
+      if (before.isNotEmpty) before.last,
+      ...all.where((p) => p.atMs >= fromMs && p.atMs <= toMs),
+    ]);
   }
 
   @override
@@ -247,6 +276,7 @@ void main() {
             source: source,
             actions: actions,
             pickFolder: () async => picked,
+            now: () => nowMs,
           ),
         ),
         locale: locale,
@@ -271,6 +301,56 @@ void main() {
     expect(find.text('200.0 GB free of 512.0 GB'), findsOneWidget);
     expect(find.text('/media/usb  USB'), findsOneWidget);
     expect(find.byIcon(Icons.usb), findsOneWidget);
+  });
+
+  testWidgets('shows how full each drive was over time', (tester) async {
+    source.spaceOf = {
+      '/': [spacePoint(200, 290), spacePoint(100, 300), spacePoint(2, 312)],
+    };
+    await pumpPage(tester);
+    // A week by default, for each drive.
+    expect(source.spaceAsked, [
+      ('/', nowMs - 7 * 24 * hourMs, nowMs),
+      ('/media/usb', nowMs - 7 * 24 * hourMs, nowMs),
+    ]);
+    expect(find.byKey(const Key('storage-space-chart')), findsOneWidget);
+    expect(find.text('+22.0 GB since Dec 1 12:00'), findsOneWidget);
+    // The USB stick has no history yet.
+    expect(find.byKey(const Key('storage-space-collecting')), findsOneWidget);
+
+    // Pointing at the chart tells the value there; the caption keeps its place.
+    final caption = tester.getRect(
+      find.byKey(const Key('storage-space-caption')),
+    );
+    final chart = tester.getRect(find.byKey(const Key('storage-space-chart')));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: chart.centerLeft + const Offset(4, 0));
+    await mouse.moveTo(chart.centerRight - const Offset(4, 0));
+    await tester.pump();
+    expect(find.textContaining('312.0 GB used'), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const Key('storage-space-caption'))),
+      caption,
+    );
+
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(find.text('+22.0 GB since Dec 1 12:00'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('storage-space-range-day')));
+    await tester.pumpAndSettle();
+    expect(source.spaceAsked.last, ('/media/usb', nowMs - 24 * hourMs, nowMs));
+    // Within the day only the value before it and the last one: +12 GB.
+    expect(find.textContaining('+12.0 GB since'), findsOneWidget);
+  });
+
+  testWidgets('an unchanged drive says so', (tester) async {
+    source.spaceOf = {
+      '/': [spacePoint(100, 300), spacePoint(1, 300)],
+    };
+    await pumpPage(tester);
+    expect(find.textContaining('Unchanged since'), findsOneWidget);
   });
 
   testWidgets('shows progress, then the largest folders first', (tester) async {

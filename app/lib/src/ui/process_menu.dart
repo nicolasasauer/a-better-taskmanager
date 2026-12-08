@@ -6,7 +6,15 @@ import '../model/process_actions.dart';
 import '../model/process_arrangement.dart';
 import '../rust/api/monitor.dart';
 
-enum _MenuAction { end, endTree, connections, reveal, copyPath }
+enum _MenuAction {
+  details,
+  end,
+  endTree,
+  connections,
+  reveal,
+  copyPath,
+  lookUp,
+}
 
 /// Shows the actions for [row] (a process or an application group) at
 /// [position] (global coordinates) and carries out the chosen one.
@@ -20,6 +28,7 @@ Future<void> showProcessMenu(
   required List<ProcessSample> all,
   required ProcessActions actions,
   ValueChanged<int>? onShowConnections,
+  ValueChanged<ProcessSample>? onShowDetails,
 }) async {
   final l10n = AppLocalizations.of(context);
   final members = processesOf(row, all);
@@ -39,6 +48,17 @@ Future<void> showProcessMenu(
       Offset.zero & overlay.size,
     ),
     items: [
+      if (single != null && onShowDetails != null) ...[
+        PopupMenuItem(
+          key: const Key('action-details'),
+          value: _MenuAction.details,
+          child: ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(l10n.actionDetails),
+          ),
+        ),
+        const PopupMenuDivider(),
+      ],
       PopupMenuItem(
         key: const Key('action-end'),
         value: _MenuAction.end,
@@ -105,6 +125,15 @@ Future<void> showProcessMenu(
           ),
         ),
       ],
+      const PopupMenuDivider(),
+      PopupMenuItem(
+        key: const Key('action-look-up'),
+        value: _MenuAction.lookUp,
+        child: ListTile(
+          leading: const Icon(Icons.travel_explore),
+          title: Text(l10n.actionLookUp),
+        ),
+      ),
     ],
   );
   if (choice == null || !context.mounted) return;
@@ -118,6 +147,13 @@ Future<void> showProcessMenu(
 
   final name = members.first.name;
   switch (choice) {
+    case _MenuAction.details:
+      onShowDetails?.call(single!);
+    case _MenuAction.lookUp:
+      final outcome = await actions.openUrl(lookUpUrl(name));
+      if (outcome.status != ActionStatus.done) {
+        report(outcomeMessage(l10n, outcome, name));
+      }
     case _MenuAction.end || _MenuAction.endTree:
       final tree = choice == _MenuAction.endTree;
       final confirmed = await confirmEnd(

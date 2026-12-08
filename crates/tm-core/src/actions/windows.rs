@@ -5,10 +5,11 @@ use windows_sys::Win32::Foundation::{
     CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, HANDLE, STILL_ACTIVE,
 };
 use windows_sys::Win32::System::Threading::{
-    GetExitCodeProcess, GetPriorityClass, OpenProcess, SetPriorityClass, TerminateProcess,
-    ABOVE_NORMAL_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS,
-    IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_ACCESS_RIGHTS,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, PROCESS_TERMINATE,
+    GetExitCodeProcess, GetPriorityClass, GetProcessAffinityMask, OpenProcess, SetPriorityClass,
+    SetProcessAffinityMask, TerminateProcess, ABOVE_NORMAL_PRIORITY_CLASS,
+    BELOW_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
+    PROCESS_ACCESS_RIGHTS, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION,
+    PROCESS_SUSPEND_RESUME, PROCESS_TERMINATE,
 };
 
 use super::{ActionError, Priority};
@@ -99,6 +100,95 @@ pub(super) fn set_priority(pid: u32, priority: Priority) -> Result<(), ActionErr
         Ok(())
     } else {
         Err(last_error())
+    }
+}
+
+#[link(name = "ntdll")]
+extern "system" {
+    // Undocumented in the SDK headers but stable since Windows XP; used by
+    // Process Explorer and Resource Monitor for "suspend process".
+    fn NtSuspendProcess(process: HANDLE) -> i32;
+    fn NtResumeProcess(process: HANDLE) -> i32;
+}
+
+fn nt_result(status: i32) -> Result<(), ActionError> {
+    const STATUS_ACCESS_DENIED: i32 = 0xC000_0022_u32 as i32;
+    match status {
+        s if s >= 0 => Ok(()),
+        STATUS_ACCESS_DENIED => Err(ActionError::AccessDenied),
+        s => Err(ActionError::Other(format!("NTSTATUS {s:#x}"))),
+    }
+}
+
+pub(super) fn suspend(pid: u32) -> Result<(), ActionError> {
+    let process = Process::open(pid, PROCESS_SUSPEND_RESUME)?;
+    // SAFETY: valid handle with suspend/resume access.
+    nt_result(unsafe { NtSuspendProcess(process.0) })
+}
+
+pub(super) fn resume(pid: u32) -> Result<(), ActionError> {
+    let process = Process::open(pid, PROCESS_SUSPEND_RESUME)?;
+    // SAFETY: valid handle with suspend/resume access.
+    nt_result(unsafe { NtResumeProcess(process.0) })
+}
+
+/// Only the first 64 logical CPUs (one processor group) can be chosen.
+pub(super) fn affinity(pid: u32) -> Result<Vec<usize>, ActionError> {
+    let process = Process::open(pid, PROCESS_QUERY_LIMITED_INFORMATION)?;
+    let (mut mask, mut system) = (0usize, 0usize);
+    // SAFETY: valid handle with query access; out pointers are locals.
+    if unsafe { GetProcessAffinityMask(process.0, &mut mask, &mut system) } == 0 {
+        return Err(last_error());
+    }
+    Ok((0..usize::BITS as usize)
+        .filter(|&cpu| mask & (1 << cpu) != 0)
+        .collect())
+}
+
+pub(super) fn set_affinity(pid: u32, cpus: &[usize]) -> Result<(), ActionError> {
+    let mut mask = 0usize;
+    for &cpu in cpus {
+        if cpu >= usize::BITS as usize {
+            return Err(ActionError::Other(format!("no CPU {cpu}")));
+        }
+        mask |= 1 << cpu;
+    }
+    let process = Process::open(
+        pid,
+        PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION,
+    )?;
+    // SAFETY: valid handle with set-information access.
+    if unsafe { SetProcessAffinityMask(process.0, mask) } != 0 {
+        Ok(())
+    } else {
+        Err(last_error())
+    }
+}
+
+pub(super) fn open_url(url: &str) -> Result<(), ActionError> {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let (open, target) = (wide("open"), wide(url));
+    // SAFETY: NUL-terminated strings that outlive the call.
+    let result = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            open.as_ptr(),
+            target.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // Values above 32 mean success.
+    if result as usize > 32 {
+        Ok(())
+    } else {
+        Err(ActionError::Other(format!(
+            "ShellExecute failed ({})",
+            result as usize
+        )))
     }
 }
 

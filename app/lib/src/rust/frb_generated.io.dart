@@ -11,6 +11,7 @@ import 'api/file_locks.dart';
 import 'api/history.dart';
 import 'api/icons.dart';
 import 'api/monitor.dart';
+import 'api/process_details.dart';
 import 'api/services.dart';
 import 'api/startup.dart';
 import 'api/storage.dart';
@@ -79,6 +80,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PagingSample dco_decode_box_autoadd_paging_sample(dynamic raw);
 
   @protected
+  ProcessInfo dco_decode_box_autoadd_process_info(dynamic raw);
+
+  @protected
   ProcessPriority dco_decode_box_autoadd_process_priority(dynamic raw);
 
   @protected
@@ -127,6 +131,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileLockResult dco_decode_file_lock_result(dynamic raw);
 
   @protected
+  FileSignature dco_decode_file_signature(dynamic raw);
+
+  @protected
   FileUseKind dco_decode_file_use_kind(dynamic raw);
 
   @protected
@@ -164,6 +171,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LargeFileInfo dco_decode_large_file_info(dynamic raw);
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw);
 
   @protected
   List<CapabilityEntry> dco_decode_list_capability_entry(dynamic raw);
@@ -211,6 +221,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw);
 
   @protected
+  List<int> dco_decode_list_prim_u_32_loose(dynamic raw);
+
+  @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -250,6 +266,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PagingSample? dco_decode_opt_box_autoadd_paging_sample(dynamic raw);
 
   @protected
+  ProcessInfo? dco_decode_opt_box_autoadd_process_info(dynamic raw);
+
+  @protected
   ProcessPriority? dco_decode_opt_box_autoadd_process_priority(dynamic raw);
 
   @protected
@@ -271,6 +290,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<NetworkSample>? dco_decode_opt_list_network_sample(dynamic raw);
 
   @protected
+  Uint32List? dco_decode_opt_list_prim_u_32_strict(dynamic raw);
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -280,7 +302,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PagingSample dco_decode_paging_sample(dynamic raw);
 
   @protected
+  ProcessInfo dco_decode_process_info(dynamic raw);
+
+  @protected
+  ProcessInfoResult dco_decode_process_info_result(dynamic raw);
+
+  @protected
   ProcessPriority dco_decode_process_priority(dynamic raw);
+
+  @protected
+  ProcessRunState dco_decode_process_run_state(dynamic raw);
 
   @protected
   ProcessSample dco_decode_process_sample(dynamic raw);
@@ -392,6 +423,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ProcessInfo sse_decode_box_autoadd_process_info(SseDeserializer deserializer);
+
+  @protected
   ProcessPriority sse_decode_box_autoadd_process_priority(
     SseDeserializer deserializer,
   );
@@ -442,6 +476,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileLockResult sse_decode_file_lock_result(SseDeserializer deserializer);
 
   @protected
+  FileSignature sse_decode_file_signature(SseDeserializer deserializer);
+
+  @protected
   FileUseKind sse_decode_file_use_kind(SseDeserializer deserializer);
 
   @protected
@@ -481,6 +518,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LargeFileInfo sse_decode_large_file_info(SseDeserializer deserializer);
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
   List<CapabilityEntry> sse_decode_list_capability_entry(
@@ -546,6 +586,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer);
 
   @protected
+  List<int> sse_decode_list_prim_u_32_loose(SseDeserializer deserializer);
+
+  @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -595,6 +641,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ProcessInfo? sse_decode_opt_box_autoadd_process_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ProcessPriority? sse_decode_opt_box_autoadd_process_priority(
     SseDeserializer deserializer,
   );
@@ -624,6 +675,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Uint32List? sse_decode_opt_list_prim_u_32_strict(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -635,7 +691,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PagingSample sse_decode_paging_sample(SseDeserializer deserializer);
 
   @protected
+  ProcessInfo sse_decode_process_info(SseDeserializer deserializer);
+
+  @protected
+  ProcessInfoResult sse_decode_process_info_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ProcessPriority sse_decode_process_priority(SseDeserializer deserializer);
+
+  @protected
+  ProcessRunState sse_decode_process_run_state(SseDeserializer deserializer);
 
   @protected
   ProcessSample sse_decode_process_sample(SseDeserializer deserializer);
@@ -763,6 +830,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_process_info(
+    ProcessInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_process_priority(
     ProcessPriority self,
     SseSerializer serializer,
@@ -838,6 +911,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_file_signature(FileSignature self, SseSerializer serializer);
+
+  @protected
   void sse_encode_file_use_kind(FileUseKind self, SseSerializer serializer);
 
   @protected
@@ -884,6 +960,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_large_file_info(LargeFileInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_capability_entry(
@@ -976,6 +1055,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_u_32_loose(
+    List<int> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_u_32_strict(
+    Uint32List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
@@ -1039,6 +1130,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_process_info(
+    ProcessInfo? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_process_priority(
     ProcessPriority? self,
     SseSerializer serializer,
@@ -1075,6 +1172,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_list_prim_u_32_strict(
+    Uint32List? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(
     Uint8List? self,
     SseSerializer serializer,
@@ -1090,8 +1193,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_paging_sample(PagingSample self, SseSerializer serializer);
 
   @protected
+  void sse_encode_process_info(ProcessInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_process_info_result(
+    ProcessInfoResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_process_priority(
     ProcessPriority self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_process_run_state(
+    ProcessRunState self,
     SseSerializer serializer,
   );
 

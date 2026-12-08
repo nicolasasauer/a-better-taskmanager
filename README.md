@@ -14,6 +14,8 @@ What it does today (Windows and Linux, no admin rights needed):
   swapping, swap growth, crashes and typical background work (antivirus, updates, indexing).
 - Process list, tree and per-app groups with icons, a frozen order while you point at it, end process
   (tree) and priority.
+- Details of a process (double-click or Enter): command line, owner, parent, threads, who published and
+  signed the program (Windows), its recent CPU and memory; suspend/resume, choose CPU cores, look it up online.
 - Memory pressure in plain words, commit charge, and how much of each process is out of RAM.
 - Network connections per process, disk active time per drive, GPU per engine and video memory.
 - Who is locking a file, startup programs, services, a storage analyser with cleanup suggestions.

@@ -1,4 +1,5 @@
-//! Actions on processes: end, end tree, change priority, reveal executable.
+//! Actions on processes: end, end tree, suspend/resume, priority, affinity,
+//! reveal executable.
 //!
 //! Every action takes the process's start time along with its PID and
 //! checks that the PID still belongs to the same process. Operating systems
@@ -6,6 +7,7 @@
 //! process that started after the user looked at the list.
 
 use std::path::Path;
+use std::sync::Mutex;
 
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
@@ -116,6 +118,64 @@ pub fn reveal_in_file_manager(path: &Path) -> Result<(), ActionError> {
         return Err(ActionError::NotFound);
     }
     platform::reveal(path)
+}
+
+/// Processes this app suspended, by PID and start time. Windows can't tell
+/// whether a process is suspended; Linux shows it as stopped anyway.
+static SUSPENDED: Mutex<Vec<ProcessRef>> = Mutex::new(Vec::new());
+
+/// Pauses all threads of a process (Linux: SIGSTOP). It keeps its memory
+/// and open files and continues where it stopped on [resume].
+pub fn suspend(process: ProcessRef) -> Result<(), ActionError> {
+    verify(process)?;
+    platform::suspend(process.pid)?;
+    let mut suspended = SUSPENDED.lock().unwrap_or_else(|e| e.into_inner());
+    if !suspended.contains(&process) {
+        suspended.push(process);
+    }
+    Ok(())
+}
+
+/// Lets a suspended process run again (Linux: SIGCONT).
+pub fn resume(process: ProcessRef) -> Result<(), ActionError> {
+    verify(process)?;
+    platform::resume(process.pid)?;
+    SUSPENDED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|p| *p != process);
+    Ok(())
+}
+
+/// Whether this app suspended `process` and hasn't resumed it.
+pub fn is_suspended(process: ProcessRef) -> bool {
+    SUSPENDED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains(&process)
+}
+
+/// The logical CPUs (0-based) the process may run on.
+pub fn affinity(process: ProcessRef) -> Result<Vec<usize>, ActionError> {
+    verify(process)?;
+    platform::affinity(process.pid)
+}
+
+/// Restricts the process to the given logical CPUs (at least one).
+pub fn set_affinity(process: ProcessRef, cpus: &[usize]) -> Result<(), ActionError> {
+    if cpus.is_empty() {
+        return Err(ActionError::Other("no CPU selected".into()));
+    }
+    verify(process)?;
+    platform::set_affinity(process.pid, cpus)
+}
+
+/// Opens an `https://` address in the default browser.
+pub fn open_in_browser(url: &str) -> Result<(), ActionError> {
+    if !url.starts_with("https://") || url.chars().any(char::is_whitespace) {
+        return Err(ActionError::Other("not an https address".into()));
+    }
+    platform::open_url(url)
 }
 
 fn new_system() -> Result<System, ActionError> {

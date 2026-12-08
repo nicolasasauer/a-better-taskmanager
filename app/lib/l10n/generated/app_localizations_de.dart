@@ -1768,4 +1768,171 @@ class AppLocalizationsDe extends AppLocalizations {
   String eventSwapGrewBy(String amount, String process, String processAmount) {
     return 'Swap um $amount gewachsen – am meisten von $process (+$processAmount)';
   }
+
+  @override
+  String get actionDetails => 'Details';
+
+  @override
+  String get actionLookUp => 'Im Web suchen';
+
+  @override
+  String detailsPid(String pid) {
+    return 'PID $pid';
+  }
+
+  @override
+  String get stateRunning => 'Läuft';
+
+  @override
+  String get stateSuspended => 'Angehalten';
+
+  @override
+  String get stateZombie => 'Beendet, noch nicht aufgeräumt';
+
+  @override
+  String get detailsEnded => 'Dieser Prozess wurde beendet.';
+
+  @override
+  String get detailsLoading => 'Wird gelesen …';
+
+  @override
+  String get detailsNotReadable => 'Nicht lesbar';
+
+  @override
+  String get detailsNotReadableHint =>
+      'Das System zeigt das nur für eigene Prozesse oder mit Administrator-Rechten.';
+
+  @override
+  String get detailsPath => 'Programmdatei';
+
+  @override
+  String get detailsCommandLine => 'Befehlszeile';
+
+  @override
+  String get detailsWorkingDir => 'Arbeitsordner';
+
+  @override
+  String get detailsUser => 'Benutzer';
+
+  @override
+  String get detailsStarted => 'Gestartet';
+
+  @override
+  String get detailsParent => 'Gestartet von';
+
+  @override
+  String detailsParentValue(String name, String pid) {
+    return '$name (PID $pid)';
+  }
+
+  @override
+  String get detailsThreads => 'Threads';
+
+  @override
+  String get detailsHandles => 'Handles';
+
+  @override
+  String get detailsOpenFiles => 'Offene Dateien';
+
+  @override
+  String get detailsDescription => 'Beschreibung';
+
+  @override
+  String get detailsCompany => 'Firma';
+
+  @override
+  String get detailsVersion => 'Version';
+
+  @override
+  String get detailsSignature => 'Signatur';
+
+  @override
+  String signatureValid(String signer) {
+    return 'Signiert von $signer';
+  }
+
+  @override
+  String get signatureValidNoName => 'Signiert';
+
+  @override
+  String get signatureUnsigned => 'Nicht signiert';
+
+  @override
+  String get signatureInvalid => 'Signatur ungültig';
+
+  @override
+  String get signatureHint =>
+      'Von Windows geprüft, ohne Internet. Eine gültige Signatur sagt, wer das Programm herausgibt und dass die Datei seitdem nicht verändert wurde. Viele harmlose Programme sind nicht signiert.';
+
+  @override
+  String detailsHistory(String minutes) {
+    return 'Letzte $minutes min';
+  }
+
+  @override
+  String detailsNow(String value) {
+    return 'Jetzt: $value';
+  }
+
+  @override
+  String get detailsCopied => 'Kopiert.';
+
+  @override
+  String get copy => 'Kopieren';
+
+  @override
+  String get actionSuspend => 'Anhalten';
+
+  @override
+  String get actionResume => 'Fortsetzen';
+
+  @override
+  String get suspendHint =>
+      'Pausiert das Programm: Es behält Speicher und offene Dateien und macht beim Fortsetzen dort weiter, wo es stand. Solange es angehalten ist, reagiert es nicht.';
+
+  @override
+  String resultSuspended(String name) {
+    return '$name ist angehalten.';
+  }
+
+  @override
+  String resultResumed(String name) {
+    return '$name läuft wieder.';
+  }
+
+  @override
+  String get actionAffinity => 'CPU-Kerne …';
+
+  @override
+  String affinityTitle(String name) {
+    return 'Kerne, die $name nutzen darf';
+  }
+
+  @override
+  String get affinityHint =>
+      'Weniger Kerne für dieses Programm lassen mehr für andere übrig. Windows und Linux vergessen das, wenn das Programm neu startet.';
+
+  @override
+  String get affinityAll => 'Alle Kerne';
+
+  @override
+  String affinityCore(String n) {
+    return 'Kern $n';
+  }
+
+  @override
+  String get affinityNone => 'Wähle mindestens einen Kern.';
+
+  @override
+  String affinityUnreadable(String name) {
+    return 'Die Kerne von $name sind nicht lesbar.';
+  }
+
+  @override
+  String resultAffinitySet(String name, String count, String total) {
+    return '$name nutzt jetzt $count von $total Kernen.';
+  }
+
+  @override
+  String get apply => 'Übernehmen';
 }

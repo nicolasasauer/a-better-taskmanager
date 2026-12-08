@@ -43,6 +43,40 @@ Future<ActionOutcome> setProcessPriority({
 Future<ActionOutcome> revealInFileManager({required String path}) =>
     RustLib.instance.api.crateApiActionsRevealInFileManager(path: path);
 
+/// Suspends (`suspend == true`) or resumes a process.
+Future<ActionOutcome> suspendProcess({
+  required int pid,
+  required PlatformInt64 startTimeS,
+  required bool suspend,
+}) => RustLib.instance.api.crateApiActionsSuspendProcess(
+  pid: pid,
+  startTimeS: startTimeS,
+  suspend: suspend,
+);
+
+/// The logical CPUs the process may run on, or `None` if unreadable.
+Future<Uint32List?> processAffinity({
+  required int pid,
+  required PlatformInt64 startTimeS,
+}) => RustLib.instance.api.crateApiActionsProcessAffinity(
+  pid: pid,
+  startTimeS: startTimeS,
+);
+
+Future<ActionOutcome> setProcessAffinity({
+  required int pid,
+  required PlatformInt64 startTimeS,
+  required List<int> cpus,
+}) => RustLib.instance.api.crateApiActionsSetProcessAffinity(
+  pid: pid,
+  startTimeS: startTimeS,
+  cpus: cpus,
+);
+
+/// Opens an `https://` address in the default browser.
+Future<ActionOutcome> openInBrowser({required String url}) =>
+    RustLib.instance.api.crateApiActionsOpenInBrowser(url: url);
+
 /// Result of an action, as sent to Dart.
 class ActionOutcome {
   final ActionStatus status;

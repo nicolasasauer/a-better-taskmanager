@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/process_actions.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/ui/process_details_sheet.dart';
 import 'package:a_better_taskmanager/src/ui/processes_page.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +41,63 @@ class FakeActions implements ProcessActions {
   @override
   Future<ActionOutcome> reveal(String path) async {
     calls.add('reveal $path');
+    return _outcome;
+  }
+
+  /// What [details] answers; `null` means a minimal record of the process.
+  ProcessInfoResult? info;
+  ProcessRunState state = ProcessRunState.running;
+  List<int>? cores = [0, 1, 2, 3];
+
+  @override
+  Future<ProcessInfoResult> details(ProcessSample p) async =>
+      info ??
+      ProcessInfoResult(
+        status: ActionStatus.done,
+        info: ProcessInfo(
+          pid: p.pid,
+          parentPid: p.parentPid,
+          name: p.name,
+          exePath: p.exePath,
+          commandLine: [p.exePath ?? p.name, '--flag'],
+          workingDir: '/home/user',
+          user: 'user',
+          startTimeS: p.startTimeS,
+          state: state,
+          threads: 7,
+          handles: 42,
+          company: 'Example Corp',
+          description: 'Example program',
+          version: '1.2.3',
+          signature: FileSignature.valid,
+          signer: 'Example Corp',
+        ),
+      );
+
+  @override
+  Future<ActionOutcome> suspend(
+    ProcessSample p, {
+    required bool suspend,
+  }) async {
+    calls.add('${suspend ? 'suspend' : 'resume'} ${p.pid}');
+    if (result == ActionStatus.done) {
+      state = suspend ? ProcessRunState.suspended : ProcessRunState.running;
+    }
+    return _outcome;
+  }
+
+  @override
+  Future<List<int>?> affinity(ProcessSample p) async => cores;
+
+  @override
+  Future<ActionOutcome> setAffinity(ProcessSample p, List<int> cpus) async {
+    calls.add('affinity ${p.pid} ${cpus.join(',')}');
+    return _outcome;
+  }
+
+  @override
+  Future<ActionOutcome> openUrl(String url) async {
+    calls.add('open $url');
     return _outcome;
   }
 }
@@ -202,5 +261,162 @@ void main() {
     await tester.pumpAndSettle();
     expect(actions.calls, ['end 10', 'end 11']);
     expect(find.text('Ended 2 processes.'), findsOneWidget);
+  });
+
+  group('details', () {
+    Future<void> openDetails(WidgetTester tester, String name) async {
+      await tester.tap(find.text(name));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens on double-click and shows what the system says', (
+      tester,
+    ) async {
+      await pumpPage(tester, [
+        process(1, 'init'),
+        process(20, 'editor', exe: '/usr/bin/editor', parent: 1, cpu: 12),
+      ]);
+      await openDetails(tester, 'editor');
+      expect(find.byType(ProcessDetailsSheet), findsOneWidget);
+      expect(find.text('PID 20 · Running'), findsOneWidget);
+      expect(find.text('/usr/bin/editor --flag'), findsOneWidget);
+      expect(find.text('/home/user'), findsOneWidget);
+      expect(find.text('init (PID 1)'), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+      expect(find.text('Open files'), findsOneWidget);
+      // The Windows-only rows are left out elsewhere.
+      expect(find.text('Signature'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('details-close')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProcessDetailsSheet), findsNothing);
+    });
+
+    testWidgets('a single click only selects', (tester) async {
+      await pumpPage(tester, [process(20, 'editor')]);
+      await tester.tap(find.text('editor'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('editor'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProcessDetailsSheet), findsNothing);
+    });
+
+    testWidgets('opens from the menu and with Enter', (tester) async {
+      await pumpPage(tester, [process(20, 'editor')]);
+      await openMenu(tester, 'p:20');
+      await tester.tap(find.byKey(const Key('action-details')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProcessDetailsSheet), findsOneWidget);
+      await tester.tap(find.byKey(const Key('details-close')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('editor'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProcessDetailsSheet), findsOneWidget);
+    });
+
+    testWidgets('shows publisher and signature on Windows', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      tester.view.physicalSize = const Size(1200, 1400);
+      try {
+        await pumpPage(tester, [process(20, 'editor.exe')]);
+        await openDetails(tester, 'editor.exe');
+        expect(find.text('Signed by Example Corp'), findsOneWidget);
+        expect(find.text('Example program'), findsOneWidget);
+        expect(find.text('1.2.3'), findsOneWidget);
+        expect(find.text('Handles'), findsOneWidget);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('says which values are not readable', (tester) async {
+      actions.info = const ProcessInfoResult(
+        status: ActionStatus.done,
+        info: ProcessInfo(
+          pid: 20,
+          name: 'daemon',
+          commandLine: [],
+          startTimeS: 0,
+          state: ProcessRunState.sleeping,
+          signature: FileSignature.unknown,
+        ),
+      );
+      await pumpPage(tester, [process(20, 'daemon')]);
+      await openDetails(tester, 'daemon');
+      expect(find.text('Not readable'), findsNWidgets(6));
+    });
+
+    testWidgets('suspends and resumes', (tester) async {
+      await pumpPage(tester, [process(20, 'editor')]);
+      await openDetails(tester, 'editor');
+      await tester.tap(find.byKey(const Key('details-suspend')));
+      await tester.pumpAndSettle();
+      expect(actions.calls, ['suspend 20']);
+      expect(find.text('editor is suspended.'), findsOneWidget);
+      expect(find.text('PID 20 · Suspended'), findsOneWidget);
+      expect(find.text('Resume'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('details-suspend')));
+      await tester.pumpAndSettle();
+      expect(actions.calls, ['suspend 20', 'resume 20']);
+      expect(find.text('PID 20 · Running'), findsOneWidget);
+    });
+
+    testWidgets('never suspends a system process', (tester) async {
+      await pumpPage(tester, [process(600, 'csrss.exe')]);
+      await openDetails(tester, 'csrss.exe');
+      final button = tester.widget<ButtonStyleButton>(
+        find.byKey(const Key('details-suspend')),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('limits a process to chosen cores', (tester) async {
+      await pumpPage(tester, [process(20, 'editor')]);
+      await openDetails(tester, 'editor');
+      await tester.tap(find.byKey(const Key('details-affinity')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('affinity-dialog')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('affinity-all')));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose at least one core.'), findsOneWidget);
+      final apply = tester.widget<FilledButton>(
+        find.byKey(const Key('affinity-apply')),
+      );
+      expect(apply.onPressed, isNull);
+
+      await tester.tap(find.byKey(const Key('affinity-core-1')));
+      await tester.tap(find.byKey(const Key('affinity-core-3')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('affinity-apply')));
+      await tester.pumpAndSettle();
+      expect(actions.calls, ['affinity 20 1,3']);
+      expect(find.text('editor now uses 2 of 4 cores.'), findsOneWidget);
+    });
+
+    testWidgets('searches the web for the program', (tester) async {
+      await pumpPage(tester, [process(20, 'svchost.exe')]);
+      await openDetails(tester, 'svchost.exe');
+      await tester.tap(find.byKey(const Key('details-look-up')));
+      await tester.pumpAndSettle();
+      expect(actions.calls, [
+        'open https://duckduckgo.com/?q=%22svchost.exe%22+process',
+      ]);
+    });
+
+    testWidgets('notices when the process ends', (tester) async {
+      await pumpPage(tester, [process(20, 'editor'), process(30, 'shell')]);
+      await openDetails(tester, 'editor');
+      expect(find.byKey(const Key('details-ended')), findsNothing);
+      stream.add(sample(t: 2000, processes: [process(30, 'shell')]));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('details-ended')), findsOneWidget);
+    });
   });
 }

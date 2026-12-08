@@ -93,3 +93,34 @@ pub fn set_process_priority(
 pub fn reveal_in_file_manager(path: String) -> ActionOutcome {
     outcome(actions::reveal_in_file_manager(std::path::Path::new(&path)))
 }
+
+/// Suspends (`suspend == true`) or resumes a process.
+pub fn suspend_process(pid: u32, start_time_s: i64, suspend: bool) -> ActionOutcome {
+    let p = process(pid, start_time_s);
+    outcome(if suspend {
+        actions::suspend(p)
+    } else {
+        actions::resume(p)
+    })
+}
+
+/// The logical CPUs the process may run on, or `None` if unreadable.
+pub fn process_affinity(pid: u32, start_time_s: i64) -> Option<Vec<u32>> {
+    actions::affinity(process(pid, start_time_s))
+        .ok()
+        .map(|cpus| {
+            cpus.into_iter()
+                .filter_map(|c| u32::try_from(c).ok())
+                .collect()
+        })
+}
+
+pub fn set_process_affinity(pid: u32, start_time_s: i64, cpus: Vec<u32>) -> ActionOutcome {
+    let cpus: Vec<usize> = cpus.into_iter().map(|c| c as usize).collect();
+    outcome(actions::set_affinity(process(pid, start_time_s), &cpus))
+}
+
+/// Opens an `https://` address in the default browser.
+pub fn open_in_browser(url: String) -> ActionOutcome {
+    outcome(actions::open_in_browser(&url))
+}

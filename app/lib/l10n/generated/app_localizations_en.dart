@@ -1754,4 +1754,171 @@ class AppLocalizationsEn extends AppLocalizations {
   String eventSwapGrewBy(String amount, String process, String processAmount) {
     return 'Swap grew by $amount – most from $process (+$processAmount)';
   }
+
+  @override
+  String get actionDetails => 'Details';
+
+  @override
+  String get actionLookUp => 'Search the web';
+
+  @override
+  String detailsPid(String pid) {
+    return 'PID $pid';
+  }
+
+  @override
+  String get stateRunning => 'Running';
+
+  @override
+  String get stateSuspended => 'Suspended';
+
+  @override
+  String get stateZombie => 'Ended, not yet cleaned up';
+
+  @override
+  String get detailsEnded => 'This process has ended.';
+
+  @override
+  String get detailsLoading => 'Reading …';
+
+  @override
+  String get detailsNotReadable => 'Not readable';
+
+  @override
+  String get detailsNotReadableHint =>
+      'The system only shows this for your own processes, or with administrator rights.';
+
+  @override
+  String get detailsPath => 'Program file';
+
+  @override
+  String get detailsCommandLine => 'Command line';
+
+  @override
+  String get detailsWorkingDir => 'Working folder';
+
+  @override
+  String get detailsUser => 'User';
+
+  @override
+  String get detailsStarted => 'Started';
+
+  @override
+  String get detailsParent => 'Started by';
+
+  @override
+  String detailsParentValue(String name, String pid) {
+    return '$name (PID $pid)';
+  }
+
+  @override
+  String get detailsThreads => 'Threads';
+
+  @override
+  String get detailsHandles => 'Handles';
+
+  @override
+  String get detailsOpenFiles => 'Open files';
+
+  @override
+  String get detailsDescription => 'Description';
+
+  @override
+  String get detailsCompany => 'Company';
+
+  @override
+  String get detailsVersion => 'Version';
+
+  @override
+  String get detailsSignature => 'Signature';
+
+  @override
+  String signatureValid(String signer) {
+    return 'Signed by $signer';
+  }
+
+  @override
+  String get signatureValidNoName => 'Signed';
+
+  @override
+  String get signatureUnsigned => 'Not signed';
+
+  @override
+  String get signatureInvalid => 'Signature not valid';
+
+  @override
+  String get signatureHint =>
+      'Checked by Windows, without going online. A valid signature says who published the program and that the file hasn\'t been changed since. Many harmless programs are not signed.';
+
+  @override
+  String detailsHistory(String minutes) {
+    return 'Last $minutes min';
+  }
+
+  @override
+  String detailsNow(String value) {
+    return 'Now: $value';
+  }
+
+  @override
+  String get detailsCopied => 'Copied.';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get actionSuspend => 'Suspend';
+
+  @override
+  String get actionResume => 'Resume';
+
+  @override
+  String get suspendHint =>
+      'Pauses the program: it keeps its memory and open files and continues where it stopped when resumed. While paused it doesn\'t respond.';
+
+  @override
+  String resultSuspended(String name) {
+    return '$name is suspended.';
+  }
+
+  @override
+  String resultResumed(String name) {
+    return '$name runs again.';
+  }
+
+  @override
+  String get actionAffinity => 'CPU cores …';
+
+  @override
+  String affinityTitle(String name) {
+    return 'Cores $name may use';
+  }
+
+  @override
+  String get affinityHint =>
+      'Fewer cores for this program leave more for others. Windows and Linux forget this when the program restarts.';
+
+  @override
+  String get affinityAll => 'All cores';
+
+  @override
+  String affinityCore(String n) {
+    return 'Core $n';
+  }
+
+  @override
+  String get affinityNone => 'Choose at least one core.';
+
+  @override
+  String affinityUnreadable(String name) {
+    return 'The cores of $name can\'t be read.';
+  }
+
+  @override
+  String resultAffinitySet(String name, String count, String total) {
+    return '$name now uses $count of $total cores.';
+  }
+
+  @override
+  String get apply => 'Apply';
 }

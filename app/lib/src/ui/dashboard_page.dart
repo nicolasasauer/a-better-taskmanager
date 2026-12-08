@@ -68,9 +68,14 @@ class DashboardPage extends StatefulWidget {
     this.settings,
     this.history,
     this.onOpenProcesses,
+    this.onOpenProcess,
   });
 
   final MonitorController controller;
+
+  /// Opens the details of a running process (from the busiest processes
+  /// of a moment).
+  final ValueChanged<ProcessSample>? onOpenProcess;
 
   /// Opens the process list (from the processes tile).
   final VoidCallback? onOpenProcesses;
@@ -505,6 +510,13 @@ class DashboardPageState extends State<DashboardPage> {
 
     String rate(double v) => l10n.perSecond(formatBytes(v.round(), locale));
 
+    // Processes still running, by pid; a pid is only the same process if
+    // the name matches too (pids are reused).
+    final running = {
+      for (final p in controller.processes.value ?? const <ProcessSample>[])
+        p.pid: p,
+    };
+
     Widget? details(OverviewChart which) {
       final selected = _selectedMs;
       if (selected == null || _selectedChart != which) return null;
@@ -516,6 +528,8 @@ class DashboardPageState extends State<DashboardPage> {
             ? _topOf(storedTop ?? const [], metric)
             : controller.processHistory.topAt(selected, metric)?.$2 ?? const [],
         showSwap: latest.swapTotalBytes > 0,
+        running: running,
+        onOpen: widget.onOpenProcess,
         onClose: () => setState(() => _selectedMs = null),
       );
     }
@@ -1250,7 +1264,15 @@ class _TopProcessesCard extends StatelessWidget {
     required this.onClose,
     this.loading = false,
     this.showSwap = false,
+    this.running = const {},
+    this.onOpen,
   });
+
+  /// The processes running now, by pid.
+  final Map<int, ProcessSample> running;
+
+  /// Opens a running process's details; ended ones are marked instead.
+  final ValueChanged<ProcessSample>? onOpen;
 
   /// The selected moment, formatted.
   final String time;
@@ -1272,6 +1294,56 @@ class _TopProcessesCard extends StatelessWidget {
     final colors = ChartColors.of(context);
     final text = Theme.of(context).textTheme;
     final windows = Theme.of(context).platform == TargetPlatform.windows;
+
+    final muted = AppTokens.of(context).muted;
+
+    // One process: opens its details while it runs, says when it ended.
+    Widget row(ProcessContribution c, String Function(double) format) {
+      final process = switch (running[c.pid]) {
+        final p? when p.name == c.name => p,
+        _ => null,
+      };
+      final open = onOpen;
+      final ended = process == null;
+      final content = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                c.name,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodyMedium?.copyWith(color: ended ? muted : null),
+              ),
+            ),
+            if (ended) ...[
+              Text(
+                l10n.processEnded,
+                style: text.bodySmall?.copyWith(color: muted),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Text(format(c.value), style: numberStyle(text.bodyMedium)),
+            if (open != null)
+              Opacity(
+                opacity: ended ? 0 : 1,
+                child: Icon(Icons.chevron_right, size: 16, color: muted),
+              ),
+          ],
+        ),
+      );
+      if (open == null || ended) return content;
+      return Tooltip(
+        message: l10n.showProcessDetails,
+        waitDuration: const Duration(milliseconds: 600),
+        child: InkWell(
+          key: Key('top-process-${c.pid}'),
+          borderRadius: BorderRadius.circular(4),
+          onTap: () => open(process),
+          child: content,
+        ),
+      );
+    }
 
     Widget column(
       String title,
@@ -1318,22 +1390,7 @@ class _TopProcessesCard extends StatelessWidget {
                 loading ? l10n.historyLoading : empty ?? l10n.noBusyProcesses,
                 style: text.bodySmall,
               ),
-            for (final c in top)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        c.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium,
-                      ),
-                    ),
-                    Text(format(c.value), style: text.bodyMedium),
-                  ],
-                ),
-              ),
+            for (final c in top) row(c, format),
           ],
         ),
       );

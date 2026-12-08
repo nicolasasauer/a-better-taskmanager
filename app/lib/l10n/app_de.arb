@@ -554,5 +554,7 @@
   "chartLineSmooth": "Glatt",
   "chartLineStraight": "Gerade",
   "chartLineStep": "Stufen",
-  "chartLinesHint": "Glatte Linien laufen durch jeden Messwert und nie darüber oder darunter. Stufen halten jeden Wert bis zum nächsten."
+  "chartLinesHint": "Glatte Linien laufen durch jeden Messwert und nie darüber oder darunter. Stufen halten jeden Wert bis zum nächsten.",
+  "processEnded": "beendet",
+  "showProcessDetails": "Details anzeigen"
 }

@@ -2189,4 +2189,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chartLinesHint =>
       'Smooth lines pass through every measured value and never above or below it. Steps hold each value until the next one.';
+
+  @override
+  String get processEnded => 'ended';
+
+  @override
+  String get showProcessDetails => 'Show details';
 }

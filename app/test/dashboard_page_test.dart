@@ -6,6 +6,7 @@ import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
+import 'package:a_better_taskmanager/src/ui/process_details_sheet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
+
+import 'process_actions_test.dart' show FakeActions;
 
 Finder _inTile(String key, String text) =>
     find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
@@ -45,6 +48,7 @@ void main() {
       settings: settings,
       sampleInterval: const Duration(milliseconds: 100),
       onSampleIntervalChanged: onIntervalChanged ?? (_) {},
+      processActions: FakeActions(),
     ),
     locale: locale,
   );
@@ -168,6 +172,19 @@ void main() {
       find.descendant(of: top, matching: find.text('spike')),
       findsWidgets,
     );
+    // The spike has ended since: marked, not a way into its details.
+    expect(
+      find.descendant(of: top, matching: find.text('ended')),
+      findsWidgets,
+    );
+    expect(find.byKey(const Key('top-process-2')), findsNothing);
+    // A process still running opens its details.
+    await tester.tap(find.byKey(const Key('top-process-1')).first);
+    await tester.pumpAndSettle();
+    final sheet = find.byType(ProcessDetailsSheet);
+    expect(sheet, findsOneWidget);
+    Navigator.of(tester.element(sheet)).pop();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('close-top-processes')));
     await tester.pumpAndSettle();

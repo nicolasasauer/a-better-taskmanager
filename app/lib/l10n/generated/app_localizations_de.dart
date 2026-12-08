@@ -2202,4 +2202,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get chartLinesHint =>
       'Glatte Linien laufen durch jeden Messwert und nie darüber oder darunter. Stufen halten jeden Wert bis zum nächsten.';
+
+  @override
+  String get processEnded => 'beendet';
+
+  @override
+  String get showProcessDetails => 'Details anzeigen';
 }

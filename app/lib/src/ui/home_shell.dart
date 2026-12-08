@@ -23,6 +23,7 @@ import 'connections_page.dart';
 import 'dashboard_page.dart';
 import 'file_locks_page.dart';
 import 'live_panel.dart';
+import 'process_details_sheet.dart';
 import 'processes_page.dart';
 import 'settings_dialog.dart';
 import 'startup_page.dart';
@@ -257,6 +258,13 @@ class _HomeShellState extends State<HomeShell> {
               settings: _settings,
               history: widget.history,
               onOpenProcesses: () => _go(1),
+              onOpenProcess: (process) => showProcessDetails(
+                context,
+                process: process,
+                controller: widget.controller,
+                actions: widget.processActions,
+                onShowConnections: _showConnections,
+              ),
             ),
             ProcessesPage(
               controller: widget.controller,

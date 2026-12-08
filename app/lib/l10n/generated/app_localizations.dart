@@ -3424,6 +3424,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Smooth lines pass through every measured value and never above or below it. Steps hold each value until the next one.'**
   String get chartLinesHint;
+
+  /// Beside a process in the busiest processes of a past moment that is no longer running.
+  ///
+  /// In en, this message translates to:
+  /// **'ended'**
+  String get processEnded;
+
+  /// No description provided for @showProcessDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Show details'**
+  String get showProcessDetails;
 }
 
 class _AppLocalizationsDelegate

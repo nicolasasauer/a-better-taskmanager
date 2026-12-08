@@ -16,7 +16,9 @@ The Store shows the first two or three lines of the description and the first sc
 - **Trust comes early:** free, no ads, no account, no telemetry, open source – the usual worries about a tool
   that sees every process.
 - **Features are benefits first, details second,** ordered by how many people care: what slowed the PC down,
-  apps instead of process lists, plain words, then the power-user tools.
+  apps instead of process lists, a clear layout, then the power-user tools. The audience is anyone who opens a
+  task manager – mostly people who know their way around a PC, but the listing isn't written only for experts:
+  clear and tidy, not "simple".
 - **Screenshot captions say what you get, not what you see.** The first screenshot is the one with the most pull;
   the order below puts the unique feature (history with explanations) first.
 - **Search terms are the words people type,** not our feature names.
@@ -29,7 +31,7 @@ A Better Taskmanager
 
 ### Short description
 
-Your PC was slow a minute ago – find out why. A free task manager with history, plain-language explanations and apps instead of process lists.
+Your PC was slow a minute ago – find out why. A free task manager with history, a clear layout and apps instead of process lists.
 
 ### Description
 
@@ -47,9 +49,9 @@ APPS, NOT FORTY COPIES OF THE SAME PROCESS
 One entry for your browser instead of forty, with its icon. Or a tree, or a plain list. And while you point at the
 list, it stays still – nothing jumps away from your mouse.
 
-IN PLAIN WORDS
-"Memory is full, so Windows is moving data to the disk right now – this makes the PC slower" instead of a bare
-87 %. Charts explain what they show where it isn't obvious.
+CLEAR, NOT CLUTTERED
+Every resource on one page, numbers with context: memory pressure, page file and what is not in RAM instead of
+a bare 87 %. Charts explain what they show where it isn't obvious.
 
 EVERYTHING ELSE YOU WENT LOOKING FOR
 Which program is locking that file. What starts with Windows. Which services run. What fills your drive, with
@@ -68,7 +70,7 @@ Open source under MIT or Apache-2.0: https://github.com/nicolasasauer/a-better-t
 2. Hidden causes named on the charts: virus scans, Windows Update, indexing, crashes, swapping, a drive at its limit.
 3. Apps instead of 40 × browser.exe – grouped with icons, or as a tree or a plain list.
 4. Lists that stay still while you point at them, and charts that hold still under the mouse.
-5. Memory pressure in plain words, with page file, commit charge and what is not in RAM.
+5. Memory pressure at a glance, with page file, commit charge and what is not in RAM.
 6. Live charts for CPU, memory, disk, network and GPU, up to ten times a second.
 7. Who is locking a file – and free it.
 8. What fills your drive, what grew since last time, and safe cleanup to the Recycle Bin.
@@ -80,13 +82,18 @@ Open source under MIT or Apache-2.0: https://github.com/nicolasasauer/a-better-t
 
 ### Search terms
 
-task manager, process explorer, system monitor, resource monitor, cpu usage, ram usage, why is my pc slow
+task manager, process explorer, system monitor, resource monitor, cpu usage, why is my pc slow, PC performance monitor
 
 ### Screenshots (order and captions)
 
-1. `1-overview-dark.png`: See what your PC was doing a minute ago – markers name the cause.
-2. `3-process-details.png`: Who is behind a process: program, publisher, command line, cores – in one place.
-3. `2-overview-light.png`: Every resource at a glance, in dark or light.
+1. `1-moment-dark.png`: Your PC was slow a minute ago? Click the spike and see which app caused it.
+2. `2-apps-light.png`: One entry per app instead of forty copies of the same process.
+3. `3-process-details.png`: Who is behind a process: program, publisher, command line, cores – in one place.
+4. `4-overview-light.png`: CPU, memory, disk, network and GPU at a glance – in light or dark.
+
+### Store display images
+
+`store/images/en/box-art-1x1.png` (1:1 box art) and `store/images/en/poster-2x3.png` (2:3 poster art).
 
 ### What's new (first release)
 
@@ -110,7 +117,7 @@ A Better Taskmanager
 
 ### Kurzbeschreibung
 
-Dein PC war vor einer Minute langsam – finde heraus, warum. Ein kostenloser Task-Manager mit Verlauf, Erklärungen in klaren Worten und Apps statt Prozesslisten.
+Dein PC war vor einer Minute langsam – finde heraus, warum. Ein kostenloser Task-Manager mit Verlauf, übersichtlicher Oberfläche und Apps statt Prozesslisten.
 
 ### Beschreibung
 
@@ -128,9 +135,9 @@ APPS STATT VIERZIG KOPIEN DESSELBEN PROZESSES
 Ein Eintrag für deinen Browser statt vierzig, mit Symbol. Oder als Baum, oder als einfache Liste. Und solange du
 auf die Liste zeigst, bleibt sie still – nichts springt dir mehr unter der Maus weg.
 
-IN KLAREN WORTEN
-„Der Arbeitsspeicher ist voll, Windows lagert gerade Daten auf den Datenträger aus – das macht den PC langsamer“
-statt nur 87 %. Wo es nicht offensichtlich ist, erklären die Diagramme, was sie zeigen.
+ÜBERSICHTLICH STATT ÜBERLADEN
+Alle Ressourcen auf einer Seite, Zahlen mit Zusammenhang: Speicherdruck, Auslagerungsdatei und was nicht im RAM
+liegt, statt nur 87 %. Wo es nicht offensichtlich ist, erklären die Diagramme, was sie zeigen.
 
 ALLES, WONACH DU SONST GESUCHT HAST
 Welches Programm eine Datei sperrt. Was mit Windows startet. Welche Dienste laufen. Was dein Laufwerk füllt, mit
@@ -149,7 +156,7 @@ Open Source unter MIT oder Apache-2.0: https://github.com/nicolasasauer/a-better
 2. Versteckte Ursachen direkt im Diagramm: Virenscans, Windows Update, Indizierung, Abstürze, Auslagern, ein Laufwerk am Limit.
 3. Apps statt 40 × browser.exe – gruppiert mit Symbolen, als Baum oder als einfache Liste.
 4. Listen, die stillhalten, solange du darauf zeigst, und Diagramme, die unter der Maus anhalten.
-5. Speicherdruck in klaren Worten, mit Auslagerungsdatei, zugesichertem Speicher und dem, was nicht im RAM liegt.
+5. Speicherdruck auf einen Blick, mit Auslagerungsdatei, zugesichertem Speicher und dem, was nicht im RAM liegt.
 6. Live-Diagramme für CPU, Arbeitsspeicher, Datenträger, Netzwerk und GPU, bis zu zehnmal pro Sekunde.
 7. Wer eine Datei sperrt – und sie freigeben.
 8. Was dein Laufwerk füllt, was seit dem letzten Mal gewachsen ist, und sicheres Aufräumen in den Papierkorb.
@@ -165,9 +172,14 @@ Task-Manager, Taskmanager, Prozess-Explorer, Systemmonitor, Ressourcenmonitor, C
 
 ### Screenshots (Reihenfolge und Bildunterschriften)
 
-1. `1-overview-dark.png`: Sieh, was dein PC vor einer Minute getan hat – Markierungen nennen die Ursache.
-2. `3-process-details.png`: Wer hinter einem Prozess steckt: Programm, Herausgeber, Befehlszeile, Kerne – an einem Ort.
-3. `2-overview-light.png`: Alle Ressourcen auf einen Blick, dunkel oder hell.
+1. `1-moment-dark.png`: Dein PC war vor einer Minute langsam? Klick auf die Spitze und sieh, welche App schuld war.
+2. `2-apps-light.png`: Ein Eintrag pro App statt vierzig Kopien desselben Prozesses.
+3. `3-process-details.png`: Wer hinter einem Prozess steckt: Programm, Herausgeber, Befehlszeile, Kerne – an einem Ort.
+4. `4-overview-light.png`: CPU, Arbeitsspeicher, Datenträger, Netzwerk und GPU auf einen Blick – hell oder dunkel.
+
+### Store-Bilder
+
+`store/images/de/box-art-1x1.png` (1:1 Box Art) und `store/images/de/poster-2x3.png` (2:3 Poster).
 
 ### Neuigkeiten (erstes Release)
 

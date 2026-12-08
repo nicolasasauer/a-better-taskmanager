@@ -134,6 +134,7 @@ impl Default for GpuReader {
 /// One entry per kind, the busiest engine of each, in a fixed order; kinds
 /// in `known` are listed (at 0 %) even when no value was seen, so the list
 /// doesn't change between readings.
+#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
 fn by_kind(
     values: impl IntoIterator<Item = (GpuEngineKind, f64)>,
     known: &std::collections::BTreeSet<GpuEngineKind>,

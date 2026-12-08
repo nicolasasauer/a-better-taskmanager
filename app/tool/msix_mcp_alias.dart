@@ -1,7 +1,9 @@
-// Adds the MCP server (tm-mcp.exe) to the MSIX as a second, hidden
-// application with the command `tm-mcp`, so an AI assistant can start it
-// from anywhere. The msix package can only give the main program an alias,
-// so the release workflow runs this between `msix:build` and `msix:pack`:
+// Gives the MSIX the command `tm-mcp` for the MCP server (tm-mcp.exe), so
+// an AI assistant can start it from anywhere. The alias belongs to the app
+// itself but starts tm-mcp.exe (declared as Windows Terminal declares `wt`): the
+// Store refuses a second, hidden ("headless") application. The msix package
+// can only give the main program an alias, so the release workflow runs
+// this between `msix:build` and `msix:pack`:
 //
 //   dart run tool/msix_mcp_alias.dart build/windows/x64/runner/Release/AppxManifest.xml
 //
@@ -14,37 +16,44 @@ import 'dart:io';
 /// The command assistants run.
 const mcpAlias = 'tm-mcp.exe';
 
-const _uap5 = 'http://schemas.microsoft.com/appx/manifest/uap/windows10/5';
+const _uap3 = 'http://schemas.microsoft.com/appx/manifest/uap/windows10/3';
+const _desktop = 'http://schemas.microsoft.com/appx/manifest/desktop/windows10';
 
-/// [manifest] with the MCP server added; unchanged if it is already there.
+/// [manifest] with the MCP server's alias added; unchanged if it is
+/// already there.
 String addMcpAlias(String manifest) {
   if (manifest.contains('Executable="$mcpAlias"')) return manifest;
-  if (!manifest.contains('</Applications>')) {
-    throw const FormatException('no <Applications> in the manifest');
+  final app = manifest.indexOf('<Application ');
+  final appEnd = app < 0 ? -1 : manifest.indexOf('</Application>', app);
+  if (appEnd < 0) {
+    throw const FormatException('no <Application> in the manifest');
   }
   var out = manifest;
-  if (!out.contains('xmlns:uap5=')) {
-    out = out.replaceFirst('<Package ', '<Package xmlns:uap5="$_uap5" ');
-  }
-  // A console program: the assistant talks to it over stdin and stdout.
-  const app =
+  // tm-mcp.exe is a console program (the assistant talks to it over stdin
+  // and stdout); for a desktop program that comes from the exe itself, and
+  // the uap3 alias takes no Subsystem attribute (as winget's alias).
+  const extension =
       '''
-      <Application Id="McpServer" Executable="$mcpAlias" EntryPoint="Windows.FullTrustApplication"
-        desktop4:Subsystem="console" desktop4:SupportsMultipleInstances="true">
-        <uap:VisualElements AppListEntry="none" BackgroundColor="transparent"
-          DisplayName="A Better Taskmanager MCP server"
-          Description="Lets an AI assistant read what the computer is doing, when allowed in the app."
-          Square150x150Logo="Images\\Square150x150Logo.png" Square44x44Logo="Images\\Square44x44Logo.png"/>
-        <Extensions>
-          <uap5:Extension Category="windows.appExecutionAlias" Executable="$mcpAlias" EntryPoint="Windows.FullTrustApplication">
-            <uap5:AppExecutionAlias desktop4:Subsystem="console">
-              <uap5:ExecutionAlias Alias="$mcpAlias"/>
-            </uap5:AppExecutionAlias>
-          </uap5:Extension>
-        </Extensions>
-      </Application>
-    </Applications>''';
-  return out.replaceFirst(RegExp(r'\s*</Applications>'), '\n$app');
+          <uap3:Extension Category="windows.appExecutionAlias" Executable="$mcpAlias" EntryPoint="Windows.FullTrustApplication">
+            <uap3:AppExecutionAlias>
+              <desktop:ExecutionAlias Alias="$mcpAlias"/>
+            </uap3:AppExecutionAlias>
+          </uap3:Extension>''';
+  final extensions = out.indexOf('<Extensions>', app);
+  if (extensions >= 0 && extensions < appEnd) {
+    final at = extensions + '<Extensions>'.length;
+    out = '${out.substring(0, at)}\n$extension${out.substring(at)}';
+  } else {
+    out =
+        '${out.substring(0, appEnd)}  <Extensions>\n$extension\n'
+        '        </Extensions>\n      ${out.substring(appEnd)}';
+  }
+  for (final (prefix, uri) in [('uap3', _uap3), ('desktop', _desktop)]) {
+    if (!out.contains('xmlns:$prefix=')) {
+      out = out.replaceFirst('<Package ', '<Package xmlns:$prefix="$uri" ');
+    }
+  }
+  return out;
 }
 
 void main(List<String> args) {
@@ -61,5 +70,5 @@ void main(List<String> args) {
     exit(1);
   }
   file.writeAsStringSync(addMcpAlias(file.readAsStringSync()));
-  stdout.writeln('MCP server added to ${file.path}');
+  stdout.writeln('MCP server alias added to ${file.path}');
 }

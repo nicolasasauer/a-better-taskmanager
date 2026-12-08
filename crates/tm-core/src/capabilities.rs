@@ -385,9 +385,14 @@ mod tests {
             find(&evaluate(&running, true), Feature::BackgroundHistory).0,
             Availability::Available
         );
+        // The service reads file changes on Windows and Linux only.
         assert_eq!(
             find(&evaluate(&running, true), Feature::FileChangesAnytime).0,
-            Availability::Available
+            if cfg!(any(windows, target_os = "linux")) {
+                Availability::Available
+            } else {
+                Availability::Missing
+            }
         );
         let stopped = Probe {
             agent: AgentState::Stopped,

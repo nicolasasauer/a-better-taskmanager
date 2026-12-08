@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/devices.dart';
 import '../model/monitor_controller.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
@@ -49,6 +50,7 @@ class LiveAreaChart extends StatefulWidget {
     this.onZoomAt,
     this.onMouseInside,
     this.lineStyle = ChartLineStyle.smooth,
+    this.lines = const [],
   });
 
   /// Points ordered from oldest to newest.
@@ -115,6 +117,10 @@ class LiveAreaChart extends StatefulWidget {
   /// How the points are joined.
   final ChartLineStyle lineStyle;
 
+  /// One line per device, drawn instead of [points] (which still decide
+  /// hover, selection and the tooltip); empty draws [points] as an area.
+  final List<ChartLine> lines;
+
   @override
   State<LiveAreaChart> createState() => _LiveAreaChartState();
 }
@@ -153,11 +159,23 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
       endMs - widget.window.inMilliseconds,
       endMs,
     );
+    final lines = [
+      for (final l in widget.lines)
+        ChartLine(
+          visibleRange(l.points, endMs - widget.window.inMilliseconds, endMs),
+          l.color,
+          dash: l.dash,
+        ),
+    ];
     final valueLabel =
         widget.valueLabel ?? (double v) => formatPercent(v, locale);
     final maxValue = widget.autoScale
         ? widget.ceiling(
-            [...points, ...peaks].fold(0.0, (m, p) => math.max(m, p.value)),
+            [
+              ...points,
+              ...peaks,
+              for (final l in lines) ...l.points,
+            ].fold(0.0, (m, p) => math.max(m, p.value)),
           )
         : 100.0;
     final axisLabel = widget.axisLabel ?? valueLabel;
@@ -297,6 +315,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                       painter: _AreaChartPainter(
                         points: points,
                         peaks: peaks,
+                        lines: lines,
                         geometry: geometry,
                         lineStyle: widget.lineStyle,
                         color: widget.color,
@@ -325,7 +344,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                       anchor: geometry.pointFor(points[hoverIndex]),
                       bounds: size,
                       colors: colors,
-                      wide: hoverMarker != null,
+                      wide: hoverMarker != null || lines.length > 1,
                       text: tooltip!,
                     ),
                 ],
@@ -448,6 +467,7 @@ class _AreaChartPainter extends CustomPainter {
   _AreaChartPainter({
     required this.points,
     required this.peaks,
+    required this.lines,
     required this.geometry,
     required this.lineStyle,
     required this.color,
@@ -465,6 +485,7 @@ class _AreaChartPainter extends CustomPainter {
 
   final List<ChartPoint> points;
   final List<ChartPoint> peaks;
+  final List<ChartLine> lines;
   final _ChartGeometry geometry;
   final ChartLineStyle lineStyle;
   final Color color;
@@ -583,6 +604,10 @@ class _AreaChartPainter extends CustomPainter {
       );
     }
 
+    if (lines.isNotEmpty) {
+      _paintLines(canvas);
+      return;
+    }
     if (points.isEmpty) return;
 
     final n = points.length;
@@ -653,6 +678,51 @@ class _AreaChartPainter extends CustomPainter {
     canvas.drawCircle(p, 4, Paint()..color = color);
   }
 
+  /// One line per device; at the hovered moment (or the newest), a dot on
+  /// each.
+  void _paintLines(Canvas canvas) {
+    final plot = geometry.plot;
+    canvas.save();
+    canvas.clipRect(plot.inflate(2));
+    for (final l in lines) {
+      if (l.points.isEmpty) continue;
+      final paint = Paint()
+        ..color = l.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round;
+      final path = _lineThrough(l.points, plot.width);
+      canvas.drawPath(l.dash == null ? path : dashed(path, l.dash!), paint);
+    }
+    canvas.restore();
+    final at = hoverIndex == null ? null : points[hoverIndex!].timestampMs;
+    if (at != null) {
+      final x = geometry.xFor(at);
+      canvas.drawLine(
+        Offset(x, plot.top),
+        Offset(x, plot.bottom),
+        Paint()
+          ..color = colors.textSecondary
+          ..strokeWidth = 1,
+      );
+    }
+    for (final l in lines) {
+      final p = at == null
+          ? (l.points.isEmpty ? null : l.points.last)
+          : nearest(l.points, at, (p) => p.timestampMs);
+      if (p == null) continue;
+      // No dot for a line that ended earlier (an unplugged device) or has
+      // no point near the hovered moment.
+      final ms = at ?? geometry.newestMs;
+      if ((p.timestampMs - ms).abs() > 5000) continue;
+      final o = geometry.pointFor(p);
+      if (o.dx < plot.left - 0.5 || o.dx > plot.right + 0.5) continue;
+      canvas.drawCircle(o, 5, Paint()..color = colors.surface);
+      canvas.drawCircle(o, 3.5, Paint()..color = l.color);
+    }
+  }
+
   /// A line through [points]; with more points than pixels, one vertex per
   /// pixel column at the column's maximum, so spikes survive.
   Path _lineThrough(List<ChartPoint> points, double width) =>
@@ -678,6 +748,7 @@ class _AreaChartPainter extends CustomPainter {
   bool shouldRepaint(_AreaChartPainter old) =>
       !identical(old.points, points) ||
       !identical(old.peaks, peaks) ||
+      !listEquals(old.lines, lines) ||
       old.hoverIndex != hoverIndex ||
       old.hoverMarkerX != hoverMarkerX ||
       old.dragSpan != dragSpan ||
@@ -866,4 +937,48 @@ List<double> monotoneTangents(List<Offset> points) {
   m[0] = end(slope(0), m[1]);
   m[n - 1] = end(slope(n - 2), m[n - 2]);
   return m;
+}
+
+/// One device's line in a chart with several.
+@immutable
+class ChartLine {
+  const ChartLine(this.points, this.color, {this.dash});
+
+  final List<ChartPoint> points;
+  final Color color;
+
+  /// Lengths of dashes and gaps; `null` draws it solid. Tells the lines
+  /// apart without relying on colour alone.
+  final List<double>? dash;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChartLine &&
+      identical(other.points, points) &&
+      other.color == color &&
+      listEquals(other.dash, dash);
+
+  @override
+  int get hashCode => Object.hash(points.length, color, dash?.length);
+}
+
+/// [path] cut into dashes and gaps of [pattern] lengths.
+Path dashed(Path path, List<double> pattern) {
+  final out = Path();
+  for (final metric in path.computeMetrics()) {
+    var distance = 0.0;
+    var i = 0;
+    while (distance < metric.length) {
+      final length = pattern[i % pattern.length];
+      if (i.isEven) {
+        out.addPath(
+          metric.extractPath(distance, distance + length),
+          Offset.zero,
+        );
+      }
+      distance += length;
+      i++;
+    }
+  }
+  return out;
 }

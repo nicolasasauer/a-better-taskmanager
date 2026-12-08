@@ -2131,5 +2131,18 @@
   "@processEnded": {
     "description": "Beside a process in the busiest processes of a past moment that is no longer running."
   },
-  "showProcessDetails": "Show details"
+  "showProcessDetails": "Show details",
+  "diskActivePerDriveTitle": "Disk active time (per drive)",
+  "networkPerAdapterTitle": "Network (per adapter)",
+  "gpuPerEngineTitle": "GPU usage (per engine)",
+  "otherDrives": "Other drives",
+  "@otherDrives": {
+    "description": "Legend: one line for the drives beyond the four shown on their own (their highest value)."
+  },
+  "otherAdapters": "Other adapters",
+  "otherEngines": "Other engines",
+  "deviceRemoved": "removed",
+  "@deviceRemoved": {
+    "description": "Legend: a drive or adapter that was unplugged within the chart's time span."
+  }
 }

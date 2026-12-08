@@ -3436,6 +3436,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show details'**
   String get showProcessDetails;
+
+  /// No description provided for @diskActivePerDriveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk active time (per drive)'**
+  String get diskActivePerDriveTitle;
+
+  /// No description provided for @networkPerAdapterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network (per adapter)'**
+  String get networkPerAdapterTitle;
+
+  /// No description provided for @gpuPerEngineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GPU usage (per engine)'**
+  String get gpuPerEngineTitle;
+
+  /// Legend: one line for the drives beyond the four shown on their own (their highest value).
+  ///
+  /// In en, this message translates to:
+  /// **'Other drives'**
+  String get otherDrives;
+
+  /// No description provided for @otherAdapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Other adapters'**
+  String get otherAdapters;
+
+  /// No description provided for @otherEngines.
+  ///
+  /// In en, this message translates to:
+  /// **'Other engines'**
+  String get otherEngines;
+
+  /// Legend: a drive or adapter that was unplugged within the chart's time span.
+  ///
+  /// In en, this message translates to:
+  /// **'removed'**
+  String get deviceRemoved;
 }
 
 class _AppLocalizationsDelegate

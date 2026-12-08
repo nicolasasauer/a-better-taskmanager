@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../rust/api/monitor.dart';
+import 'monitor_controller.dart';
 
 /// Throughput of all physical network adapters at one point in time.
 @immutable
@@ -10,8 +11,12 @@ class NetworkPoint {
   const NetworkPoint(
     this.timestampMs,
     this.receivedBytesPerSec,
-    this.sentBytesPerSec,
-  );
+    this.sentBytesPerSec, {
+    this.adapters = const [],
+  });
+
+  /// Each adapter's own reading.
+  final List<NetworkSample> adapters;
 
   final int timestampMs;
   final int receivedBytesPerSec;
@@ -24,6 +29,7 @@ class NetworkPoint {
         timestampMs,
         adapters.fold(0, (sum, n) => sum + n.receivedBytesPerSec),
         adapters.fold(0, (sum, n) => sum + n.sentBytesPerSec),
+        adapters: adapters,
       );
 }
 
@@ -31,7 +37,15 @@ class NetworkPoint {
 /// limits how responsive the system feels.
 @immutable
 class DrivePoint {
-  const DrivePoint(this.timestampMs, this.activePercent, this.busiest);
+  const DrivePoint(
+    this.timestampMs,
+    this.activePercent,
+    this.busiest, {
+    this.drives = const [],
+  });
+
+  /// Each drive's own reading.
+  final List<DriveSample> drives;
 
   final int timestampMs;
   final double activePercent;
@@ -50,6 +64,7 @@ class DrivePoint {
       timestampMs,
       busiest?.activePercent ?? 0,
       busiest == null || busiest.activePercent <= 0 ? null : busiest,
+      drives: drives,
     );
   }
 }
@@ -72,7 +87,15 @@ GpuEngineSample? busiestEngine(GpuSample gpu) {
 /// Usage of the busiest GPU at one point in time.
 @immutable
 class GpuPoint {
-  const GpuPoint(this.timestampMs, this.percent, this.busiest);
+  const GpuPoint(
+    this.timestampMs,
+    this.percent,
+    this.busiest, {
+    this.gpus = const [],
+  });
+
+  /// Each GPU's own reading.
+  final List<GpuSample> gpus;
 
   final int timestampMs;
   final double percent;
@@ -92,7 +115,7 @@ class GpuPoint {
       }
     }
     if (max == null) return null;
-    return GpuPoint(timestampMs, max, max <= 0 ? null : busiest);
+    return GpuPoint(timestampMs, max, max <= 0 ? null : busiest, gpus: gpus);
   }
 }
 
@@ -125,3 +148,68 @@ T? nearest<T>(List<T> points, int timestampMs, int Function(T) timestampOf) {
   if (m == null) return null;
   return (int.parse(m.group(1)!), m.group(2)!.trim());
 }
+
+/// One device's line in a chart: a drive, an adapter, a GPU engine.
+@immutable
+class DeviceSeries {
+  const DeviceSeries(this.key, this.points);
+
+  /// Identifies the device (its name, or GPU and engine), for its label and
+  /// colour.
+  final String key;
+
+  /// Sorted by time; a device that was unplugged simply has no points then.
+  final List<ChartPoint> points;
+}
+
+/// Most devices a chart shows as lines of their own; the rest are folded
+/// into one line (their highest value), so a chart stays readable.
+const maxDeviceLines = 4;
+
+/// Key of the line that folds the devices beyond [maxDeviceLines].
+const otherDevicesKey = '';
+
+/// Splits [points] into one series per device. [values] gives each
+/// device's value at a point. With more than [maxDeviceLines] devices, the
+/// busiest ones (by their peak) keep their own line and the others become
+/// one [otherDevicesKey] line of their highest value. Lines are ordered by
+/// key, so a device keeps its place (and colour) while others come and go.
+List<DeviceSeries> splitByDevice<T>(
+  List<T> points,
+  int Function(T) timestampOf,
+  Iterable<(String, double)> Function(T) values,
+) {
+  final byKey = <String, List<ChartPoint>>{};
+  final peak = <String, double>{};
+  for (final p in points) {
+    final t = timestampOf(p);
+    for (final (key, v) in values(p)) {
+      (byKey[key] ??= []).add(ChartPoint(t, v));
+      peak[key] = math.max(peak[key] ?? 0, v);
+    }
+  }
+  final keys = byKey.keys.toList()..sort();
+  if (keys.length <= maxDeviceLines) {
+    return [for (final k in keys) DeviceSeries(k, byKey[k]!)];
+  }
+  final kept = (keys.toList()..sort((a, b) => peak[b]!.compareTo(peak[a]!)))
+      .take(maxDeviceLines - 1)
+      .toSet();
+  final other = <ChartPoint>[];
+  for (final p in points) {
+    double? highest;
+    for (final (key, v) in values(p)) {
+      if (!kept.contains(key)) highest = math.max(highest ?? 0, v);
+    }
+    if (highest != null) other.add(ChartPoint(timestampOf(p), highest));
+  }
+  return [
+    for (final k in keys)
+      if (kept.contains(k)) DeviceSeries(k, byKey[k]!),
+    DeviceSeries(otherDevicesKey, other),
+  ];
+}
+
+/// Key of [engine]'s line on [gpu]: the GPU's id and the engine type.
+String gpuEngineKey(GpuSample gpu, GpuEngineType engine) =>
+    '${gpu.id}\u0000${engine.name}';

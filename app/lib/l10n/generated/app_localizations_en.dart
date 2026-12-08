@@ -2195,4 +2195,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get showProcessDetails => 'Show details';
+
+  @override
+  String get diskActivePerDriveTitle => 'Disk active time (per drive)';
+
+  @override
+  String get networkPerAdapterTitle => 'Network (per adapter)';
+
+  @override
+  String get gpuPerEngineTitle => 'GPU usage (per engine)';
+
+  @override
+  String get otherDrives => 'Other drives';
+
+  @override
+  String get otherAdapters => 'Other adapters';
+
+  @override
+  String get otherEngines => 'Other engines';
+
+  @override
+  String get deviceRemoved => 'removed';
 }

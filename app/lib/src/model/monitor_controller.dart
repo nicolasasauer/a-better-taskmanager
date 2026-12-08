@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -180,6 +181,83 @@ class MonitorController extends ChangeNotifier {
   List<GpuSample>? get latestGpus => _latestGpus;
   GpuPoint? gpuAt(int timestampMs) =>
       nearest(_gpu, timestampMs, (p) => p.timestampMs);
+
+  /// Active time of each drive (see [splitByDevice]), keyed by drive name.
+  List<DeviceSeries> get driveSeries => _cached(
+    0,
+    _drive,
+    () => splitByDevice(
+      _drive,
+      (p) => p.timestampMs,
+      (p) => [for (final d in p.drives) (d.name, d.activePercent)],
+    ),
+  );
+
+  /// Throughput (received + sent) of each adapter, keyed by its name.
+  List<DeviceSeries> get networkSeries => _cached(
+    1,
+    _network,
+    () => splitByDevice(
+      _network,
+      (p) => p.timestampMs,
+      (p) => [
+        for (final a in p.adapters)
+          (a.name, (a.receivedBytesPerSec + a.sentBytesPerSec).toDouble()),
+      ],
+    ),
+  );
+
+  /// Usage of each engine type of each GPU (the busiest engine of a type,
+  /// as there can be several), keyed by [gpuEngineKey].
+  List<DeviceSeries> get gpuEngineSeries => _cached(
+    2,
+    _gpu,
+    () => splitByDevice(_gpu, (p) => p.timestampMs, (p) {
+      final usage = <String, double>{};
+      for (final g in p.gpus) {
+        for (final e in g.engines) {
+          final key = gpuEngineKey(g, e.engine);
+          usage[key] = math.max(usage[key] ?? 0, e.percent);
+        }
+      }
+      return [for (final e in usage.entries) (e.key, e.value)];
+    }),
+  );
+
+  /// The newest reading of the drive called [name], also after it was
+  /// unplugged (while it is in the window).
+  DriveSample? lastDrive(String name) {
+    for (final p in _drive.reversed) {
+      for (final d in p.drives) {
+        if (d.name == name) return d;
+      }
+    }
+    return null;
+  }
+
+  /// The GPU with [id], from the newest reading that has it.
+  GpuSample? lastGpu(String id) {
+    for (final p in _gpu.reversed) {
+      for (final g in p.gpus) {
+        if (g.id == id) return g;
+      }
+    }
+    return null;
+  }
+
+  // Split series, rebuilt only when their source list changes.
+  final _seriesCache = <int, (Object, List<DeviceSeries>)>{};
+  List<DeviceSeries> _cached(
+    int slot,
+    Object source,
+    List<DeviceSeries> Function() build,
+  ) {
+    final hit = _seriesCache[slot];
+    if (hit != null && identical(hit.$1, source)) return hit.$2;
+    final series = build();
+    _seriesCache[slot] = (source, series);
+    return series;
+  }
 
   /// Notable moments (spikes, programs started and ended, background
   /// work), oldest first, within [retention].

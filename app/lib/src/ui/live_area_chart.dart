@@ -35,6 +35,7 @@ class LiveAreaChart extends StatefulWidget {
     this.selectedMs,
     this.onSelect,
     this.markers = const [],
+    this.peaks = const [],
   });
 
   /// Points ordered from oldest to newest.
@@ -75,6 +76,10 @@ class LiveAreaChart extends StatefulWidget {
   /// Timestamps of events, drawn as thin dashed lines.
   final List<int> markers;
 
+  /// The highest value of each span, for downsampled history where
+  /// [points] are averages: drawn as a thin line above the area.
+  final List<ChartPoint> peaks;
+
   /// Called with the timestamp of the point under the pointer on click.
   final ValueChanged<int>? onSelect;
 
@@ -102,10 +107,17 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
       endMs - widget.window.inMilliseconds,
       endMs,
     );
+    final peaks = visibleRange(
+      widget.peaks,
+      endMs - widget.window.inMilliseconds,
+      endMs,
+    );
     final valueLabel =
         widget.valueLabel ?? (double v) => formatPercent(v, locale);
     final maxValue = widget.autoScale
-        ? widget.ceiling(points.fold(0.0, (m, p) => math.max(m, p.value)))
+        ? widget.ceiling(
+            [...points, ...peaks].fold(0.0, (m, p) => math.max(m, p.value)),
+          )
         : 100.0;
     final axisLabel = widget.axisLabel ?? valueLabel;
     final labelStyle = Theme.of(context).textTheme.labelSmall!;
@@ -160,6 +172,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                     size: size,
                     painter: _AreaChartPainter(
                       points: points,
+                      peaks: peaks,
                       geometry: geometry,
                       color: widget.color,
                       colors: colors,
@@ -298,6 +311,7 @@ class _ChartGeometry {
 class _AreaChartPainter extends CustomPainter {
   _AreaChartPainter({
     required this.points,
+    required this.peaks,
     required this.geometry,
     required this.color,
     required this.colors,
@@ -311,6 +325,7 @@ class _AreaChartPainter extends CustomPainter {
   });
 
   final List<ChartPoint> points;
+  final List<ChartPoint> peaks;
   final _ChartGeometry geometry;
   final Color color;
   final ChartColors colors;
@@ -398,34 +413,7 @@ class _AreaChartPainter extends CustomPainter {
     if (points.isEmpty) return;
 
     final n = points.length;
-    final line = Path();
-    var first = true;
-    void to(Offset p) {
-      first ? line.moveTo(p.dx, p.dy) : line.lineTo(p.dx, p.dy);
-      first = false;
-    }
-
-    if (n <= plot.width) {
-      for (final point in points) {
-        to(geometry.pointFor(point));
-      }
-    } else {
-      // More points than pixels: one vertex per pixel column at the column's
-      // maximum, so spikes survive.
-      var column = geometry.xFor(points.first.timestampMs).floor();
-      var maxValue = points.first.value;
-      for (var i = 1; i < n; i++) {
-        final x = geometry.xFor(points[i].timestampMs).floor();
-        if (x != column) {
-          to(Offset(column.toDouble(), geometry.yFor(maxValue)));
-          column = x;
-          maxValue = points[i].value;
-        } else {
-          maxValue = math.max(maxValue, points[i].value);
-        }
-      }
-      to(Offset(column.toDouble(), geometry.yFor(maxValue)));
-    }
+    final line = _lineThrough(points, plot.width);
 
     canvas.save();
     canvas.clipRect(plot.inflate(2));
@@ -454,6 +442,18 @@ class _AreaChartPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round,
     );
+    if (peaks.isNotEmpty) {
+      // Thinner and lighter than the average, so the two never read as
+      // separate series of their own; the legend names it.
+      canvas.drawPath(
+        _lineThrough(peaks, plot.width),
+        Paint()
+          ..color = color.withValues(alpha: 0.75)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.25
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
     canvas.restore();
 
     final marked = hoverIndex ?? n - 1;
@@ -470,6 +470,38 @@ class _AreaChartPainter extends CustomPainter {
     // Marker with a surface ring so it separates from the line.
     canvas.drawCircle(p, 6, Paint()..color = colors.surface);
     canvas.drawCircle(p, 4, Paint()..color = color);
+  }
+
+  /// A line through [points]; with more points than pixels, one vertex per
+  /// pixel column at the column's maximum, so spikes survive.
+  Path _lineThrough(List<ChartPoint> points, double width) {
+    final line = Path();
+    var first = true;
+    void to(Offset p) {
+      first ? line.moveTo(p.dx, p.dy) : line.lineTo(p.dx, p.dy);
+      first = false;
+    }
+
+    if (points.length <= width) {
+      for (final point in points) {
+        to(geometry.pointFor(point));
+      }
+      return line;
+    }
+    var column = geometry.xFor(points.first.timestampMs).floor();
+    var maxValue = points.first.value;
+    for (var i = 1; i < points.length; i++) {
+      final x = geometry.xFor(points[i].timestampMs).floor();
+      if (x != column) {
+        to(Offset(column.toDouble(), geometry.yFor(maxValue)));
+        column = x;
+        maxValue = points[i].value;
+      } else {
+        maxValue = math.max(maxValue, points[i].value);
+      }
+    }
+    to(Offset(column.toDouble(), geometry.yFor(maxValue)));
+    return line;
   }
 
   void _drawText(
@@ -491,6 +523,7 @@ class _AreaChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(_AreaChartPainter old) =>
       !identical(old.points, points) ||
+      !identical(old.peaks, peaks) ||
       old.hoverIndex != hoverIndex ||
       old.selectedX != selectedX ||
       !listEquals(old.markerXs, markerXs) ||

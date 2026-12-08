@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -6,9 +7,12 @@ import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
 import '../model/devices.dart';
 import '../model/events.dart';
+import '../model/history.dart';
 import '../model/memory_pressure.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_history.dart';
+import '../model/stored_history.dart';
+import '../rust/api/history.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
@@ -25,20 +29,45 @@ const sampleIntervalOptions = [
 /// The interval we recommend (and use by default).
 const recommendedSampleInterval = Duration(milliseconds: 100);
 
-/// Time spans the charts can show.
+/// Time spans the charts can show from memory, live.
 const chartRanges = [
   Duration(minutes: 1),
   Duration(minutes: 5),
   Duration(minutes: 15),
 ];
 
+/// Longer time spans, read from the history on disk.
+const storedChartRanges = [
+  Duration(hours: 1),
+  Duration(hours: 24),
+  Duration(days: 7),
+];
+
+/// Points per chart read from the history: about one per pixel column.
+const maxStoredPoints = 720;
+
+/// Label of a time span, e.g. "5 min", "1 h", "7 days".
+String chartRangeLabel(AppLocalizations l10n, Duration r) => r.inDays >= 2
+    ? l10n.timeRangeDays(r.inDays)
+    : r.inHours >= 1
+    ? l10n.timeRangeHours(r.inHours)
+    : l10n.timeRangeMinutes(r.inMinutes);
+
 /// Overview of system-wide usage with a timeline: pick a time span, pause
 /// and scroll back, and click a moment to see which processes were busy.
 /// Shown inside [HomeShell], which provides the app bar.
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key, required this.controller, this.settings});
+  const DashboardPage({
+    super.key,
+    required this.controller,
+    this.settings,
+    this.history,
+  });
 
   final MonitorController controller;
+
+  /// The history on disk, for the longer time spans.
+  final HistoryService? history;
 
   /// Where the chart time span is remembered.
   final AppSettings? settings;
@@ -49,9 +78,27 @@ class DashboardPage extends StatefulWidget {
 
 class DashboardPageState extends State<DashboardPage> {
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
-  late Duration _range = chartRanges.contains(_settings.chartRange)
+  late Duration _range = _ranges.contains(_settings.chartRange)
       ? _settings.chartRange!
       : chartRanges.first;
+
+  HistoryService? get _history =>
+      widget.history?.error == null ? widget.history : null;
+
+  List<Duration> get _ranges => [
+    ...chartRanges,
+    if (_history != null) ...storedChartRanges,
+  ];
+
+  /// Whether the charts show the history on disk instead of memory.
+  bool get _stored => storedChartRanges.contains(_range);
+
+  /// The stored data shown, and the `(range, end)` last asked for.
+  StoredWindow? _window;
+  (Duration, int)? _requested;
+
+  /// Stored processes at the selected moment; `null` while loading.
+  List<HistoryProcess>? _storedTop;
 
   /// Right edge of the charts while paused; `null` means live.
   int? _endMs;
@@ -64,6 +111,60 @@ class DashboardPageState extends State<DashboardPage> {
   _Chart? _selectedChart;
 
   MonitorController get controller => widget.controller;
+
+  /// Reads the window ending at `key.$2` from the history; a newer request
+  /// supersedes it.
+  Future<void> _load((Duration, int) key) async {
+    final history = _history;
+    if (history == null) return;
+    final (range, endMs) = key;
+    final fromMs = endMs - range.inMilliseconds;
+    try {
+      final (points, events, oldest) = await (
+        history.points(fromMs, endMs, maxStoredPoints),
+        history.events(fromMs, endMs),
+        history.oldestMs(),
+      ).wait;
+      if (!mounted || _requested != key) return;
+      setState(
+        () => _window = StoredWindow(
+          fromMs: fromMs,
+          toMs: endMs,
+          points: points,
+          events: events,
+          oldestMs: oldest,
+        ),
+      );
+    } catch (_) {
+      // Keep showing what was there; the next refresh tries again.
+    }
+  }
+
+  /// Selects a moment in [chart]; for stored spans, loads its processes.
+  void _select(int ms, _Chart chart) {
+    setState(() {
+      _selectedMs = ms;
+      _selectedChart = chart;
+      _storedTop = null;
+    });
+    final history = _history;
+    if (!_stored || history == null) return;
+    final span = math.max(1000, _range.inMilliseconds ~/ maxStoredPoints);
+    unawaited(
+      history
+          .processesAt(ms, Duration(milliseconds: span))
+          .then((list) {
+            if (mounted && _selectedMs == ms) {
+              setState(() => _storedTop = list);
+            }
+          })
+          .catchError((Object _) {
+            if (mounted && _selectedMs == ms) {
+              setState(() => _storedTop = const []);
+            }
+          }),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -194,76 +295,118 @@ class DashboardPageState extends State<DashboardPage> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final samples = controller.samples;
-    final oldestMs = samples.first.timestampMs;
+    final stored = _stored;
+    final window = stored ? _window : null;
     final newestMs = latest.timestampMs;
     final rangeMs = _range.inMilliseconds;
+    // Memory holds the last minutes; the history on disk goes further back.
+    final oldestMs = stored
+        ? (window?.oldestMs ?? newestMs - rangeMs)
+        : controller.samples.first.timestampMs;
     final live = _endMs == null;
-    final endMs = (_endMs ?? newestMs).clamp(oldestMs, newestMs);
-    String clock(int ms) => formatClockTime(ms, locale);
+    var endMs = (_endMs ?? newestMs).clamp(oldestMs, newestMs);
+    if (stored) {
+      // Ask the history again only when the window has moved by a span,
+      // and at most every few seconds while live.
+      final step = math.max(5000, rangeMs ~/ maxStoredPoints);
+      endMs = endMs ~/ step * step;
+      final key = (_range, endMs);
+      if (_requested != key) {
+        _requested = key;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _load(key));
+      }
+    }
+    // Spans that reach back days show the weekday too.
+    String clock(int ms) =>
+        stored ? formatDayTime(ms, locale) : formatClockTime(ms, locale);
     final events = [
-      for (final e in controller.events)
+      for (final e
+          in stored
+              ? window?.events ?? const <MonitorEvent>[]
+              : controller.events)
         if (e.timestampMs >= endMs - rangeMs && e.timestampMs <= endMs) e,
     ];
     final markers = [for (final e in events) e.timestampMs];
     final startLabel = live
-        ? (_range.inMinutes < 2
+        ? (_range.inDays >= 2
+              ? l10n.daysAgo(_range.inDays)
+              : _range.inHours >= 1
+              ? l10n.hoursAgo(_range.inHours)
+              : _range.inMinutes < 2
               ? l10n.secondsAgo(_range.inSeconds)
               : l10n.minutesAgo(_range.inMinutes))
         : clock(endMs - rangeMs);
     final endLabel = live ? l10n.now : clock(endMs);
+    // Events within half a span of a point explain its markers.
+    final eventReach = stored ? math.max(500, rangeMs ~/ maxStoredPoints) : 500;
     Widget chart(
       _Chart which,
       List<ChartPoint> points,
       Color color, {
+      StoredSeries? history,
       bool autoScale = false,
       double Function(double)? ceiling,
       String Function(double)? valueLabel,
       String Function(double)? axisLabel,
       String Function(ChartPoint)? tooltipValue,
-    }) => LiveAreaChart(
-      points: points,
-      window: _range,
-      endMs: endMs,
-      color: color,
-      autoScale: autoScale,
-      ceiling: ceiling ?? niceCeiling,
-      valueLabel: valueLabel,
-      axisLabel: axisLabel,
-      startLabel: startLabel,
-      endLabel: endLabel,
-      selectedMs: _selectedMs,
-      markers: markers,
-      onSelect: (ms) => setState(() {
-        _selectedMs = ms;
-        _selectedChart = which;
-      }),
-      tooltipBuilder: (p) => [
-        l10n.tooltipValue(
-          clock(p.timestampMs),
-          tooltipValue?.call(p) ??
-              (valueLabel ?? (v) => formatPercent(v, locale))(p.value),
-        ),
-        // Events at this moment explain the markers.
-        for (final e in events)
-          if ((e.timestampMs - p.timestampMs).abs() <= 500)
-            eventText(l10n, locale, e),
-      ].join('\n'),
-    );
+    }) {
+      final format = valueLabel ?? (v) => formatPercent(v, locale);
+      return LiveAreaChart(
+        points: history?.average ?? points,
+        peaks: history?.peak ?? const [],
+        window: _range,
+        endMs: endMs,
+        color: color,
+        autoScale: autoScale,
+        ceiling: ceiling ?? niceCeiling,
+        valueLabel: valueLabel,
+        axisLabel: axisLabel,
+        startLabel: startLabel,
+        endLabel: endLabel,
+        selectedMs: _selectedMs,
+        markers: markers,
+        onSelect: (ms) => _select(ms, which),
+        tooltipBuilder: (p) => [
+          if (history != null)
+            l10n.tooltipAveragePeak(
+              clock(p.timestampMs),
+              format(p.value),
+              format(_valueAt(history.peak, p.timestampMs) ?? p.value),
+            )
+          else
+            l10n.tooltipValue(
+              clock(p.timestampMs),
+              tooltipValue?.call(p) ?? format(p.value),
+            ),
+          for (final e in events)
+            if ((e.timestampMs - p.timestampMs).abs() <= eventReach)
+              eventText(l10n, locale, e),
+        ].join('\n'),
+      );
+    }
 
     String rate(double v) => l10n.perSecond(formatBytes(v.round(), locale));
 
-    List<Widget> details(_Chart which) =>
-        _selectedMs == null || _selectedChart != which
-        ? const []
-        : [
-            const SizedBox(height: 8),
-            _TopProcessesCard(
-              history: controller.processHistory,
-              timestampMs: _selectedMs!,
-              onClose: () => setState(() => _selectedMs = null),
-            ),
-          ];
+    List<Widget> details(_Chart which) {
+      final selected = _selectedMs;
+      if (selected == null || _selectedChart != which) return const [];
+      final storedTop = _storedTop;
+      return [
+        const SizedBox(height: 8),
+        _TopProcessesCard(
+          time: clock(selected),
+          loading: stored && storedTop == null,
+          top: (metric) => stored
+              ? _topOf(storedTop ?? const [], metric)
+              : controller.processHistory.topAt(selected, metric)?.$2 ??
+                    const [],
+          onClose: () => setState(() => _selectedMs = null),
+        ),
+      ];
+    }
+
+    // In stored spans, each chart names its two lines.
+    final legend = stored ? l10n.chartLegendHint : null;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -305,10 +448,14 @@ class DashboardPageState extends State<DashboardPage> {
         ),
         const SizedBox(height: 16),
         _TimelineBar(
+          ranges: _ranges,
           range: _range,
           onRange: (r) => setState(() {
             _range = r;
             _settings.chartRange = r;
+            // A moment picked in another span may not be in this one.
+            _selectedMs = null;
+            if (!storedChartRanges.contains(r)) _window = null;
           }),
           live: live,
           pausedAt: live ? null : clock(endMs),
@@ -335,27 +482,39 @@ class DashboardPageState extends State<DashboardPage> {
         const SizedBox(height: 16),
         _EventsCard(
           events: events,
-          onShow: (e) => setState(() {
+          time: clock,
+          onShow: (e) {
             // Pause with the event in the middle (or at the newest data),
             // and show the busiest processes of that moment.
-            _endMs = math.min(newestMs, e.timestampMs + rangeMs ~/ 2);
-            _selectedMs = e.timestampMs;
-            _selectedChart = _Chart.cpu;
-          }),
+            setState(
+              () => _endMs = math.min(newestMs, e.timestampMs + rangeMs ~/ 2),
+            );
+            _select(e.timestampMs, _Chart.cpu);
+          },
         ),
         const SizedBox(height: 16),
         _ChartCard(
           title: l10n.cpuUsageTitle,
-          child: chart(_Chart.cpu, controller.cpu, colors.cpu),
+          legend: legend,
+          color: colors.cpu,
+          child: chart(
+            _Chart.cpu,
+            controller.cpu,
+            colors.cpu,
+            history: window?.cpu ?? (stored ? StoredSeries.empty : null),
+          ),
         ),
         ...details(_Chart.cpu),
         const SizedBox(height: 16),
         _ChartCard(
           title: l10n.memoryUsageTitle,
+          legend: legend,
+          color: colors.memory,
           child: chart(
             _Chart.memory,
             controller.memory,
             colors.memory,
+            history: window?.memory ?? (stored ? StoredSeries.empty : null),
             tooltipValue: (p) => formatBytes(
               (p.value / 100 * latest.memoryTotalBytes).round(),
               locale,
@@ -368,10 +527,13 @@ class DashboardPageState extends State<DashboardPage> {
           const SizedBox(height: 16),
           _ChartCard(
             title: l10n.pagingTitle,
+            legend: legend,
+            color: colors.memory,
             child: chart(
               _Chart.paging,
               controller.pagingChart,
               colors.memory,
+              history: window?.paging ?? (stored ? StoredSeries.empty : null),
               autoScale: true,
               ceiling: niceBytesCeiling,
               valueLabel: rate,
@@ -395,10 +557,14 @@ class DashboardPageState extends State<DashboardPage> {
           _ChartCard(
             title: l10n.diskActiveTitle,
             tooltip: l10n.diskActiveHint,
+            legend: legend,
+            color: colors.disk,
             child: chart(
               _Chart.diskActive,
               controller.driveChart,
               colors.disk,
+              history:
+                  window?.diskActive ?? (stored ? StoredSeries.empty : null),
               tooltipValue: (p) => l10n.diskActiveTooltip(
                 formatPercent(p.value, locale),
                 switch (controller.driveAt(p.timestampMs)?.busiest) {
@@ -417,10 +583,13 @@ class DashboardPageState extends State<DashboardPage> {
         const SizedBox(height: 16),
         _ChartCard(
           title: l10n.diskActivityTitle,
+          legend: legend,
+          color: colors.disk,
           child: chart(
             _Chart.disk,
             controller.disk,
             colors.disk,
+            history: window?.disk ?? (stored ? StoredSeries.empty : null),
             autoScale: true,
             ceiling: niceBytesCeiling,
             valueLabel: rate,
@@ -433,10 +602,13 @@ class DashboardPageState extends State<DashboardPage> {
           const SizedBox(height: 16),
           _ChartCard(
             title: l10n.networkTitle,
+            legend: legend,
+            color: colors.network,
             child: chart(
               _Chart.network,
               controller.networkChart,
               colors.network,
+              history: window?.network ?? (stored ? StoredSeries.empty : null),
               autoScale: true,
               ceiling: niceBytesCeiling,
               valueLabel: rate,
@@ -460,10 +632,13 @@ class DashboardPageState extends State<DashboardPage> {
             _ChartCard(
               title: l10n.gpuUsageTitle,
               tooltip: l10n.gpuUsageHint,
+              legend: legend,
+              color: colors.gpu,
               child: chart(
                 _Chart.gpu,
                 controller.gpuChart,
                 colors.gpu,
+                history: window?.gpu ?? (stored ? StoredSeries.empty : null),
                 tooltipValue: (p) {
                   final percent = formatPercent(p.value, locale);
                   final gpu = controller.gpuAt(p.timestampMs)?.busiest;
@@ -494,10 +669,49 @@ class DashboardPageState extends State<DashboardPage> {
 
 enum _Chart { cpu, memory, paging, diskActive, disk, network, gpu }
 
+/// The value of the point at [timestampMs] in [points] (sorted by time).
+double? _valueAt(List<ChartPoint> points, int timestampMs) {
+  var lo = 0;
+  var hi = points.length;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if (points[mid].timestampMs < timestampMs) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo < points.length && points[lo].timestampMs == timestampMs
+      ? points[lo].value
+      : null;
+}
+
+/// The busiest of the stored [processes] by [metric].
+List<ProcessContribution> _topOf(
+  List<HistoryProcess> processes,
+  ProcessMetric metric, {
+  int count = 5,
+}) {
+  double value(HistoryProcess p) => switch (metric) {
+    ProcessMetric.cpu => p.cpu,
+    ProcessMetric.memory => p.memory.toDouble(),
+    ProcessMetric.disk => p.disk.toDouble(),
+  };
+  final busy = [
+    for (final p in processes)
+      if (value(p) > 0) p,
+  ]..sort((a, b) => value(b).compareTo(value(a)));
+  return [
+    for (final p in busy.take(count))
+      ProcessContribution(p.pid, p.name, value(p)),
+  ];
+}
+
 /// Time span selector, pause/live toggle and (while paused) a slider to
 /// scroll back through the history.
 class _TimelineBar extends StatelessWidget {
   const _TimelineBar({
+    required this.ranges,
     required this.range,
     required this.onRange,
     required this.live,
@@ -506,6 +720,7 @@ class _TimelineBar extends StatelessWidget {
     required this.slider,
   });
 
+  final List<Duration> ranges;
   final Duration range;
   final ValueChanged<Duration> onRange;
   final bool live;
@@ -519,20 +734,36 @@ class _TimelineBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
-    final controls = [
-      SegmentedButton<Duration>(
-        key: const Key('chart-range'),
-        showSelectedIcon: false,
-        segments: [
-          for (final r in chartRanges)
-            ButtonSegment(
-              value: r,
-              label: Text(l10n.timeRangeMinutes(r.inMinutes)),
-            ),
-        ],
-        selected: {range},
-        onSelectionChanged: (s) => onRange(s.single),
-      ),
+    Widget rangePicker(bool compact) => compact
+        // Six segments don't fit a phone: a menu with the same choices.
+        ? DropdownButton<Duration>(
+            key: const Key('chart-range-menu'),
+            value: range,
+            underline: const SizedBox.shrink(),
+            icon: const Icon(Icons.expand_more),
+            items: [
+              for (final r in ranges)
+                DropdownMenuItem(
+                  value: r,
+                  child: Text(chartRangeLabel(l10n, r)),
+                ),
+            ],
+            onChanged: (r) {
+              if (r != null) onRange(r);
+            },
+          )
+        : SegmentedButton<Duration>(
+            key: const Key('chart-range'),
+            showSelectedIcon: false,
+            segments: [
+              for (final r in ranges)
+                ButtonSegment(value: r, label: Text(chartRangeLabel(l10n, r))),
+            ],
+            selected: {range},
+            onSelectionChanged: (sel) => onRange(sel.single),
+          );
+    List<Widget> controls(bool compact) => [
+      Tooltip(message: l10n.chartRangeTooltip, child: rangePicker(compact)),
       const SizedBox(width: 12, height: 8),
       Tooltip(
         message: l10n.pauseShortcutHint,
@@ -574,14 +805,16 @@ class _TimelineBar extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 720;
+        // The slider sits beside the controls only where it stays long.
+        final wide = constraints.maxWidth >= (ranges.length > 3 ? 960 : 720);
+        final compact = constraints.maxWidth < 84.0 * ranges.length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (wide)
               Row(
                 children: [
-                  ...controls,
+                  ...controls(compact),
                   const SizedBox(width: 12),
                   Expanded(child: slider),
                 ],
@@ -589,7 +822,7 @@ class _TimelineBar extends StatelessWidget {
             else ...[
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: controls,
+                children: controls(compact),
               ),
               slider,
             ],
@@ -605,13 +838,20 @@ class _TimelineBar extends StatelessWidget {
 /// The busiest processes at a selected moment, per resource.
 class _TopProcessesCard extends StatelessWidget {
   const _TopProcessesCard({
-    required this.history,
-    required this.timestampMs,
+    required this.time,
+    required this.top,
     required this.onClose,
+    this.loading = false,
   });
 
-  final ProcessHistory history;
-  final int timestampMs;
+  /// The selected moment, formatted.
+  final String time;
+
+  /// The busiest processes by a metric.
+  final List<ProcessContribution> Function(ProcessMetric metric) top;
+
+  /// The processes are still being read from the history.
+  final bool loading;
   final VoidCallback onClose;
 
   @override
@@ -627,7 +867,7 @@ class _TopProcessesCard extends StatelessWidget {
       ProcessMetric metric,
       String Function(double) format,
     ) {
-      final top = history.topAt(timestampMs, metric)?.$2 ?? const [];
+      final top = loading ? const <ProcessContribution>[] : this.top(metric);
       return SizedBox(
         width: 260,
         child: Column(
@@ -648,7 +888,11 @@ class _TopProcessesCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            if (top.isEmpty) Text(l10n.noBusyProcesses, style: text.bodySmall),
+            if (top.isEmpty)
+              Text(
+                loading ? l10n.historyLoading : l10n.noBusyProcesses,
+                style: text.bodySmall,
+              ),
             for (final c in top)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
@@ -681,7 +925,7 @@ class _TopProcessesCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    l10n.topProcessesAt(formatClockTime(timestampMs, locale)),
+                    l10n.topProcessesAt(time),
                     style: text.titleMedium,
                   ),
                 ),
@@ -868,45 +1112,113 @@ class _StatTile extends StatelessWidget {
 }
 
 class _ChartCard extends StatelessWidget {
-  const _ChartCard({required this.title, required this.child, this.tooltip});
+  const _ChartCard({
+    required this.title,
+    required this.child,
+    this.tooltip,
+    this.legend,
+    this.color,
+  });
 
   final String title;
   final Widget child;
+
+  /// When set, a legend for average (area) and peak (line) in [color], with
+  /// this explanation as its tooltip.
+  final String? legend;
+  final Color? color;
 
   /// Explanation behind an info icon next to the title.
   final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
+    final header = Row(
+      children: [
+        Flexible(
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        if (tooltip != null) ...[
+          const SizedBox(width: 6),
+          Tooltip(
+            message: tooltip,
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: const Icon(Icons.info_outline, size: 18),
+          ),
+        ],
+      ],
+    );
+    final legend = this.legend == null
+        ? null
+        : Tooltip(
+            message: this.legend,
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: _AveragePeakLegend(color: color!),
+          );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                if (tooltip != null) ...[
-                  const SizedBox(width: 6),
-                  Tooltip(
-                    message: tooltip,
-                    constraints: const BoxConstraints(maxWidth: 320),
-                    child: const Icon(Icons.info_outline, size: 18),
-                  ),
-                ],
-              ],
-            ),
+            if (legend == null)
+              header
+            else
+              LayoutBuilder(
+                // Beside the title where there is room, below it otherwise.
+                builder: (context, constraints) => constraints.maxWidth >= 480
+                    ? Row(
+                        children: [
+                          Expanded(child: header),
+                          const SizedBox(width: 12),
+                          legend,
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [header, const SizedBox(height: 4), legend],
+                      ),
+              ),
             const SizedBox(height: 8),
             SizedBox(height: 180, child: child),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Names the two lines of a stored chart: the area is the average, the thin
+/// line the peak.
+class _AveragePeakLegend extends StatelessWidget {
+  const _AveragePeakLegend({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final style = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: ChartColors.of(context).textSecondary);
+    return Row(
+      key: const Key('average-peak-legend'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.35),
+            border: Border(top: BorderSide(color: color, width: 2)),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(l10n.chartAverage, style: style),
+        const SizedBox(width: 12),
+        Container(width: 14, height: 1.5, color: color.withValues(alpha: 0.75)),
+        const SizedBox(width: 4),
+        Text(l10n.chartPeak, style: style),
+      ],
     );
   }
 }
@@ -1233,7 +1545,14 @@ String eventText(AppLocalizations l10n, String locale, MonitorEvent e) {
 /// Notable moments in the time span shown, newest first. Always the same
 /// height, so the charts below don't move when events come and go.
 class _EventsCard extends StatefulWidget {
-  const _EventsCard({required this.events, required this.onShow});
+  const _EventsCard({
+    required this.events,
+    required this.onShow,
+    required this.time,
+  });
+
+  /// Formats the time of an event.
+  final String Function(int timestampMs) time;
 
   final List<MonitorEvent> events;
   final ValueChanged<MonitorEvent> onShow;
@@ -1272,14 +1591,28 @@ class _EventsCardState extends State<_EventsCard> {
           children: [
             Row(
               children: [
-                Text(l10n.eventsTitle, style: text.titleMedium),
-                const SizedBox(width: 6),
-                Tooltip(
-                  message: l10n.eventsHint,
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: const Icon(Icons.info_outline, size: 18),
+                // The title gives way first on narrow screens; the count
+                // stays at the right edge.
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          l10n.eventsTitle,
+                          style: text.titleMedium,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message: l10n.eventsHint,
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: const Icon(Icons.info_outline, size: 18),
+                      ),
+                    ],
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Text(
                   l10n.eventsCount(events.length),
                   style: text.bodySmall?.copyWith(color: muted),
@@ -1333,7 +1666,7 @@ class _EventsCardState extends State<_EventsCard> {
                                   SizedBox(
                                     width: 72,
                                     child: Text(
-                                      formatClockTime(e.timestampMs, locale),
+                                      widget.time(e.timestampMs),
                                       style: text.bodySmall?.copyWith(
                                         color: muted,
                                       ),

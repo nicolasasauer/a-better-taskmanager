@@ -9,38 +9,8 @@ import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fake_history.dart';
 import 'helpers.dart';
-
-/// 6 MB per hour of full detail, 2 MB per day of summaries.
-class FakeHistory implements HistoryService {
-  HistoryRetention? retention;
-  int size = 3 << 20;
-  int clears = 0;
-  final events = <MonitorEvent>[];
-
-  @override
-  String? error;
-
-  @override
-  int estimateBytes(HistoryRetention r) =>
-      (r.full.inMinutes * (6 << 20) / 60 + r.downsampled.inDays * (2 << 20))
-          .round();
-
-  @override
-  Future<int?> sizeBytes() async => size;
-
-  @override
-  void setRetention(HistoryRetention r) => retention = r;
-
-  @override
-  Future<void> clear() async {
-    clears++;
-    size = 0;
-  }
-
-  @override
-  void recordEvents(List<MonitorEvent> e) => events.addAll(e);
-}
 
 void main() {
   late StreamController<SystemSample> stream;

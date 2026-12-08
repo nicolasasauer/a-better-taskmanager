@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `record_sample`, `recorder`, `retention`
+// These functions are ignored because they are not marked as `pub`: `i64_of`, `record_sample`, `recorder`, `retention`, `u64_of`, `with_reader`
 
 /// Opens (or creates) the history database in `directory` and starts
 /// recording every sample. Replaces a history opened before.
@@ -55,6 +55,40 @@ Future<void> recordHistoryEvents({required List<HistoryEvent> events}) =>
 Future<void> closeHistory() =>
     RustLib.instance.api.crateApiHistoryCloseHistory();
 
+/// System totals between `from_ms` and `to_ms` in at most `max_points` spans.
+Future<List<HistoryPointSample>> historyPoints({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+  required int maxPoints,
+}) => RustLib.instance.api.crateApiHistoryHistoryPoints(
+  fromMs: fromMs,
+  toMs: toMs,
+  maxPoints: maxPoints,
+);
+
+/// The processes stored for the moment closest to `timestamp_ms` (within
+/// `tolerance_ms`, else the minute summary), busiest by CPU first.
+Future<List<HistoryProcess>> historyProcessesAt({
+  required PlatformInt64 timestampMs,
+  required int toleranceMs,
+}) => RustLib.instance.api.crateApiHistoryHistoryProcessesAt(
+  timestampMs: timestampMs,
+  toleranceMs: toleranceMs,
+);
+
+/// Stored events between `from_ms` and `to_ms`, oldest first.
+Future<List<HistoryEvent>> historyEvents({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+}) => RustLib.instance.api.crateApiHistoryHistoryEvents(
+  fromMs: fromMs,
+  toMs: toMs,
+);
+
+/// Timestamp of the oldest stored data, if any.
+Future<PlatformInt64?> historyOldestMs() =>
+    RustLib.instance.api.crateApiHistoryHistoryOldestMs();
+
 /// A notable moment detected by the UI, to be kept with the history.
 class HistoryEvent {
   final PlatformInt64 timestampMs;
@@ -95,4 +129,131 @@ class HistoryEvent {
           pid == other.pid &&
           percent == other.percent &&
           detail == other.detail;
+}
+
+/// System totals over a span: average and peak.
+class HistoryPointSample {
+  /// Start of the span.
+  final PlatformInt64 timestampMs;
+  final double cpuAvg;
+  final double cpuMax;
+  final PlatformInt64 memoryUsedAvg;
+  final PlatformInt64 memoryUsedMax;
+  final PlatformInt64 memoryTotal;
+  final PlatformInt64? pageOutAvg;
+  final PlatformInt64? pageOutMax;
+  final double? diskActiveAvg;
+  final double? diskActiveMax;
+
+  /// Read + write over all drives.
+  final PlatformInt64? diskAvg;
+  final PlatformInt64? diskMax;
+
+  /// Received + sent over all adapters.
+  final PlatformInt64? netAvg;
+  final PlatformInt64? netMax;
+  final double? gpuAvg;
+  final double? gpuMax;
+
+  const HistoryPointSample({
+    required this.timestampMs,
+    required this.cpuAvg,
+    required this.cpuMax,
+    required this.memoryUsedAvg,
+    required this.memoryUsedMax,
+    required this.memoryTotal,
+    this.pageOutAvg,
+    this.pageOutMax,
+    this.diskActiveAvg,
+    this.diskActiveMax,
+    this.diskAvg,
+    this.diskMax,
+    this.netAvg,
+    this.netMax,
+    this.gpuAvg,
+    this.gpuMax,
+  });
+
+  @override
+  int get hashCode =>
+      timestampMs.hashCode ^
+      cpuAvg.hashCode ^
+      cpuMax.hashCode ^
+      memoryUsedAvg.hashCode ^
+      memoryUsedMax.hashCode ^
+      memoryTotal.hashCode ^
+      pageOutAvg.hashCode ^
+      pageOutMax.hashCode ^
+      diskActiveAvg.hashCode ^
+      diskActiveMax.hashCode ^
+      diskAvg.hashCode ^
+      diskMax.hashCode ^
+      netAvg.hashCode ^
+      netMax.hashCode ^
+      gpuAvg.hashCode ^
+      gpuMax.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HistoryPointSample &&
+          runtimeType == other.runtimeType &&
+          timestampMs == other.timestampMs &&
+          cpuAvg == other.cpuAvg &&
+          cpuMax == other.cpuMax &&
+          memoryUsedAvg == other.memoryUsedAvg &&
+          memoryUsedMax == other.memoryUsedMax &&
+          memoryTotal == other.memoryTotal &&
+          pageOutAvg == other.pageOutAvg &&
+          pageOutMax == other.pageOutMax &&
+          diskActiveAvg == other.diskActiveAvg &&
+          diskActiveMax == other.diskActiveMax &&
+          diskAvg == other.diskAvg &&
+          diskMax == other.diskMax &&
+          netAvg == other.netAvg &&
+          netMax == other.netMax &&
+          gpuAvg == other.gpuAvg &&
+          gpuMax == other.gpuMax;
+}
+
+/// A process as stored in the history.
+class HistoryProcess {
+  final int pid;
+  final String name;
+  final double cpu;
+  final PlatformInt64 memory;
+
+  /// Read + write bytes per second.
+  final PlatformInt64 disk;
+  final double? gpu;
+
+  const HistoryProcess({
+    required this.pid,
+    required this.name,
+    required this.cpu,
+    required this.memory,
+    required this.disk,
+    this.gpu,
+  });
+
+  @override
+  int get hashCode =>
+      pid.hashCode ^
+      name.hashCode ^
+      cpu.hashCode ^
+      memory.hashCode ^
+      disk.hashCode ^
+      gpu.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HistoryProcess &&
+          runtimeType == other.runtimeType &&
+          pid == other.pid &&
+          name == other.name &&
+          cpu == other.cpu &&
+          memory == other.memory &&
+          disk == other.disk &&
+          gpu == other.gpu;
 }

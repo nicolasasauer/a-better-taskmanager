@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:path_provider/path_provider.dart';
 
 import '../rust/api/history.dart' as rust;
+import '../rust/api/monitor.dart';
 import 'events.dart';
 
 /// How long the history on disk is kept: every sample for [full], one-minute
@@ -57,6 +58,48 @@ abstract interface class HistoryService {
 
   /// Why the history is unavailable, if it is.
   String? get error;
+
+  /// System totals between [fromMs] and [toMs] in at most [maxPoints] spans.
+  Future<List<rust.HistoryPointSample>> points(
+    int fromMs,
+    int toMs,
+    int maxPoints,
+  );
+
+  /// The stored processes closest to [timestampMs], busiest by CPU first.
+  Future<List<rust.HistoryProcess>> processesAt(
+    int timestampMs,
+    Duration tolerance,
+  );
+
+  /// Stored events between [fromMs] and [toMs], oldest first.
+  Future<List<MonitorEvent>> events(int fromMs, int toMs);
+
+  /// When the oldest stored data was recorded.
+  Future<int?> oldestMs();
+}
+
+/// A stored event as a [MonitorEvent]; `null` for a kind this version
+/// doesn't know (e.g. written by a newer one).
+MonitorEvent? eventFromStored(rust.HistoryEvent e) {
+  final kind = EventKind.values.where((k) => k.name == e.kind).firstOrNull;
+  if (kind == null) return null;
+  final detail = e.detail;
+  return MonitorEvent(
+    e.timestampMs,
+    kind,
+    process: e.process,
+    pid: e.pid,
+    percent: e.percent,
+    drive: detail == null
+        ? null
+        : DriveSample(
+            name: detail,
+            activePercent: e.percent ?? 0,
+            readBytesPerSec: 0,
+            writeBytesPerSec: 0,
+          ),
+  );
 }
 
 /// The history kept by the Rust core, in the app's support directory.
@@ -104,6 +147,31 @@ class RustHistoryService implements HistoryService {
 
   @override
   Future<void> clear() => rust.clearHistory();
+
+  @override
+  Future<List<rust.HistoryPointSample>> points(
+    int fromMs,
+    int toMs,
+    int maxPoints,
+  ) => rust.historyPoints(fromMs: fromMs, toMs: toMs, maxPoints: maxPoints);
+
+  @override
+  Future<List<rust.HistoryProcess>> processesAt(
+    int timestampMs,
+    Duration tolerance,
+  ) => rust.historyProcessesAt(
+    timestampMs: timestampMs,
+    toleranceMs: tolerance.inMilliseconds,
+  );
+
+  @override
+  Future<List<MonitorEvent>> events(int fromMs, int toMs) async => [
+    for (final e in await rust.historyEvents(fromMs: fromMs, toMs: toMs))
+      ?eventFromStored(e),
+  ];
+
+  @override
+  Future<int?> oldestMs() => rust.historyOldestMs();
 
   @override
   void recordEvents(List<MonitorEvent> events) => unawaited(

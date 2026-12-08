@@ -323,6 +323,9 @@ impl HistoryStore {
     }
 
     fn init(conn: Connection, path: Option<PathBuf>, retention: Retention) -> Result<Self> {
+        // A reader and the writer share the file; wait briefly for a lock
+        // instead of failing.
+        conn.busy_timeout(Duration::from_secs(2))?;
         // Must come before the first table, so the file can shrink later.
         conn.execute_batch("PRAGMA auto_vacuum = INCREMENTAL;")?;
         // WAL: readers don't block the writer; NORMAL sync is safe with WAL
@@ -599,6 +602,17 @@ impl HistoryStore {
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Timestamp of the oldest stored data, if any.
+    pub fn oldest_ms(&self) -> Result<Option<u64>> {
+        let oldest: Option<i64> = self.conn.query_row(
+            "SELECT MIN(ts) FROM (SELECT MIN(ts) AS ts FROM samples
+                                  UNION ALL SELECT MIN(ts) FROM samples_min)",
+            [],
+            |r| r.get(0),
+        )?;
+        Ok(oldest.map(u64_of))
     }
 
     /// Events between `from_ms` and `to_ms`, oldest first.
@@ -996,6 +1010,7 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM processes_min", [], |r| r.get(0))
             .unwrap();
         assert_eq!(rows, 3, "idle in two buckets, build in one");
+        assert_eq!(store.oldest_ms().unwrap(), Some(10 * MIN));
     }
 
     #[test]

@@ -809,5 +809,56 @@
   },
   "historyDelete": "Delete history",
   "historyDeleteTitle": "Delete the stored history?",
-  "historyDeleteBody": "Everything recorded so far is removed. Recording goes on."
+  "historyDeleteBody": "Everything recorded so far is removed. Recording goes on.",
+  "timeRangeHours": "{hours} h",
+  "@timeRangeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "timeRangeDays": "{days, plural, =1{1 day} other{{days} days}}",
+  "@timeRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{hours} h ago",
+  "@hoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "{days, plural, =1{1 day ago} other{{days} days ago}}",
+  "@daysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "chartAverage": "Average",
+  "chartPeak": "Peak",
+  "chartLegendHint": "From the stored history: the area is the average of each span, the line its highest value.",
+  "tooltipAveragePeak": "{time}\nAverage {average}\nPeak {peak}",
+  "@tooltipAveragePeak": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "average": {
+        "type": "String"
+      },
+      "peak": {
+        "type": "String"
+      }
+    }
+  },
+  "historyLoading": "Loading…",
+  "chartRangeTooltip": "Time span"
 }

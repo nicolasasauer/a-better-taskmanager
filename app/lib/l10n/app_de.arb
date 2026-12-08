@@ -196,5 +196,15 @@
   "historyUnavailable": "Verlauf nicht verfügbar: {error}",
   "historyDelete": "Verlauf löschen",
   "historyDeleteTitle": "Gespeicherten Verlauf löschen?",
-  "historyDeleteBody": "Alles bisher Aufgezeichnete wird entfernt. Die Aufzeichnung läuft weiter."
+  "historyDeleteBody": "Alles bisher Aufgezeichnete wird entfernt. Die Aufzeichnung läuft weiter.",
+  "timeRangeHours": "{hours} Std.",
+  "timeRangeDays": "{days, plural, =1{1 Tag} other{{days} Tage}}",
+  "hoursAgo": "vor {hours} Std.",
+  "daysAgo": "{days, plural, =1{vor 1 Tag} other{vor {days} Tagen}}",
+  "chartAverage": "Durchschnitt",
+  "chartPeak": "Spitze",
+  "chartLegendHint": "Aus dem gespeicherten Verlauf: Die Fläche zeigt den Durchschnitt je Abschnitt, die Linie den Höchstwert.",
+  "tooltipAveragePeak": "{time}\nDurchschnitt {average}\nSpitze {peak}",
+  "historyLoading": "Wird geladen …",
+  "chartRangeTooltip": "Zeitraum"
 }

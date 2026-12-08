@@ -84,6 +84,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HistoryEvent dco_decode_history_event(dynamic raw);
 
   @protected
+  HistoryPointSample dco_decode_history_point_sample(dynamic raw);
+
+  @protected
+  HistoryProcess dco_decode_history_process(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
@@ -103,6 +109,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HistoryEvent> dco_decode_list_history_event(dynamic raw);
+
+  @protected
+  List<HistoryPointSample> dco_decode_list_history_point_sample(dynamic raw);
+
+  @protected
+  List<HistoryProcess> dco_decode_list_history_process(dynamic raw);
 
   @protected
   List<NetworkSample> dco_decode_list_network_sample(dynamic raw);
@@ -249,6 +261,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HistoryEvent sse_decode_history_event(SseDeserializer deserializer);
 
   @protected
+  HistoryPointSample sse_decode_history_point_sample(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  HistoryProcess sse_decode_history_process(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
@@ -272,6 +292,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HistoryEvent> sse_decode_list_history_event(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<HistoryPointSample> sse_decode_list_history_point_sample(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<HistoryProcess> sse_decode_list_history_process(
     SseDeserializer deserializer,
   );
 
@@ -449,6 +479,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_history_event(HistoryEvent self, SseSerializer serializer);
 
   @protected
+  void sse_encode_history_point_sample(
+    HistoryPointSample self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_history_process(
+    HistoryProcess self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
@@ -481,6 +523,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_history_event(
     List<HistoryEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_history_point_sample(
+    List<HistoryPointSample> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_history_process(
+    List<HistoryProcess> self,
     SseSerializer serializer,
   );
 

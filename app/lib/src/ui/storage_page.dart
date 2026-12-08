@@ -10,6 +10,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../model/process_actions.dart';
 import '../model/storage.dart';
 import '../util/format.dart';
+import 'cleanup_view.dart';
 import 'file_locks_page.dart' show PathPicker;
 
 Future<String?> _pickFolder() => picker.getDirectoryPath();
@@ -45,7 +46,9 @@ class _StoragePageState extends State<StoragePage> {
   ScanUpdate? _done;
   ScanUpdate? _error;
   FolderInfo? _folder;
-  bool _largest = false;
+
+  /// 0: folders, 1: largest files, 2: cleanup suggestions.
+  int _tab = 0;
 
   @override
   void didChangeDependencies() {
@@ -79,7 +82,7 @@ class _StoragePageState extends State<StoragePage> {
     setState(() {
       _phase = _Phase.scanning;
       _progress = null;
-      _largest = false;
+      _tab = 0;
     });
     _scan = widget.source.scan(path).listen((u) {
       if (!mounted) return;
@@ -276,6 +279,7 @@ class _StoragePageState extends State<StoragePage> {
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toString();
     final done = _done!;
+    final narrow = MediaQuery.sizeOf(context).width < 520;
     final folder = _folder!;
     final secondary = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -313,28 +317,45 @@ class _StoragePageState extends State<StoragePage> {
           key: const Key('storage-cancelled'),
         ),
       const SizedBox(height: 12),
-      SegmentedButton<bool>(
+      // On a phone the labels need the room the icons would take.
+      SegmentedButton<int>(
         key: const Key('storage-tabs'),
         showSelectedIcon: false,
         segments: [
           ButtonSegment(
-            value: false,
-            icon: const Icon(Icons.folder_outlined),
+            value: 0,
+            icon: narrow ? null : const Icon(Icons.folder_outlined),
             label: Text(l10n.storageTabFolders),
           ),
           ButtonSegment(
-            value: true,
-            icon: const Icon(Icons.description_outlined),
+            value: 1,
+            icon: narrow ? null : const Icon(Icons.description_outlined),
             label: Text(l10n.storageTabLargest),
           ),
+          ButtonSegment(
+            value: 2,
+            icon: narrow ? null : const Icon(Icons.cleaning_services_outlined),
+            label: Text(l10n.storageTabCleanup),
+          ),
         ],
-        selected: {_largest},
-        onSelectionChanged: (s) => setState(() => _largest = s.first),
+        selected: {_tab},
+        onSelectionChanged: (s) => setState(() => _tab = s.first),
       ),
       const SizedBox(height: 12),
     ];
 
-    if (_largest) {
+    if (_tab == 2) {
+      return [
+        ...summary,
+        CleanupView(
+          key: ValueKey(done.generation),
+          source: widget.source,
+          generation: done.generation,
+        ),
+      ];
+    }
+
+    if (_tab == 1) {
       final files = widget.source.largestFiles(done.generation);
       final max = files.isEmpty ? 1 : files.first.size;
       return [

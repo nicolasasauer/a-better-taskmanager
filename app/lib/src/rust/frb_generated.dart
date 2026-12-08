@@ -77,7 +77,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1567243294;
+  int get rustContentHash => -879932497;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -188,6 +188,15 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Stream<ScanUpdate> crateApiStorageStartStorageScan({required String path});
+
+  Future<CleanOutcome> crateApiStorageStorageClean({
+    required int generation,
+    required int index,
+  });
+
+  Future<List<CleanupItem>?> crateApiStorageStorageCleanup({
+    required int generation,
+  });
 
   FolderInfo? crateApiStorageStorageFolder({
     required int generation,
@@ -1092,6 +1101,74 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<CleanOutcome> crateApiStorageStorageClean({
+    required int generation,
+    required int index,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(generation, serializer);
+          sse_encode_u_32(index, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 30,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_clean_outcome,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiStorageStorageCleanConstMeta,
+        argValues: [generation, index],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageCleanConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_clean",
+        argNames: ["generation", "index"],
+      );
+
+  @override
+  Future<List<CleanupItem>?> crateApiStorageStorageCleanup({
+    required int generation,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(generation, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 31,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_list_cleanup_item,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiStorageStorageCleanupConstMeta,
+        argValues: [generation],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStorageStorageCleanupConstMeta =>
+      const TaskConstMeta(
+        debugName: "storage_cleanup",
+        argNames: ["generation"],
+      );
+
+  @override
   FolderInfo? crateApiStorageStorageFolder({
     required int generation,
     required int id,
@@ -1102,7 +1179,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_32(generation, serializer);
           sse_encode_u_32(id, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_folder_info,
@@ -1130,7 +1207,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_32(generation, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_large_file_info,
@@ -1161,7 +1238,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 32,
+              funcId: 34,
               port: port_,
             );
           },
@@ -1316,6 +1393,51 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CapabilityStatus dco_decode_capability_status(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return CapabilityStatus.values[raw as int];
+  }
+
+  @protected
+  CleanOutcome dco_decode_clean_outcome(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return CleanOutcome(
+      status: dco_decode_clean_status(arr[0]),
+      moved: dco_decode_i_64(arr[1]),
+      failed: dco_decode_i_64(arr[2]),
+      message: dco_decode_opt_String(arr[3]),
+    );
+  }
+
+  @protected
+  CleanStatus dco_decode_clean_status(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return CleanStatus.values[raw as int];
+  }
+
+  @protected
+  CleanupItem dco_decode_cleanup_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    return CleanupItem(
+      index: dco_decode_u_32(arr[0]),
+      kind: dco_decode_cleanup_kind_info(arr[1]),
+      name: dco_decode_String(arr[2]),
+      path: dco_decode_String(arr[3]),
+      size: dco_decode_i_64(arr[4]),
+      files: dco_decode_i_64(arr[5]),
+      untouchedDays: dco_decode_opt_box_autoadd_u_32(arr[6]),
+      needsAdmin: dco_decode_bool(arr[7]),
+      permanent: dco_decode_bool(arr[8]),
+    );
+  }
+
+  @protected
+  CleanupKindInfo dco_decode_cleanup_kind_info(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return CleanupKindInfo.values[raw as int];
   }
 
   @protected
@@ -1555,6 +1677,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<CleanupItem> dco_decode_list_cleanup_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_cleanup_item).toList();
+  }
+
+  @protected
   List<ConnectionInfo> dco_decode_list_connection_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_connection_info).toList();
@@ -1733,6 +1861,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  List<CleanupItem>? dco_decode_opt_list_cleanup_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_cleanup_item(raw);
   }
 
   @protected
@@ -2113,6 +2247,60 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  CleanOutcome sse_decode_clean_outcome(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_status = sse_decode_clean_status(deserializer);
+    var var_moved = sse_decode_i_64(deserializer);
+    var var_failed = sse_decode_i_64(deserializer);
+    var var_message = sse_decode_opt_String(deserializer);
+    return CleanOutcome(
+      status: var_status,
+      moved: var_moved,
+      failed: var_failed,
+      message: var_message,
+    );
+  }
+
+  @protected
+  CleanStatus sse_decode_clean_status(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return CleanStatus.values[inner];
+  }
+
+  @protected
+  CleanupItem sse_decode_cleanup_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_index = sse_decode_u_32(deserializer);
+    var var_kind = sse_decode_cleanup_kind_info(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_path = sse_decode_String(deserializer);
+    var var_size = sse_decode_i_64(deserializer);
+    var var_files = sse_decode_i_64(deserializer);
+    var var_untouchedDays = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_needsAdmin = sse_decode_bool(deserializer);
+    var var_permanent = sse_decode_bool(deserializer);
+    return CleanupItem(
+      index: var_index,
+      kind: var_kind,
+      name: var_name,
+      path: var_path,
+      size: var_size,
+      files: var_files,
+      untouchedDays: var_untouchedDays,
+      needsAdmin: var_needsAdmin,
+      permanent: var_permanent,
+    );
+  }
+
+  @protected
+  CleanupKindInfo sse_decode_cleanup_kind_info(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return CleanupKindInfo.values[inner];
+  }
+
+  @protected
   ConnectionInfo sse_decode_connection_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_protocol = sse_decode_net_protocol(deserializer);
@@ -2394,6 +2582,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <CapabilityEntry>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_capability_entry(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<CleanupItem> sse_decode_list_cleanup_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <CleanupItem>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_cleanup_item(deserializer));
     }
     return ans_;
   }
@@ -2744,6 +2944,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_u_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<CleanupItem>? sse_decode_opt_list_cleanup_item(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_cleanup_item(deserializer));
     } else {
       return null;
     }
@@ -3225,6 +3438,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_clean_outcome(CleanOutcome self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_clean_status(self.status, serializer);
+    sse_encode_i_64(self.moved, serializer);
+    sse_encode_i_64(self.failed, serializer);
+    sse_encode_opt_String(self.message, serializer);
+  }
+
+  @protected
+  void sse_encode_clean_status(CleanStatus self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_cleanup_item(CleanupItem self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.index, serializer);
+    sse_encode_cleanup_kind_info(self.kind, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.path, serializer);
+    sse_encode_i_64(self.size, serializer);
+    sse_encode_i_64(self.files, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.untouchedDays, serializer);
+    sse_encode_bool(self.needsAdmin, serializer);
+    sse_encode_bool(self.permanent, serializer);
+  }
+
+  @protected
+  void sse_encode_cleanup_kind_info(
+    CleanupKindInfo self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_connection_info(
     ConnectionInfo self,
     SseSerializer serializer,
@@ -3424,6 +3675,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_capability_entry(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_cleanup_item(
+    List<CleanupItem> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_cleanup_item(item, serializer);
     }
   }
 
@@ -3748,6 +4011,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_u_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_cleanup_item(
+    List<CleanupItem>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_cleanup_item(self, serializer);
     }
   }
 

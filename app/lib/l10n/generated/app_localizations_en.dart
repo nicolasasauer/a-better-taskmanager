@@ -1448,4 +1448,175 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get capTitleShort => 'This computer';
+
+  @override
+  String get storageTabCleanup => 'Clean up';
+
+  @override
+  String get cleanupIntro =>
+      'Suggestions only – nothing is removed until you choose it, and everything goes to the recycle bin first.';
+
+  @override
+  String cleanupTotal(String size) {
+    return 'Up to $size can be freed here';
+  }
+
+  @override
+  String get cleanupNothing => 'Nothing to clean up found in this folder.';
+
+  @override
+  String cleanupBrowserCache(String name) {
+    return '$name cache';
+  }
+
+  @override
+  String get cleanupBrowserCacheWhat =>
+      'Copies of web pages and images the browser keeps to load sites faster.';
+
+  @override
+  String get cleanupBrowserCacheAfter =>
+      'The browser downloads them again, so the first page loads are a bit slower. Close the browser first, otherwise files in use stay.';
+
+  @override
+  String get cleanupThumbnails => 'Thumbnail cache';
+
+  @override
+  String get cleanupThumbnailsWhat =>
+      'Small preview images of your pictures and videos.';
+
+  @override
+  String get cleanupThumbnailsAfter =>
+      'They are created again when you open a folder.';
+
+  @override
+  String cleanupPackageCache(String name) {
+    return '$name download cache';
+  }
+
+  @override
+  String get cleanupPackageCacheWhat =>
+      'Packages a developer tool downloaded once and keeps in case they\'re needed again.';
+
+  @override
+  String get cleanupPackageCacheAfter =>
+      'They are downloaded again when a project needs them.';
+
+  @override
+  String get cleanupTemp => 'Temporary files';
+
+  @override
+  String get cleanupTempWhat =>
+      'Files programs created for short-term use and left behind.';
+
+  @override
+  String get cleanupTempAfter =>
+      'Nothing is lost. Files still in use are skipped.';
+
+  @override
+  String get cleanupCrashDumps => 'Crash reports';
+
+  @override
+  String get cleanupCrashDumpsWhat =>
+      'Memory dumps and reports written when programs crashed.';
+
+  @override
+  String get cleanupCrashDumpsAfter =>
+      'They are only needed to analyse those crashes.';
+
+  @override
+  String get cleanupWindowsUpdate => 'Windows Update downloads';
+
+  @override
+  String get cleanupWindowsUpdateWhat =>
+      'Update files Windows has already installed.';
+
+  @override
+  String get cleanupWindowsUpdateAfter =>
+      'Windows downloads them again if it needs them.';
+
+  @override
+  String get cleanupRecycleBin => 'Recycle bin';
+
+  @override
+  String get cleanupRecycleBinWhat => 'Files you deleted earlier.';
+
+  @override
+  String get cleanupRecycleBinAfter =>
+      'Emptying it removes them for good – this can\'t be undone.';
+
+  @override
+  String cleanupBuildFolder(String name) {
+    return 'Build output of “$name”';
+  }
+
+  @override
+  String cleanupBuildFolderWhat(String folder, int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return 'The $folder folder of a project that hasn\'t changed for $daysString days.';
+  }
+
+  @override
+  String get cleanupBuildFolderAfter =>
+      'The next build of the project creates it again and takes longer.';
+
+  @override
+  String get cleanupMove => 'Move to recycle bin';
+
+  @override
+  String get cleanupEmpty => 'Empty recycle bin';
+
+  @override
+  String get cleanupNeedsAdmin => 'Needs administrator rights.';
+
+  @override
+  String get cleanupConfirmMove => 'Move to the recycle bin?';
+
+  @override
+  String cleanupConfirmMoveBody(String what, String size) {
+    return '$what ($size). You can restore it from the recycle bin.';
+  }
+
+  @override
+  String get cleanupConfirmEmpty => 'Empty the recycle bin?';
+
+  @override
+  String cleanupConfirmEmptyBody(String size) {
+    return '$size are removed for good. This can\'t be undone.';
+  }
+
+  @override
+  String get cleanupDone =>
+      'Moved to the recycle bin. Empty it to free the space.';
+
+  @override
+  String get cleanupEmptied => 'Recycle bin emptied.';
+
+  @override
+  String cleanupPartly(int moved, int failed) {
+    final intl.NumberFormat movedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String movedString = movedNumberFormat.format(moved);
+    final intl.NumberFormat failedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String failedString = failedNumberFormat.format(failed);
+
+    return '$movedString moved; $failedString are in use and stayed.';
+  }
+
+  @override
+  String get cleanupGone => 'Already gone.';
+
+  @override
+  String get cleanupDenied => 'Not allowed – this needs more rights.';
+
+  @override
+  String get cleanupOutdated =>
+      'This result is no longer current – analyze again.';
+
+  @override
+  String get cleanupFailed => 'Couldn\'t clean this up.';
 }

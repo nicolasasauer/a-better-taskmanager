@@ -123,6 +123,66 @@ class FakeStorage implements StorageSource {
   FolderInfo? folder(int generation, int id) =>
       generation == this.generation ? folders[id] : null;
 
+  final cleans = <int>[];
+  CleanStatus cleanStatus = CleanStatus.done;
+  List<CleanupItem> suggestions = [
+    CleanupItem(
+      index: 0,
+      kind: CleanupKindInfo.buildFolder,
+      name: 'old-game',
+      path: '/data/projects/old-game/target',
+      size: 300 * mb,
+      files: 900,
+      untouchedDays: 120,
+      needsAdmin: false,
+      permanent: false,
+    ),
+    CleanupItem(
+      index: 1,
+      kind: CleanupKindInfo.browserCache,
+      name: 'Firefox',
+      path: '/data/.cache/mozilla/firefox',
+      size: 200 * mb,
+      files: 4000,
+      needsAdmin: false,
+      permanent: false,
+    ),
+    CleanupItem(
+      index: 2,
+      kind: CleanupKindInfo.recycleBin,
+      name: '',
+      path: '/data/.local/share/Trash',
+      size: 50 * mb,
+      files: 12,
+      needsAdmin: false,
+      permanent: true,
+    ),
+    CleanupItem(
+      index: 3,
+      kind: CleanupKindInfo.windowsUpdate,
+      name: '',
+      path: r'C:\Windows\SoftwareDistribution\Download',
+      size: 10 * mb,
+      files: 30,
+      needsAdmin: true,
+      permanent: false,
+    ),
+  ];
+
+  @override
+  Future<List<CleanupItem>?> cleanup(int generation) async =>
+      generation == this.generation ? suggestions : null;
+
+  @override
+  Future<CleanOutcome> clean(int generation, int index) async {
+    cleans.add(index);
+    return CleanOutcome(
+      status: cleanStatus,
+      moved: cleanStatus == CleanStatus.partly ? 10 : 1,
+      failed: cleanStatus == CleanStatus.partly ? 3 : 0,
+    );
+  }
+
   @override
   List<LargeFileInfo> largestFiles(int generation) => [
     LargeFileInfo(path: '/data/projects/app/video.mp4', size: 400 * mb),
@@ -267,6 +327,102 @@ void main() {
     await tester.tap(find.byTooltip('Open in file manager').first);
     await tester.pumpAndSettle();
     expect(actions.calls, ['reveal /data/projects/app/video.mp4']);
+  });
+
+  testWidgets('suggests what can be cleaned up, and explains each item', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await finish(tester);
+    await tester.tap(find.text('Clean up'));
+    await tester.pumpAndSettle();
+    expect(find.text('Up to 560.0 MB can be freed here'), findsOneWidget);
+    expect(find.text('Build output of “old-game”'), findsOneWidget);
+    expect(
+      find.text(
+        "The target folder of a project that hasn't changed for 120 days.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Firefox cache'), findsOneWidget);
+    // Needs rights the app doesn't have: no button, but a reason.
+    expect(find.byKey(const Key('cleanup-clean-3')), findsNothing);
+    expect(find.text('Needs administrator rights.'), findsOneWidget);
+  });
+
+  testWidgets('cleans only after confirming, and shows the result in place', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await finish(tester);
+    await tester.tap(find.text('Clean up'));
+    await tester.pumpAndSettle();
+
+    final button = find.byKey(const Key('cleanup-clean-0'));
+    final card = tester.getSize(find.byKey(const Key('cleanup-0')));
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Move to the recycle bin?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(source.cleans, isEmpty, reason: 'cancelled');
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cleanup-confirm-ok')));
+    await tester.pumpAndSettle();
+    expect(source.cleans, [0]);
+    expect(
+      find.text('Moved to the recycle bin. Empty it to free the space.'),
+      findsOneWidget,
+    );
+    expect(
+      tester.getSize(find.byKey(const Key('cleanup-0'))),
+      card,
+      reason: 'nothing jumps',
+    );
+
+    // Emptying the recycle bin warns that it's for good.
+    await tester.ensureVisible(find.byKey(const Key('cleanup-clean-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cleanup-clean-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Empty the recycle bin?'), findsOneWidget);
+    expect(find.textContaining("can't be undone"), findsWidgets);
+  });
+
+  testWidgets('says when files in use stayed', (tester) async {
+    source.cleanStatus = CleanStatus.partly;
+    await pumpPage(tester, locale: const Locale('de'));
+    await tester.tap(find.text('Analysieren').first);
+    await tester.pump();
+    await finish(tester);
+    await tester.tap(find.text('Aufräumen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cleanup-clean-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cleanup-confirm-ok')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('10 verschoben; 3 werden benutzt und sind geblieben.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('says when there is nothing to clean up', (tester) async {
+    source.suggestions = [];
+    await pumpPage(tester, size: const Size(360, 800));
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await finish(tester);
+    await tester.tap(find.text('Clean up'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('cleanup-nothing')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('can be stopped, and says the result is incomplete', (

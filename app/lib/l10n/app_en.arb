@@ -1311,5 +1311,115 @@
   "capBandwidthPerProcess": "Bandwidth per process",
   "capBackgroundHistory": "Record history while the app is closed",
   "capRemoteAccess": "Remote access from a phone",
-  "capTitleShort": "This computer"
+  "capTitleShort": "This computer",
+  "storageTabCleanup": "Clean up",
+  "cleanupIntro": "Suggestions only – nothing is removed until you choose it, and everything goes to the recycle bin first.",
+  "cleanupTotal": "Up to {size} can be freed here",
+  "@cleanupTotal": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupNothing": "Nothing to clean up found in this folder.",
+  "cleanupBrowserCache": "{name} cache",
+  "@cleanupBrowserCache": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupBrowserCacheWhat": "Copies of web pages and images the browser keeps to load sites faster.",
+  "cleanupBrowserCacheAfter": "The browser downloads them again, so the first page loads are a bit slower. Close the browser first, otherwise files in use stay.",
+  "cleanupThumbnails": "Thumbnail cache",
+  "cleanupThumbnailsWhat": "Small preview images of your pictures and videos.",
+  "cleanupThumbnailsAfter": "They are created again when you open a folder.",
+  "cleanupPackageCache": "{name} download cache",
+  "@cleanupPackageCache": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupPackageCacheWhat": "Packages a developer tool downloaded once and keeps in case they're needed again.",
+  "cleanupPackageCacheAfter": "They are downloaded again when a project needs them.",
+  "cleanupTemp": "Temporary files",
+  "cleanupTempWhat": "Files programs created for short-term use and left behind.",
+  "cleanupTempAfter": "Nothing is lost. Files still in use are skipped.",
+  "cleanupCrashDumps": "Crash reports",
+  "cleanupCrashDumpsWhat": "Memory dumps and reports written when programs crashed.",
+  "cleanupCrashDumpsAfter": "They are only needed to analyse those crashes.",
+  "cleanupWindowsUpdate": "Windows Update downloads",
+  "cleanupWindowsUpdateWhat": "Update files Windows has already installed.",
+  "cleanupWindowsUpdateAfter": "Windows downloads them again if it needs them.",
+  "cleanupRecycleBin": "Recycle bin",
+  "cleanupRecycleBinWhat": "Files you deleted earlier.",
+  "cleanupRecycleBinAfter": "Emptying it removes them for good – this can't be undone.",
+  "cleanupBuildFolder": "Build output of “{name}”",
+  "@cleanupBuildFolder": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupBuildFolderWhat": "The {folder} folder of a project that hasn't changed for {days} days.",
+  "@cleanupBuildFolderWhat": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "cleanupBuildFolderAfter": "The next build of the project creates it again and takes longer.",
+  "cleanupMove": "Move to recycle bin",
+  "cleanupEmpty": "Empty recycle bin",
+  "cleanupNeedsAdmin": "Needs administrator rights.",
+  "cleanupConfirmMove": "Move to the recycle bin?",
+  "cleanupConfirmMoveBody": "{what} ({size}). You can restore it from the recycle bin.",
+  "@cleanupConfirmMoveBody": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupConfirmEmpty": "Empty the recycle bin?",
+  "cleanupConfirmEmptyBody": "{size} are removed for good. This can't be undone.",
+  "@cleanupConfirmEmptyBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "cleanupDone": "Moved to the recycle bin. Empty it to free the space.",
+  "cleanupEmptied": "Recycle bin emptied.",
+  "cleanupPartly": "{moved} moved; {failed} are in use and stayed.",
+  "@cleanupPartly": {
+    "placeholders": {
+      "moved": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "failed": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "cleanupGone": "Already gone.",
+  "cleanupDenied": "Not allowed – this needs more rights.",
+  "cleanupOutdated": "This result is no longer current – analyze again.",
+  "cleanupFailed": "Couldn't clean this up."
 }

@@ -2,12 +2,18 @@
 //! assistant read what the computer is doing. The server reads them before
 //! every request, so changes apply at once.
 
-use tm_core::mcp::{self, McpSettings};
+use tm_core::mcp::{self, McpAccess, McpSettings};
+
+/// How far an assistant may go. Writing always includes reading.
+pub enum McpAccessLevel {
+    Off,
+    Read,
+    ReadWrite,
+}
 
 /// What the settings page shows.
 pub struct McpSettingsInfo {
-    /// Master switch for the reading commands.
-    pub read: bool,
+    pub access: McpAccessLevel,
     /// Commands turned off one by one.
     pub disabled: Vec<String>,
     /// All reading commands, in the order to list them.
@@ -20,7 +26,11 @@ pub struct McpSettingsInfo {
 pub fn mcp_settings() -> McpSettingsInfo {
     let s = mcp::load();
     McpSettingsInfo {
-        read: s.read,
+        access: match s.access {
+            McpAccess::Off => McpAccessLevel::Off,
+            McpAccess::Read => McpAccessLevel::Read,
+            McpAccess::ReadWrite => McpAccessLevel::ReadWrite,
+        },
         disabled: s.disabled,
         tools: mcp::READ_TOOLS.iter().map(|t| t.to_string()).collect(),
         server_path: mcp::bundled_server().map(|p| p.display().to_string()),
@@ -28,9 +38,13 @@ pub fn mcp_settings() -> McpSettingsInfo {
 }
 
 /// Saves the switches; keeps what the app recorded about its history.
-pub fn set_mcp_settings(read: bool, disabled: Vec<String>) -> anyhow::Result<()> {
+pub fn set_mcp_settings(access: McpAccessLevel, disabled: Vec<String>) -> anyhow::Result<()> {
     let settings = McpSettings {
-        read,
+        access: match access {
+            McpAccessLevel::Off => McpAccess::Off,
+            McpAccessLevel::Read => McpAccess::Read,
+            McpAccessLevel::ReadWrite => McpAccess::ReadWrite,
+        },
         disabled,
         ..mcp::load()
     };

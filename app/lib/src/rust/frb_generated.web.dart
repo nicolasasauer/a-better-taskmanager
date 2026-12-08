@@ -263,6 +263,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<VolumeInfo> dco_decode_list_volume_info(dynamic raw);
 
   @protected
+  McpAccessLevel dco_decode_mcp_access_level(dynamic raw);
+
+  @protected
   McpSettingsInfo dco_decode_mcp_settings_info(dynamic raw);
 
   @protected
@@ -680,6 +683,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<VolumeInfo> sse_decode_list_volume_info(SseDeserializer deserializer);
+
+  @protected
+  McpAccessLevel sse_decode_mcp_access_level(SseDeserializer deserializer);
 
   @protected
   McpSettingsInfo sse_decode_mcp_settings_info(SseDeserializer deserializer);
@@ -1224,6 +1230,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_volume_info(
     List<VolumeInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_mcp_access_level(
+    McpAccessLevel self,
     SseSerializer serializer,
   );
 

@@ -14,11 +14,17 @@ Future<void> showMcpDialog(BuildContext context, McpSource source) =>
       builder: (context) => McpDialog(source: source),
     );
 
-/// One line for the settings: whether assistants may read, and how much.
+/// One line for the settings: how far assistants may go, and how much.
 String mcpSummary(AppLocalizations l10n, McpSettingsInfo info) {
-  if (!info.read) return l10n.mcpSettingsOff;
   final allowed = info.tools.where((t) => !info.disabled.contains(t)).length;
-  return l10n.mcpSettingsOn(allowed, info.tools.length);
+  return switch (info.access) {
+    McpAccessLevel.off => l10n.mcpSettingsOff,
+    McpAccessLevel.read => l10n.mcpSettingsOn(allowed, info.tools.length),
+    McpAccessLevel.readWrite => l10n.mcpSettingsWrite(
+      allowed,
+      info.tools.length,
+    ),
+  };
 }
 
 /// Name and explanation of a command, in the user's language.
@@ -76,9 +82,9 @@ class _McpDialogState extends State<McpDialog> {
     super.dispose();
   }
 
-  Future<void> _change({bool? read, List<String>? disabled}) async {
+  Future<void> _change({McpAccessLevel? access, List<String>? disabled}) async {
     final next = McpSettingsInfo(
-      read: read ?? _info.read,
+      access: access ?? _info.access,
       disabled: disabled ?? _info.disabled,
       tools: _info.tools,
       serverPath: _info.serverPath,
@@ -88,7 +94,7 @@ class _McpDialogState extends State<McpDialog> {
       _error = null;
     });
     try {
-      await widget.source.save(read: next.read, disabled: next.disabled);
+      await widget.source.save(access: next.access, disabled: next.disabled);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
@@ -123,6 +129,7 @@ class _McpDialogState extends State<McpDialog> {
     final allowed = _info.tools
         .where((t) => !_info.disabled.contains(t))
         .length;
+    final on = _info.access != McpAccessLevel.off;
 
     Widget snippet(String id, String text) => DecoratedBox(
       decoration: BoxDecoration(
@@ -167,14 +174,45 @@ class _McpDialogState extends State<McpDialog> {
           children: [
             Text(l10n.mcpIntro, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 8),
-            SwitchListTile(
-              key: const Key('mcp-read'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.mcpRead),
-              subtitle: Text(l10n.mcpReadHint),
-              value: _info.read,
-              onChanged: (v) => _change(read: v),
+            const SizedBox(height: 4),
+            Text(l10n.mcpAccess, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            // One level instead of two switches: writing without reading,
+            // or a server that is on but allows nothing, can't be set.
+            SegmentedButton<McpAccessLevel>(
+              key: const Key('mcp-access'),
+              showSelectedIcon: false,
+              segments: [
+                for (final (level, label) in [
+                  (McpAccessLevel.off, l10n.mcpAccessOff),
+                  (McpAccessLevel.read, l10n.mcpAccessRead),
+                  (McpAccessLevel.readWrite, l10n.mcpAccessReadWrite),
+                ])
+                  ButtonSegment(
+                    value: level,
+                    // No command changes anything yet.
+                    enabled: level != McpAccessLevel.readWrite,
+                    label: Text(
+                      label,
+                      key: Key('mcp-access-${level.name}'),
+                      // Two lines in a narrow window rather than cut off.
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+              ],
+              selected: {_info.access},
+              onSelectionChanged: (s) => _change(access: s.single),
             ),
+            const SizedBox(height: 6),
+            Text(
+              on ? l10n.mcpReadHint : l10n.mcpAccessOffHint,
+              key: const Key('mcp-access-hint'),
+              style: secondary,
+            ),
+            const SizedBox(height: 2),
+            Text(l10n.mcpWriteLater, style: secondary),
+            const SizedBox(height: 4),
             // Collapsed: most people keep every command.
             ExpansionTile(
               key: const Key('mcp-commands'),
@@ -182,7 +220,7 @@ class _McpDialogState extends State<McpDialog> {
               childrenPadding: EdgeInsets.zero,
               title: Text(l10n.mcpCommands),
               subtitle: Text(
-                _info.read
+                on
                     ? l10n.mcpCommandsCount(allowed, _info.tools.length)
                     : l10n.mcpSettingsOff,
               ),
@@ -200,8 +238,8 @@ class _McpDialogState extends State<McpDialog> {
                         title: Text(name),
                         subtitle: Text(hint),
                         value: !_info.disabled.contains(tool),
-                        onChanged: _info.read
-                            ? (on) => _toggleTool(tool, on)
+                        onChanged: on
+                            ? (value) => _toggleTool(tool, value)
                             : null,
                       );
                     },
@@ -234,7 +272,13 @@ class _McpDialogState extends State<McpDialog> {
             const SizedBox(height: 20),
             Text(l10n.mcpConnect, style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
-            if (server == null)
+            if (!on)
+              Text(
+                l10n.mcpConnectAfter,
+                key: const Key('mcp-connect-after'),
+                style: theme.textTheme.bodyMedium,
+              )
+            else if (server == null)
               Text(
                 l10n.mcpNoServer,
                 key: const Key('mcp-no-server'),

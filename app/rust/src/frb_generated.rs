@@ -1282,13 +1282,14 @@ fn wire__crate__api__mcp__set_mcp_settings_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_read = <bool>::sse_decode(&mut deserializer);
+            let api_access = <crate::api::mcp::McpAccessLevel>::sse_decode(&mut deserializer);
             let api_disabled = <Vec<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
-                        let output_ok = crate::api::mcp::set_mcp_settings(api_read, api_disabled)?;
+                        let output_ok =
+                            crate::api::mcp::set_mcp_settings(api_access, api_disabled)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -2745,15 +2746,28 @@ impl SseDecode for Vec<crate::api::storage::VolumeInfo> {
     }
 }
 
+impl SseDecode for crate::api::mcp::McpAccessLevel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::mcp::McpAccessLevel::Off,
+            1 => crate::api::mcp::McpAccessLevel::Read,
+            2 => crate::api::mcp::McpAccessLevel::ReadWrite,
+            _ => unreachable!("Invalid variant for McpAccessLevel: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::mcp::McpSettingsInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_read = <bool>::sse_decode(deserializer);
+        let mut var_access = <crate::api::mcp::McpAccessLevel>::sse_decode(deserializer);
         let mut var_disabled = <Vec<String>>::sse_decode(deserializer);
         let mut var_tools = <Vec<String>>::sse_decode(deserializer);
         let mut var_serverPath = <Option<String>>::sse_decode(deserializer);
         return crate::api::mcp::McpSettingsInfo {
-            read: var_read,
+            access: var_access,
             disabled: var_disabled,
             tools: var_tools,
             server_path: var_serverPath,
@@ -4356,10 +4370,32 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::storage::LargeFileInfo>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mcp::McpAccessLevel {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Off => 0.into_dart(),
+            Self::Read => 1.into_dart(),
+            Self::ReadWrite => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::mcp::McpAccessLevel
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mcp::McpAccessLevel>
+    for crate::api::mcp::McpAccessLevel
+{
+    fn into_into_dart(self) -> crate::api::mcp::McpAccessLevel {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::mcp::McpSettingsInfo {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
-            self.read.into_into_dart().into_dart(),
+            self.access.into_into_dart().into_dart(),
             self.disabled.into_into_dart().into_dart(),
             self.tools.into_into_dart().into_dart(),
             self.server_path.into_into_dart().into_dart(),
@@ -5761,10 +5797,27 @@ impl SseEncode for Vec<crate::api::storage::VolumeInfo> {
     }
 }
 
+impl SseEncode for crate::api::mcp::McpAccessLevel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::mcp::McpAccessLevel::Off => 0,
+                crate::api::mcp::McpAccessLevel::Read => 1,
+                crate::api::mcp::McpAccessLevel::ReadWrite => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::mcp::McpSettingsInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <bool>::sse_encode(self.read, serializer);
+        <crate::api::mcp::McpAccessLevel>::sse_encode(self.access, serializer);
         <Vec<String>>::sse_encode(self.disabled, serializer);
         <Vec<String>>::sse_encode(self.tools, serializer);
         <Option<String>>::sse_encode(self.server_path, serializer);

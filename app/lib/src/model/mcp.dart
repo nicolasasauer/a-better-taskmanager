@@ -1,14 +1,17 @@
 import '../rust/api/mcp.dart' as rust;
-import '../rust/api/mcp.dart' show McpSettingsInfo;
+import '../rust/api/mcp.dart' show McpAccessLevel, McpSettingsInfo;
 
-export '../rust/api/mcp.dart' show McpSettingsInfo;
+export '../rust/api/mcp.dart' show McpAccessLevel, McpSettingsInfo;
 
 /// The settings of the optional MCP server, which lets an AI assistant read
-/// what the computer is doing. An interface so the UI can be tested without
+/// what the computer is doing (off until the user allows it). An interface so the UI can be tested without
 /// touching the real settings file.
 abstract interface class McpSource {
   McpSettingsInfo load();
-  Future<void> save({required bool read, required List<String> disabled});
+  Future<void> save({
+    required McpAccessLevel access,
+    required List<String> disabled,
+  });
 }
 
 /// The real implementation, backed by the Rust core.
@@ -19,6 +22,8 @@ class RustMcpSource implements McpSource {
   McpSettingsInfo load() => rust.mcpSettings();
 
   @override
-  Future<void> save({required bool read, required List<String> disabled}) =>
-      rust.setMcpSettings(read: read, disabled: disabled);
+  Future<void> save({
+    required McpAccessLevel access,
+    required List<String> disabled,
+  }) => rust.setMcpSettings(access: access, disabled: disabled);
 }

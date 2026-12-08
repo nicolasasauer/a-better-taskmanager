@@ -74,6 +74,16 @@ jobs:
           else
             cp ../target/release/tm-agent ../target/release/tm-mcp build/linux/x64/release/bundle/
           fi
+      - name: MSIX with the MCP server's command
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          # Unsigned, as for the Store; MakeAppx checks the manifest.
+          args=(--store --publisher CN=a-better-taskmanager --output-path "$RUNNER_TEMP/msix")
+          dart run msix:build "${args[@]}"
+          dart run tool/msix_mcp_alias.dart build/windows/x64/runner/Release/AppxManifest.xml
+          dart run msix:pack "${args[@]}"
+          ls "$RUNNER_TEMP/msix"
       - name: MCP server answers over stdio
         shell: bash
         run: |
@@ -82,15 +92,32 @@ jobs:
           else
             mcp=build/linux/x64/release/bundle/tm-mcp
           fi
-          out=$(printf '%s\n' \
-            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
-            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
-            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"system_overview"}}' \
-            | "$mcp")
+          ask() {
+            printf '%s\n' \
+              '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+              '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+              '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+              '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"system_overview"}}' \
+              | "$mcp"
+          }
+          # Off until the user allows it.
+          out=$(ask)
+          echo "$out" | cut -c1-300
+          echo "$out" | grep -q '"tools":\[\]'
+          echo "$out" | grep -q 'allow reading'
+          # Allowed to read, as the app's settings would write it.
+          if [ "$RUNNER_OS" = Windows ]; then
+            conf="$(cygpath -u "$APPDATA")/a-better-taskmanager"
+          else
+            conf="${XDG_CONFIG_HOME:-$HOME/.config}/a-better-taskmanager"
+          fi
+          mkdir -p "$conf"
+          printf 'access=read\n' > "$conf/mcp.conf"
+          out=$(ask)
           echo "$out" | cut -c1-300
           echo "$out" | grep -q '"name":"system_overview"'
           echo "$out" | grep -q '"isError":false'
+          rm "$conf/mcp.conf"
       - name: Background service (install, record, uninstall)
         shell: bash
         run: |

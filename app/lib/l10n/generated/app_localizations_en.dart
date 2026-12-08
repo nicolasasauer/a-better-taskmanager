@@ -2044,7 +2044,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpTitle => 'AI assistants (MCP)';
 
   @override
-  String get mcpSettingsOff => 'Off – assistants can\'t read anything';
+  String get mcpSettingsOff => 'Off – assistants get no answer';
 
   @override
   String mcpSettingsOn(int count, int total) {
@@ -2053,13 +2053,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpIntro =>
-      'An AI assistant on this computer (for example Claude Desktop or Claude Code) can ask this task manager what is going on – now and earlier. It can only read: nothing is ended, changed or deleted.';
+      'An AI assistant on this computer (for example Claude Desktop or Claude Code) can ask this task manager what is going on – now and earlier. It stays off until you allow it.';
 
   @override
-  String get mcpRead => 'Let assistants read';
-
-  @override
-  String get mcpReadHint => 'System, processes and the history';
+  String get mcpReadHint =>
+      'System, processes and the history – nothing is ended, changed or deleted.';
 
   @override
   String get mcpCommands => 'Commands';
@@ -2091,7 +2089,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpNoServer =>
-      'This build doesn\'t include the MCP server (tm-mcp). It comes with the Windows zip, the Linux archive and the macOS app of each release, not with the Microsoft Store version yet.';
+      'This build doesn\'t include the MCP server (tm-mcp). It comes with every release: the Windows zip and app package, the Linux archive and the macOS app.';
 
   @override
   String mcpSaveFailed(String error) {
@@ -2221,4 +2219,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String deviceAveragePeak(String device, String average, String peak) {
     return '$device: $average (peak $peak)';
   }
+
+  @override
+  String mcpSettingsWrite(int count, int total) {
+    return 'Reading and changing allowed · $count of $total commands';
+  }
+
+  @override
+  String get mcpAccess => 'What assistants may do';
+
+  @override
+  String get mcpAccessOff => 'Off';
+
+  @override
+  String get mcpAccessRead => 'Read';
+
+  @override
+  String get mcpAccessReadWrite => 'Read & write';
+
+  @override
+  String get mcpAccessOffHint => 'Assistants get no answer.';
+
+  @override
+  String get mcpWriteLater =>
+      'Commands that change something (end, suspend, priority) come later – each one off until you turn it on, and confirmed in the app every time.';
+
+  @override
+  String get mcpConnectAfter =>
+      'Allow reading first – then this shows how to connect an assistant.';
 }

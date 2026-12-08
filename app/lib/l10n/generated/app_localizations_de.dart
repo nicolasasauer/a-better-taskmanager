@@ -2058,7 +2058,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mcpTitle => 'KI-Assistenten (MCP)';
 
   @override
-  String get mcpSettingsOff => 'Aus – Assistenten können nichts lesen';
+  String get mcpSettingsOff => 'Aus – Assistenten bekommen keine Antwort';
 
   @override
   String mcpSettingsOn(int count, int total) {
@@ -2067,13 +2067,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mcpIntro =>
-      'Ein KI-Assistent auf diesem Computer (zum Beispiel Claude Desktop oder Claude Code) kann diesen Task-Manager fragen, was los ist – jetzt und vorhin. Er kann nur lesen: Nichts wird beendet, geändert oder gelöscht.';
+      'Ein KI-Assistent auf diesem Computer (zum Beispiel Claude Desktop oder Claude Code) kann diesen Task-Manager fragen, was los ist – jetzt und vorhin. Das bleibt aus, bis du es erlaubst.';
 
   @override
-  String get mcpRead => 'Assistenten lesen lassen';
-
-  @override
-  String get mcpReadHint => 'System, Prozesse und Verlauf';
+  String get mcpReadHint =>
+      'System, Prozesse und Verlauf – nichts wird beendet, geändert oder gelöscht.';
 
   @override
   String get mcpCommands => 'Befehle';
@@ -2105,7 +2103,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mcpNoServer =>
-      'Diese Version enthält den MCP-Server (tm-mcp) nicht. Er liegt dem Windows-Zip, dem Linux-Archiv und der macOS-App jedes Releases bei, der Microsoft-Store-Version noch nicht.';
+      'Diese Version enthält den MCP-Server (tm-mcp) nicht. Er gehört zu jedem Release: Windows-Zip und App-Paket, Linux-Archiv und macOS-App.';
 
   @override
   String mcpSaveFailed(String error) {
@@ -2234,4 +2232,32 @@ class AppLocalizationsDe extends AppLocalizations {
   String deviceAveragePeak(String device, String average, String peak) {
     return '$device: $average (Spitze $peak)';
   }
+
+  @override
+  String mcpSettingsWrite(int count, int total) {
+    return 'Lesen und Ändern erlaubt · $count von $total Befehlen';
+  }
+
+  @override
+  String get mcpAccess => 'Was Assistenten dürfen';
+
+  @override
+  String get mcpAccessOff => 'Aus';
+
+  @override
+  String get mcpAccessRead => 'Lesen';
+
+  @override
+  String get mcpAccessReadWrite => 'Lesen & Ändern';
+
+  @override
+  String get mcpAccessOffHint => 'Assistenten bekommen keine Antwort.';
+
+  @override
+  String get mcpWriteLater =>
+      'Befehle, die etwas ändern (beenden, anhalten, Priorität), kommen später – jeder aus, bis du ihn einschaltest, und jedes Mal in der App bestätigt.';
+
+  @override
+  String get mcpConnectAfter =>
+      'Erlaube zuerst das Lesen – dann steht hier, wie du einen Assistenten verbindest.';
 }

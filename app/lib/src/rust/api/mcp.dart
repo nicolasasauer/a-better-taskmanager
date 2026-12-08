@@ -11,10 +11,10 @@ McpSettingsInfo mcpSettings() => RustLib.instance.api.crateApiMcpMcpSettings();
 
 /// Saves the switches; keeps what the app recorded about its history.
 Future<void> setMcpSettings({
-  required bool read,
+  required McpAccessLevel access,
   required List<String> disabled,
 }) => RustLib.instance.api.crateApiMcpSetMcpSettings(
-  read: read,
+  access: access,
   disabled: disabled,
 );
 
@@ -22,10 +22,12 @@ Future<void> setMcpSettings({
 Future<void> rememberMcpHistoryDir({required String directory}) =>
     RustLib.instance.api.crateApiMcpRememberMcpHistoryDir(directory: directory);
 
+/// How far an assistant may go. Writing always includes reading.
+enum McpAccessLevel { off, read, readWrite }
+
 /// What the settings page shows.
 class McpSettingsInfo {
-  /// Master switch for the reading commands.
-  final bool read;
+  final McpAccessLevel access;
 
   /// Commands turned off one by one.
   final List<String> disabled;
@@ -37,7 +39,7 @@ class McpSettingsInfo {
   final String? serverPath;
 
   const McpSettingsInfo({
-    required this.read,
+    required this.access,
     required this.disabled,
     required this.tools,
     this.serverPath,
@@ -45,14 +47,17 @@ class McpSettingsInfo {
 
   @override
   int get hashCode =>
-      read.hashCode ^ disabled.hashCode ^ tools.hashCode ^ serverPath.hashCode;
+      access.hashCode ^
+      disabled.hashCode ^
+      tools.hashCode ^
+      serverPath.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is McpSettingsInfo &&
           runtimeType == other.runtimeType &&
-          read == other.read &&
+          access == other.access &&
           disabled == other.disabled &&
           tools == other.tools &&
           serverPath == other.serverPath;

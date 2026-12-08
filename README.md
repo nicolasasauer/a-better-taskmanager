@@ -60,7 +60,8 @@ Windows and Linux, no admin rights needed:
   suspend/resume, choose CPU cores, look it up online.
 - Memory pressure in plain words, commit charge, and how much of each process is out of RAM.
 - Network connections per process, disk active time per drive, GPU per engine and video memory.
-- Who is locking a file, startup programs, services, a storage analyser with cleanup suggestions.
+- Who is locking a file, startup programs, services, a storage analyser with cleanup suggestions that
+  remembers earlier analyses and shows which folders grew since (caches marked).
 - A page that says what works on this computer and what the optional background service adds.
 - Light and dark theme (following Windows or chosen), English and German, layouts from phone to wide screen.
 
@@ -70,7 +71,7 @@ Windows and Linux, no admin rights needed:
 |---|---|
 | `crates/tm-core/` | Rust core: metric collection, history, data model – UI-independent |
 | `crates/tm-agent/` | Optional background service: records the history while the app is closed |
-| `app/` | Flutter app (Windows, Linux, Android) |
+| `app/` | Flutter app (Windows, Linux, macOS, Android) |
 | `app/rust/` | Bridge crate `tm_bridge`: exposes `tm-core` to Dart via `flutter_rust_bridge` |
 | `app/lib/src/rust/` | Generated Dart bindings (do not edit by hand) |
 | `tools/make_icon.py` | Draws the app icon in every size the platforms need (needs Pillow) |
@@ -78,7 +79,7 @@ Windows and Linux, no admin rights needed:
 ## Development
 
 Requirements: [Rust](https://rustup.rs) (stable), [Flutter](https://docs.flutter.dev/get-started/install) (stable),
-and for Linux builds `clang cmake ninja-build pkg-config libgtk-3-dev`.
+for Linux builds `clang cmake ninja-build pkg-config libgtk-3-dev`, for macOS builds Xcode (see [macOS](#macos)).
 
 ```sh
 # Run the app (builds the Rust library automatically)
@@ -111,14 +112,37 @@ Installing copies the program to a folder only administrators can write to (`/us
 second at low priority and writes to `/var/lib/a-better-taskmanager` (`%ProgramData%\a-better-taskmanager`),
 which the app reads. The Windows zip and the Linux archive of each release include it next to the app.
 
+## macOS
+
+macOS support is early: the app builds and its tests run on GitHub's macOS runners, but nobody on the
+team has a Mac yet, so it has not been tried by hand – reports are welcome. CPU, memory, processes (list,
+tree, apps, end, priority), drives, history and the storage analyser work; what is built on Windows or Linux
+interfaces (GPU, connections per process, cores per process, services, startup programs, file locks,
+the background service) says "not supported" for now.
+
+**Release zip:** unpack it and move *A Better Taskmanager* to Applications. The app is not signed or
+notarised (that needs a paid Apple developer account), so the first start needs a right-click on the app →
+*Open* → *Open*; after that it starts normally.
+
+**Build it yourself** (Xcode from the App Store, then once `xcode-select --install`):
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+cd app
+flutter build macos --release
+open build/macos/Build/Products/Release/a_better_taskmanager.app
+```
+
+A self-built app runs without the warning. `flutter run -d macos` starts it in debug mode.
+
 ## Releases
 
 Downloads are on the [releases page](https://github.com/nicolasasauer/a-better-taskmanager/releases):
-a zip and an MSIX package for Windows, a tar.gz for Linux, and APKs for Android. The version is shown in the app
+a zip and an MSIX package for Windows, a tar.gz for Linux, a zip for macOS (early, unsigned) and APKs for Android. The version is shown in the app
 when you click its icon or title.
 
 To publish one, start the **Release** workflow in the Actions tab and choose *patch*, *minor* or *major*; it
-counts up from the last `v*` tag, builds every package on Windows, Linux and Android, tags the commit and publishes
+counts up from the last `v*` tag, builds every package on Windows, Linux, macOS and Android, tags the commit and publishes
 the release. *Dry run* builds everything without publishing. Signing is optional and comes from repository
 secrets (see the top of `.github/workflows/release.yml`): without them the APKs carry a debug key and the MSIX
 is unsigned, ready for uploading to the Microsoft Store.
@@ -126,7 +150,7 @@ is unsigned, ready for uploading to the Microsoft Store.
 ## Contributing
 
 Documentation changes may go directly to `main`; features and code changes go through pull requests.
-CI (formatting, lints, tests, builds) runs on Linux and Windows for every pull request.
+CI (formatting, lints, tests, builds) runs on Linux, Windows and macOS for every pull request.
 
 ## License
 

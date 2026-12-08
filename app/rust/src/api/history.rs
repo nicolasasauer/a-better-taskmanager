@@ -35,6 +35,7 @@ pub fn open_history(
     let retention = retention(full_seconds, downsampled_seconds);
     let store = HistoryStore::open(&dir, retention)?;
     let reader = HistoryStore::open(&dir, retention)?;
+    super::storage::open_storage_history(&dir);
     let recorder = Arc::new(HistoryRecorder::start(store)?);
     if let Ok(mut slot) = RECORDER.write() {
         *slot = Some(recorder);
@@ -72,6 +73,7 @@ pub fn clear_history() {
     if let Some(r) = recorder() {
         r.clear();
     }
+    super::storage::clear_storage_history();
 }
 
 /// A notable moment detected by the UI, to be kept with the history.

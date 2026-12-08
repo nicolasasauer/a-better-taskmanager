@@ -10,12 +10,37 @@ use std::sync::{Arc, Mutex};
 use crate::frb_generated::StreamSink;
 use tm_core::cleanup::{CleanError, CleanupKind, CleanupMode, CleanupSuggestion};
 use tm_core::storage::{ScanError, StorageScan};
+use tm_core::storage_history::StorageHistory;
 
 static SCAN: Mutex<Option<StorageScan>> = Mutex::new(None);
 static CANCEL: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
 /// Identifies the scan [SCAN] holds, so a folder id of an older scan is
 /// never read from a newer one.
 static GENERATION: AtomicU32 = AtomicU32::new(0);
+
+/// Summaries of earlier scans, next to the metrics history (opened with it).
+static HISTORY: Mutex<Option<StorageHistory>> = Mutex::new(None);
+
+/// Opens the storage history in `dir`; called when the metrics history
+/// opens. Without it scans are simply not remembered.
+pub(crate) fn open_storage_history(dir: &Path) {
+    if let Ok(h) = StorageHistory::open(dir) {
+        *HISTORY.lock().unwrap() = Some(h);
+    }
+}
+
+/// Deletes the remembered scans (with the rest of the history).
+pub(crate) fn clear_storage_history() {
+    if let Some(h) = HISTORY.lock().unwrap().as_mut() {
+        let _ = h.clear();
+    }
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
 
 /// Dart has no unsigned 64-bit integers.
 fn i(v: u64) -> i64 {
@@ -124,6 +149,9 @@ pub fn start_storage_scan(path: String, sink: StreamSink<ScanUpdate>) -> anyhow:
                     if slot.as_ref().is_some_and(|c| Arc::ptr_eq(c, &cancel)) {
                         *slot = None;
                         update.generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
+                        if let Some(h) = HISTORY.lock().unwrap().as_mut() {
+                            let _ = h.save(&scan, now_ms());
+                        }
                         *SCAN.lock().unwrap() = Some(scan);
                     } else {
                         update.cancelled = true;
@@ -355,4 +383,76 @@ pub fn storage_clean(generation: u32, index: u32) -> CleanOutcome {
         Err(CleanError::Refused) => outcome(CleanStatus::Failed, 0, 0, None),
         Err(CleanError::Failed(e)) => outcome(CleanStatus::Failed, 0, 0, Some(e)),
     }
+}
+
+/// A folder that grew or shrank since an earlier analysis.
+pub struct StorageChangeInfo {
+    pub path: String,
+    /// `None`: new, or too small to be remembered then.
+    pub before: Option<i64>,
+    /// `None`: gone, or too small to be remembered now.
+    pub after: Option<i64>,
+    pub delta: i64,
+    /// A cache or temporary folder.
+    pub is_cache: bool,
+}
+
+/// What changed in the scanned folder since its previous analysis.
+pub struct StorageChangesInfo {
+    /// Analyses of this folder that are remembered, this one included.
+    pub scans: u32,
+    /// The analysis compared with; `None` for the first one.
+    pub before_ms: Option<i64>,
+    pub before_total: i64,
+    pub after_total: i64,
+    pub changes: Vec<StorageChangeInfo>,
+}
+
+/// Changes smaller than this are not listed.
+const MIN_CHANGE: u64 = 32 << 20;
+
+/// Compares scan `generation` with the previous analysis of the same
+/// folder; `None` when that scan has been replaced or no history is open.
+pub fn storage_changes(generation: u32) -> Option<StorageChangesInfo> {
+    if generation != GENERATION.load(Ordering::Relaxed) {
+        return None;
+    }
+    let (root, total) = {
+        let guard = SCAN.lock().unwrap();
+        let scan = guard.as_ref()?;
+        (
+            scan.root_path.clone(),
+            scan.nodes.first().map_or(0, |n| n.size),
+        )
+    };
+    let guard = HISTORY.lock().unwrap();
+    let history = guard.as_ref()?;
+    let scans = history.scans(&root).ok()?.len() as u32;
+    let changes = history.changes(&root, None, MIN_CHANGE, 50).ok()?;
+    Some(match changes {
+        None => StorageChangesInfo {
+            scans,
+            before_ms: None,
+            before_total: 0,
+            after_total: i(total),
+            changes: Vec::new(),
+        },
+        Some(c) => StorageChangesInfo {
+            scans,
+            before_ms: Some(i(c.before.at_ms)),
+            before_total: i(c.before.total_bytes),
+            after_total: i(c.after.total_bytes),
+            changes: c
+                .changes
+                .iter()
+                .map(|f| StorageChangeInfo {
+                    path: f.path.clone(),
+                    before: f.before.map(i),
+                    after: f.after.map(i),
+                    delta: f.delta(),
+                    is_cache: f.is_cache(),
+                })
+                .collect(),
+        },
+    })
 }

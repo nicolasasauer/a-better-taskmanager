@@ -326,7 +326,8 @@ Done:
   connections per process; disk active time per drive; GPU per engine and VRAM; event markers (CPU spike,
   busy drive, swapping, swap growth, notable process start/end, antivirus scan, system update, indexing,
   maintenance, crash reporter); SQLite history (1 h full, 7 days downsampled, adjustable); "who is
-  locking this file?"; startup items; services; storage analyser (directory walk) with cleanup suggestions;
+  locking this file?"; startup items; services; storage analyser (directory walk) with cleanup suggestions and a storage history (each complete
+  analysis keeps folder sizes ≥ 16 MB locally; the next one shows what grew, caches marked);
   swap/page file per process; process details (command line, working folder, user, parent, threads,
   handles/open files, publisher and signature checked offline on Windows, resource history) with suspend/
   resume, CPU cores (affinity), open folder, look up online and connections.
@@ -334,7 +335,10 @@ Done:
   ran in the last second; Windows tells that only via ETW (elevated service).
 - **Background service, stage 1:** `tm-agent` installs from the app and records the history while the app is
   closed; the app reads it.
-- **Comfort:** dark/light toggle, explorable charts (zoom, event hover), live panel, program icons, settings
+- **Releases:** one workflow builds the Windows zip and MSIX, the Linux tar.gz, the macOS zip and the
+  Android APKs; Microsoft Store listing in `store/`. **macOS** builds and runs its integration test in CI
+  (early, unsigned, the platform-specific collectors still missing).
+- **Comfort:** dark/light toggle (or follow the system), explorable charts (zoom, event hover), live panel, program icons, settings
   that survive a restart, layouts from phone to wide screen.
 
 Open, **without admin rights** (next):
@@ -343,6 +347,8 @@ Open, **without admin rights** (next):
 - RAM breakdown (treemap: apps, cache, compressed, standby) and memory compression.
 - CPU breakdown: user vs. kernel time per process, system-wide DPC/ISR time.
 - Temperatures, clock speeds, fans, battery (where readable without a driver).
+- Automatic storage analysis (e.g. once a day at low priority), so the storage history fills without a click;
+  a chart of a folder's size over the analyses.
 - Scheduled tasks as event markers.
 - Export (CSV/JSON), fuzzy search, configurable columns, mini overlay / tray widget.
 - Phase 4: anomalies, leak detection, rules/notifications, snapshot comparison.
@@ -350,7 +356,7 @@ Open, **without admin rights** (next):
 Open, **needs the background service with elevated rights** (later):
 - Which logical cores a process runs on, on Windows (ETW context switches).
 - Bandwidth per process and per-file I/O (ETW / eBPF); exact hard faults per process.
-- Fast storage analyser and space history (NTFS MFT + USN journal).
+- Fast storage analyser and continuous space history (NTFS MFT + USN journal), instead of comparing analyses.
 - End/raise other users' processes, start/stop services, change system startup items from the app.
 - High-resolution mode (ETW CPU sampling).
 - Phase 3: remote access (agent as server, pairing) and the Android viewer.
@@ -370,6 +376,7 @@ Open, **needs the background service with elevated rights** (later):
 | 2026-12-08 | History | **1 h at full resolution, 7 days downsampled, local only.** Downsampled buckets keep min/average/max, so short spikes stay visible. Both durations are adjustable; the settings show the expected disk space for the chosen values. |
 | 2026-12-08 | Usability under load | **The task manager stays usable under full load** (usability principle 9 in section 2.5): bounded work per tick, skip instead of queue, input before rendering. |
 | 2026-12-08 | Swap per process | Linux shows the exact swap per process. Windows has no per-process page file figure, so it shows "Not in RAM" (private memory outside the working set) and says that this is an upper bound. The page file in use comes from `\Paging File(_Total)\% Usage`, not from commit charge beyond RAM. |
+| 2026-12-08 | macOS | **Early macOS build, made and tested in CI only** (GitHub's macOS runners; nobody on the team has a Mac). Not sandboxed, unsigned zip in each release plus build instructions; signing and notarisation once there are macOS users. macOS-specific collectors (GPU, connections, cores, launch agents, file locks) follow one by one. Updates the platform decision of 2026-12-07. |
 | 2026-12-08 | Order of work | Everything that works without admin rights first; the features that need the elevated background service afterwards. |
 | 2026-12-07 | Sampling rate | **Tiered, faster than the Windows Task Manager:** system totals every 100 ms (10 Hz), process list every 0.5–1 s, adjustable by the user; high-resolution mode via the service in phase 2 (see "Sampling rates" in section 4). |
 

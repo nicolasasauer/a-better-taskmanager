@@ -88,6 +88,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProcessPriority dco_decode_box_autoadd_process_priority(dynamic raw);
 
   @protected
+  StorageChangesInfo dco_decode_box_autoadd_storage_changes_info(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_16(dynamic raw);
 
   @protected
@@ -241,6 +244,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<StartupEntry> dco_decode_list_startup_entry(dynamic raw);
 
   @protected
+  List<StorageChangeInfo> dco_decode_list_storage_change_info(dynamic raw);
+
+  @protected
   List<ThreadCpuSample> dco_decode_list_thread_cpu_sample(dynamic raw);
 
   @protected
@@ -275,6 +281,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessPriority? dco_decode_opt_box_autoadd_process_priority(dynamic raw);
+
+  @protected
+  StorageChangesInfo? dco_decode_opt_box_autoadd_storage_changes_info(
+    dynamic raw,
+  );
 
   @protected
   int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
@@ -353,6 +364,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StartupSourceKind dco_decode_startup_source_kind(dynamic raw);
+
+  @protected
+  StorageChangeInfo dco_decode_storage_change_info(dynamic raw);
+
+  @protected
+  StorageChangesInfo dco_decode_storage_changes_info(dynamic raw);
 
   @protected
   SystemSample dco_decode_system_sample(dynamic raw);
@@ -438,6 +455,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessPriority sse_decode_box_autoadd_process_priority(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StorageChangesInfo sse_decode_box_autoadd_storage_changes_info(
     SseDeserializer deserializer,
   );
 
@@ -621,6 +643,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<StorageChangeInfo> sse_decode_list_storage_change_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ThreadCpuSample> sse_decode_list_thread_cpu_sample(
     SseDeserializer deserializer,
   );
@@ -663,6 +690,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessPriority? sse_decode_opt_box_autoadd_process_priority(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StorageChangesInfo? sse_decode_opt_box_autoadd_storage_changes_info(
     SseDeserializer deserializer,
   );
 
@@ -757,6 +789,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StartupSourceKind sse_decode_startup_source_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StorageChangeInfo sse_decode_storage_change_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StorageChangesInfo sse_decode_storage_changes_info(
     SseDeserializer deserializer,
   );
 
@@ -862,6 +904,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_process_priority(
     ProcessPriority self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_storage_changes_info(
+    StorageChangesInfo self,
     SseSerializer serializer,
   );
 
@@ -1115,6 +1163,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_storage_change_info(
+    List<StorageChangeInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_thread_cpu_sample(
     List<ThreadCpuSample> self,
     SseSerializer serializer,
@@ -1168,6 +1222,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_process_priority(
     ProcessPriority? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_storage_changes_info(
+    StorageChangesInfo? self,
     SseSerializer serializer,
   );
 
@@ -1297,6 +1357,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_startup_source_kind(
     StartupSourceKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_storage_change_info(
+    StorageChangeInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_storage_changes_info(
+    StorageChangesInfo self,
     SseSerializer serializer,
   );
 

@@ -3394,6 +3394,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ctrl+F'**
   String get searchShortcutKey;
+
+  /// Settings: heading of the choice how chart lines join their points.
+  ///
+  /// In en, this message translates to:
+  /// **'Chart lines'**
+  String get chartLinesTitle;
+
+  /// No description provided for @chartLineSmooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth'**
+  String get chartLineSmooth;
+
+  /// No description provided for @chartLineStraight.
+  ///
+  /// In en, this message translates to:
+  /// **'Straight'**
+  String get chartLineStraight;
+
+  /// No description provided for @chartLineStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get chartLineStep;
+
+  /// No description provided for @chartLinesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth lines pass through every measured value and never above or below it. Steps hold each value until the next one.'**
+  String get chartLinesHint;
 }
 
 class _AppLocalizationsDelegate

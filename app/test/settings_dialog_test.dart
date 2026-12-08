@@ -214,4 +214,21 @@ void main() {
     expect(find.text('Darstellung'), findsOneWidget);
     expect(find.text('Dunkel'), findsOneWidget);
   });
+
+  testWidgets('chart lines: the style is applied at once and stored', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.text('Chart lines'), findsOneWidget);
+    await tester.tap(find.text('Steps'));
+    await tester.pumpAndSettle();
+    expect(settings.chartLineStyle, ChartLineStyle.step);
+  });
+
+  testWidgets('chart lines in German, narrow', (tester) async {
+    await open(tester, locale: const Locale('de'), size: const Size(360, 700));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Diagrammlinien'), findsOneWidget);
+    expect(find.text('Stufen'), findsOneWidget);
+  });
 }

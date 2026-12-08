@@ -845,7 +845,7 @@ void main() {
       final panel = find.byKey(const Key('live-panel'));
       expect(panel, findsNothing, reason: 'not on the overview');
 
-      await tester.tap(find.text('Processes').first);
+      await tester.tap(find.byTooltip('Processes'));
       await tester.pumpAndSettle();
       expect(panel, findsOneWidget);
       expect(
@@ -864,9 +864,7 @@ void main() {
       await tester.tap(find.byKey(const Key('live-memory')));
       await tester.pumpAndSettle();
       expect(panel, findsNothing, reason: 'back on the overview');
-      final memory = find
-          .ancestor(of: find.text('Memory'), matching: find.byType(Card))
-          .last;
+      final memory = find.byKey(const Key('chart-memory'));
       expect(tester.getRect(memory).top, inInclusiveRange(0, 200));
     });
 
@@ -875,7 +873,7 @@ void main() {
       await tester.pumpWidget(shell());
       feed();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Processes').first);
+      await tester.tap(find.byTooltip('Processes'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('live-panel')), findsNothing);
       expect(find.byKey(const Key('live-panel-toggle')), findsNothing);

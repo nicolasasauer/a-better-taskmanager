@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../model/app_settings.dart';
 import '../model/monitor_controller.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
@@ -47,6 +48,7 @@ class LiveAreaChart extends StatefulWidget {
     this.onZoom,
     this.onZoomAt,
     this.onMouseInside,
+    this.lineStyle = ChartLineStyle.smooth,
   });
 
   /// Points ordered from oldest to newest.
@@ -109,6 +111,9 @@ class LiveAreaChart extends StatefulWidget {
   /// leaves (not for touch), so the caller can hold the view still while
   /// the user looks at it.
   final ValueChanged<bool>? onMouseInside;
+
+  /// How the points are joined.
+  final ChartLineStyle lineStyle;
 
   @override
   State<LiveAreaChart> createState() => _LiveAreaChartState();
@@ -293,6 +298,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                         points: points,
                         peaks: peaks,
                         geometry: geometry,
+                        lineStyle: widget.lineStyle,
                         color: widget.color,
                         colors: colors,
                         hoverIndex: hoverIndex,
@@ -443,6 +449,7 @@ class _AreaChartPainter extends CustomPainter {
     required this.points,
     required this.peaks,
     required this.geometry,
+    required this.lineStyle,
     required this.color,
     required this.colors,
     required this.hoverIndex,
@@ -459,6 +466,7 @@ class _AreaChartPainter extends CustomPainter {
   final List<ChartPoint> points;
   final List<ChartPoint> peaks;
   final _ChartGeometry geometry;
+  final ChartLineStyle lineStyle;
   final Color color;
   final ChartColors colors;
   final int? hoverIndex;
@@ -647,35 +655,8 @@ class _AreaChartPainter extends CustomPainter {
 
   /// A line through [points]; with more points than pixels, one vertex per
   /// pixel column at the column's maximum, so spikes survive.
-  Path _lineThrough(List<ChartPoint> points, double width) {
-    final line = Path();
-    var first = true;
-    void to(Offset p) {
-      first ? line.moveTo(p.dx, p.dy) : line.lineTo(p.dx, p.dy);
-      first = false;
-    }
-
-    if (points.length <= width) {
-      for (final point in points) {
-        to(geometry.pointFor(point));
-      }
-      return line;
-    }
-    var column = geometry.xFor(points.first.timestampMs).floor();
-    var maxValue = points.first.value;
-    for (var i = 1; i < points.length; i++) {
-      final x = geometry.xFor(points[i].timestampMs).floor();
-      if (x != column) {
-        to(Offset(column.toDouble(), geometry.yFor(maxValue)));
-        column = x;
-        maxValue = points[i].value;
-      } else {
-        maxValue = math.max(maxValue, points[i].value);
-      }
-    }
-    to(Offset(column.toDouble(), geometry.yFor(maxValue)));
-    return line;
-  }
+  Path _lineThrough(List<ChartPoint> points, double width) =>
+      chartLine(downsample(points, geometry.pointFor, width), lineStyle);
 
   void _drawText(
     Canvas canvas,
@@ -766,4 +747,123 @@ class _Tooltip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [points] as offsets, at most two per pixel column of [width]: where
+/// there are more points than columns, each column keeps its lowest and its
+/// highest point (in time order), so short peaks and dips don't vanish.
+@visibleForTesting
+List<Offset> downsample(
+  List<ChartPoint> points,
+  Offset Function(ChartPoint) at,
+  double width,
+) {
+  if (points.length <= width) return [for (final p in points) at(p)];
+  final out = <Offset>[];
+  int? column;
+  late Offset low, high;
+  late int lowIndex, highIndex;
+  void flush() {
+    if (column == null) return;
+    if (lowIndex == highIndex) {
+      out.add(low);
+    } else {
+      out
+        ..add(lowIndex < highIndex ? low : high)
+        ..add(lowIndex < highIndex ? high : low);
+    }
+  }
+
+  for (final (i, p) in points.indexed) {
+    final o = at(p);
+    final x = o.dx.floor();
+    if (x != column) {
+      flush();
+      column = x;
+      low = high = o;
+      lowIndex = highIndex = i;
+    } else if (o.dy > low.dy) {
+      // Screen coordinates: a lower value is further down.
+      low = o;
+      lowIndex = i;
+    } else if (o.dy < high.dy) {
+      high = o;
+      highIndex = i;
+    }
+  }
+  flush();
+  return out;
+}
+
+/// The path through [points] (left to right) in [style]. A smooth line is
+/// a monotone cubic curve: it passes through every point and never goes
+/// above or below its neighbours, so it doesn't show values that weren't
+/// measured.
+Path chartLine(List<Offset> points, ChartLineStyle style) {
+  final path = Path();
+  if (points.isEmpty) return path;
+  path.moveTo(points.first.dx, points.first.dy);
+  switch (style) {
+    case ChartLineStyle.straight:
+      for (final p in points.skip(1)) {
+        path.lineTo(p.dx, p.dy);
+      }
+    case ChartLineStyle.step:
+      for (var i = 1; i < points.length; i++) {
+        path
+          ..lineTo(points[i].dx, points[i - 1].dy)
+          ..lineTo(points[i].dx, points[i].dy);
+      }
+    case ChartLineStyle.smooth:
+      final tangents = monotoneTangents(points);
+      for (var i = 0; i < points.length - 1; i++) {
+        final a = points[i], b = points[i + 1];
+        final third = (b.dx - a.dx) / 3;
+        if (third <= 0) {
+          path.lineTo(b.dx, b.dy);
+          continue;
+        }
+        path.cubicTo(
+          a.dx + third,
+          a.dy + third * tangents[i],
+          b.dx - third,
+          b.dy - third * tangents[i + 1],
+          b.dx,
+          b.dy,
+        );
+      }
+  }
+  return path;
+}
+
+/// The slope at each of [points] for a monotone cubic curve
+/// (Fritsch–Carlson, as in Steffen 1990): zero at every peak and dip, and
+/// never steep enough to overshoot a neighbour.
+@visibleForTesting
+List<double> monotoneTangents(List<Offset> points) {
+  final n = points.length;
+  if (n < 2) return List.filled(n, 0);
+  double slope(int i) {
+    final dx = points[i + 1].dx - points[i].dx;
+    return dx <= 0 ? 0 : (points[i + 1].dy - points[i].dy) / dx;
+  }
+
+  final m = List<double>.filled(n, 0);
+  for (var i = 1; i < n - 1; i++) {
+    final h0 = points[i].dx - points[i - 1].dx;
+    final h1 = points[i + 1].dx - points[i].dx;
+    final s0 = slope(i - 1), s1 = slope(i);
+    if (h0 <= 0 || h1 <= 0 || s0 * s1 <= 0) continue;
+    final p = (s0 * h1 + s1 * h0) / (h0 + h1);
+    m[i] = s0.sign * 2 * math.min(math.min(s0.abs(), s1.abs()), 0.5 * p.abs());
+  }
+  // The ends: as steep as their segment allows without overshooting.
+  double end(double s, double inner) {
+    final t = (3 * s - inner) / 2;
+    return t * s <= 0 ? 0 : (t.abs() > 3 * s.abs() ? 3 * s : t);
+  }
+
+  m[0] = end(slope(0), m[1]);
+  m[n - 1] = end(slope(n - 2), m[n - 2]);
+  return m;
 }

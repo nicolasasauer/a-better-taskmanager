@@ -138,6 +138,8 @@ class _HomeShellState extends State<HomeShell> {
       history: history,
       themeMode: widget.themeMode,
       onThemeMode: widget.onThemeModeChanged,
+      lineStyle: _settings.chartLineStyle,
+      onLineStyle: (style) => _settings.chartLineStyle = style,
       mcp: widget.mcpSource,
     );
     if (chosen == null) return;

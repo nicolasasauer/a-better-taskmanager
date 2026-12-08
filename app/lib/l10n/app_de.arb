@@ -549,5 +549,10 @@
   "mcpToolServices": "Dienste",
   "mcpToolServicesHint": "Systemdienste mit Status und Startart",
   "searchShortcut": "Prozesse suchen",
-  "searchShortcutKey": "Strg+F"
+  "searchShortcutKey": "Strg+F",
+  "chartLinesTitle": "Diagrammlinien",
+  "chartLineSmooth": "Glatt",
+  "chartLineStraight": "Gerade",
+  "chartLineStep": "Stufen",
+  "chartLinesHint": "Glatte Linien laufen durch jeden Messwert und nie darüber oder darunter. Stufen halten jeden Wert bis zum nächsten."
 }

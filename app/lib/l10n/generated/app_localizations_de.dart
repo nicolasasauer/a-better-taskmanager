@@ -2186,4 +2186,20 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get searchShortcutKey => 'Strg+F';
+
+  @override
+  String get chartLinesTitle => 'Diagrammlinien';
+
+  @override
+  String get chartLineSmooth => 'Glatt';
+
+  @override
+  String get chartLineStraight => 'Gerade';
+
+  @override
+  String get chartLineStep => 'Stufen';
+
+  @override
+  String get chartLinesHint =>
+      'Glatte Linien laufen durch jeden Messwert und nie darüber oder darunter. Stufen halten jeden Wert bis zum nächsten.';
 }

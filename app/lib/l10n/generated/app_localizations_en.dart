@@ -365,4 +365,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String pagingTooltip(String out, String inBytes) {
     return 'to disk $out · back to memory $inBytes';
   }
+
+  @override
+  String get network => 'Network';
+
+  @override
+  String get networkTitle => 'Network (all adapters)';
+
+  @override
+  String get noNetworkAdapters => 'No network adapter found';
+
+  @override
+  String get diskActiveTitle => 'Disk active time (busiest drive)';
+
+  @override
+  String diskActiveTooltip(String percent, String drive) {
+    return '$percent · $drive';
+  }
+
+  @override
+  String get drivesIdle => 'all drives idle';
+
+  @override
+  String get drivesTitle => 'Drives';
+
+  @override
+  String driveActivity(String active, String read, String write) {
+    return 'Active $active · Read $read · Write $write';
+  }
+
+  @override
+  String driveNumber(int number) {
+    return 'Disk $number';
+  }
+
+  @override
+  String driveNumberLetters(int number, String letters) {
+    return 'Disk $number ($letters)';
+  }
+
+  @override
+  String get diskActiveHint =>
+      'Active time is the share of time a drive was busy. At 100 % it can\'t keep up, and apps waiting for it feel slow – even if it transfers little data.';
+
+  @override
+  String logicalCoresCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count logical cores',
+      one: '1 logical core',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkDown(String rate) {
+    return 'Down $rate';
+  }
+
+  @override
+  String networkUp(String rate) {
+    return 'Up $rate';
+  }
 }

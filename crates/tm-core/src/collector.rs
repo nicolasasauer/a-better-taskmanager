@@ -6,7 +6,10 @@ use sysinfo::{
 };
 
 use crate::process::is_listed;
-use crate::{CpuSnapshot, MemorySnapshot, PagingReader, ProcessSnapshot, SystemSnapshot};
+use crate::{
+    CpuSnapshot, DriveReader, MemorySnapshot, NetworkReader, PagingReader, ProcessSnapshot,
+    SystemSnapshot,
+};
 
 /// Samples system metrics.
 ///
@@ -22,6 +25,8 @@ pub struct Collector {
     process_interval: Duration,
     last_process_refresh: Option<Instant>,
     paging: PagingReader,
+    drives: DriveReader,
+    networks: NetworkReader,
 }
 
 impl Collector {
@@ -38,6 +43,8 @@ impl Collector {
             process_interval: crate::DEFAULT_PROCESS_INTERVAL,
             last_process_refresh: None,
             paging: PagingReader::new(),
+            drives: DriveReader::new(),
+            networks: NetworkReader::new(),
         })
     }
 
@@ -61,6 +68,8 @@ impl Collector {
         // Paging rates are averages, so reading them as often as the process
         // list is enough and keeps the 100 ms tick cheap.
         let paging = processes_due.then(|| self.paging.read());
+        let drives = processes_due.then(|| self.drives.read());
+        let networks = processes_due.then(|| self.networks.read());
         let cpu = CpuSnapshot {
             total: self.system.global_cpu_usage(),
             per_core: self.system.cpus().iter().map(|c| c.usage()).collect(),
@@ -84,6 +93,8 @@ impl Collector {
                 .count(),
             processes,
             paging,
+            drives,
+            networks,
         }
     }
 

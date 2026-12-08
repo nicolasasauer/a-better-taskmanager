@@ -340,5 +340,80 @@
         "type": "String"
       }
     }
+  },
+  "network": "Network",
+  "networkTitle": "Network (all adapters)",
+  "noNetworkAdapters": "No network adapter found",
+  "diskActiveTitle": "Disk active time (busiest drive)",
+  "diskActiveTooltip": "{percent} · {drive}",
+  "@diskActiveTooltip": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "drive": {
+        "type": "String"
+      }
+    }
+  },
+  "drivesIdle": "all drives idle",
+  "drivesTitle": "Drives",
+  "driveActivity": "Active {active} · Read {read} · Write {write}",
+  "@driveActivity": {
+    "placeholders": {
+      "active": {
+        "type": "String"
+      },
+      "read": {
+        "type": "String"
+      },
+      "write": {
+        "type": "String"
+      }
+    }
+  },
+  "driveNumber": "Disk {number}",
+  "@driveNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "driveNumberLetters": "Disk {number} ({letters})",
+  "@driveNumberLetters": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "letters": {
+        "type": "String"
+      }
+    }
+  },
+  "diskActiveHint": "Active time is the share of time a drive was busy. At 100 % it can't keep up, and apps waiting for it feel slow – even if it transfers little data.",
+  "logicalCoresCount": "{count, plural, =1{1 logical core} other{{count} logical cores}}",
+  "@logicalCoresCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "networkDown": "Down {rate}",
+  "networkUp": "Up {rate}",
+  "@networkDown": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "@networkUp": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -41,6 +41,11 @@ pub struct SystemSnapshot {
     /// Paging activity and commit charge, present on the same samples as
     /// [`SystemSnapshot::processes`].
     pub paging: Option<crate::PagingSnapshot>,
+    /// Physical drives, present on the same samples as the process list.
+    pub drives: Option<Vec<crate::DriveSnapshot>>,
+    /// Physical network adapters, present on the same samples as the
+    /// process list.
+    pub networks: Option<Vec<crate::NetworkSnapshot>>,
 }
 
 #[cfg(test)]

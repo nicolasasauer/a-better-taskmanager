@@ -658,6 +658,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'to disk {out} · back to memory {inBytes}'**
   String pagingTooltip(String out, String inBytes);
+
+  /// No description provided for @network.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get network;
+
+  /// No description provided for @networkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network (all adapters)'**
+  String get networkTitle;
+
+  /// No description provided for @noNetworkAdapters.
+  ///
+  /// In en, this message translates to:
+  /// **'No network adapter found'**
+  String get noNetworkAdapters;
+
+  /// No description provided for @diskActiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk active time (busiest drive)'**
+  String get diskActiveTitle;
+
+  /// No description provided for @diskActiveTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} · {drive}'**
+  String diskActiveTooltip(String percent, String drive);
+
+  /// No description provided for @drivesIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'all drives idle'**
+  String get drivesIdle;
+
+  /// No description provided for @drivesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drives'**
+  String get drivesTitle;
+
+  /// No description provided for @driveActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Active {active} · Read {read} · Write {write}'**
+  String driveActivity(String active, String read, String write);
+
+  /// No description provided for @driveNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk {number}'**
+  String driveNumber(int number);
+
+  /// No description provided for @driveNumberLetters.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk {number} ({letters})'**
+  String driveNumberLetters(int number, String letters);
+
+  /// No description provided for @diskActiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Active time is the share of time a drive was busy. At 100 % it can\'t keep up, and apps waiting for it feel slow – even if it transfers little data.'**
+  String get diskActiveHint;
+
+  /// No description provided for @logicalCoresCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 logical core} other{{count} logical cores}}'**
+  String logicalCoresCount(int count);
+
+  /// No description provided for @networkDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Down {rate}'**
+  String networkDown(String rate);
+
+  /// No description provided for @networkUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up {rate}'**
+  String networkUp(String rate);
 }
 
 class _AppLocalizationsDelegate

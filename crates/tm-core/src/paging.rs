@@ -127,88 +127,26 @@ mod imp {
 #[cfg(windows)]
 mod imp {
     use super::PagingSnapshot;
-    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
-    use windows_sys::Win32::System::Performance::{
-        PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterValue,
-        PdhOpenQueryW, PDH_FMT_COUNTERVALUE, PDH_FMT_DOUBLE,
-    };
+    use crate::pdh::{Counter, Query};
     use windows_sys::Win32::System::ProcessStatus::{
         K32GetPerformanceInfo, PERFORMANCE_INFORMATION,
     };
 
-    /// A PDH query for the paging rate counters. PDH computes the rates
-    /// between two collections itself.
-    struct Query {
-        query: isize,
-        pages_in: isize,
-        pages_out: isize,
-    }
-
-    impl Query {
-        fn open() -> Option<Self> {
-            let mut query = 0;
-            // SAFETY: valid out pointer; a null data source means live data.
-            if unsafe { PdhOpenQueryW(std::ptr::null(), 0, &mut query) } != ERROR_SUCCESS {
-                return None;
-            }
-            let mut q = Self {
-                query,
-                pages_in: 0,
-                pages_out: 0,
-            };
-            q.pages_in = q.add("\\Memory\\Pages Input/sec")?;
-            q.pages_out = q.add("\\Memory\\Pages Output/sec")?;
-            // SAFETY: the query handle is valid. The first collection only
-            // sets the baseline for the rates.
-            unsafe { PdhCollectQueryData(q.query) };
-            Some(q)
-        }
-
-        fn add(&self, path: &str) -> Option<isize> {
-            let wide: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
-            let mut counter = 0;
-            // SAFETY: `wide` is NUL-terminated and outlives the call.
-            let status =
-                unsafe { PdhAddEnglishCounterW(self.query, wide.as_ptr(), 0, &mut counter) };
-            (status == ERROR_SUCCESS).then_some(counter)
-        }
-
-        fn value(&self, counter: isize) -> Option<f64> {
-            // SAFETY: zeroed is a valid bit pattern for this plain C struct.
-            let mut value: PDH_FMT_COUNTERVALUE = unsafe { std::mem::zeroed() };
-            // SAFETY: valid counter handle and out pointer.
-            let status = unsafe {
-                PdhGetFormattedCounterValue(
-                    counter,
-                    PDH_FMT_DOUBLE,
-                    std::ptr::null_mut(),
-                    &mut value,
-                )
-            };
-            // SAFETY: PDH_FMT_DOUBLE fills the double variant; the value was
-            // zero-initialised, so reading it is defined even on failure.
-            let double = unsafe { value.Anonymous.doubleValue };
-            // CStatus 0 = valid data, 1 = new data.
-            (status == ERROR_SUCCESS && value.CStatus <= 1).then_some(double)
-        }
-    }
-
-    impl Drop for Query {
-        fn drop(&mut self) {
-            // SAFETY: the handle came from PdhOpenQueryW and is closed once.
-            unsafe { PdhCloseQuery(self.query) };
-        }
-    }
-
     pub struct Reader {
-        query: Option<Query>,
+        /// Paging rate counters; PDH computes the rates between collections.
+        query: Option<(Query, Counter, Counter)>,
     }
 
     impl Reader {
         pub fn new() -> Self {
-            Self {
-                query: Query::open(),
-            }
+            let query = Query::open().and_then(|q| {
+                let pages_in = q.add("\\Memory\\Pages Input/sec")?;
+                let pages_out = q.add("\\Memory\\Pages Output/sec")?;
+                // Baseline, so the first reading already has rates.
+                q.collect();
+                Some((q, pages_in, pages_out))
+            });
+            Self { query }
         }
 
         pub fn read(&mut self) -> PagingSnapshot {
@@ -225,9 +163,8 @@ mod imp {
             let pages = |v: usize| ok.then_some(v as u64 * page_size);
 
             let (page_in, page_out) = match &self.query {
-                // SAFETY: valid query handle.
-                Some(q) if unsafe { PdhCollectQueryData(q.query) } == ERROR_SUCCESS => {
-                    (q.value(q.pages_in), q.value(q.pages_out))
+                Some((q, pages_in, pages_out)) if q.collect() => {
+                    (q.value(*pages_in), q.value(*pages_out))
                 }
                 _ => (None, None),
             };

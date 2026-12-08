@@ -64,6 +64,8 @@ void main() {
     expect(_inTile('stat-memory', '25%'), findsOneWidget);
     expect(find.text('4.0 GB of 16.0 GB'), findsOneWidget);
     expect(_inTile('stat-processes', '123'), findsOneWidget);
+    expect(_inTile('stat-cpu', '2 logical cores'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('#1'), 300);
     expect(find.text('#1'), findsOneWidget);
   });
 
@@ -73,7 +75,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('CPU-Auslastung'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Auslastung pro Kern'), 300);
     expect(find.text('Auslastung pro Kern'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('stat-cpu')), -300);
     expect(_inTile('stat-cpu', '42\u00a0%'), findsOneWidget);
     expect(find.text('4,0 GB von 16,0 GB'), findsOneWidget);
   });
@@ -357,5 +361,52 @@ void main() {
     stream.add(sample(t: 0, paging: paging(pageIn: null, pageOut: null)));
     await tester.pumpAndSettle();
     expect(find.text('Paging between memory and disk'), findsNothing);
+  });
+
+  testWidgets('shows network and drive activity', (tester) async {
+    await tester.pumpWidget(shell());
+    stream.add(
+      sample(
+        t: 1000,
+        networks: [adapter('Ethernet', down: 2 << 20, up: 512 << 10)],
+        drives: [
+          drive('0 C:', active: 64, read: 3 << 20, write: 1 << 20),
+          drive('nvme0n1', model: 'Fast SSD', active: 3),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_inTile('stat-network', '2.5 MB/s'), findsOneWidget);
+    expect(
+      _inTile('stat-network', 'Down 2.0 MB/s\nUp 512.0 KB/s'),
+      findsOneWidget,
+    );
+
+    final drives = find.byKey(const Key('drives'));
+    await tester.scrollUntilVisible(drives, 300);
+    Finder inDrives(String text) =>
+        find.descendant(of: drives, matching: find.text(text));
+    expect(inDrives('Disk 0 (C:)'), findsOneWidget);
+    expect(inDrives('Fast SSD'), findsOneWidget);
+    expect(inDrives('nvme0n1'), findsOneWidget);
+    expect(
+      inDrives('Active 64% · Read 3.0 MB/s · Write 1.0 MB/s'),
+      findsOneWidget,
+    );
+    expect(find.text('Disk active time (busiest drive)'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Network (all adapters)'), 300);
+  });
+
+  testWidgets('hides drive and network charts when there are none', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    stream.add(sample(t: 1000, networks: const [], drives: const []));
+    await tester.pumpAndSettle();
+    expect(_inTile('stat-network', 'No network adapter found'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Usage per core'), 300);
+    expect(find.text('Disk active time (busiest drive)'), findsNothing);
+    expect(find.text('Network (all adapters)'), findsNothing);
+    expect(find.byKey(const Key('drives')), findsNothing);
   });
 }

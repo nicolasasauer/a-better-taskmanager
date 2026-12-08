@@ -5,13 +5,19 @@
 
 pub mod actions;
 mod collector;
+mod drives;
 mod history;
+mod network;
 mod paging;
+#[cfg(windows)]
+mod pdh;
 mod process;
 mod snapshot;
 
 pub use collector::{Collector, CollectorError};
+pub use drives::{DriveReader, DriveSnapshot};
 pub use history::History;
+pub use network::{NetworkReader, NetworkSnapshot};
 pub use paging::{PagingReader, PagingSnapshot};
 pub use process::ProcessSnapshot;
 pub use snapshot::{CpuSnapshot, MemorySnapshot, SystemSnapshot};

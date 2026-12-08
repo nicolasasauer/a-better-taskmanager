@@ -422,6 +422,24 @@ impl SseDecode for bool {
     }
 }
 
+impl SseDecode for crate::api::monitor::DriveSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_model = <Option<String>>::sse_decode(deserializer);
+        let mut var_activePercent = <f32>::sse_decode(deserializer);
+        let mut var_readBytesPerSec = <i64>::sse_decode(deserializer);
+        let mut var_writeBytesPerSec = <i64>::sse_decode(deserializer);
+        return crate::api::monitor::DriveSample {
+            name: var_name,
+            model: var_model,
+            active_percent: var_activePercent,
+            read_bytes_per_sec: var_readBytesPerSec,
+            write_bytes_per_sec: var_writeBytesPerSec,
+        };
+    }
+}
+
 impl SseDecode for f32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -440,6 +458,32 @@ impl SseDecode for i64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_i64::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for Vec<crate::api::monitor::DriveSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::monitor::DriveSample>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::monitor::NetworkSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::monitor::NetworkSample>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
     }
 }
 
@@ -478,6 +522,20 @@ impl SseDecode for Vec<crate::api::monitor::ProcessSample> {
             ));
         }
         return ans_;
+    }
+}
+
+impl SseDecode for crate::api::monitor::NetworkSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_receivedBytesPerSec = <i64>::sse_decode(deserializer);
+        let mut var_sentBytesPerSec = <i64>::sse_decode(deserializer);
+        return crate::api::monitor::NetworkSample {
+            name: var_name,
+            received_bytes_per_sec: var_receivedBytesPerSec,
+            sent_bytes_per_sec: var_sentBytesPerSec,
+        };
     }
 }
 
@@ -545,6 +603,32 @@ impl SseDecode for Option<u32> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<u32>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<Vec<crate::api::monitor::DriveSample>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<Vec<crate::api::monitor::DriveSample>>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<Vec<crate::api::monitor::NetworkSample>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<Vec<crate::api::monitor::NetworkSample>>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -637,6 +721,10 @@ impl SseDecode for crate::api::monitor::SystemSample {
         let mut var_processes =
             <Option<Vec<crate::api::monitor::ProcessSample>>>::sse_decode(deserializer);
         let mut var_paging = <Option<crate::api::monitor::PagingSample>>::sse_decode(deserializer);
+        let mut var_drives =
+            <Option<Vec<crate::api::monitor::DriveSample>>>::sse_decode(deserializer);
+        let mut var_networks =
+            <Option<Vec<crate::api::monitor::NetworkSample>>>::sse_decode(deserializer);
         return crate::api::monitor::SystemSample {
             timestamp_ms: var_timestampMs,
             cpu_total: var_cpuTotal,
@@ -648,6 +736,8 @@ impl SseDecode for crate::api::monitor::SystemSample {
             process_count: var_processCount,
             processes: var_processes,
             paging: var_paging,
+            drives: var_drives,
+            networks: var_networks,
         };
     }
 }
@@ -761,6 +851,52 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::actions::ActionStatus>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::DriveSample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.model.into_into_dart().into_dart(),
+            self.active_percent.into_into_dart().into_dart(),
+            self.read_bytes_per_sec.into_into_dart().into_dart(),
+            self.write_bytes_per_sec.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::DriveSample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::DriveSample>
+    for crate::api::monitor::DriveSample
+{
+    fn into_into_dart(self) -> crate::api::monitor::DriveSample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::NetworkSample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.received_bytes_per_sec.into_into_dart().into_dart(),
+            self.sent_bytes_per_sec.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::NetworkSample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::NetworkSample>
+    for crate::api::monitor::NetworkSample
+{
+    fn into_into_dart(self) -> crate::api::monitor::NetworkSample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::monitor::PagingSample {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -850,6 +986,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::monitor::SystemSample {
             self.process_count.into_into_dart().into_dart(),
             self.processes.into_into_dart().into_dart(),
             self.paging.into_into_dart().into_dart(),
+            self.drives.into_into_dart().into_dart(),
+            self.networks.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -924,6 +1062,17 @@ impl SseEncode for bool {
     }
 }
 
+impl SseEncode for crate::api::monitor::DriveSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <Option<String>>::sse_encode(self.model, serializer);
+        <f32>::sse_encode(self.active_percent, serializer);
+        <i64>::sse_encode(self.read_bytes_per_sec, serializer);
+        <i64>::sse_encode(self.write_bytes_per_sec, serializer);
+    }
+}
+
 impl SseEncode for f32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -942,6 +1091,26 @@ impl SseEncode for i64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_i64::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for Vec<crate::api::monitor::DriveSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::monitor::DriveSample>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::monitor::NetworkSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::monitor::NetworkSample>::sse_encode(item, serializer);
+        }
     }
 }
 
@@ -972,6 +1141,15 @@ impl SseEncode for Vec<crate::api::monitor::ProcessSample> {
         for item in self {
             <crate::api::monitor::ProcessSample>::sse_encode(item, serializer);
         }
+    }
+}
+
+impl SseEncode for crate::api::monitor::NetworkSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <i64>::sse_encode(self.received_bytes_per_sec, serializer);
+        <i64>::sse_encode(self.sent_bytes_per_sec, serializer);
     }
 }
 
@@ -1031,6 +1209,26 @@ impl SseEncode for Option<u32> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <u32>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<Vec<crate::api::monitor::DriveSample>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<crate::api::monitor::DriveSample>>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<Vec<crate::api::monitor::NetworkSample>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<crate::api::monitor::NetworkSample>>::sse_encode(value, serializer);
         }
     }
 }
@@ -1103,6 +1301,8 @@ impl SseEncode for crate::api::monitor::SystemSample {
         <u32>::sse_encode(self.process_count, serializer);
         <Option<Vec<crate::api::monitor::ProcessSample>>>::sse_encode(self.processes, serializer);
         <Option<crate::api::monitor::PagingSample>>::sse_encode(self.paging, serializer);
+        <Option<Vec<crate::api::monitor::DriveSample>>>::sse_encode(self.drives, serializer);
+        <Option<Vec<crate::api::monitor::NetworkSample>>>::sse_encode(self.networks, serializer);
     }
 }
 

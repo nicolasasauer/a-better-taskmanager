@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `millis`, `to_i64`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`
 
 /// Shortest interval accepted by [`set_sample_interval`].
 int minSampleIntervalMs() =>
@@ -31,6 +31,71 @@ int setSampleInterval({required int intervalMs}) => RustLib.instance.api
 /// accumulate as drift.
 Stream<SystemSample> watchSystem() =>
     RustLib.instance.api.crateApiMonitorWatchSystem();
+
+/// One physical drive, as sent to Dart.
+class DriveSample {
+  /// Device name (Linux) or `<disk number> <drive letters>` (Windows).
+  final String name;
+  final String? model;
+
+  /// Share of the time the drive was busy, 0–100.
+  final double activePercent;
+  final PlatformInt64 readBytesPerSec;
+  final PlatformInt64 writeBytesPerSec;
+
+  const DriveSample({
+    required this.name,
+    this.model,
+    required this.activePercent,
+    required this.readBytesPerSec,
+    required this.writeBytesPerSec,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      model.hashCode ^
+      activePercent.hashCode ^
+      readBytesPerSec.hashCode ^
+      writeBytesPerSec.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DriveSample &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          model == other.model &&
+          activePercent == other.activePercent &&
+          readBytesPerSec == other.readBytesPerSec &&
+          writeBytesPerSec == other.writeBytesPerSec;
+}
+
+/// One physical network adapter, as sent to Dart.
+class NetworkSample {
+  final String name;
+  final PlatformInt64 receivedBytesPerSec;
+  final PlatformInt64 sentBytesPerSec;
+
+  const NetworkSample({
+    required this.name,
+    required this.receivedBytesPerSec,
+    required this.sentBytesPerSec,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^ receivedBytesPerSec.hashCode ^ sentBytesPerSec.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NetworkSample &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          receivedBytesPerSec == other.receivedBytesPerSec &&
+          sentBytesPerSec == other.sentBytesPerSec;
+}
 
 /// Memory moved between RAM and the disk, and the commit charge, as sent to
 /// Dart. `None` fields are not available on this platform.
@@ -151,6 +216,13 @@ class SystemSample {
   /// [`SystemSample::processes`].
   final PagingSample? paging;
 
+  /// Physical drives; present on the same samples as the process list.
+  final List<DriveSample>? drives;
+
+  /// Physical network adapters; present on the same samples as the
+  /// process list.
+  final List<NetworkSample>? networks;
+
   const SystemSample({
     required this.timestampMs,
     required this.cpuTotal,
@@ -162,6 +234,8 @@ class SystemSample {
     required this.processCount,
     this.processes,
     this.paging,
+    this.drives,
+    this.networks,
   });
 
   @override
@@ -175,7 +249,9 @@ class SystemSample {
       swapTotalBytes.hashCode ^
       processCount.hashCode ^
       processes.hashCode ^
-      paging.hashCode;
+      paging.hashCode ^
+      drives.hashCode ^
+      networks.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -191,5 +267,7 @@ class SystemSample {
           swapTotalBytes == other.swapTotalBytes &&
           processCount == other.processCount &&
           processes == other.processes &&
-          paging == other.paging;
+          paging == other.paging &&
+          drives == other.drives &&
+          networks == other.networks;
 }

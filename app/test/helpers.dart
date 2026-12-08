@@ -34,16 +34,32 @@ SystemSample sample({
   double cpu = 42,
   int used = 4 << 30,
   List<ProcessSample>? processes,
+  PagingSample? paging,
+  int swapUsed = 0,
+  int swapTotal = 0,
 }) => SystemSample(
   timestampMs: t,
   cpuTotal: cpu,
   cpuPerCore: Float32List.fromList([10, 90]),
   memoryUsedBytes: used,
   memoryTotalBytes: 16 << 30,
-  swapUsedBytes: 0,
-  swapTotalBytes: 0,
+  swapUsedBytes: swapUsed,
+  swapTotalBytes: swapTotal,
   processCount: processes?.length ?? 123,
   processes: processes,
+  paging: paging,
+);
+
+PagingSample paging({
+  int? pageIn = 0,
+  int? pageOut = 0,
+  int? commitUsed,
+  int? commitLimit,
+}) => PagingSample(
+  pageInBytesPerSec: pageIn,
+  pageOutBytesPerSec: pageOut,
+  commitUsedBytes: commitUsed,
+  commitLimitBytes: commitLimit,
 );
 
 Widget localizedApp(Widget home, {Locale locale = const Locale('en')}) =>

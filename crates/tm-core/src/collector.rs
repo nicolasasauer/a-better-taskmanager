@@ -6,7 +6,7 @@ use sysinfo::{
 };
 
 use crate::process::is_listed;
-use crate::{CpuSnapshot, MemorySnapshot, ProcessSnapshot, SystemSnapshot};
+use crate::{CpuSnapshot, MemorySnapshot, PagingReader, ProcessSnapshot, SystemSnapshot};
 
 /// Samples system metrics.
 ///
@@ -21,6 +21,7 @@ pub struct Collector {
     system: System,
     process_interval: Duration,
     last_process_refresh: Option<Instant>,
+    paging: PagingReader,
 }
 
 impl Collector {
@@ -36,6 +37,7 @@ impl Collector {
             system,
             process_interval: crate::DEFAULT_PROCESS_INTERVAL,
             last_process_refresh: None,
+            paging: PagingReader::new(),
         })
     }
 
@@ -56,6 +58,9 @@ impl Collector {
             .last_process_refresh
             .is_none_or(|t| t.elapsed() >= self.process_interval);
         let processes = processes_due.then(|| self.refresh_processes());
+        // Paging rates are averages, so reading them as often as the process
+        // list is enough and keeps the 100 ms tick cheap.
+        let paging = processes_due.then(|| self.paging.read());
         let cpu = CpuSnapshot {
             total: self.system.global_cpu_usage(),
             per_core: self.system.cpus().iter().map(|c| c.usage()).collect(),
@@ -78,6 +83,7 @@ impl Collector {
                 .filter(|p| is_listed(p))
                 .count(),
             processes,
+            paging,
         }
     }
 
@@ -168,6 +174,7 @@ mod tests {
         let second = c.sample();
         assert_eq!(c.last_process_refresh, refreshed_at, "not due yet");
         assert!(second.processes.is_none());
+        assert!(first.paging.is_some() && second.paging.is_none());
 
         c.set_process_interval(Duration::ZERO);
         let third = c.sample();

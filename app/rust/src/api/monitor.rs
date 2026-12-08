@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use tm_core::{Collector, ProcessSnapshot, SystemSnapshot};
+use tm_core::{Collector, PagingSnapshot, ProcessSnapshot, SystemSnapshot};
 
 use crate::frb_generated::StreamSink;
 
@@ -23,6 +23,29 @@ pub struct SystemSample {
     /// Full process list; only present on samples where it was refreshed
     /// (about once per second), `None` otherwise.
     pub processes: Option<Vec<ProcessSample>>,
+    /// Paging activity and commit charge; present on the same samples as
+    /// [`SystemSample::processes`].
+    pub paging: Option<PagingSample>,
+}
+
+/// Memory moved between RAM and the disk, and the commit charge, as sent to
+/// Dart. `None` fields are not available on this platform.
+pub struct PagingSample {
+    pub page_in_bytes_per_sec: Option<i64>,
+    pub page_out_bytes_per_sec: Option<i64>,
+    pub commit_used_bytes: Option<i64>,
+    pub commit_limit_bytes: Option<i64>,
+}
+
+impl From<PagingSnapshot> for PagingSample {
+    fn from(p: PagingSnapshot) -> Self {
+        Self {
+            page_in_bytes_per_sec: p.page_in_bytes_per_sec.map(to_i64),
+            page_out_bytes_per_sec: p.page_out_bytes_per_sec.map(to_i64),
+            commit_used_bytes: p.commit_used.map(to_i64),
+            commit_limit_bytes: p.commit_limit.map(to_i64),
+        }
+    }
 }
 
 /// One process, as sent to Dart.
@@ -73,6 +96,7 @@ impl From<SystemSnapshot> for SystemSample {
             processes: s
                 .processes
                 .map(|list| list.into_iter().map(Into::into).collect()),
+            paging: s.paging.map(Into::into),
         }
     }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:a_better_taskmanager/src/model/memory_pressure.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,62 @@ void main() {
     stream.addError(StateError('boom'));
     await pumpEventQueue();
     expect(controller.error, isA<StateError>());
+    controller.dispose();
+    await stream.close();
+  });
+
+  test('tracks paging and classifies memory pressure', () async {
+    final stream = StreamController<SystemSample>();
+    final controller = MonitorController(stream.stream);
+    const mb = 1 << 20;
+    const gb = 1 << 30;
+
+    stream.add(sample(t: 0, used: 4 * gb, paging: paging(pageOut: 0)));
+    await pumpEventQueue();
+    expect(controller.memoryPressure, MemoryPressure.relaxed);
+
+    // Low memory and steady paging out: swapping.
+    for (var t = 1000; t <= 5000; t += 1000) {
+      stream
+        ..add(
+          sample(
+            t: t,
+            used: 15 * gb,
+            paging: paging(pageIn: mb, pageOut: 8 * mb),
+          ),
+        )
+        ..add(sample(t: t + 500, used: 15 * gb)); // no paging reading
+    }
+    await pumpEventQueue();
+    expect(controller.memoryPressure, MemoryPressure.swapping);
+    expect(controller.paging, hasLength(6));
+    expect(controller.pagingChart.last.value, 9 * mb);
+    expect(controller.pagingAt(2400)!.timestampMs, 2000);
+    expect(controller.latest!.paging, isNull);
+    expect(
+      controller.samples.firstWhere((s) => s.timestampMs == 1000).paging,
+      isNotNull,
+      reason: 'the history keeps paging readings',
+    );
+
+    // Paging has stopped for longer than the averaging span: only tight.
+    for (var t = 6000; t <= 12000; t += 1000) {
+      stream.add(sample(t: t, used: 15 * gb, paging: paging(pageOut: 0)));
+    }
+    await pumpEventQueue();
+    expect(controller.memoryPressure, MemoryPressure.tight);
+
+    controller.dispose();
+    await stream.close();
+  });
+
+  test('platforms without paging rates keep the chart empty', () async {
+    final stream = StreamController<SystemSample>();
+    final controller = MonitorController(stream.stream);
+    stream.add(sample(t: 0, paging: paging(pageIn: null, pageOut: null)));
+    await pumpEventQueue();
+    expect(controller.latestPaging, isNotNull);
+    expect(controller.paging, isEmpty);
     controller.dispose();
     await stream.close();
   });

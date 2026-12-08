@@ -78,5 +78,20 @@
   "resultFailed": "Aktion für {name} fehlgeschlagen: {message}",
   "resultPrioritySet": "Priorität von {name} auf „{priority}“ gesetzt.",
   "resultPathCopied": "Pfad kopiert.",
-  "pauseShortcutHint": "Diagramme anhalten oder fortsetzen (Leertaste)"
+  "pauseShortcutHint": "Diagramme anhalten oder fortsetzen (Leertaste)",
+  "memoryPressure": "Speicherdruck",
+  "pressureRelaxed": "Entspannt",
+  "pressureTight": "Knapp",
+  "pressureSwapping": "Lagert aus",
+  "pressureRelaxedHint": "Es ist genug Speicher frei. Ein voller Cache ist normal: Das System gibt zwischengespeicherten Speicher sofort an Apps ab, wenn sie ihn brauchen.",
+  "pressureTightHint": "Es ist nur noch wenig Speicher frei. Geht er aus, lagert das System Speicher auf den Datenträger aus und wird langsamer. Nicht benötigte Apps zu schließen hilft.",
+  "pressureSwappingHint": "Der Speicher ist voll, deshalb lagert das System gerade Daten auf den Datenträger aus. Das macht den PC spürbar langsamer. Nicht benötigte Apps zu schließen hilft.",
+  "swapUsage": "Swap: {used} von {total}",
+  "pageFileUsage": "Auslagerungsdatei: {used} von {total}",
+  "noSwap": "Kein Swap eingerichtet",
+  "noPageFile": "Keine Auslagerungsdatei",
+  "commitUsage": "Zugesichert: {used} von {limit}",
+  "commitHint": "Zugesicherter Speicher ist das, was Apps reserviert haben. Erreicht er die Grenze (RAM + Auslagerungsdatei), können Apps nicht mehr starten oder abstürzen.",
+  "pagingTitle": "Auslagerung zwischen Speicher und Datenträger",
+  "pagingTooltip": "auf Datenträger {out} · zurück in den Speicher {inBytes}"
 }

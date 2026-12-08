@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `millis`, `to_i64`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`
 
 /// Shortest interval accepted by [`set_sample_interval`].
 int minSampleIntervalMs() =>
@@ -31,6 +31,39 @@ int setSampleInterval({required int intervalMs}) => RustLib.instance.api
 /// accumulate as drift.
 Stream<SystemSample> watchSystem() =>
     RustLib.instance.api.crateApiMonitorWatchSystem();
+
+/// Memory moved between RAM and the disk, and the commit charge, as sent to
+/// Dart. `None` fields are not available on this platform.
+class PagingSample {
+  final PlatformInt64? pageInBytesPerSec;
+  final PlatformInt64? pageOutBytesPerSec;
+  final PlatformInt64? commitUsedBytes;
+  final PlatformInt64? commitLimitBytes;
+
+  const PagingSample({
+    this.pageInBytesPerSec,
+    this.pageOutBytesPerSec,
+    this.commitUsedBytes,
+    this.commitLimitBytes,
+  });
+
+  @override
+  int get hashCode =>
+      pageInBytesPerSec.hashCode ^
+      pageOutBytesPerSec.hashCode ^
+      commitUsedBytes.hashCode ^
+      commitLimitBytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PagingSample &&
+          runtimeType == other.runtimeType &&
+          pageInBytesPerSec == other.pageInBytesPerSec &&
+          pageOutBytesPerSec == other.pageOutBytesPerSec &&
+          commitUsedBytes == other.commitUsedBytes &&
+          commitLimitBytes == other.commitLimitBytes;
+}
 
 /// One process, as sent to Dart.
 class ProcessSample {
@@ -114,6 +147,10 @@ class SystemSample {
   /// (about once per second), `None` otherwise.
   final List<ProcessSample>? processes;
 
+  /// Paging activity and commit charge; present on the same samples as
+  /// [`SystemSample::processes`].
+  final PagingSample? paging;
+
   const SystemSample({
     required this.timestampMs,
     required this.cpuTotal,
@@ -124,6 +161,7 @@ class SystemSample {
     required this.swapTotalBytes,
     required this.processCount,
     this.processes,
+    this.paging,
   });
 
   @override
@@ -136,7 +174,8 @@ class SystemSample {
       swapUsedBytes.hashCode ^
       swapTotalBytes.hashCode ^
       processCount.hashCode ^
-      processes.hashCode;
+      processes.hashCode ^
+      paging.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -151,5 +190,6 @@ class SystemSample {
           swapUsedBytes == other.swapUsedBytes &&
           swapTotalBytes == other.swapTotalBytes &&
           processCount == other.processCount &&
-          processes == other.processes;
+          processes == other.processes &&
+          paging == other.paging;
 }

@@ -503,6 +503,30 @@ impl SseDecode for Option<f32> {
     }
 }
 
+impl SseDecode for Option<i64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<i64>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::monitor::PagingSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::monitor::PagingSample>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::actions::ProcessPriority> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -537,6 +561,22 @@ impl SseDecode for Option<Vec<crate::api::monitor::ProcessSample>> {
         } else {
             return None;
         }
+    }
+}
+
+impl SseDecode for crate::api::monitor::PagingSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_pageInBytesPerSec = <Option<i64>>::sse_decode(deserializer);
+        let mut var_pageOutBytesPerSec = <Option<i64>>::sse_decode(deserializer);
+        let mut var_commitUsedBytes = <Option<i64>>::sse_decode(deserializer);
+        let mut var_commitLimitBytes = <Option<i64>>::sse_decode(deserializer);
+        return crate::api::monitor::PagingSample {
+            page_in_bytes_per_sec: var_pageInBytesPerSec,
+            page_out_bytes_per_sec: var_pageOutBytesPerSec,
+            commit_used_bytes: var_commitUsedBytes,
+            commit_limit_bytes: var_commitLimitBytes,
+        };
     }
 }
 
@@ -596,6 +636,7 @@ impl SseDecode for crate::api::monitor::SystemSample {
         let mut var_processCount = <u32>::sse_decode(deserializer);
         let mut var_processes =
             <Option<Vec<crate::api::monitor::ProcessSample>>>::sse_decode(deserializer);
+        let mut var_paging = <Option<crate::api::monitor::PagingSample>>::sse_decode(deserializer);
         return crate::api::monitor::SystemSample {
             timestamp_ms: var_timestampMs,
             cpu_total: var_cpuTotal,
@@ -606,6 +647,7 @@ impl SseDecode for crate::api::monitor::SystemSample {
             swap_total_bytes: var_swapTotalBytes,
             process_count: var_processCount,
             processes: var_processes,
+            paging: var_paging,
         };
     }
 }
@@ -719,6 +761,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::actions::ActionStatus>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::PagingSample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.page_in_bytes_per_sec.into_into_dart().into_dart(),
+            self.page_out_bytes_per_sec.into_into_dart().into_dart(),
+            self.commit_used_bytes.into_into_dart().into_dart(),
+            self.commit_limit_bytes.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::PagingSample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::PagingSample>
+    for crate::api::monitor::PagingSample
+{
+    fn into_into_dart(self) -> crate::api::monitor::PagingSample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::actions::ProcessPriority {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -784,6 +849,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::monitor::SystemSample {
             self.swap_total_bytes.into_into_dart().into_dart(),
             self.process_count.into_into_dart().into_dart(),
             self.processes.into_into_dart().into_dart(),
+            self.paging.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -929,6 +995,26 @@ impl SseEncode for Option<f32> {
     }
 }
 
+impl SseEncode for Option<i64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <i64>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::monitor::PagingSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::monitor::PagingSample>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::actions::ProcessPriority> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -956,6 +1042,16 @@ impl SseEncode for Option<Vec<crate::api::monitor::ProcessSample>> {
         if let Some(value) = self {
             <Vec<crate::api::monitor::ProcessSample>>::sse_encode(value, serializer);
         }
+    }
+}
+
+impl SseEncode for crate::api::monitor::PagingSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<i64>>::sse_encode(self.page_in_bytes_per_sec, serializer);
+        <Option<i64>>::sse_encode(self.page_out_bytes_per_sec, serializer);
+        <Option<i64>>::sse_encode(self.commit_used_bytes, serializer);
+        <Option<i64>>::sse_encode(self.commit_limit_bytes, serializer);
     }
 }
 
@@ -1006,6 +1102,7 @@ impl SseEncode for crate::api::monitor::SystemSample {
         <i64>::sse_encode(self.swap_total_bytes, serializer);
         <u32>::sse_encode(self.process_count, serializer);
         <Option<Vec<crate::api::monitor::ProcessSample>>>::sse_encode(self.processes, serializer);
+        <Option<crate::api::monitor::PagingSample>>::sse_encode(self.paging, serializer);
     }
 }
 

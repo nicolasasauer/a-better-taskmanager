@@ -940,10 +940,23 @@ class _TileGrid extends StatelessWidget {
               .floor()
               .clamp(2, tiles.length);
       final width = (constraints.maxWidth - _spacing * (columns - 1)) / columns;
-      return Wrap(
+      // Row by row, so the tiles of a row share one height: a tile with a
+      // longer text doesn't stick out below its neighbours.
+      return Column(
         spacing: _spacing,
-        runSpacing: _spacing,
-        children: [for (final t in tiles) SizedBox(width: width, child: t)],
+        children: [
+          for (var i = 0; i < tiles.length; i += columns)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: _spacing,
+                children: [
+                  for (final t in tiles.skip(i).take(columns))
+                    SizedBox(width: width, child: t),
+                ],
+              ),
+            ),
+        ],
       );
     },
   );

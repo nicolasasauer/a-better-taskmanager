@@ -294,7 +294,7 @@
   "pressureRelaxedHint": "Enough memory is available. A full cache is normal: the system hands cached memory to apps instantly when they need it.",
   "pressureTightHint": "Little memory is left. If it runs out, the system starts moving memory to the disk and gets slower. Closing apps you don't need helps.",
   "pressureSwappingHint": "Memory is full, so the system is moving data to the disk right now. This makes the PC noticeably slower. Closing apps you don't need helps.",
-  "swapUsage": "Swap: {used} of {total}",
+  "swapUsage": "Swap: {used} / {total}",
   "@swapUsage": {
     "placeholders": {
       "used": {
@@ -305,7 +305,7 @@
       }
     }
   },
-  "pageFileUsage": "Page file: {used} of {total}",
+  "pageFileUsage": "Page file: {used} / {total}",
   "@pageFileUsage": {
     "placeholders": {
       "used": {
@@ -318,7 +318,7 @@
   },
   "noSwap": "No swap configured",
   "noPageFile": "No page file",
-  "commitUsage": "Committed: {used} of {limit}",
+  "commitUsage": "Committed: {used} / {limit}",
   "@commitUsage": {
     "placeholders": {
       "used": {

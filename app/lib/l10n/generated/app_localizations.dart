@@ -620,13 +620,13 @@ abstract class AppLocalizations {
   /// No description provided for @swapUsage.
   ///
   /// In en, this message translates to:
-  /// **'Swap: {used} of {total}'**
+  /// **'Swap: {used} / {total}'**
   String swapUsage(String used, String total);
 
   /// No description provided for @pageFileUsage.
   ///
   /// In en, this message translates to:
-  /// **'Page file: {used} of {total}'**
+  /// **'Page file: {used} / {total}'**
   String pageFileUsage(String used, String total);
 
   /// No description provided for @noSwap.
@@ -644,7 +644,7 @@ abstract class AppLocalizations {
   /// No description provided for @commitUsage.
   ///
   /// In en, this message translates to:
-  /// **'Committed: {used} of {limit}'**
+  /// **'Committed: {used} / {limit}'**
   String commitUsage(String used, String limit);
 
   /// No description provided for @commitHint.

@@ -506,7 +506,7 @@ void main() {
     expect(
       find.descendant(
         of: tile,
-        matching: find.textContaining('Page file: 3.0\u00a0GB of 8.0\u00a0GB'),
+        matching: find.textContaining('Page file: 3.0\u00a0GB / 8.0\u00a0GB'),
       ),
       findsOneWidget,
     );
@@ -514,7 +514,7 @@ void main() {
       find.descendant(
         of: tile,
         matching: find.textContaining(
-          'Committed: 20.0\u00a0GB of 24.0\u00a0GB',
+          'Committed: 20.0\u00a0GB / 24.0\u00a0GB',
         ),
       ),
       findsOneWidget,

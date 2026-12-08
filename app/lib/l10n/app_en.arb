@@ -2195,5 +2195,111 @@
   "mcpConnectAfter": "Allow reading first – then this shows how to connect an assistant.",
   "@mcpConnectAfter": {
     "description": "MCP dialog: connect section while off"
+  },
+  "eventTrackTitle": "Event track",
+  "@eventTrackTitle": {
+    "description": "Overview: heading of the event track"
+  },
+  "eventTrackHint": "One row per program or kind of event in the time span of the charts. Bars show when a program ran, marks single events. Point at a row to see its events in the charts; click a name to open the program, a bar or mark to go to that moment.",
+  "@eventTrackHint": {
+    "description": "Overview: event track info"
+  },
+  "eventsShownAll": "All",
+  "@eventsShownAll": {
+    "description": "Event track: show all events"
+  },
+  "eventsShownImportant": "Important",
+  "@eventsShownImportant": {
+    "description": "Event track: only important events (scans, updates, crashes, spikes)"
+  },
+  "eventsShownOff": "Off",
+  "@eventsShownOff": {
+    "description": "Event track: no track and no markers"
+  },
+  "eventTrackNone": "Nothing happened in this time span",
+  "@eventTrackNone": {
+    "description": "Event track: empty"
+  },
+  "eventTrackOff": "Events are hidden in the charts – the list below still has them.",
+  "@eventTrackOff": {
+    "description": "Event track: turned off"
+  },
+  "eventRowCount": "×{count}",
+  "@eventRowCount": {
+    "description": "Event track: how often (runs of a program, events of a kind)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRowOpenHint": "Open {name}",
+  "@eventRowOpenHint": {
+    "description": "Event track: tooltip of a row's name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventRowShowHint": "{name}: show the newest one",
+  "@eventRowShowHint": {
+    "description": "Event track: tooltip of a row's name when nothing can be opened",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventRowSemantics": "{name}, {count} times, last at {time}",
+  "@eventRowSemantics": {
+    "description": "Event track: screen reader text of a row",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "eventKindCpuSpike": "CPU spike",
+  "@eventKindCpuSpike": {
+    "description": "Event track row"
+  },
+  "eventKindDiskBusy": "Drive fully busy",
+  "@eventKindDiskBusy": {
+    "description": "Event track row"
+  },
+  "eventKindSwapping": "Swapping",
+  "@eventKindSwapping": {
+    "description": "Event track row"
+  },
+  "eventKindSwapGrew": "Swap grew",
+  "@eventKindSwapGrew": {
+    "description": "Event track row"
+  },
+  "eventKindAntivirusScan": "Virus scan",
+  "@eventKindAntivirusScan": {
+    "description": "Event track row"
+  },
+  "eventKindSystemUpdate": "System update",
+  "@eventKindSystemUpdate": {
+    "description": "Event track row"
+  },
+  "eventKindSearchIndexing": "Search indexing",
+  "@eventKindSearchIndexing": {
+    "description": "Event track row"
+  },
+  "eventKindMaintenance": "Maintenance",
+  "@eventKindMaintenance": {
+    "description": "Event track row"
+  },
+  "eventKindCrashReport": "Crash",
+  "@eventKindCrashReport": {
+    "description": "Event track row"
   }
 }

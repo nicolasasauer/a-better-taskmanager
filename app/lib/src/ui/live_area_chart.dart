@@ -44,6 +44,7 @@ class LiveAreaChart extends StatefulWidget {
     this.selectedMs,
     this.onSelect,
     this.markers = const [],
+    this.highlightedMarkers = const [],
     this.markerLabel,
     this.peaks = const [],
     this.onZoom,
@@ -90,6 +91,10 @@ class LiveAreaChart extends StatefulWidget {
 
   /// Timestamps of events, drawn as thin dashed lines.
   final List<int> markers;
+
+  /// Timestamps of the events to point out (e.g. those of the event track's
+  /// row under the pointer), drawn solid and stronger than [markers].
+  final List<int> highlightedMarkers;
 
   /// The highest value of each span, for downsampled history where
   /// [points] are averages: drawn as a thin line above the area.
@@ -331,6 +336,10 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                         markerXs: [
                           for (final ms in widget.markers) geometry.xFor(ms),
                         ],
+                        highlightXs: [
+                          for (final ms in widget.highlightedMarkers)
+                            geometry.xFor(ms),
+                        ],
                         startLabel:
                             widget.startLabel ?? l10n.secondsAgo(spanSeconds),
                         endLabel: widget.endLabel ?? l10n.now,
@@ -477,6 +486,7 @@ class _AreaChartPainter extends CustomPainter {
     required this.dragSpan,
     required this.selectedX,
     required this.markerXs,
+    required this.highlightXs,
     required this.startLabel,
     required this.endLabel,
     required this.yLabel,
@@ -495,6 +505,7 @@ class _AreaChartPainter extends CustomPainter {
   final (double, double)? dragSpan;
   final double? selectedX;
   final List<double> markerXs;
+  final List<double> highlightXs;
   final String startLabel;
   final String endLabel;
   final String Function(double value) yLabel;
@@ -560,6 +571,19 @@ class _AreaChartPainter extends CustomPainter {
         markerPaint..style = PaintingStyle.fill,
       );
       markerPaint.style = PaintingStyle.stroke;
+    }
+    // Pointed-out events (a row of the event track under the pointer):
+    // solid, in the text colour, so they stand out from the dashed ones.
+    final highlightPaint = Paint()
+      ..color = colors.textPrimary.withValues(alpha: 0.8)
+      ..strokeWidth = 1.5;
+    for (final x in highlightXs) {
+      if (x < plot.left || x > plot.right) continue;
+      canvas.drawLine(
+        Offset(x, plot.top),
+        Offset(x, plot.bottom),
+        highlightPaint,
+      );
     }
     // The marker under the pointer, solid, so it's clear which one the
     // tooltip explains.
@@ -754,6 +778,7 @@ class _AreaChartPainter extends CustomPainter {
       old.dragSpan != dragSpan ||
       old.selectedX != selectedX ||
       !listEquals(old.markerXs, markerXs) ||
+      !listEquals(old.highlightXs, highlightXs) ||
       old.geometry.newestMs != geometry.newestMs ||
       old.geometry.window != geometry.window ||
       old.geometry.maxValue != geometry.maxValue ||

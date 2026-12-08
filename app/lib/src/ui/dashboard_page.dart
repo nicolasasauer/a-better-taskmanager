@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
 import '../model/devices.dart';
+import '../model/event_track.dart';
 import '../model/events.dart';
 import '../model/history.dart';
 import '../model/memory_pressure.dart';
@@ -17,6 +18,7 @@ import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
 import 'app_theme.dart';
+import 'event_track.dart';
 import 'live_area_chart.dart';
 import 'sparkline.dart';
 
@@ -121,6 +123,10 @@ class DashboardPageState extends State<DashboardPage> {
   /// the data doesn't move away under the pointer; back to live when it
   /// leaves.
   int? _heldMs;
+
+  /// The event track's row under the pointer: its events are pointed out
+  /// in the charts.
+  EventRow? _trackRow;
 
   /// Span zoomed into, shorter than [_range]; `null` shows the whole range.
   /// Only while paused.
@@ -449,7 +455,21 @@ class DashboardPageState extends State<DashboardPage> {
               : controller.events)
         if (e.timestampMs >= endMs - rangeMs && e.timestampMs <= endMs) e,
     ];
-    final markers = [for (final e in events) e.timestampMs];
+    // Programs starting and ending only show in the charts while their row
+    // of the event track is pointed at: a build starts its compiler again
+    // and again, and those markers would hide the data.
+    final shown = _settings.eventsShown;
+    final hovered = shown == EventsShown.off ? null : _trackRow;
+    final highlighted = [
+      for (final e in hovered?.events ?? const <MonitorEvent>[]) e.timestampMs,
+    ];
+    final markers = shown == EventsShown.off
+        ? const <int>[]
+        : [
+            for (final e in events)
+              if (isImportantEvent(e.kind)) e.timestampMs,
+            ...highlighted,
+          ];
     final startLabel = live
         ? (_range.inDays >= 2
               ? l10n.daysAgo(_range.inDays)
@@ -493,6 +513,7 @@ class DashboardPageState extends State<DashboardPage> {
         endLabel: endLabel,
         selectedMs: _selectedMs,
         markers: markers,
+        highlightedMarkers: highlighted,
         markerLabel: markerLabel,
         onSelect: (ms) => _select(ms, which),
         onZoom: _zoomTo,
@@ -557,6 +578,24 @@ class DashboardPageState extends State<DashboardPage> {
         OverviewChart.diskActive,
       _ => OverviewChart.cpu,
     };
+
+    // Pause with the event in the middle (or at the newest data), and show
+    // the busiest processes of that moment.
+    void showEvent(MonitorEvent e) {
+      setState(() => _endMs = math.min(newestMs, e.timestampMs + rangeMs ~/ 2));
+      _select(e.timestampMs, chartOf(e));
+      showChart(chartOf(e));
+    }
+
+    // The running process of a row, newest first: the same pid and name.
+    ProcessSample? openable(EventRow row) {
+      if (widget.onOpenProcess == null || stored) return null;
+      for (final e in row.events.reversed) {
+        final p = running[e.pid];
+        if (p != null && p.name == e.process) return p;
+      }
+      return null;
+    }
 
     // Each tile leads to its chart (or, for processes, to the list).
     final tiles = <Widget>[
@@ -1083,19 +1122,37 @@ class DashboardPageState extends State<DashboardPage> {
             ),
             ...rows,
             const SizedBox(height: 16),
-            _EventsCard(
+            EventTrack(
               events: events,
-              time: clock,
-              onShow: (e) {
-                // Pause with the event in the middle (or at the newest
-                // data), and show the busiest processes of that moment.
-                setState(
-                  () =>
-                      _endMs = math.min(newestMs, e.timestampMs + rangeMs ~/ 2),
-                );
-                _select(e.timestampMs, chartOf(e));
-                showChart(chartOf(e));
+              fromMs: endMs - rangeMs,
+              toMs: endMs,
+              shown: shown,
+              onShownChanged: (v) => setState(() {
+                _trackRow = null;
+                _settings.eventsShown = v;
+              }),
+              icon: eventIcon,
+              onHover: (row) => setState(() => _trackRow = row),
+              canOpen: (row) => openable(row) != null,
+              onOpen: (row) {
+                if (openable(row) case final p?) {
+                  widget.onOpenProcess?.call(p);
+                } else {
+                  showEvent(row.latest);
+                }
               },
+              onShow: showEvent,
+            ),
+            const SizedBox(height: 16),
+            _EventsCard(
+              events: shown == EventsShown.important
+                  ? [
+                      for (final e in events)
+                        if (isImportantEvent(e.kind)) e,
+                    ]
+                  : events,
+              time: clock,
+              onShow: showEvent,
             ),
             if (devices.isNotEmpty) ...[
               const SizedBox(height: 16),

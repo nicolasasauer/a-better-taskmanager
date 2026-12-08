@@ -208,6 +208,15 @@ void main() {
     expect(root.children.single.name, 'big');
     expect(storageLargestFiles(generation: done.generation).first.size, 5000);
     expect(storageFolder(generation: done.generation + 1, id: 0), isNull);
+
+    // A temp folder holds nothing worth suggesting; an old result is refused.
+    expect(await storageCleanup(generation: done.generation), isEmpty);
+    expect(await storageCleanup(generation: done.generation + 1), isNull);
+    final outdated = await storageClean(
+      generation: done.generation + 1,
+      index: 0,
+    );
+    expect(outdated.status, CleanStatus.outdated);
   });
 
   testWidgets('records the history on disk while sampling', (tester) async {

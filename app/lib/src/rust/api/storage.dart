@@ -37,6 +37,134 @@ List<LargeFileInfo> storageLargestFiles({required int generation}) => RustLib
     .api
     .crateApiStorageStorageLargestFiles(generation: generation);
 
+/// Cleanup suggestions within scan `generation`, largest first, or `None`
+/// when that scan has been replaced.
+Future<List<CleanupItem>?> storageCleanup({required int generation}) =>
+    RustLib.instance.api.crateApiStorageStorageCleanup(generation: generation);
+
+/// Cleans suggestion `index` of [storage_cleanup] for scan `generation`.
+Future<CleanOutcome> storageClean({
+  required int generation,
+  required int index,
+}) => RustLib.instance.api.crateApiStorageStorageClean(
+  generation: generation,
+  index: index,
+);
+
+class CleanOutcome {
+  final CleanStatus status;
+  final PlatformInt64 moved;
+  final PlatformInt64 failed;
+  final String? message;
+
+  const CleanOutcome({
+    required this.status,
+    required this.moved,
+    required this.failed,
+    this.message,
+  });
+
+  @override
+  int get hashCode =>
+      status.hashCode ^ moved.hashCode ^ failed.hashCode ^ message.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CleanOutcome &&
+          runtimeType == other.runtimeType &&
+          status == other.status &&
+          moved == other.moved &&
+          failed == other.failed &&
+          message == other.message;
+}
+
+enum CleanStatus {
+  /// Everything moved to the recycle bin (or the bin emptied).
+  done,
+
+  /// Some items were in use and stayed.
+  partly,
+
+  /// The folder is no longer there.
+  gone,
+  accessDenied,
+
+  /// The suggestion no longer belongs to the current scan.
+  outdated,
+  failed,
+}
+
+/// Space that can be freed; see [storage_clean].
+class CleanupItem {
+  /// Pass to [storage_clean].
+  final int index;
+  final CleanupKindInfo kind;
+
+  /// The program or project it belongs to; may be empty.
+  final String name;
+  final String path;
+  final PlatformInt64 size;
+  final PlatformInt64 files;
+
+  /// For build folders: days since the project was last changed.
+  final int? untouchedDays;
+  final bool needsAdmin;
+
+  /// Cleaning empties the recycle bin, which can't be undone.
+  final bool permanent;
+
+  const CleanupItem({
+    required this.index,
+    required this.kind,
+    required this.name,
+    required this.path,
+    required this.size,
+    required this.files,
+    this.untouchedDays,
+    required this.needsAdmin,
+    required this.permanent,
+  });
+
+  @override
+  int get hashCode =>
+      index.hashCode ^
+      kind.hashCode ^
+      name.hashCode ^
+      path.hashCode ^
+      size.hashCode ^
+      files.hashCode ^
+      untouchedDays.hashCode ^
+      needsAdmin.hashCode ^
+      permanent.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CleanupItem &&
+          runtimeType == other.runtimeType &&
+          index == other.index &&
+          kind == other.kind &&
+          name == other.name &&
+          path == other.path &&
+          size == other.size &&
+          files == other.files &&
+          untouchedDays == other.untouchedDays &&
+          needsAdmin == other.needsAdmin &&
+          permanent == other.permanent;
+}
+
+enum CleanupKindInfo {
+  browserCache,
+  thumbnails,
+  packageCache,
+  temp,
+  crashDumps,
+  windowsUpdate,
+  recycleBin,
+  buildFolder,
+}
+
 /// A sub-folder, as listed in its parent.
 class FolderChild {
   final int id;

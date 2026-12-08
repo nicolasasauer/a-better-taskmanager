@@ -91,6 +91,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CapabilityStatus dco_decode_capability_status(dynamic raw);
 
   @protected
+  CleanOutcome dco_decode_clean_outcome(dynamic raw);
+
+  @protected
+  CleanStatus dco_decode_clean_status(dynamic raw);
+
+  @protected
+  CleanupItem dco_decode_cleanup_item(dynamic raw);
+
+  @protected
+  CleanupKindInfo dco_decode_cleanup_kind_info(dynamic raw);
+
+  @protected
   ConnectionInfo dco_decode_connection_info(dynamic raw);
 
   @protected
@@ -143,6 +155,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<CapabilityEntry> dco_decode_list_capability_entry(dynamic raw);
+
+  @protected
+  List<CleanupItem> dco_decode_list_cleanup_item(dynamic raw);
 
   @protected
   List<ConnectionInfo> dco_decode_list_connection_info(dynamic raw);
@@ -230,6 +245,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  List<CleanupItem>? dco_decode_opt_list_cleanup_item(dynamic raw);
 
   @protected
   List<DriveSample>? dco_decode_opt_list_drive_sample(dynamic raw);
@@ -369,6 +387,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CapabilityStatus sse_decode_capability_status(SseDeserializer deserializer);
 
   @protected
+  CleanOutcome sse_decode_clean_outcome(SseDeserializer deserializer);
+
+  @protected
+  CleanStatus sse_decode_clean_status(SseDeserializer deserializer);
+
+  @protected
+  CleanupItem sse_decode_cleanup_item(SseDeserializer deserializer);
+
+  @protected
+  CleanupKindInfo sse_decode_cleanup_kind_info(SseDeserializer deserializer);
+
+  @protected
   ConnectionInfo sse_decode_connection_info(SseDeserializer deserializer);
 
   @protected
@@ -425,6 +455,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<CapabilityEntry> sse_decode_list_capability_entry(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<CleanupItem> sse_decode_list_cleanup_item(SseDeserializer deserializer);
 
   @protected
   List<ConnectionInfo> sse_decode_list_connection_info(
@@ -540,6 +573,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  List<CleanupItem>? sse_decode_opt_list_cleanup_item(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<DriveSample>? sse_decode_opt_list_drive_sample(
@@ -715,6 +753,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_clean_outcome(CleanOutcome self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_clean_status(CleanStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_cleanup_item(CleanupItem self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_cleanup_kind_info(
+    CleanupKindInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_connection_info(
     ConnectionInfo self,
     SseSerializer serializer,
@@ -783,6 +836,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_capability_entry(
     List<CapabilityEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_cleanup_item(
+    List<CleanupItem> self,
     SseSerializer serializer,
   );
 
@@ -938,6 +997,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_list_cleanup_item(
+    List<CleanupItem>? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_list_drive_sample(

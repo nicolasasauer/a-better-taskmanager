@@ -5,6 +5,7 @@
 
 pub mod actions;
 mod capabilities;
+pub mod cleanup;
 mod collector;
 mod connections;
 mod drives;

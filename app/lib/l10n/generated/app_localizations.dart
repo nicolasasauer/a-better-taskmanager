@@ -2236,6 +2236,258 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This computer'**
   String get capTitleShort;
+
+  /// No description provided for @storageTabCleanup.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up'**
+  String get storageTabCleanup;
+
+  /// No description provided for @cleanupIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions only – nothing is removed until you choose it, and everything goes to the recycle bin first.'**
+  String get cleanupIntro;
+
+  /// No description provided for @cleanupTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {size} can be freed here'**
+  String cleanupTotal(String size);
+
+  /// No description provided for @cleanupNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to clean up found in this folder.'**
+  String get cleanupNothing;
+
+  /// No description provided for @cleanupBrowserCache.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} cache'**
+  String cleanupBrowserCache(String name);
+
+  /// No description provided for @cleanupBrowserCacheWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Copies of web pages and images the browser keeps to load sites faster.'**
+  String get cleanupBrowserCacheWhat;
+
+  /// No description provided for @cleanupBrowserCacheAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser downloads them again, so the first page loads are a bit slower. Close the browser first, otherwise files in use stay.'**
+  String get cleanupBrowserCacheAfter;
+
+  /// No description provided for @cleanupThumbnails.
+  ///
+  /// In en, this message translates to:
+  /// **'Thumbnail cache'**
+  String get cleanupThumbnails;
+
+  /// No description provided for @cleanupThumbnailsWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Small preview images of your pictures and videos.'**
+  String get cleanupThumbnailsWhat;
+
+  /// No description provided for @cleanupThumbnailsAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'They are created again when you open a folder.'**
+  String get cleanupThumbnailsAfter;
+
+  /// No description provided for @cleanupPackageCache.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} download cache'**
+  String cleanupPackageCache(String name);
+
+  /// No description provided for @cleanupPackageCacheWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Packages a developer tool downloaded once and keeps in case they\'re needed again.'**
+  String get cleanupPackageCacheWhat;
+
+  /// No description provided for @cleanupPackageCacheAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'They are downloaded again when a project needs them.'**
+  String get cleanupPackageCacheAfter;
+
+  /// No description provided for @cleanupTemp.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary files'**
+  String get cleanupTemp;
+
+  /// No description provided for @cleanupTempWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Files programs created for short-term use and left behind.'**
+  String get cleanupTempWhat;
+
+  /// No description provided for @cleanupTempAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is lost. Files still in use are skipped.'**
+  String get cleanupTempAfter;
+
+  /// No description provided for @cleanupCrashDumps.
+  ///
+  /// In en, this message translates to:
+  /// **'Crash reports'**
+  String get cleanupCrashDumps;
+
+  /// No description provided for @cleanupCrashDumpsWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory dumps and reports written when programs crashed.'**
+  String get cleanupCrashDumpsWhat;
+
+  /// No description provided for @cleanupCrashDumpsAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'They are only needed to analyse those crashes.'**
+  String get cleanupCrashDumpsAfter;
+
+  /// No description provided for @cleanupWindowsUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Update downloads'**
+  String get cleanupWindowsUpdate;
+
+  /// No description provided for @cleanupWindowsUpdateWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Update files Windows has already installed.'**
+  String get cleanupWindowsUpdateWhat;
+
+  /// No description provided for @cleanupWindowsUpdateAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows downloads them again if it needs them.'**
+  String get cleanupWindowsUpdateAfter;
+
+  /// No description provided for @cleanupRecycleBin.
+  ///
+  /// In en, this message translates to:
+  /// **'Recycle bin'**
+  String get cleanupRecycleBin;
+
+  /// No description provided for @cleanupRecycleBinWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Files you deleted earlier.'**
+  String get cleanupRecycleBinWhat;
+
+  /// No description provided for @cleanupRecycleBinAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Emptying it removes them for good – this can\'t be undone.'**
+  String get cleanupRecycleBinAfter;
+
+  /// No description provided for @cleanupBuildFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Build output of “{name}”'**
+  String cleanupBuildFolder(String name);
+
+  /// No description provided for @cleanupBuildFolderWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'The {folder} folder of a project that hasn\'t changed for {days} days.'**
+  String cleanupBuildFolderWhat(String folder, int days);
+
+  /// No description provided for @cleanupBuildFolderAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'The next build of the project creates it again and takes longer.'**
+  String get cleanupBuildFolderAfter;
+
+  /// No description provided for @cleanupMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to recycle bin'**
+  String get cleanupMove;
+
+  /// No description provided for @cleanupEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty recycle bin'**
+  String get cleanupEmpty;
+
+  /// No description provided for @cleanupNeedsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs administrator rights.'**
+  String get cleanupNeedsAdmin;
+
+  /// No description provided for @cleanupConfirmMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to the recycle bin?'**
+  String get cleanupConfirmMove;
+
+  /// No description provided for @cleanupConfirmMoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{what} ({size}). You can restore it from the recycle bin.'**
+  String cleanupConfirmMoveBody(String what, String size);
+
+  /// No description provided for @cleanupConfirmEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty the recycle bin?'**
+  String get cleanupConfirmEmpty;
+
+  /// No description provided for @cleanupConfirmEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} are removed for good. This can\'t be undone.'**
+  String cleanupConfirmEmptyBody(String size);
+
+  /// No description provided for @cleanupDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to the recycle bin. Empty it to free the space.'**
+  String get cleanupDone;
+
+  /// No description provided for @cleanupEmptied.
+  ///
+  /// In en, this message translates to:
+  /// **'Recycle bin emptied.'**
+  String get cleanupEmptied;
+
+  /// No description provided for @cleanupPartly.
+  ///
+  /// In en, this message translates to:
+  /// **'{moved} moved; {failed} are in use and stayed.'**
+  String cleanupPartly(int moved, int failed);
+
+  /// No description provided for @cleanupGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Already gone.'**
+  String get cleanupGone;
+
+  /// No description provided for @cleanupDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Not allowed – this needs more rights.'**
+  String get cleanupDenied;
+
+  /// No description provided for @cleanupOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'This result is no longer current – analyze again.'**
+  String get cleanupOutdated;
+
+  /// No description provided for @cleanupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t clean this up.'**
+  String get cleanupFailed;
 }
 
 class _AppLocalizationsDelegate

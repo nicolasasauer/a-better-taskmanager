@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::frb_generated::StreamSink;
+use tm_core::cleanup::{CleanError, CleanupKind, CleanupMode, CleanupSuggestion};
 use tm_core::storage::{ScanError, StorageScan};
 
 static SCAN: Mutex<Option<StorageScan>> = Mutex::new(None);
@@ -235,4 +236,123 @@ pub fn storage_largest_files(generation: u32) -> Vec<LargeFileInfo> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The cleanup suggestions of the last scan, kept so the UI can only
+/// ever clean what was suggested – never an arbitrary path.
+static CLEANUP: Mutex<(u32, Vec<CleanupSuggestion>)> = Mutex::new((0, Vec::new()));
+
+pub enum CleanupKindInfo {
+    BrowserCache,
+    Thumbnails,
+    PackageCache,
+    Temp,
+    CrashDumps,
+    WindowsUpdate,
+    RecycleBin,
+    BuildFolder,
+}
+
+/// Space that can be freed; see [storage_clean].
+pub struct CleanupItem {
+    /// Pass to [storage_clean].
+    pub index: u32,
+    pub kind: CleanupKindInfo,
+    /// The program or project it belongs to; may be empty.
+    pub name: String,
+    pub path: String,
+    pub size: i64,
+    pub files: i64,
+    /// For build folders: days since the project was last changed.
+    pub untouched_days: Option<u32>,
+    pub needs_admin: bool,
+    /// Cleaning empties the recycle bin, which can't be undone.
+    pub permanent: bool,
+}
+
+/// Cleanup suggestions within scan `generation`, largest first, or `None`
+/// when that scan has been replaced.
+pub fn storage_cleanup(generation: u32) -> Option<Vec<CleanupItem>> {
+    if generation != GENERATION.load(Ordering::Relaxed) {
+        return None;
+    }
+    let found = {
+        let guard = SCAN.lock().unwrap();
+        tm_core::cleanup::suggestions(guard.as_ref()?)
+    };
+    let items = found
+        .iter()
+        .enumerate()
+        .map(|(index, s)| CleanupItem {
+            index: index as u32,
+            kind: match s.kind {
+                CleanupKind::BrowserCache => CleanupKindInfo::BrowserCache,
+                CleanupKind::Thumbnails => CleanupKindInfo::Thumbnails,
+                CleanupKind::PackageCache => CleanupKindInfo::PackageCache,
+                CleanupKind::Temp => CleanupKindInfo::Temp,
+                CleanupKind::CrashDumps => CleanupKindInfo::CrashDumps,
+                CleanupKind::WindowsUpdate => CleanupKindInfo::WindowsUpdate,
+                CleanupKind::RecycleBin => CleanupKindInfo::RecycleBin,
+                CleanupKind::BuildFolder => CleanupKindInfo::BuildFolder,
+            },
+            name: s.name.clone(),
+            path: s.path.to_string_lossy().into_owned(),
+            size: i(s.size),
+            files: i(s.files),
+            untouched_days: s.untouched_days,
+            needs_admin: s.needs_admin,
+            permanent: s.mode == CleanupMode::EmptyRecycleBin,
+        })
+        .collect();
+    *CLEANUP.lock().unwrap() = (generation, found);
+    Some(items)
+}
+
+pub enum CleanStatus {
+    /// Everything moved to the recycle bin (or the bin emptied).
+    Done,
+    /// Some items were in use and stayed.
+    Partly,
+    /// The folder is no longer there.
+    Gone,
+    AccessDenied,
+    /// The suggestion no longer belongs to the current scan.
+    Outdated,
+    Failed,
+}
+
+pub struct CleanOutcome {
+    pub status: CleanStatus,
+    pub moved: i64,
+    pub failed: i64,
+    pub message: Option<String>,
+}
+
+/// Cleans suggestion `index` of [storage_cleanup] for scan `generation`.
+pub fn storage_clean(generation: u32, index: u32) -> CleanOutcome {
+    let outcome = |status, moved: u64, failed: u64, message| CleanOutcome {
+        status,
+        moved: i(moved),
+        failed: i(failed),
+        message,
+    };
+    let suggestion = {
+        let guard = CLEANUP.lock().unwrap();
+        if guard.0 != generation || generation != GENERATION.load(Ordering::Relaxed) {
+            None
+        } else {
+            guard.1.get(index as usize).cloned()
+        }
+    };
+    let Some(suggestion) = suggestion else {
+        return outcome(CleanStatus::Outdated, 0, 0, None);
+    };
+    match tm_core::cleanup::clean(&suggestion) {
+        Ok(r) if r.failed > 0 => outcome(CleanStatus::Partly, r.moved, r.failed, None),
+        Ok(r) => outcome(CleanStatus::Done, r.moved, 0, None),
+        Err(CleanError::NotFound) => outcome(CleanStatus::Gone, 0, 0, None),
+        Err(CleanError::AccessDenied) => outcome(CleanStatus::AccessDenied, 0, 0, None),
+        Err(CleanError::Refused) => outcome(CleanStatus::Failed, 0, 0, None),
+        Err(CleanError::Failed(e)) => outcome(CleanStatus::Failed, 0, 0, Some(e)),
+    }
 }

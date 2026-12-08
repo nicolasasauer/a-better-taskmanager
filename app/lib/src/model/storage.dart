@@ -1,9 +1,19 @@
 import '../rust/api/storage.dart' as rust;
 import '../rust/api/storage.dart'
-    show FolderInfo, LargeFileInfo, ScanUpdate, VolumeInfo;
+    show
+        CleanOutcome,
+        CleanupItem,
+        FolderInfo,
+        LargeFileInfo,
+        ScanUpdate,
+        VolumeInfo;
 
 export '../rust/api/storage.dart'
     show
+        CleanOutcome,
+        CleanStatus,
+        CleanupItem,
+        CleanupKindInfo,
         FolderChild,
         FolderInfo,
         LargeFileInfo,
@@ -23,6 +33,12 @@ abstract interface class StorageSource {
   /// Folder [id] of scan [generation]; `null` once that scan is replaced.
   FolderInfo? folder(int generation, int id);
   List<LargeFileInfo> largestFiles(int generation);
+
+  /// Cleanup suggestions within scan [generation]; `null` once replaced.
+  Future<List<CleanupItem>?> cleanup(int generation);
+
+  /// Cleans suggestion [index] of [cleanup] – to the recycle bin.
+  Future<CleanOutcome> clean(int generation, int index);
 }
 
 /// The real implementation, backed by the Rust core.
@@ -45,4 +61,12 @@ class RustStorageSource implements StorageSource {
   @override
   List<LargeFileInfo> largestFiles(int generation) =>
       rust.storageLargestFiles(generation: generation);
+
+  @override
+  Future<List<CleanupItem>?> cleanup(int generation) =>
+      rust.storageCleanup(generation: generation);
+
+  @override
+  Future<CleanOutcome> clean(int generation, int index) =>
+      rust.storageClean(generation: generation, index: index);
 }

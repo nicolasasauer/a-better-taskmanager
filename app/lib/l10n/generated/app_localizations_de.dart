@@ -1462,4 +1462,175 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get capTitleShort => 'Dieser Computer';
+
+  @override
+  String get storageTabCleanup => 'Aufräumen';
+
+  @override
+  String get cleanupIntro =>
+      'Nur Vorschläge – entfernt wird nur, was du auswählst, und alles landet zuerst im Papierkorb.';
+
+  @override
+  String cleanupTotal(String size) {
+    return 'Bis zu $size lassen sich hier freigeben';
+  }
+
+  @override
+  String get cleanupNothing => 'In diesem Ordner gibt es nichts aufzuräumen.';
+
+  @override
+  String cleanupBrowserCache(String name) {
+    return '$name-Cache';
+  }
+
+  @override
+  String get cleanupBrowserCacheWhat =>
+      'Kopien von Webseiten und Bildern, mit denen der Browser Seiten schneller lädt.';
+
+  @override
+  String get cleanupBrowserCacheAfter =>
+      'Der Browser lädt sie neu, die ersten Seitenaufrufe sind etwas langsamer. Schließe den Browser vorher, sonst bleiben benutzte Dateien liegen.';
+
+  @override
+  String get cleanupThumbnails => 'Vorschaubilder-Cache';
+
+  @override
+  String get cleanupThumbnailsWhat =>
+      'Kleine Vorschaubilder deiner Bilder und Videos.';
+
+  @override
+  String get cleanupThumbnailsAfter =>
+      'Sie werden neu erstellt, wenn du einen Ordner öffnest.';
+
+  @override
+  String cleanupPackageCache(String name) {
+    return '$name-Download-Cache';
+  }
+
+  @override
+  String get cleanupPackageCacheWhat =>
+      'Pakete, die ein Entwicklerwerkzeug einmal heruntergeladen hat und für später aufhebt.';
+
+  @override
+  String get cleanupPackageCacheAfter =>
+      'Sie werden neu heruntergeladen, wenn ein Projekt sie braucht.';
+
+  @override
+  String get cleanupTemp => 'Temporäre Dateien';
+
+  @override
+  String get cleanupTempWhat =>
+      'Dateien, die Programme kurzzeitig angelegt und liegen gelassen haben.';
+
+  @override
+  String get cleanupTempAfter =>
+      'Es geht nichts verloren. Dateien, die gerade benutzt werden, bleiben.';
+
+  @override
+  String get cleanupCrashDumps => 'Absturzberichte';
+
+  @override
+  String get cleanupCrashDumpsWhat =>
+      'Speicherabbilder und Berichte von abgestürzten Programmen.';
+
+  @override
+  String get cleanupCrashDumpsAfter =>
+      'Sie werden nur gebraucht, um diese Abstürze zu untersuchen.';
+
+  @override
+  String get cleanupWindowsUpdate => 'Windows-Update-Downloads';
+
+  @override
+  String get cleanupWindowsUpdateWhat =>
+      'Update-Dateien, die Windows schon installiert hat.';
+
+  @override
+  String get cleanupWindowsUpdateAfter =>
+      'Windows lädt sie neu herunter, falls es sie braucht.';
+
+  @override
+  String get cleanupRecycleBin => 'Papierkorb';
+
+  @override
+  String get cleanupRecycleBinWhat => 'Dateien, die du früher gelöscht hast.';
+
+  @override
+  String get cleanupRecycleBinAfter =>
+      'Leeren entfernt sie endgültig – das lässt sich nicht rückgängig machen.';
+
+  @override
+  String cleanupBuildFolder(String name) {
+    return 'Build-Ausgabe von „$name“';
+  }
+
+  @override
+  String cleanupBuildFolderWhat(String folder, int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return 'Der Ordner $folder eines Projekts, das seit $daysString Tagen nicht geändert wurde.';
+  }
+
+  @override
+  String get cleanupBuildFolderAfter =>
+      'Der nächste Build des Projekts legt ihn neu an und dauert dann länger.';
+
+  @override
+  String get cleanupMove => 'In den Papierkorb';
+
+  @override
+  String get cleanupEmpty => 'Papierkorb leeren';
+
+  @override
+  String get cleanupNeedsAdmin => 'Braucht Administrator-Rechte.';
+
+  @override
+  String get cleanupConfirmMove => 'In den Papierkorb verschieben?';
+
+  @override
+  String cleanupConfirmMoveBody(String what, String size) {
+    return '$what ($size). Du kannst es aus dem Papierkorb wiederherstellen.';
+  }
+
+  @override
+  String get cleanupConfirmEmpty => 'Papierkorb leeren?';
+
+  @override
+  String cleanupConfirmEmptyBody(String size) {
+    return '$size werden endgültig entfernt. Das lässt sich nicht rückgängig machen.';
+  }
+
+  @override
+  String get cleanupDone =>
+      'In den Papierkorb verschoben. Leere ihn, um den Platz freizugeben.';
+
+  @override
+  String get cleanupEmptied => 'Papierkorb geleert.';
+
+  @override
+  String cleanupPartly(int moved, int failed) {
+    final intl.NumberFormat movedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String movedString = movedNumberFormat.format(moved);
+    final intl.NumberFormat failedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String failedString = failedNumberFormat.format(failed);
+
+    return '$movedString verschoben; $failedString werden benutzt und sind geblieben.';
+  }
+
+  @override
+  String get cleanupGone => 'Schon weg.';
+
+  @override
+  String get cleanupDenied => 'Nicht erlaubt – dafür fehlen Rechte.';
+
+  @override
+  String get cleanupOutdated =>
+      'Dieses Ergebnis ist nicht mehr aktuell – bitte neu analysieren.';
+
+  @override
+  String get cleanupFailed => 'Konnte nicht aufgeräumt werden.';
 }

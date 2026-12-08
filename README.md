@@ -22,6 +22,25 @@ What it does today (Windows and Linux, no admin rights needed):
 - A page that says what works on this computer and what the optional background service adds.
 - Light and dark theme, English and German, layouts from phone to wide screen.
 
+## Screenshots
+
+The overview during a build, an antivirus scan and a backup: event markers show where each began.
+
+![Overview, dark](docs/screenshots/overview-dark.png)
+
+| Process details | Phone (German, dark) |
+|---|---|
+| ![Process list with the details of a browser process](docs/screenshots/process-details.png) | ![Overview on a phone, in German](docs/screenshots/phone-de-dark.png) |
+
+<details><summary>Overview, light</summary>
+
+![Overview, light](docs/screenshots/overview-light.png)
+
+</details>
+
+The pictures come from a scripted demo (`app/tool/readme_screenshots_test.dart`), not from a real computer;
+`cd app && flutter test tool/readme_screenshots_test.dart --update-goldens` renders them again.
+
 ## Layout
 
 | Path | Contents |

@@ -2039,4 +2039,132 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutSource => 'Source code on GitHub';
+
+  @override
+  String get mcpTitle => 'AI assistants (MCP)';
+
+  @override
+  String get mcpSettingsOff => 'Off – assistants can\'t read anything';
+
+  @override
+  String mcpSettingsOn(int count, int total) {
+    return 'Reading allowed · $count of $total commands';
+  }
+
+  @override
+  String get mcpIntro =>
+      'An AI assistant on this computer (for example Claude Desktop or Claude Code) can ask this task manager what is going on – now and earlier. It can only read: nothing is ended, changed or deleted.';
+
+  @override
+  String get mcpRead => 'Let assistants read';
+
+  @override
+  String get mcpReadHint => 'System, processes and the history';
+
+  @override
+  String get mcpCommands => 'Commands';
+
+  @override
+  String mcpCommandsCount(int count, int total) {
+    return '$count of $total allowed';
+  }
+
+  @override
+  String get mcpPrivacy =>
+      'What a command reads goes to the AI service the assistant uses – for example process names, command lines and file paths. Turn off what it shouldn\'t see.';
+
+  @override
+  String get mcpConnect => 'Connect an assistant';
+
+  @override
+  String get mcpConnectDesktop =>
+      'Claude Desktop and other apps – add this to their MCP configuration (claude_desktop_config.json):';
+
+  @override
+  String get mcpConnectCode => 'Claude Code – run in a terminal:';
+
+  @override
+  String get mcpCopy => 'Copy';
+
+  @override
+  String get mcpCopied => 'Copied';
+
+  @override
+  String get mcpNoServer =>
+      'This build doesn\'t include the MCP server (tm-mcp). It comes with the Windows zip, the Linux archive and the macOS app of each release, not with the Microsoft Store version yet.';
+
+  @override
+  String mcpSaveFailed(String error) {
+    return 'Could not save: $error';
+  }
+
+  @override
+  String get mcpToolSystemOverview => 'System overview';
+
+  @override
+  String get mcpToolSystemOverviewHint =>
+      'CPU, memory, drives, network and GPU now, and the busiest processes';
+
+  @override
+  String get mcpToolListProcesses => 'Processes';
+
+  @override
+  String get mcpToolListProcessesHint =>
+      'Running processes with their CPU, memory, disk and GPU use';
+
+  @override
+  String get mcpToolProcessDetails => 'Process details';
+
+  @override
+  String get mcpToolProcessDetailsHint =>
+      'Command line, user, working folder and publisher of one process';
+
+  @override
+  String get mcpToolNetworkConnections => 'Network connections';
+
+  @override
+  String get mcpToolNetworkConnectionsHint =>
+      'Open connections and ports, with the addresses and the process';
+
+  @override
+  String get mcpToolHistory => 'History';
+
+  @override
+  String get mcpToolHistoryHint =>
+      'CPU, memory, disk, network and GPU over the stored time';
+
+  @override
+  String get mcpToolProcessesAt => 'Processes at a moment';
+
+  @override
+  String get mcpToolProcessesAtHint =>
+      'Which processes were busiest at a moment in the history';
+
+  @override
+  String get mcpToolEvents => 'Events';
+
+  @override
+  String get mcpToolEventsHint =>
+      'CPU spikes, busy drives, crashes, scans and updates the app recorded';
+
+  @override
+  String get mcpToolFileUsers => 'Who uses a file';
+
+  @override
+  String get mcpToolFileUsersHint =>
+      'Which processes have a given file or folder open';
+
+  @override
+  String get mcpToolStartupPrograms => 'Startup programs';
+
+  @override
+  String get mcpToolStartupProgramsHint =>
+      'What starts with the computer, with its command';
+
+  @override
+  String get mcpToolServices => 'Services';
+
+  @override
+  String get mcpToolServicesHint =>
+      'System services with their state and start mode';
 }

@@ -13,6 +13,7 @@ import 'api/connections.dart';
 import 'api/file_locks.dart';
 import 'api/history.dart';
 import 'api/icons.dart';
+import 'api/mcp.dart';
 import 'api/monitor.dart';
 import 'api/process_details.dart';
 import 'api/services.dart';
@@ -251,6 +252,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<VolumeInfo> dco_decode_list_volume_info(dynamic raw);
+
+  @protected
+  McpSettingsInfo dco_decode_mcp_settings_info(dynamic raw);
 
   @protected
   NetProtocol dco_decode_net_protocol(dynamic raw);
@@ -654,6 +658,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<VolumeInfo> sse_decode_list_volume_info(SseDeserializer deserializer);
+
+  @protected
+  McpSettingsInfo sse_decode_mcp_settings_info(SseDeserializer deserializer);
 
   @protected
   NetProtocol sse_decode_net_protocol(SseDeserializer deserializer);
@@ -1177,6 +1184,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_volume_info(
     List<VolumeInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_mcp_settings_info(
+    McpSettingsInfo self,
     SseSerializer serializer,
   );
 

@@ -121,10 +121,10 @@ jobs:
           fi
           dart run msix:create "${args[@]}"
           rm -f "$RUNNER_TEMP/msix.pfx"
-      - name: Zip with the background service
+      - name: Zip with the background service and the MCP server
         run: |
-          cargo build --release -p tm-agent
-          cp ../target/release/tm-agent.exe build/windows/x64/runner/Release/
+          cargo build --release -p tm-agent -p tm-mcp
+          cp ../target/release/tm-agent.exe ../target/release/tm-mcp.exe build/windows/x64/runner/Release/
           name="a-better-taskmanager-$VERSION-windows-x64"
           mv build/windows/x64/runner/Release "build/windows/x64/runner/$name"
           (cd build/windows/x64/runner && 7z a -tzip "$GITHUB_WORKSPACE/dist/$name.zip" "$name" > /dev/null)
@@ -156,10 +156,10 @@ jobs:
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
       - run: flutter pub get
       - run: flutter build linux --release --build-name="$VERSION" --build-number="$BUILD"
-      - name: Archive with the background service
+      - name: Archive with the background service and the MCP server
         run: |
-          cargo build --release -p tm-agent
-          cp ../target/release/tm-agent build/linux/x64/release/bundle/
+          cargo build --release -p tm-agent -p tm-mcp
+          cp ../target/release/tm-agent ../target/release/tm-mcp build/linux/x64/release/bundle/
           name="a-better-taskmanager-$VERSION-linux-x64"
           mkdir -p ../dist
           mv build/linux/x64/release/bundle "build/linux/x64/release/$name"
@@ -196,6 +196,14 @@ jobs:
           mkdir -p ../dist
           cd build/macos/Build/Products/Release
           mv a_better_taskmanager.app "A Better Taskmanager.app"
+          # The MCP server next to the app's program, for both processors;
+          # the bundle is signed again (ad hoc) as it changed.
+          (cd "$GITHUB_WORKSPACE" && cargo build --release -p tm-mcp \
+            --target aarch64-apple-darwin --target x86_64-apple-darwin)
+          lipo -create -output "A Better Taskmanager.app/Contents/MacOS/tm-mcp" \
+            "$GITHUB_WORKSPACE/target/aarch64-apple-darwin/release/tm-mcp" \
+            "$GITHUB_WORKSPACE/target/x86_64-apple-darwin/release/tm-mcp"
+          codesign --force --deep --sign - "A Better Taskmanager.app"
           # ditto keeps the bundle's links and attributes, as Finder's "Compress" does.
           ditto -c -k --keepParent "A Better Taskmanager.app" \
             "$GITHUB_WORKSPACE/dist/a-better-taskmanager-$VERSION-macos-universal.zip"

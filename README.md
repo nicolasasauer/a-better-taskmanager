@@ -63,6 +63,7 @@ Windows and Linux, no admin rights needed:
 - Who is locking a file, startup programs, services, a storage analyser with cleanup suggestions that
   remembers earlier analyses and shows which folders grew since (caches marked).
 - A page that says what works on this computer and what the optional background service adds.
+- An optional MCP server, so an AI assistant can read what the computer is doing (see [below](#ai-assistants-mcp)).
 - Light and dark theme (following Windows or chosen), English and German, layouts from phone to wide screen.
 
 ## Layout
@@ -71,6 +72,7 @@ Windows and Linux, no admin rights needed:
 |---|---|
 | `crates/tm-core/` | Rust core: metric collection, history, data model – UI-independent |
 | `crates/tm-agent/` | Optional background service: records the history while the app is closed |
+| `crates/tm-mcp/` | Optional MCP server: lets an AI assistant read what the computer is doing |
 | `app/` | Flutter app (Windows, Linux, macOS, Android) |
 | `app/rust/` | Bridge crate `tm_bridge`: exposes `tm-core` to Dart via `flutter_rust_bridge` |
 | `app/lib/src/rust/` | Generated Dart bindings (do not edit by hand) |
@@ -111,6 +113,26 @@ Installing copies the program to a folder only administrators can write to (`/us
 `%ProgramFiles%\a-better-taskmanager`) and registers it as a systemd unit / Windows service. It samples once a
 second at low priority and writes to `/var/lib/a-better-taskmanager` (`%ProgramData%\a-better-taskmanager`),
 which the app reads. The Windows zip and the Linux archive of each release include it next to the app.
+
+## AI assistants (MCP)
+
+An AI assistant on the same computer – Claude Desktop, Claude Code or any other
+[MCP](https://modelcontextprotocol.io) client – can ask the task manager what is going on: "Why was my PC slow ten
+minutes ago?", "What is using the network?", "Which program keeps this file open?". The optional server `tm-mcp`
+ships next to the app in the Windows zip, the Linux archive and the macOS app (not in the Store version yet). It
+**only reads** – system overview, processes and their details, connections, the history with its events, file
+users, startup programs and services – and changes nothing.
+
+In the app, *Settings → AI assistants (MCP)* turns reading on or off, turns single commands off, and has the
+configuration to copy, for example:
+
+```json
+{ "mcpServers": { "a-better-taskmanager": { "command": "C:\\Program Files\\a-better-taskmanager\\tm-mcp.exe" } } }
+```
+
+or for Claude Code: `claude mcp add a-better-taskmanager -- /path/to/tm-mcp`. What a command reads goes to the AI
+service the assistant uses; turn off what it shouldn't see. The history is read from where the app keeps it, so it
+is there once the app has run.
 
 ## macOS
 

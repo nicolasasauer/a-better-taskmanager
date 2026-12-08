@@ -338,6 +338,9 @@ Done:
 - **Releases:** one workflow builds the Windows zip and MSIX, the Linux tar.gz, the macOS zip and the
   Android APKs; Microsoft Store listing in `store/`. **macOS** builds and runs its integration test in CI
   (early, unsigned, the platform-specific collectors still missing).
+- **AI assistants (MCP), stage 1:** the optional server `tm-mcp` lets an assistant read the system, processes,
+  connections, the history and its events, file users, startup programs and services; reading and each command
+  can be turned off in the settings.
 - **Comfort:** dark/light toggle (or follow the system), explorable charts (zoom, event hover), live panel, program icons, settings
   that survive a restart, layouts from phone to wide screen.
 
@@ -351,6 +354,8 @@ Open, **without admin rights** (next):
   a chart of a folder's size over the analyses.
 - Scheduled tasks as event markers.
 - Export (CSV/JSON), fuzzy search, configurable columns, mini overlay / tray widget.
+- MCP stage 2: commands that change something (end, suspend, priority), off by default and confirmed in the app;
+  the server in the MSIX (execution alias); the storage history as a command.
 - Phase 4: anomalies, leak detection, rules/notifications, snapshot comparison.
 
 Open, **needs the background service with elevated rights** (later):
@@ -377,6 +382,7 @@ Open, **needs the background service with elevated rights** (later):
 | 2026-12-08 | Usability under load | **The task manager stays usable under full load** (usability principle 9 in section 2.5): bounded work per tick, skip instead of queue, input before rendering. |
 | 2026-12-08 | Swap per process | Linux shows the exact swap per process. Windows has no per-process page file figure, so it shows "Not in RAM" (private memory outside the working set) and says that this is an upper bound. The page file in use comes from `\Paging File(_Total)\% Usage`, not from commit charge beyond RAM. |
 | 2026-12-08 | macOS | **Early macOS build, made and tested in CI only** (GitHub's macOS runners; nobody on the team has a Mac). Not sandboxed, unsigned zip in each release plus build instructions; signing and notarisation once there are macOS users. macOS-specific collectors (GPU, connections, cores, launch agents, file locks) follow one by one. Updates the platform decision of 2026-12-07. |
+| 2026-12-08 | MCP server | **Optional, read-only first.** A separate program `tm-mcp` (stdio, started by the assistant) reads live through `tm-core` and from the local history. The app's settings have a master switch for reading (on) and each command one by one (collapsed); the server checks them on every call. Commands that change something (end, suspend, priority…) come later, off by default, each confirmed in the app; system processes and the app itself stay off-limits. Not in the MSIX yet (needs an execution alias). |
 | 2026-12-08 | Order of work | Everything that works without admin rights first; the features that need the elevated background service afterwards. |
 | 2026-12-07 | Sampling rate | **Tiered, faster than the Windows Task Manager:** system totals every 100 ms (10 Hz), process list every 0.5–1 s, adjustable by the user; high-resolution mode via the service in phase 2 (see "Sampling rates" in section 4). |
 

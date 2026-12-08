@@ -452,8 +452,9 @@ mod imp {
             for index in 0.. {
                 let mut name = vec![0u16; 16384];
                 let mut name_len = name.len() as u32;
-                let mut data = vec![0u8; 65536];
-                let mut data_len = data.len() as u32;
+                // Strings are UTF-16: read them into u16s directly.
+                let mut data = vec![0u16; 32768];
+                let mut data_len = (data.len() * 2) as u32;
                 let mut kind = 0u32;
                 // SAFETY: buffers and their sizes are valid.
                 let rc = unsafe {
@@ -464,7 +465,7 @@ mod imp {
                         &mut name_len,
                         std::ptr::null(),
                         &mut kind,
-                        data.as_mut_ptr(),
+                        data.as_mut_ptr().cast(),
                         &mut data_len,
                     )
                 };
@@ -474,15 +475,12 @@ mod imp {
                 if kind != REG_SZ && kind != REG_EXPAND_SZ {
                     continue;
                 }
-                let units: Vec<u16> = data[..data_len as usize]
-                    .chunks_exact(2)
-                    .map(|c| u16::from_le_bytes([c[0], c[1]]))
-                    .collect();
+                let units = &data[..data_len as usize / 2];
                 let name = from_wide(&name[..name_len as usize]);
                 if name.is_empty() {
                     continue; // the key's default value
                 }
-                out.push((name, from_wide(&units)));
+                out.push((name, from_wide(units)));
             }
             out
         }

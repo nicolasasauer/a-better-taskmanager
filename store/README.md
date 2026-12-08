@@ -52,7 +52,19 @@ The background service `tm-agent` is not part of the MSIX yet; the zip on the Gi
 
 ## After the first release
 
-Later versions go through the Store submission API (`msstore publish`), from the release workflow, as in the
-KernTeX project. That needs, once: an Entra ID app with the *Manager* role in Partner Center, the secrets
-`AZURE_AD_TENANT_ID`, `AZURE_AD_CLIENT_ID`, `AZURE_AD_CLIENT_SECRET`, `SELLER_ID` and the variable
-`MSSTORE_PRODUCT_ID` (Store ID of the app).
+Later versions go to the Store from the Release workflow: its job *Microsoft Store* uploads the release's MSIX
+with the Microsoft Store CLI (`msstore publish`) and submits it for certification. It runs after the GitHub
+release, never on a dry run, and only when the variable below is set. Set up once:
+
+1. **Entra ID app:** Partner Center → *Account settings → User management → Microsoft Entra applications* →
+   create (or add) an application with the role **Manager**, and create a key for it (the client secret).
+2. **Repository secrets** (GitHub → Settings → Secrets and variables → Actions): `AZURE_AD_TENANT_ID`
+   (tenant ID), `AZURE_AD_CLIENT_ID` (the app's client ID), `AZURE_AD_CLIENT_SECRET` (its key) and
+   `SELLER_ID` (Partner Center → *Account settings → Legal info*, "Seller ID").
+3. **Repository variable** `MSSTORE_PRODUCT_ID`: the app's Store ID (12 characters, starting with `9`),
+   under *Product identity* in Partner Center.
+
+While `MSSTORE_PRODUCT_ID` is set, the MSIX is never signed with `MSIX_CERTIFICATE_BASE64`: the Store signs it.
+Each release needs a higher version than the one in the Store, which a new release always has. A submission
+that is still in certification blocks the next one; the job then fails and can be re-run later. The Store CLI
+updates free apps only (as this one is).

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::time::{Duration, Instant};
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 
 use crate::{ProcessSnapshot, SystemSnapshot};
 
@@ -315,6 +315,45 @@ impl HistoryStore {
         let path = dir.join(DATABASE_FILE);
         let conn = Connection::open(&path)?;
         Self::init(conn, Some(path), retention)
+    }
+
+    /// Opens an existing database for reading only – the background
+    /// service's history, which belongs to another user. Fails if there is
+    /// none yet.
+    pub fn open_read_only(dir: &Path) -> Result<Self> {
+        let path = dir.join(DATABASE_FILE);
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        // Fails on a missing or empty file: there's nothing to read then.
+        let probe = |conn: Connection| -> Result<Connection> {
+            conn.busy_timeout(Duration::from_secs(2))?;
+            conn.query_row("SELECT COUNT(*) FROM meta", [], |_| Ok(()))?;
+            Ok(conn)
+        };
+        let conn = match Connection::open_with_flags(&path, flags)
+            .map_err(Into::into)
+            .and_then(probe)
+        {
+            Ok(conn) => conn,
+            // A WAL database needs its shared-memory file, which a reader
+            // without write access can't create once the writer has gone.
+            // Then nothing changes it anyway: read it as immutable.
+            Err(_) if path.is_file() => {
+                let mut uri = path.to_string_lossy().replace('\\', "/");
+                if !uri.starts_with('/') {
+                    uri.insert(0, '/');
+                }
+                probe(Connection::open_with_flags(
+                    format!("file:{uri}?immutable=1"),
+                    flags | OpenFlags::SQLITE_OPEN_URI,
+                )?)?
+            }
+            Err(e) => return Err(e),
+        };
+        Ok(Self {
+            conn,
+            path: Some(path),
+            retention: Retention::default(),
+        })
     }
 
     /// A database that lives only in memory (tests, previews).

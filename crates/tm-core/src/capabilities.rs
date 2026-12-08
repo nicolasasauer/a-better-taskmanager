@@ -1,6 +1,7 @@
 //! What works on this computer, checked live: which features are available
 //! with the rights the app runs with, which only partly, and why.
 
+use crate::agent::{agent_state, AgentState};
 use crate::{services, startup_items, GpuReader, ServiceError};
 
 /// A feature the Capabilities page reports on.
@@ -48,8 +49,12 @@ pub enum Reason {
     DriverDependent,
     NoGpu,
     NoServiceManager,
-    /// Needs the optional background service, which doesn't exist yet.
+    /// Needs the optional background service, which isn't installed.
     NeedsService,
+    /// The background service is installed but not running.
+    ServiceStopped,
+    /// Planned for a later version of the background service.
+    Planned,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,6 +84,7 @@ pub fn capabilities() -> Capabilities {
             let user = list.iter().filter(|s| s.user_service).count();
             (list.len(), controllable, user)
         }),
+        agent: agent_state(),
         startup: {
             let items = startup_items();
             (
@@ -103,6 +109,7 @@ struct Probe {
     services: Result<(usize, usize, usize), ServiceError>,
     /// (all, changeable)
     startup: (usize, usize),
+    agent: AgentState,
 }
 
 fn evaluate(p: &Probe, windows: bool) -> Vec<CapabilityItem> {
@@ -183,11 +190,19 @@ fn evaluate(p: &Probe, windows: bool) -> Vec<CapabilityItem> {
         services_control,
         startup,
         item(Feature::StorageScan, Available, Reason::None),
-        item(Feature::StorageFast, Missing, Reason::NeedsService),
-        item(Feature::FileLevelIo, Missing, Reason::NeedsService),
-        item(Feature::BandwidthPerProcess, Missing, Reason::NeedsService),
-        item(Feature::BackgroundHistory, Missing, Reason::NeedsService),
-        item(Feature::RemoteAccess, Missing, Reason::NeedsService),
+        item(Feature::StorageFast, Missing, Reason::Planned),
+        item(Feature::FileLevelIo, Missing, Reason::Planned),
+        item(Feature::BandwidthPerProcess, Missing, Reason::Planned),
+        match p.agent {
+            AgentState::Running(_) => item(Feature::BackgroundHistory, Available, Reason::None),
+            AgentState::Stopped => {
+                item(Feature::BackgroundHistory, Missing, Reason::ServiceStopped)
+            }
+            AgentState::NotInstalled => {
+                item(Feature::BackgroundHistory, Missing, Reason::NeedsService)
+            }
+        },
+        item(Feature::RemoteAccess, Missing, Reason::Planned),
     ]
 }
 
@@ -250,6 +265,7 @@ mod tests {
             gpus: 1,
             services: Ok((100, 0, 0)),
             startup: (5, 3),
+            agent: AgentState::NotInstalled,
         }
     }
 
@@ -301,9 +317,13 @@ mod tests {
                 "{feature:?}"
             );
         }
-        // The background service stays missing, whatever the rights.
+        // Planned service features stay missing, whatever the rights.
         assert_eq!(
             find(&items, Feature::BandwidthPerProcess),
+            (Availability::Missing, Reason::Planned)
+        );
+        assert_eq!(
+            find(&items, Feature::BackgroundHistory),
             (Availability::Missing, Reason::NeedsService)
         );
     }
@@ -339,6 +359,32 @@ mod tests {
         assert_eq!(
             find(&items, Feature::ServicesControl),
             (Availability::Missing, Reason::NoServiceManager)
+        );
+    }
+
+    #[test]
+    fn the_running_service_records_the_history() {
+        let status = crate::agent::AgentStatus {
+            version: "0.1.0".into(),
+            pid: 1,
+            started_ms: 0,
+            heartbeat_ms: 0,
+        };
+        let running = Probe {
+            agent: AgentState::Running(status),
+            ..probe()
+        };
+        assert_eq!(
+            find(&evaluate(&running, true), Feature::BackgroundHistory).0,
+            Availability::Available
+        );
+        let stopped = Probe {
+            agent: AgentState::Stopped,
+            ..probe()
+        };
+        assert_eq!(
+            find(&evaluate(&stopped, true), Feature::BackgroundHistory),
+            (Availability::Missing, Reason::ServiceStopped)
         );
     }
 

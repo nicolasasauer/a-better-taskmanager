@@ -264,7 +264,7 @@ impl Walk {
 
 /// Lowers the calling thread's CPU and I/O priority, so a scan doesn't slow
 /// down anything else (CONCEPT 2.5: usable under full load).
-fn lower_priority() {
+pub fn lower_priority() {
     imp::lower_priority();
 }
 

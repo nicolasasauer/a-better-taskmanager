@@ -18,9 +18,18 @@ Future<void> showCapabilitiesPage(
 /// Which features work on this computer, with the rights the app runs
 /// with – and why the others don't (concept, section 3.1).
 class CapabilitiesPage extends StatefulWidget {
-  const CapabilitiesPage({super.key, required this.source, this.windows});
+  const CapabilitiesPage({
+    super.key,
+    required this.source,
+    this.windows,
+    this.startDelay = const Duration(seconds: 2),
+  });
 
   final CapabilitySource source;
+
+  /// How long a freshly installed service gets to report before the page
+  /// checks again.
+  final Duration startDelay;
 
   /// Which words to use for elevated rights; the running platform if null.
   final bool? windows;
@@ -31,7 +40,10 @@ class CapabilitiesPage extends StatefulWidget {
 
 class _CapabilitiesPageState extends State<CapabilitiesPage> {
   CapabilityReport? _report;
+  AgentInfo? _agent;
   bool _checking = false;
+  bool _agentBusy = false;
+  String? _agentMessage;
 
   @override
   void initState() {
@@ -45,8 +57,56 @@ class _CapabilitiesPageState extends State<CapabilitiesPage> {
     if (!mounted) return;
     setState(() {
       _report = report;
+      _agent = widget.source.agentInfo();
       _checking = false;
     });
+  }
+
+  Future<void> _agentAction({required bool install}) async {
+    final l10n = AppLocalizations.of(context);
+    if (!install) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          key: const Key('agent-remove-confirm'),
+          title: Text(l10n.agentRemoveTitle),
+          content: Text(l10n.agentRemoveBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              key: const Key('agent-remove-ok'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.agentRemove),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    setState(() {
+      _agentBusy = true;
+      _agentMessage = null;
+    });
+    final result = install
+        ? await widget.source.installAgent()
+        : await widget.source.uninstallAgent();
+    if (result.status == AgentActionStatus.done && install) {
+      await Future<void>.delayed(widget.startDelay);
+    }
+    if (!mounted) return;
+    setState(() {
+      _agentBusy = false;
+      _agentMessage = switch (result.status) {
+        AgentActionStatus.done => null,
+        AgentActionStatus.declined => l10n.agentDeclined,
+        AgentActionStatus.notBundled => l10n.agentNotBundled,
+        AgentActionStatus.failed => l10n.agentFailed(result.message ?? '?'),
+      };
+    });
+    await _check();
   }
 
   @override
@@ -72,6 +132,16 @@ class _CapabilitiesPageState extends State<CapabilitiesPage> {
       const SizedBox(height: 8),
       if (report != null) ...[
         _RightsCard(report: report, os: os),
+        const SizedBox(height: 8),
+        if (_agent case final agent?)
+          _AgentCard(
+            agent: agent,
+            os: os,
+            busy: _agentBusy,
+            message: _agentMessage,
+            onInstall: () => _agentAction(install: true),
+            onRemove: () => _agentAction(install: false),
+          ),
         const SizedBox(height: 12),
         Text(
           l10n.capSummary(
@@ -184,6 +254,146 @@ class _RightsCard extends StatelessWidget {
   }
 }
 
+class _AgentCard extends StatelessWidget {
+  const _AgentCard({
+    required this.agent,
+    required this.os,
+    required this.busy,
+    required this.message,
+    required this.onInstall,
+    required this.onRemove,
+  });
+
+  final AgentInfo agent;
+  final String os;
+  final bool busy;
+  final String? message;
+  final VoidCallback onInstall;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final (icon, color, state) = switch (agent.state) {
+      AgentRunState.running => (
+        Icons.check_circle,
+        colors.primary,
+        l10n.agentRunning,
+      ),
+      AgentRunState.stopped => (
+        Icons.pause_circle_outline,
+        colors.tertiary,
+        l10n.agentStopped,
+      ),
+      AgentRunState.notInstalled => (
+        Icons.remove_circle_outline,
+        colors.onSurfaceVariant,
+        l10n.agentNotInstalled,
+      ),
+    };
+    final installed = agent.state != AgentRunState.notInstalled;
+    final canInstall = agent.bundled && !busy;
+    final spinner = const SizedBox.square(
+      dimension: 16,
+      child: CircularProgressIndicator(strokeWidth: 2),
+    );
+    return Card(
+      key: const Key('agent-card'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.miscellaneous_services_outlined, color: colors.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.agentTitle, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(icon, size: 18, color: color),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          state,
+                          key: const Key('agent-state'),
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.agentExplain(os),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (agent.state != AgentRunState.running)
+                        FilledButton.icon(
+                          key: const Key('agent-install'),
+                          onPressed: canInstall ? onInstall : null,
+                          icon: busy
+                              ? spinner
+                              : Icon(
+                                  installed ? Icons.play_arrow : Icons.download,
+                                ),
+                          label: Text(
+                            installed ? l10n.agentReinstall : l10n.agentInstall,
+                          ),
+                        ),
+                      if (installed)
+                        OutlinedButton.icon(
+                          key: const Key('agent-remove'),
+                          onPressed: busy ? null : onRemove,
+                          icon: busy && agent.state == AgentRunState.running
+                              ? spinner
+                              : const Icon(Icons.delete_outline),
+                          label: Text(l10n.agentRemove),
+                        ),
+                    ],
+                  ),
+                  if (!agent.bundled && !installed) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.agentNotBundled,
+                      key: const Key('agent-not-bundled'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  if (message case final text?) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      text,
+                      key: const Key('agent-message'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Row extends StatelessWidget {
   const _Row({required this.entry, required this.os});
 
@@ -276,4 +486,6 @@ String? _reason(AppLocalizations l10n, CapabilityReason r, String os) =>
       CapabilityReason.noGpu => l10n.capReasonNoGpu,
       CapabilityReason.noServiceManager => l10n.capReasonNoServiceManager,
       CapabilityReason.needsService => l10n.capReasonNeedsService,
+      CapabilityReason.serviceStopped => l10n.capReasonServiceStopped,
+      CapabilityReason.planned => l10n.capReasonPlanned,
     };

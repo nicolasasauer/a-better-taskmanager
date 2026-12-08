@@ -40,6 +40,8 @@ pub enum CapabilityReason {
     NoGpu,
     NoServiceManager,
     NeedsService,
+    ServiceStopped,
+    Planned,
 }
 
 pub struct CapabilityEntry {
@@ -110,5 +112,7 @@ fn reason(r: Reason) -> CapabilityReason {
         Reason::NoGpu => C::NoGpu,
         Reason::NoServiceManager => C::NoServiceManager,
         Reason::NeedsService => C::NeedsService,
+        Reason::ServiceStopped => C::ServiceStopped,
+        Reason::Planned => C::Planned,
     }
 }

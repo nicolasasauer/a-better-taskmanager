@@ -1333,7 +1333,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String capElevateHint(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
       'windows': 'Starte die App als Administrator (Rechtsklick, dann „Als Administrator ausführen“), um die Funktionen freizuschalten, die das brauchen.',
-      'other': 'Root-Rechte schalten die Funktionen frei, die sie brauchen. Die ganze App als Root zu starten wird nicht empfohlen – der geplante Hintergrunddienst erledigt das sicherer.',
+      'other': 'Root-Rechte schalten die Funktionen frei, die sie brauchen. Die ganze App als Root zu starten wird nicht empfohlen.',
     });
     return '$_temp0';
   }
@@ -1404,7 +1404,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get capReasonNeedsService =>
-      'Braucht den optionalen Hintergrunddienst – geplant, noch nicht verfügbar.';
+      'Braucht den optionalen Hintergrunddienst, der nicht installiert ist.';
 
   @override
   String get capSystemTotals => 'CPU, Arbeitsspeicher und Auslagerung (gesamt)';
@@ -1633,4 +1633,62 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get cleanupFailed => 'Konnte nicht aufgeräumt werden.';
+
+  @override
+  String get capReasonServiceStopped =>
+      'Der Hintergrunddienst ist installiert, läuft aber nicht.';
+
+  @override
+  String get capReasonPlanned =>
+      'Geplant für eine spätere Version des Hintergrunddienstes.';
+
+  @override
+  String get agentTitle => 'Hintergrunddienst';
+
+  @override
+  String agentExplain(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Administrator-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
+      'other': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Root-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get agentRunning => 'Läuft';
+
+  @override
+  String get agentStopped => 'Installiert, läuft aber nicht';
+
+  @override
+  String get agentNotInstalled => 'Nicht installiert';
+
+  @override
+  String get agentInstall => 'Installieren';
+
+  @override
+  String get agentReinstall => 'Neu starten';
+
+  @override
+  String get agentRemove => 'Entfernen';
+
+  @override
+  String get agentNotBundled =>
+      'Dieser Build enthält den Hintergrunddienst nicht.';
+
+  @override
+  String get agentDeclined =>
+      'Nichts geändert – die Anfrage nach mehr Rechten wurde abgelehnt.';
+
+  @override
+  String agentFailed(String message) {
+    return 'Das hat nicht geklappt: $message';
+  }
+
+  @override
+  String get agentRemoveTitle => 'Hintergrunddienst entfernen?';
+
+  @override
+  String get agentRemoveBody =>
+      'Er wird beendet, und der Verlauf, den er aufgezeichnet hat, wird gelöscht. Der Verlauf, den die App aufzeichnet, während sie offen ist, bleibt.';
 }

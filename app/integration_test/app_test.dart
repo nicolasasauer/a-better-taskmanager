@@ -7,6 +7,7 @@ import 'package:a_better_taskmanager/src/rust/api/file_locks.dart';
 import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/rust/api/services.dart';
+import 'package:a_better_taskmanager/src/rust/api/agent.dart';
 import 'package:a_better_taskmanager/src/rust/api/capabilities.dart';
 import 'package:a_better_taskmanager/src/rust/api/startup.dart';
 import 'package:a_better_taskmanager/src/rust/api/storage.dart';
@@ -188,6 +189,8 @@ void main() {
     final report = await readCapabilities();
     expect(report.entries, hasLength(CapabilityFeature.values.length));
     expect(report.entries.first.status, CapabilityStatus.available);
+    // The test build doesn't ship the background service.
+    expect(agentInfo().bundled, isFalse);
   });
 
   test('analyses the space a folder takes', () async {

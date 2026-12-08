@@ -5,7 +5,7 @@ computer is doing – and what it was doing a minute ago**.
 
 ![The overview during a build, an antivirus scan and a backup](docs/screenshots/overview-dark.png)
 
-## Why this one?
+## Why this taskmanager?
 
 Most task managers show a snapshot of *now*: a list that keeps jumping and numbers without context. By the time you
 look, the spike that froze your PC is gone. This one is built around the questions you actually have:

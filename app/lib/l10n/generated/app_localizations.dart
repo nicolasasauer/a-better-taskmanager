@@ -3646,6 +3646,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Crash'**
   String get eventKindCrashReport;
+
+  /// No description provided for @storageSpaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Used space over time'**
+  String get storageSpaceTitle;
+
+  /// No description provided for @storageSpaceDay.
+  ///
+  /// In en, this message translates to:
+  /// **'24 h'**
+  String get storageSpaceDay;
+
+  /// No description provided for @storageSpaceWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get storageSpaceWeek;
+
+  /// No description provided for @storageSpaceMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'30 days'**
+  String get storageSpaceMonth;
+
+  /// No description provided for @storageSpaceYear.
+  ///
+  /// In en, this message translates to:
+  /// **'1 year'**
+  String get storageSpaceYear;
+
+  /// No description provided for @storageSpaceCollecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded from now on while the app runs – check back later.'**
+  String get storageSpaceCollecting;
+
+  /// No description provided for @storageSpaceChange.
+  ///
+  /// In en, this message translates to:
+  /// **'{change} since {time}'**
+  String storageSpaceChange(String change, String time);
+
+  /// No description provided for @storageSpaceSteady.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchanged since {time}'**
+  String storageSpaceSteady(String time);
+
+  /// No description provided for @storageSpaceAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}: {used} used'**
+  String storageSpaceAt(String time, String used);
+
+  /// No description provided for @storageSpaceSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Used space went from {from} to {to} since {time}'**
+  String storageSpaceSemantics(String from, String to, String time);
+
+  /// No description provided for @storageDailyScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyse fixed drives daily'**
+  String get storageDailyScan;
+
+  /// No description provided for @storageDailyScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In the background, only while the computer is idle and plugged in, at the lowest priority – so the next analysis shows what grew since the day before.'**
+  String get storageDailyScanHint;
+
+  /// No description provided for @storageAnalysingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Being analysed in the background …'**
+  String get storageAnalysingNow;
+
+  /// No description provided for @storageAnalysedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Last analysed {time}'**
+  String storageAnalysedAt(String time);
 }
 
 class _AppLocalizationsDelegate

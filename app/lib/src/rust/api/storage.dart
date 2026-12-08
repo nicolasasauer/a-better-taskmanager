@@ -7,11 +7,39 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `clear_storage_history`, `close_storage_history`, `i`, `now_ms`, `of`, `open_storage_history`
+// These functions are ignored because they are not marked as `pub`: `clear_storage_history`, `close_storage_history`, `cpu_avg`, `daily_scans`, `i`, `note_load`, `now_ms`, `of`, `open_storage_history`, `record_volume_space`
 
 /// The drives (Windows) or mounted file systems (Linux) worth analysing.
 List<VolumeInfo> listVolumes() =>
     RustLib.instance.api.crateApiStorageListVolumes();
+
+/// Turns the daily analysis of the fixed drives on or off. While on, a
+/// drive not analysed for a day is read in the background – only when the
+/// computer is idle and not on battery, at background priority, stopping
+/// as soon as other work needs the computer or an analysis is started.
+void setDailyScan({required bool enabled}) =>
+    RustLib.instance.api.crateApiStorageSetDailyScan(enabled: enabled);
+
+/// The drive the daily analysis is reading right now, if any.
+String? dailyScanRunning() =>
+    RustLib.instance.api.crateApiStorageDailyScanRunning();
+
+/// When `root` was last analysed completely (by hand or daily), if it was.
+PlatformInt64? lastAnalysisMs({required String root}) =>
+    RustLib.instance.api.crateApiStorageLastAnalysisMs(root: root);
+
+/// How full the drive at `mount_point` was between `from_ms` and `to_ms`,
+/// oldest first (with the value just before `from_ms`). Empty without a
+/// history.
+Future<List<SpacePointInfo>> volumeSpace({
+  required String mountPoint,
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+}) => RustLib.instance.api.crateApiStorageVolumeSpace(
+  mountPoint: mountPoint,
+  fromMs: fromMs,
+  toMs: toMs,
+);
 
 /// Analyses `path` in a background thread at low priority and streams its
 /// progress, ending with [ScanUpdateKind::Done] or an error. A scan that is
@@ -352,6 +380,31 @@ enum ScanUpdateKind {
   /// The path is a file.
   notAFolder,
   failed,
+}
+
+/// How full a drive was at a moment.
+class SpacePointInfo {
+  final PlatformInt64 atMs;
+  final PlatformInt64 totalBytes;
+  final PlatformInt64 freeBytes;
+
+  const SpacePointInfo({
+    required this.atMs,
+    required this.totalBytes,
+    required this.freeBytes,
+  });
+
+  @override
+  int get hashCode => atMs.hashCode ^ totalBytes.hashCode ^ freeBytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SpacePointInfo &&
+          runtimeType == other.runtimeType &&
+          atMs == other.atMs &&
+          totalBytes == other.totalBytes &&
+          freeBytes == other.freeBytes;
 }
 
 /// A folder that grew or shrank since an earlier analysis.

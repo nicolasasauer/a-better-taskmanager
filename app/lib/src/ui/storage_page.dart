@@ -7,11 +7,13 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../model/app_settings.dart';
 import '../model/process_actions.dart';
 import '../model/storage.dart';
 import '../util/format.dart';
 import 'cleanup_view.dart';
 import 'file_locks_page.dart' show PathPicker;
+import 'space_chart.dart';
 import 'storage_changes_view.dart';
 
 Future<String?> _pickFolder() => picker.getDirectoryPath();
@@ -24,17 +26,38 @@ class StoragePage extends StatefulWidget {
     this.source = const RustStorageSource(),
     this.actions = const RustProcessActions(),
     this.pickFolder = _pickFolder,
+    this.now = _now,
+    this.settings,
   });
+
+  static int _now() => DateTime.now().millisecondsSinceEpoch;
 
   final StorageSource source;
   final ProcessActions actions;
   final PathPicker pickFolder;
+
+  /// The current time in ms (tests fix it).
+  final int Function() now;
+
+  /// Where the daily analysis is switched on; kept in memory without.
+  final AppSettings? settings;
 
   @override
   State<StoragePage> createState() => _StoragePageState();
 }
 
 enum _Phase { choose, scanning, result, error }
+
+/// How far back the drives' fill level is shown.
+enum SpaceRange {
+  day(Duration(days: 1)),
+  week(Duration(days: 7)),
+  month(Duration(days: 30)),
+  year(Duration(days: 365));
+
+  const SpaceRange(this.length);
+  final Duration length;
+}
 
 class _StoragePageState extends State<StoragePage> {
   _Phase _phase = _Phase.choose;
@@ -51,6 +74,51 @@ class _StoragePageState extends State<StoragePage> {
   /// 0: folders, 1: largest files, 2: cleanup suggestions.
   int _tab = 0;
 
+  SpaceRange _range = SpaceRange.week;
+
+  late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
+
+  /// When each drive was last analysed, and which one the daily analysis
+  /// reads now; read with the drives.
+  Map<String, int?> _lastAnalysis = const {};
+  String? _dailyRunning;
+
+  @override
+  void initState() {
+    super.initState();
+    // Off is the default in the core too.
+    if (_settings.dailyScan) widget.source.setDailyScan(true);
+  }
+
+  /// The shown span and each drive's fill level in it (by mount point).
+  (int, int) _span = (0, 0);
+  Map<String, List<SpacePointInfo>> _space = const {};
+
+  void _readVolumes() {
+    final volumes = _volumes = widget.source.volumes();
+    _lastAnalysis = {
+      for (final v in volumes)
+        v.mountPoint: widget.source.lastAnalysis(v.mountPoint),
+    };
+    _dailyRunning = widget.source.dailyScanRunning();
+    unawaited(_loadSpace());
+  }
+
+  Future<void> _loadSpace() async {
+    final volumes = _volumes ?? const <VolumeInfo>[];
+    final to = widget.now();
+    final from = to - _range.length.inMilliseconds;
+    final loaded = <String, List<SpacePointInfo>>{};
+    for (final v in volumes) {
+      loaded[v.mountPoint] = await widget.source.space(v.mountPoint, from, to);
+    }
+    if (!mounted) return;
+    setState(() {
+      _span = (from, to);
+      _space = loaded;
+    });
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -65,7 +133,7 @@ class _StoragePageState extends State<StoragePage> {
   /// Free space changes: read the drives again whenever the page is shown.
   void _onVisibility() {
     if ((_visible?.value.enabled ?? false) && _phase == _Phase.choose) {
-      setState(() => _volumes = widget.source.volumes());
+      setState(_readVolumes);
     }
   }
 
@@ -177,8 +245,18 @@ class _StoragePageState extends State<StoragePage> {
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(l10n.storageNoVolumes),
         ),
+      if (volumes.isNotEmpty) _rangeChooser(context),
       for (final v in volumes)
-        _VolumeCard(volume: v, onAnalyze: () => _start(v.mountPoint)),
+        _VolumeCard(
+          volume: v,
+          onAnalyze: () => _start(v.mountPoint),
+          space: _space[v.mountPoint],
+          fromMs: _span.$1,
+          toMs: _span.$2,
+          lastAnalysis: _lastAnalysis[v.mountPoint],
+          analysing: _dailyRunning == v.mountPoint,
+        ),
+      if (volumes.isNotEmpty) _dailyScanSwitch(context),
       const SizedBox(height: 8),
       Align(
         alignment: AlignmentDirectional.centerStart,
@@ -190,6 +268,59 @@ class _StoragePageState extends State<StoragePage> {
         ),
       ),
     ];
+  }
+
+  Widget _dailyScanSwitch(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return SwitchListTile(
+      key: const Key('storage-daily-scan'),
+      contentPadding: const EdgeInsetsDirectional.only(start: 12, end: 4),
+      title: Text(l10n.storageDailyScan),
+      subtitle: Text(l10n.storageDailyScanHint),
+      value: _settings.dailyScan,
+      onChanged: (on) {
+        setState(() => _settings.dailyScan = on);
+        widget.source.setDailyScan(on);
+      },
+    );
+  }
+
+  Widget _rangeChooser(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(l10n.storageSpaceTitle, style: theme.textTheme.titleSmall),
+          SegmentedButton<SpaceRange>(
+            key: const Key('storage-space-range'),
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: [
+              for (final r in SpaceRange.values)
+                ButtonSegment(
+                  value: r,
+                  label: Text(switch (r) {
+                    SpaceRange.day => l10n.storageSpaceDay,
+                    SpaceRange.week => l10n.storageSpaceWeek,
+                    SpaceRange.month => l10n.storageSpaceMonth,
+                    SpaceRange.year => l10n.storageSpaceYear,
+                  }, key: Key('storage-space-range-${r.name}')),
+                ),
+            ],
+            selected: {_range},
+            onSelectionChanged: (s) {
+              setState(() => _range = s.first);
+              unawaited(_loadSpace());
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _scanning(BuildContext context) {
@@ -245,7 +376,7 @@ class _StoragePageState extends State<StoragePage> {
       key: const Key('storage-new'),
       onPressed: () => setState(() {
         _phase = _Phase.choose;
-        _volumes = widget.source.volumes();
+        _readVolumes();
       }),
       icon: const Icon(Icons.arrow_back),
       label: Text(AppLocalizations.of(context).storageNewScan),
@@ -516,10 +647,29 @@ class _Note extends StatelessWidget {
 }
 
 class _VolumeCard extends StatelessWidget {
-  const _VolumeCard({required this.volume, required this.onAnalyze});
+  const _VolumeCard({
+    required this.volume,
+    required this.onAnalyze,
+    required this.space,
+    required this.fromMs,
+    required this.toMs,
+    required this.lastAnalysis,
+    required this.analysing,
+  });
 
   final VolumeInfo volume;
+
+  /// When the drive was last analysed completely, if ever.
+  final int? lastAnalysis;
+
+  /// The daily analysis reads it right now.
+  final bool analysing;
   final VoidCallback onAnalyze;
+
+  /// The fill level over time; `null` while it is read.
+  final List<SpacePointInfo>? space;
+  final int fromMs;
+  final int toMs;
 
   @override
   Widget build(BuildContext context) {
@@ -536,49 +686,91 @@ class _VolumeCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(
-              volume.removable ? Icons.usb : Icons.storage,
-              color: theme.colorScheme.onSurfaceVariant,
+            Row(
+              children: [
+                Icon(
+                  volume.removable ? Icons.usb : Icons.storage,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleSmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: share,
+                          minHeight: 6,
+                          color: share > 0.9
+                              ? theme.colorScheme.error
+                              : theme.colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.storageVolumeFree(
+                          formatBytes(volume.availableBytes, locale),
+                          formatBytes(volume.totalBytes, locale),
+                        ),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      if (analysing || lastAnalysis != null)
+                        Text(
+                          analysing
+                              ? l10n.storageAnalysingNow
+                              : l10n.storageAnalysedAt(
+                                  formatDateTime(lastAnalysis!, locale),
+                                ),
+                          key: Key(
+                            'storage-volume-status-${volume.mountPoint}',
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                FilledButton.tonal(
+                  onPressed: onAnalyze,
+                  child: Text(l10n.storageAnalyze),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
+            Padding(
+              // Under the name, across the card.
+              padding: const EdgeInsetsDirectional.only(start: 36),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    title,
-                    style: theme.textTheme.titleSmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: share,
-                      minHeight: 6,
-                      color: share > 0.9
-                          ? theme.colorScheme.error
-                          : theme.colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.storageVolumeFree(
-                      formatBytes(volume.availableBytes, locale),
-                      formatBytes(volume.totalBytes, locale),
-                    ),
-                    style: theme.textTheme.bodySmall,
+                  const SizedBox(height: 10),
+                  // Same height whether read yet or not.
+                  SizedBox(
+                    height: 70,
+                    child: space == null
+                        ? null
+                        : SpaceChart(
+                            points: space!,
+                            fromMs: fromMs,
+                            toMs: toMs,
+                          ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 12),
-            FilledButton.tonal(
-              onPressed: onAnalyze,
-              child: Text(l10n.storageAnalyze),
             ),
           ],
         ),

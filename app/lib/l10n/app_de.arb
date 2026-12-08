@@ -591,5 +591,19 @@
   "eventKindSystemUpdate": "Systemupdate",
   "eventKindSearchIndexing": "Suchindizierung",
   "eventKindMaintenance": "Wartung",
-  "eventKindCrashReport": "Absturz"
+  "eventKindCrashReport": "Absturz",
+  "storageSpaceTitle": "Belegung im Verlauf",
+  "storageSpaceDay": "24 h",
+  "storageSpaceWeek": "7 Tage",
+  "storageSpaceMonth": "30 Tage",
+  "storageSpaceYear": "1 Jahr",
+  "storageSpaceCollecting": "Wird ab jetzt aufgezeichnet, solange die App läuft – schau später wieder rein.",
+  "storageSpaceChange": "{change} seit {time}",
+  "storageSpaceSteady": "Unverändert seit {time}",
+  "storageSpaceAt": "{time}: {used} belegt",
+  "storageSpaceSemantics": "Belegter Platz ging seit {time} von {from} auf {to}",
+  "storageDailyScan": "Feste Laufwerke täglich analysieren",
+  "storageDailyScanHint": "Im Hintergrund, nur wenn der Computer nichts zu tun hat und am Netz hängt, mit niedrigster Priorität – so zeigt die nächste Analyse, was seit dem Vortag gewachsen ist.",
+  "storageAnalysingNow": "Wird im Hintergrund analysiert …",
+  "storageAnalysedAt": "Zuletzt analysiert {time}"
 }

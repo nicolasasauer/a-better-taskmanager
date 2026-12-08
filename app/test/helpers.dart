@@ -35,6 +35,8 @@ SystemSample sample({
   int used = 4 << 30,
   List<ProcessSample>? processes,
   PagingSample? paging,
+  List<DriveSample>? drives,
+  List<NetworkSample>? networks,
   int swapUsed = 0,
   int swapTotal = 0,
 }) => SystemSample(
@@ -48,7 +50,26 @@ SystemSample sample({
   processCount: processes?.length ?? 123,
   processes: processes,
   paging: paging,
+  drives: drives,
+  networks: networks,
 );
+
+DriveSample drive(
+  String name, {
+  double active = 0,
+  int read = 0,
+  int write = 0,
+  String? model,
+}) => DriveSample(
+  name: name,
+  model: model,
+  activePercent: active,
+  readBytesPerSec: read,
+  writeBytesPerSec: write,
+);
+
+NetworkSample adapter(String name, {int down = 0, int up = 0}) =>
+    NetworkSample(name: name, receivedBytesPerSec: down, sentBytesPerSec: up);
 
 PagingSample paging({
   int? pageIn = 0,

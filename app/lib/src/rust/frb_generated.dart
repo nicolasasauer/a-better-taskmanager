@@ -467,6 +467,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DriveSample dco_decode_drive_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return DriveSample(
+      name: dco_decode_String(arr[0]),
+      model: dco_decode_opt_String(arr[1]),
+      activePercent: dco_decode_f_32(arr[2]),
+      readBytesPerSec: dco_decode_i_64(arr[3]),
+      writeBytesPerSec: dco_decode_i_64(arr[4]),
+    );
+  }
+
+  @protected
   double dco_decode_f_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
@@ -485,6 +500,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<DriveSample> dco_decode_list_drive_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_drive_sample).toList();
+  }
+
+  @protected
+  List<NetworkSample> dco_decode_list_network_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_network_sample).toList();
+  }
+
+  @protected
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Float32List;
@@ -500,6 +527,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<ProcessSample> dco_decode_list_process_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_process_sample).toList();
+  }
+
+  @protected
+  NetworkSample dco_decode_network_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return NetworkSample(
+      name: dco_decode_String(arr[0]),
+      receivedBytesPerSec: dco_decode_i_64(arr[1]),
+      sentBytesPerSec: dco_decode_i_64(arr[2]),
+    );
   }
 
   @protected
@@ -536,6 +576,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  List<DriveSample>? dco_decode_opt_list_drive_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_drive_sample(raw);
+  }
+
+  @protected
+  List<NetworkSample>? dco_decode_opt_list_network_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_network_sample(raw);
   }
 
   @protected
@@ -588,8 +640,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SystemSample dco_decode_system_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return SystemSample(
       timestampMs: dco_decode_i_64(arr[0]),
       cpuTotal: dco_decode_f_32(arr[1]),
@@ -601,6 +653,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       processCount: dco_decode_u_32(arr[7]),
       processes: dco_decode_opt_list_process_sample(arr[8]),
       paging: dco_decode_opt_box_autoadd_paging_sample(arr[9]),
+      drives: dco_decode_opt_list_drive_sample(arr[10]),
+      networks: dco_decode_opt_list_network_sample(arr[11]),
     );
   }
 
@@ -700,6 +754,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DriveSample sse_decode_drive_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_model = sse_decode_opt_String(deserializer);
+    var var_activePercent = sse_decode_f_32(deserializer);
+    var var_readBytesPerSec = sse_decode_i_64(deserializer);
+    var var_writeBytesPerSec = sse_decode_i_64(deserializer);
+    return DriveSample(
+      name: var_name,
+      model: var_model,
+      activePercent: var_activePercent,
+      readBytesPerSec: var_readBytesPerSec,
+      writeBytesPerSec: var_writeBytesPerSec,
+    );
+  }
+
+  @protected
   double sse_decode_f_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat32();
@@ -715,6 +786,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
+  List<DriveSample> sse_decode_list_drive_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <DriveSample>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_drive_sample(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<NetworkSample> sse_decode_list_network_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <NetworkSample>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_network_sample(deserializer));
+    }
+    return ans_;
   }
 
   @protected
@@ -743,6 +840,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       ans_.add(sse_decode_process_sample(deserializer));
     }
     return ans_;
+  }
+
+  @protected
+  NetworkSample sse_decode_network_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_receivedBytesPerSec = sse_decode_i_64(deserializer);
+    var var_sentBytesPerSec = sse_decode_i_64(deserializer);
+    return NetworkSample(
+      name: var_name,
+      receivedBytesPerSec: var_receivedBytesPerSec,
+      sentBytesPerSec: var_sentBytesPerSec,
+    );
   }
 
   @protected
@@ -810,6 +920,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_u_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<DriveSample>? sse_decode_opt_list_drive_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_drive_sample(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<NetworkSample>? sse_decode_opt_list_network_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_network_sample(deserializer));
     } else {
       return null;
     }
@@ -890,6 +1026,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_processCount = sse_decode_u_32(deserializer);
     var var_processes = sse_decode_opt_list_process_sample(deserializer);
     var var_paging = sse_decode_opt_box_autoadd_paging_sample(deserializer);
+    var var_drives = sse_decode_opt_list_drive_sample(deserializer);
+    var var_networks = sse_decode_opt_list_network_sample(deserializer);
     return SystemSample(
       timestampMs: var_timestampMs,
       cpuTotal: var_cpuTotal,
@@ -901,6 +1039,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       processCount: var_processCount,
       processes: var_processes,
       paging: var_paging,
+      drives: var_drives,
+      networks: var_networks,
     );
   }
 
@@ -1012,6 +1152,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_drive_sample(DriveSample self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_opt_String(self.model, serializer);
+    sse_encode_f_32(self.activePercent, serializer);
+    sse_encode_i_64(self.readBytesPerSec, serializer);
+    sse_encode_i_64(self.writeBytesPerSec, serializer);
+  }
+
+  @protected
   void sse_encode_f_32(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putFloat32(self);
@@ -1027,6 +1177,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
+  void sse_encode_list_drive_sample(
+    List<DriveSample> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_drive_sample(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_network_sample(
+    List<NetworkSample> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_network_sample(item, serializer);
+    }
   }
 
   @protected
@@ -1059,6 +1233,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     for (final item in self) {
       sse_encode_process_sample(item, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_network_sample(NetworkSample self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_i_64(self.receivedBytesPerSec, serializer);
+    sse_encode_i_64(self.sentBytesPerSec, serializer);
   }
 
   @protected
@@ -1131,6 +1313,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_list_drive_sample(
+    List<DriveSample>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_drive_sample(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_network_sample(
+    List<NetworkSample>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_network_sample(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_list_process_sample(
     List<ProcessSample>? self,
     SseSerializer serializer,
@@ -1189,6 +1397,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.processCount, serializer);
     sse_encode_opt_list_process_sample(self.processes, serializer);
     sse_encode_opt_box_autoadd_paging_sample(self.paging, serializer);
+    sse_encode_opt_list_drive_sample(self.drives, serializer);
+    sse_encode_opt_list_network_sample(self.networks, serializer);
   }
 
   @protected

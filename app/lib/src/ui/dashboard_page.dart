@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/devices.dart';
 import '../model/memory_pressure.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_history.dart';
@@ -122,6 +123,29 @@ class DashboardPageState extends State<DashboardPage> {
     );
   }
 
+  Widget _networkTile(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final colors = ChartColors.of(context);
+    final adapters = controller.latestNetworks;
+    String rate(int v) => l10n.perSecond(formatBytes(v, locale));
+    final total = adapters == null ? null : NetworkPoint.of(0, adapters);
+    return _StatTile(
+      key: const Key('stat-network'),
+      label: l10n.network,
+      value: total == null ? '–' : rate(total.totalBytesPerSec),
+      compact: true,
+      color: colors.network,
+      detail: switch (adapters) {
+        null => null,
+        [] => l10n.noNetworkAdapters,
+        _ =>
+          '${l10n.networkDown(rate(total!.receivedBytesPerSec))}\n'
+              '${l10n.networkUp(rate(total.sentBytesPerSec))}',
+      },
+    );
+  }
+
   /// Pauses the charts at the newest sample, or goes back to live.
   void togglePause() {
     final newest = controller.latest?.timestampMs;
@@ -211,6 +235,7 @@ class DashboardPageState extends State<DashboardPage> {
               key: const Key('stat-cpu'),
               label: l10n.cpu,
               value: formatPercent(latest.cpuTotal, locale),
+              detail: l10n.logicalCoresCount(latest.cpuPerCore.length),
               color: colors.cpu,
             ),
             _StatTile(
@@ -227,14 +252,11 @@ class DashboardPageState extends State<DashboardPage> {
               color: colors.memory,
             ),
             _pressureTile(context, latest),
+            _networkTile(context),
             _StatTile(
               key: const Key('stat-processes'),
               label: l10n.processes,
               value: '${latest.processCount}',
-            ),
-            _StatTile(
-              label: l10n.logicalCores,
-              value: '${latest.cpuPerCore.length}',
             ),
           ],
         ),
@@ -314,6 +336,30 @@ class DashboardPageState extends State<DashboardPage> {
           ),
           ...details(_Chart.paging),
         ],
+        if (controller.latestDrives?.isNotEmpty ?? true) ...[
+          const SizedBox(height: 16),
+          _ChartCard(
+            title: l10n.diskActiveTitle,
+            tooltip: l10n.diskActiveHint,
+            child: chart(
+              _Chart.diskActive,
+              controller.driveChart,
+              colors.disk,
+              tooltipValue: (p) => l10n.diskActiveTooltip(
+                formatPercent(p.value, locale),
+                switch (controller.driveAt(p.timestampMs)?.busiest) {
+                  final d? => driveLabel(l10n, d),
+                  null => l10n.drivesIdle,
+                },
+              ),
+            ),
+          ),
+          ...details(_Chart.diskActive),
+          if (controller.latestDrives case final drives?) ...[
+            const SizedBox(height: 8),
+            _DrivesCard(drives: drives, color: colors.disk),
+          ],
+        ],
         const SizedBox(height: 16),
         _ChartCard(
           title: l10n.diskActivityTitle,
@@ -329,6 +375,30 @@ class DashboardPageState extends State<DashboardPage> {
           ),
         ),
         ...details(_Chart.disk),
+        if (controller.latestNetworks?.isNotEmpty ?? true) ...[
+          const SizedBox(height: 16),
+          _ChartCard(
+            title: l10n.networkTitle,
+            child: chart(
+              _Chart.network,
+              controller.networkChart,
+              colors.network,
+              autoScale: true,
+              ceiling: niceBytesCeiling,
+              valueLabel: rate,
+              axisLabel: (v) =>
+                  l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
+              tooltipValue: (p) {
+                final n = controller.networkAt(p.timestampMs);
+                return n == null
+                    ? rate(p.value)
+                    : '${l10n.networkDown(rate(n.receivedBytesPerSec.toDouble()))}'
+                          ' · ${l10n.networkUp(rate(n.sentBytesPerSec.toDouble()))}';
+              },
+            ),
+          ),
+          ...details(_Chart.network),
+        ],
         const SizedBox(height: 16),
         _CoreGrid(perCore: controller.smoothedCores, color: colors.cpu),
       ],
@@ -336,7 +406,7 @@ class DashboardPageState extends State<DashboardPage> {
   }
 }
 
-enum _Chart { cpu, memory, paging, disk }
+enum _Chart { cpu, memory, paging, diskActive, disk, network }
 
 /// Time span selector, pause/live toggle and (while paused) a slider to
 /// scroll back through the history.
@@ -712,10 +782,13 @@ class _StatTile extends StatelessWidget {
 }
 
 class _ChartCard extends StatelessWidget {
-  const _ChartCard({required this.title, required this.child});
+  const _ChartCard({required this.title, required this.child, this.tooltip});
 
   final String title;
   final Widget child;
+
+  /// Explanation behind an info icon next to the title.
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -725,7 +798,24 @@ class _ChartCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (tooltip != null) ...[
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: tooltip,
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: const Icon(Icons.info_outline, size: 18),
+                  ),
+                ],
+              ],
+            ),
             const SizedBox(height: 8),
             SizedBox(height: 180, child: child),
           ],
@@ -822,6 +912,79 @@ class ErrorView extends StatelessWidget {
             Text(AppLocalizations.of(context).errorReadingSystemData),
             const SizedBox(height: 4),
             Text('$error', style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Display name of a drive: "Disk 0 (C:)" on Windows, the model (or device
+/// name) on Linux.
+String driveLabel(AppLocalizations l10n, DriveSample d) {
+  if (windowsDriveName(d.name) case (final number, final letters)) {
+    return letters.isEmpty
+        ? l10n.driveNumber(number)
+        : l10n.driveNumberLetters(number, letters);
+  }
+  return d.model ?? d.name;
+}
+
+/// Current activity of every physical drive.
+class _DrivesCard extends StatelessWidget {
+  const _DrivesCard({required this.drives, required this.color});
+
+  final List<DriveSample> drives;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final text = Theme.of(context).textTheme;
+    String rate(int v) => l10n.perSecond(formatBytes(v, locale));
+    return Card(
+      key: const Key('drives'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.drivesTitle, style: text.titleSmall),
+            for (final d in drives) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      driveLabel(l10n, d),
+                      style: text.bodyMedium,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (d.model != null && windowsDriveName(d.name) == null)
+                    Text(d.name, style: text.bodySmall),
+                ],
+              ),
+              const SizedBox(height: 4),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: d.activePercent / 100,
+                  minHeight: 6,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                l10n.driveActivity(
+                  formatPercent(d.activePercent, locale),
+                  rate(d.readBytesPerSec),
+                  rate(d.writeBytesPerSec),
+                ),
+                style: text.bodySmall,
+              ),
+            ],
           ],
         ),
       ),

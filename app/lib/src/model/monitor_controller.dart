@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../rust/api/monitor.dart';
+import 'devices.dart';
 import 'memory_pressure.dart';
 import 'process_history.dart';
 import 'time_window.dart';
@@ -43,6 +44,14 @@ class MonitorController extends ChangeNotifier {
          window: retention,
          timestampMsOf: (p) => p.timestampMs,
        ),
+       _networkPoints = TimeWindow(
+         window: retention,
+         timestampMsOf: (p) => p.timestampMs,
+       ),
+       _drivePoints = TimeWindow(
+         window: retention,
+         timestampMsOf: (p) => p.timestampMs,
+       ),
        processHistory = ProcessHistory(retention: retention) {
     _subscription = samples.listen(_onSample, onError: _onError);
   }
@@ -54,6 +63,8 @@ class MonitorController extends ChangeNotifier {
   final TimeWindow<ChartPoint> _cpuPoints;
   final TimeWindow<ChartPoint> _memoryPoints;
   final TimeWindow<PagingPoint> _pagingPoints;
+  final TimeWindow<NetworkPoint> _networkPoints;
+  final TimeWindow<DrivePoint> _drivePoints;
 
   /// Paging-out rate is averaged over this span to classify the pressure,
   /// so a single burst doesn't flip the state.
@@ -74,6 +85,12 @@ class MonitorController extends ChangeNotifier {
   List<ChartPoint> _pagingChart = const [];
   PagingSample? _latestPaging;
   MemoryPressure _pressure = MemoryPressure.relaxed;
+  List<NetworkPoint> _network = const [];
+  List<ChartPoint> _networkChart = const [];
+  List<NetworkSample>? _latestNetworks;
+  List<DrivePoint> _drive = const [];
+  List<ChartPoint> _driveChart = const [];
+  List<DriveSample>? _latestDrives;
   List<double> _smoothedCores = const [];
   Object? _error;
 
@@ -100,18 +117,31 @@ class MonitorController extends ChangeNotifier {
   MemoryPressure get memoryPressure => _pressure;
 
   /// The paging point closest to [timestampMs], for tooltips.
-  PagingPoint? pagingAt(int timestampMs) {
-    PagingPoint? best;
-    for (final p in _paging.reversed) {
-      if (best != null &&
-          (p.timestampMs - timestampMs).abs() >
-              (best.timestampMs - timestampMs).abs()) {
-        break;
-      }
-      best = p;
-    }
-    return best;
-  }
+  PagingPoint? pagingAt(int timestampMs) =>
+      nearest(_paging, timestampMs, (p) => p.timestampMs);
+
+  /// Throughput of all physical network adapters, one point per process
+  /// list.
+  List<NetworkPoint> get network => _network;
+
+  /// [network] as a chart series: received + sent, in bytes per second.
+  List<ChartPoint> get networkChart => _networkChart;
+
+  /// Latest per-adapter readings, or `null` before the first one.
+  List<NetworkSample>? get latestNetworks => _latestNetworks;
+  NetworkPoint? networkAt(int timestampMs) =>
+      nearest(_network, timestampMs, (p) => p.timestampMs);
+
+  /// Active time of the busiest drive, one point per process list.
+  List<DrivePoint> get drive => _drive;
+
+  /// [drive] as a chart series, in percent.
+  List<ChartPoint> get driveChart => _driveChart;
+
+  /// Latest per-drive readings, or `null` before the first one.
+  List<DriveSample>? get latestDrives => _latestDrives;
+  DrivePoint? driveAt(int timestampMs) =>
+      nearest(_drive, timestampMs, (p) => p.timestampMs);
 
   /// Per-core usage, smoothed over roughly 300 ms (see [_smooth]).
   List<double> get smoothedCores => _smoothedCores;
@@ -160,6 +190,25 @@ class MonitorController extends ChangeNotifier {
         ];
       }
     }
+    final networks = sample.networks;
+    if (networks != null) {
+      _latestNetworks = networks;
+      _networkPoints.add(NetworkPoint.of(sample.timestampMs, networks));
+      _network = _networkPoints.toList();
+      _networkChart = [
+        for (final p in _network)
+          ChartPoint(p.timestampMs, p.totalBytesPerSec.toDouble()),
+      ];
+    }
+    final drives = sample.drives;
+    if (drives != null) {
+      _latestDrives = drives;
+      _drivePoints.add(DrivePoint.of(sample.timestampMs, drives));
+      _drive = _drivePoints.toList();
+      _driveChart = [
+        for (final p in _drive) ChartPoint(p.timestampMs, p.activePercent),
+      ];
+    }
     _pressure = classifyMemoryPressure(
       usedBytes: sample.memoryUsedBytes,
       totalBytes: sample.memoryTotalBytes,
@@ -187,6 +236,8 @@ class MonitorController extends ChangeNotifier {
     swapTotalBytes: s.swapTotalBytes,
     processCount: s.processCount,
     paging: s.paging,
+    drives: s.drives,
+    networks: s.networks,
   );
 
   void _onError(Object error) {

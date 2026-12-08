@@ -3,7 +3,9 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use tm_core::{Collector, PagingSnapshot, ProcessSnapshot, SystemSnapshot};
+use tm_core::{
+    Collector, DriveSnapshot, NetworkSnapshot, PagingSnapshot, ProcessSnapshot, SystemSnapshot,
+};
 
 use crate::frb_generated::StreamSink;
 
@@ -26,6 +28,51 @@ pub struct SystemSample {
     /// Paging activity and commit charge; present on the same samples as
     /// [`SystemSample::processes`].
     pub paging: Option<PagingSample>,
+    /// Physical drives; present on the same samples as the process list.
+    pub drives: Option<Vec<DriveSample>>,
+    /// Physical network adapters; present on the same samples as the
+    /// process list.
+    pub networks: Option<Vec<NetworkSample>>,
+}
+
+/// One physical drive, as sent to Dart.
+pub struct DriveSample {
+    /// Device name (Linux) or `<disk number> <drive letters>` (Windows).
+    pub name: String,
+    pub model: Option<String>,
+    /// Share of the time the drive was busy, 0–100.
+    pub active_percent: f32,
+    pub read_bytes_per_sec: i64,
+    pub write_bytes_per_sec: i64,
+}
+
+impl From<DriveSnapshot> for DriveSample {
+    fn from(d: DriveSnapshot) -> Self {
+        Self {
+            name: d.name,
+            model: d.model,
+            active_percent: d.active_percent,
+            read_bytes_per_sec: to_i64(d.read_bytes_per_sec),
+            write_bytes_per_sec: to_i64(d.write_bytes_per_sec),
+        }
+    }
+}
+
+/// One physical network adapter, as sent to Dart.
+pub struct NetworkSample {
+    pub name: String,
+    pub received_bytes_per_sec: i64,
+    pub sent_bytes_per_sec: i64,
+}
+
+impl From<NetworkSnapshot> for NetworkSample {
+    fn from(n: NetworkSnapshot) -> Self {
+        Self {
+            name: n.name,
+            received_bytes_per_sec: to_i64(n.received_bytes_per_sec),
+            sent_bytes_per_sec: to_i64(n.sent_bytes_per_sec),
+        }
+    }
 }
 
 /// Memory moved between RAM and the disk, and the commit charge, as sent to
@@ -97,6 +144,12 @@ impl From<SystemSnapshot> for SystemSample {
                 .processes
                 .map(|list| list.into_iter().map(Into::into).collect()),
             paging: s.paging.map(Into::into),
+            drives: s
+                .drives
+                .map(|list| list.into_iter().map(Into::into).collect()),
+            networks: s
+                .networks
+                .map(|list| list.into_iter().map(Into::into).collect()),
         }
     }
 }

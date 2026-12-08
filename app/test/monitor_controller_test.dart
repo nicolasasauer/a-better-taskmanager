@@ -116,4 +116,38 @@ void main() {
     controller.dispose();
     await stream.close();
   });
+
+  test('tracks network and drive activity', () async {
+    final stream = StreamController<SystemSample>();
+    final controller = MonitorController(stream.stream);
+    stream
+      ..add(
+        sample(
+          t: 1000,
+          networks: [adapter('eth0', down: 300, up: 30)],
+          drives: [drive('sda', active: 20), drive('sdb', active: 80)],
+        ),
+      )
+      ..add(sample(t: 1100))
+      ..add(
+        sample(
+          t: 2000,
+          networks: [adapter('eth0', down: 10, up: 0)],
+          drives: [drive('sda', active: 5)],
+        ),
+      );
+    await pumpEventQueue();
+    expect(controller.networkChart.map((p) => p.value), [330, 10]);
+    expect(controller.driveChart.map((p) => p.value), [80, 5]);
+    expect(controller.driveAt(1200)!.busiest!.name, 'sdb');
+    expect(controller.networkAt(1900)!.receivedBytesPerSec, 10);
+    expect(controller.latestDrives!.single.name, 'sda');
+    expect(
+      controller.samples.first.drives,
+      isNotNull,
+      reason: 'the history keeps device readings',
+    );
+    controller.dispose();
+    await stream.close();
+  });
 }

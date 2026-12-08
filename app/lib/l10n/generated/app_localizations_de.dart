@@ -369,4 +369,68 @@ class AppLocalizationsDe extends AppLocalizations {
   String pagingTooltip(String out, String inBytes) {
     return 'auf Datenträger $out · zurück in den Speicher $inBytes';
   }
+
+  @override
+  String get network => 'Netzwerk';
+
+  @override
+  String get networkTitle => 'Netzwerk (alle Adapter)';
+
+  @override
+  String get noNetworkAdapters => 'Kein Netzwerkadapter gefunden';
+
+  @override
+  String get diskActiveTitle =>
+      'Aktive Zeit (am stärksten ausgelastetes Laufwerk)';
+
+  @override
+  String diskActiveTooltip(String percent, String drive) {
+    return '$percent · $drive';
+  }
+
+  @override
+  String get drivesIdle => 'alle Laufwerke im Leerlauf';
+
+  @override
+  String get drivesTitle => 'Laufwerke';
+
+  @override
+  String driveActivity(String active, String read, String write) {
+    return 'Aktiv $active · Lesen $read · Schreiben $write';
+  }
+
+  @override
+  String driveNumber(int number) {
+    return 'Datenträger $number';
+  }
+
+  @override
+  String driveNumberLetters(int number, String letters) {
+    return 'Datenträger $number ($letters)';
+  }
+
+  @override
+  String get diskActiveHint =>
+      'Die aktive Zeit ist der Anteil der Zeit, in der ein Laufwerk beschäftigt war. Bei 100 % kommt es nicht mehr hinterher, und Apps, die darauf warten, wirken langsam – auch wenn es nur wenige Daten überträgt.';
+
+  @override
+  String logicalCoresCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count logische Kerne',
+      one: '1 logischer Kern',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String networkDown(String rate) {
+    return 'Empfangen $rate';
+  }
+
+  @override
+  String networkUp(String rate) {
+    return 'Gesendet $rate';
+  }
 }

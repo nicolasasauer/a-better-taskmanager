@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
 import '../model/devices.dart';
+import '../model/events.dart';
 import '../model/memory_pressure.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_history.dart';
@@ -200,6 +201,11 @@ class DashboardPageState extends State<DashboardPage> {
     final live = _endMs == null;
     final endMs = (_endMs ?? newestMs).clamp(oldestMs, newestMs);
     String clock(int ms) => formatClockTime(ms, locale);
+    final events = [
+      for (final e in controller.events)
+        if (e.timestampMs >= endMs - rangeMs && e.timestampMs <= endMs) e,
+    ];
+    final markers = [for (final e in events) e.timestampMs];
     final startLabel = live
         ? (_range.inMinutes < 2
               ? l10n.secondsAgo(_range.inSeconds)
@@ -227,15 +233,22 @@ class DashboardPageState extends State<DashboardPage> {
       startLabel: startLabel,
       endLabel: endLabel,
       selectedMs: _selectedMs,
+      markers: markers,
       onSelect: (ms) => setState(() {
         _selectedMs = ms;
         _selectedChart = which;
       }),
-      tooltipBuilder: (p) => l10n.tooltipValue(
-        clock(p.timestampMs),
-        tooltipValue?.call(p) ??
-            (valueLabel ?? (v) => formatPercent(v, locale))(p.value),
-      ),
+      tooltipBuilder: (p) => [
+        l10n.tooltipValue(
+          clock(p.timestampMs),
+          tooltipValue?.call(p) ??
+              (valueLabel ?? (v) => formatPercent(v, locale))(p.value),
+        ),
+        // Events at this moment explain the markers.
+        for (final e in events)
+          if ((e.timestampMs - p.timestampMs).abs() <= 500)
+            eventText(l10n, locale, e),
+      ].join('\n'),
     );
 
     String rate(double v) => l10n.perSecond(formatBytes(v.round(), locale));
@@ -318,6 +331,17 @@ class DashboardPageState extends State<DashboardPage> {
                 ? null
                 : (v) => setState(() => _endMs = v.round()),
           ),
+        ),
+        const SizedBox(height: 16),
+        _EventsCard(
+          events: events,
+          onShow: (e) => setState(() {
+            // Pause with the event in the middle (or at the newest data),
+            // and show the busiest processes of that moment.
+            _endMs = math.min(newestMs, e.timestampMs + rangeMs ~/ 2);
+            _selectedMs = e.timestampMs;
+            _selectedChart = _Chart.cpu;
+          }),
         ),
         const SizedBox(height: 16),
         _ChartCard(
@@ -1165,6 +1189,173 @@ class _GpusCard extends StatelessWidget {
                 ),
               ],
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+IconData eventIcon(EventKind kind) => switch (kind) {
+  EventKind.cpuSpike => Icons.speed,
+  EventKind.diskBusy => Icons.storage,
+  EventKind.swapping => Icons.swap_vert,
+  EventKind.processStarted => Icons.play_circle_outline,
+  EventKind.processEnded => Icons.stop_circle_outlined,
+  EventKind.antivirusScan => Icons.shield_outlined,
+  EventKind.systemUpdate => Icons.system_update_alt,
+  EventKind.searchIndexing => Icons.manage_search,
+  EventKind.maintenance => Icons.build_outlined,
+  EventKind.crashReport => Icons.report_outlined,
+};
+
+String eventText(AppLocalizations l10n, String locale, MonitorEvent e) {
+  final process = e.process ?? '?';
+  return switch (e.kind) {
+    EventKind.cpuSpike => l10n.eventCpuSpike(
+      formatPercent(e.percent ?? 0, locale),
+      process,
+    ),
+    EventKind.diskBusy => l10n.eventDiskBusy(
+      e.drive == null ? '?' : driveLabel(l10n, e.drive!),
+    ),
+    EventKind.swapping => l10n.eventSwapping,
+    EventKind.processStarted => l10n.eventProcessStarted(process),
+    EventKind.processEnded => l10n.eventProcessEnded(process),
+    EventKind.antivirusScan => l10n.eventAntivirusScan(process),
+    EventKind.systemUpdate => l10n.eventSystemUpdate(process),
+    EventKind.searchIndexing => l10n.eventSearchIndexing(process),
+    EventKind.maintenance => l10n.eventMaintenance(process),
+    EventKind.crashReport => l10n.eventCrashReport(process),
+  };
+}
+
+/// Notable moments in the time span shown, newest first. Always the same
+/// height, so the charts below don't move when events come and go.
+class _EventsCard extends StatefulWidget {
+  const _EventsCard({required this.events, required this.onShow});
+
+  final List<MonitorEvent> events;
+  final ValueChanged<MonitorEvent> onShow;
+
+  @override
+  State<_EventsCard> createState() => _EventsCardState();
+}
+
+class _EventsCardState extends State<_EventsCard> {
+  static const _rowHeight = 36.0;
+  static const _rows = 4;
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final events = widget.events;
+    final onShow = widget.onShow;
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final newestFirst = events.reversed.toList();
+    return Card(
+      key: const Key('events'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(l10n.eventsTitle, style: text.titleMedium),
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: l10n.eventsHint,
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: const Icon(Icons.info_outline, size: 18),
+                ),
+                const Spacer(),
+                Text(
+                  l10n.eventsCount(events.length),
+                  style: text.bodySmall?.copyWith(color: muted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              height: _rowHeight * _rows,
+              child: newestFirst.isEmpty
+                  ? Center(
+                      child: Text(
+                        l10n.eventsNone,
+                        style: text.bodyMedium?.copyWith(color: muted),
+                      ),
+                    )
+                  : Scrollbar(
+                      controller: _scroll,
+                      // Visible when there are more events than rows.
+                      thumbVisibility: newestFirst.length > _rows,
+                      child: ListView.builder(
+                        controller: _scroll,
+                        key: const Key('event-list'),
+                        itemCount: newestFirst.length,
+                        itemExtent: _rowHeight,
+                        itemBuilder: (context, i) {
+                          final e = newestFirst[i];
+                          final crash = e.kind == EventKind.crashReport;
+                          return Tooltip(
+                            // The full text (rows can be cut off on narrow
+                            // screens) and what a click does.
+                            message:
+                                '${eventText(l10n, locale, e)}\n'
+                                '${l10n.eventShowHint}',
+                            waitDuration: const Duration(milliseconds: 600),
+                            child: InkWell(
+                              key: Key('event-$i'),
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () => onShow(e),
+                              child: Row(
+                                children: [
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    eventIcon(e.kind),
+                                    size: 18,
+                                    color: crash
+                                        ? StatusColors.critical
+                                        : muted,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  SizedBox(
+                                    width: 72,
+                                    child: Text(
+                                      formatClockTime(e.timestampMs, locale),
+                                      style: text.bodySmall?.copyWith(
+                                        color: muted,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      eventText(l10n, locale, e),
+                                      style: text.bodyMedium,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  // Room for the scrollbar.
+                                  const SizedBox(width: 12),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+            ),
           ],
         ),
       ),

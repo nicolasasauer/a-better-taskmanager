@@ -156,5 +156,20 @@
   "gpuEngineVideoDecode": "Video-Dekodierung",
   "gpuEngineVideoEncode": "Video-Kodierung",
   "gpuEngineVideoProcessing": "Videoverarbeitung",
-  "gpuEngineOther": "Sonstige"
+  "gpuEngineOther": "Sonstige",
+  "eventsTitle": "Ereignisse",
+  "eventsHint": "Auffällige Momente im angezeigten Zeitraum: Lastspitzen, gestartete oder beendete Programme und Hintergrundarbeit wie Virenscans oder Updates. Sie sind auch in den Diagrammen markiert. Klicke auf eines, um zu sehen, was damals beschäftigt war.",
+  "eventsNone": "Nichts Auffälliges in diesem Zeitraum",
+  "eventsCount": "{count, plural, =1{1 Ereignis} other{{count} Ereignisse}}",
+  "eventCpuSpike": "CPU bei {percent} – vor allem {process}",
+  "eventDiskBusy": "{drive} voll ausgelastet",
+  "eventSwapping": "Arbeitsspeicher knapp – Auslagern auf die Festplatte begann",
+  "eventProcessStarted": "{process} gestartet",
+  "eventProcessEnded": "{process} beendet",
+  "eventAntivirusScan": "Virenscan ({process})",
+  "eventSystemUpdate": "Systemaktualisierung ({process})",
+  "eventSearchIndexing": "Suchindizierung ({process})",
+  "eventMaintenance": "Wartungsaufgabe ({process})",
+  "eventCrashReport": "Ein Programm ist abgestürzt – Fehlerbericht von {process}",
+  "eventShowHint": "Diesen Moment anzeigen"
 }

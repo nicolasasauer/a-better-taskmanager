@@ -176,4 +176,32 @@ void main() {
     controller.dispose();
     await stream.close();
   });
+
+  test('collects events and drops them with the history', () async {
+    final stream = StreamController<SystemSample>();
+    final controller = MonitorController(
+      stream.stream,
+      retention: const Duration(minutes: 1),
+    );
+    stream
+      ..add(sample(t: 0, processes: [process(1, 'idle')]))
+      ..add(
+        sample(
+          t: 1000,
+          processes: [process(1, 'idle'), process(2, 'app', cpu: 50)],
+        ),
+      )
+      ..add(sample(t: 2000, processes: [process(1, 'idle')]));
+    await pumpEventQueue();
+    expect(controller.events.map((e) => (e.timestampMs, e.process)), [
+      (1000, 'app'),
+      (2000, 'app'),
+    ]);
+
+    stream.add(sample(t: 61500, processes: [process(1, 'idle')]));
+    await pumpEventQueue();
+    expect(controller.events.map((e) => e.timestampMs), [2000]);
+    controller.dispose();
+    await stream.close();
+  });
 }

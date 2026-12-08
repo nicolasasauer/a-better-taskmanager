@@ -604,4 +604,76 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gpuEngineOther => 'Other';
+
+  @override
+  String get eventsTitle => 'Events';
+
+  @override
+  String get eventsHint =>
+      'Notable moments in the time span shown: load spikes, programs that started or ended, and background work such as virus scans or updates. They are also marked in the charts. Click one to see what was busy then.';
+
+  @override
+  String get eventsNone => 'Nothing notable in this time span';
+
+  @override
+  String eventsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count events',
+      one: '1 event',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String eventCpuSpike(String percent, String process) {
+    return 'CPU at $percent – mostly $process';
+  }
+
+  @override
+  String eventDiskBusy(String drive) {
+    return '$drive fully busy';
+  }
+
+  @override
+  String get eventSwapping => 'Memory short – swapping to disk began';
+
+  @override
+  String eventProcessStarted(String process) {
+    return '$process started';
+  }
+
+  @override
+  String eventProcessEnded(String process) {
+    return '$process ended';
+  }
+
+  @override
+  String eventAntivirusScan(String process) {
+    return 'Virus scan ($process)';
+  }
+
+  @override
+  String eventSystemUpdate(String process) {
+    return 'System update ($process)';
+  }
+
+  @override
+  String eventSearchIndexing(String process) {
+    return 'Search indexing ($process)';
+  }
+
+  @override
+  String eventMaintenance(String process) {
+    return 'Maintenance task ($process)';
+  }
+
+  @override
+  String eventCrashReport(String process) {
+    return 'A program crashed – error report by $process';
+  }
+
+  @override
+  String get eventShowHint => 'Show this moment';
 }

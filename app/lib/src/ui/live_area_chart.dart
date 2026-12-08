@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -33,6 +34,7 @@ class LiveAreaChart extends StatefulWidget {
     this.endLabel,
     this.selectedMs,
     this.onSelect,
+    this.markers = const [],
   });
 
   /// Points ordered from oldest to newest.
@@ -69,6 +71,9 @@ class LiveAreaChart extends StatefulWidget {
 
   /// A selected moment, drawn as a vertical line.
   final int? selectedMs;
+
+  /// Timestamps of events, drawn as thin dashed lines.
+  final List<int> markers;
 
   /// Called with the timestamp of the point under the pointer on click.
   final ValueChanged<int>? onSelect;
@@ -162,6 +167,9 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                       selectedX: widget.selectedMs == null
                           ? null
                           : geometry.xFor(widget.selectedMs!),
+                      markerXs: [
+                        for (final ms in widget.markers) geometry.xFor(ms),
+                      ],
                       startLabel:
                           widget.startLabel ?? l10n.secondsAgo(spanSeconds),
                       endLabel: widget.endLabel ?? l10n.now,
@@ -295,6 +303,7 @@ class _AreaChartPainter extends CustomPainter {
     required this.colors,
     required this.hoverIndex,
     required this.selectedX,
+    required this.markerXs,
     required this.startLabel,
     required this.endLabel,
     required this.yLabel,
@@ -307,6 +316,7 @@ class _AreaChartPainter extends CustomPainter {
   final ChartColors colors;
   final int? hoverIndex;
   final double? selectedX;
+  final List<double> markerXs;
   final String startLabel;
   final String endLabel;
   final String Function(double value) yLabel;
@@ -348,6 +358,31 @@ class _AreaChartPainter extends CustomPainter {
       Offset(plot.right, plot.bottom + 4),
       Alignment.topRight,
     );
+
+    // Event markers: dashed and recessive, so they don't compete with the
+    // data, with a small notch at the top to find them.
+    final markerPaint = Paint()
+      ..color = colors.textSecondary.withValues(alpha: 0.7)
+      ..strokeWidth = 1;
+    for (final x in markerXs) {
+      if (x < plot.left || x > plot.right) continue;
+      for (var y = plot.top; y < plot.bottom; y += 6) {
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(x, math.min(y + 3, plot.bottom)),
+          markerPaint,
+        );
+      }
+      canvas.drawPath(
+        Path()
+          ..moveTo(x - 4, plot.top - 4)
+          ..lineTo(x + 4, plot.top - 4)
+          ..lineTo(x, plot.top + 1)
+          ..close(),
+        markerPaint..style = PaintingStyle.fill,
+      );
+      markerPaint.style = PaintingStyle.stroke;
+    }
 
     final selected = selectedX;
     if (selected != null && selected >= plot.left && selected <= plot.right) {
@@ -458,6 +493,7 @@ class _AreaChartPainter extends CustomPainter {
       !identical(old.points, points) ||
       old.hoverIndex != hoverIndex ||
       old.selectedX != selectedX ||
+      !listEquals(old.markerXs, markerXs) ||
       old.geometry.newestMs != geometry.newestMs ||
       old.geometry.window != geometry.window ||
       old.geometry.maxValue != geometry.maxValue ||

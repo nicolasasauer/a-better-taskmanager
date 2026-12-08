@@ -1032,7 +1032,9 @@ class _Growth extends StatelessWidget {
   static String _shortPath(String path) {
     final parts = path.split(RegExp(r'[/\\]'))..removeWhere((p) => p.isEmpty);
     if (parts.length <= 2) return path;
-    return '…${Platform.pathSeparator}${parts.sublist(parts.length - 2).join(Platform.pathSeparator)}';
+    // Keep the separator the path itself uses, not the platform's.
+    final sep = path.contains('\\') && !path.contains('/') ? '\\' : '/';
+    return '…$sep${parts.sublist(parts.length - 2).join(sep)}';
   }
 
   static Widget _tag(BuildContext context, String text) {

@@ -18,8 +18,6 @@ const mcpAlias = 'tm-mcp.exe';
 
 const _uap3 = 'http://schemas.microsoft.com/appx/manifest/uap/windows10/3';
 const _desktop = 'http://schemas.microsoft.com/appx/manifest/desktop/windows10';
-const _desktop4 =
-    'http://schemas.microsoft.com/appx/manifest/desktop/windows10/4';
 
 /// [manifest] with the MCP server's alias added; unchanged if it is
 /// already there.
@@ -31,11 +29,13 @@ String addMcpAlias(String manifest) {
     throw const FormatException('no <Application> in the manifest');
   }
   var out = manifest;
-  // A console program: the assistant talks to it over stdin and stdout.
+  // tm-mcp.exe is a console program (the assistant talks to it over stdin
+  // and stdout); for a desktop program that comes from the exe itself, and
+  // the uap3 alias takes no Subsystem attribute (as winget's alias).
   const extension =
       '''
           <uap3:Extension Category="windows.appExecutionAlias" Executable="$mcpAlias" EntryPoint="Windows.FullTrustApplication">
-            <uap3:AppExecutionAlias desktop4:Subsystem="console">
+            <uap3:AppExecutionAlias>
               <desktop:ExecutionAlias Alias="$mcpAlias"/>
             </uap3:AppExecutionAlias>
           </uap3:Extension>''';
@@ -48,11 +48,7 @@ String addMcpAlias(String manifest) {
         '${out.substring(0, appEnd)}  <Extensions>\n$extension\n'
         '        </Extensions>\n      ${out.substring(appEnd)}';
   }
-  for (final (prefix, uri) in [
-    ('uap3', _uap3),
-    ('desktop', _desktop),
-    ('desktop4', _desktop4),
-  ]) {
+  for (final (prefix, uri) in [('uap3', _uap3), ('desktop', _desktop)]) {
     if (!out.contains('xmlns:$prefix=')) {
       out = out.replaceFirst('<Package ', '<Package xmlns:$prefix="$uri" ');
     }

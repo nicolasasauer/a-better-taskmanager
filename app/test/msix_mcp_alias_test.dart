@@ -23,7 +23,8 @@ void main() {
     );
     expect(out, contains('Executable="tm-mcp.exe"'));
     expect(out, contains('<desktop:ExecutionAlias Alias="tm-mcp.exe"/>'));
-    expect(out, contains('desktop4:Subsystem="console"'));
+    // MakeAppx refuses a Subsystem on a uap3 alias.
+    expect(out, isNot(contains('Subsystem')));
     // The Store refuses hidden ("headless") applications.
     expect(out, isNot(contains('AppListEntry="none"')));
     expect('<Application '.allMatches(out), hasLength(1));

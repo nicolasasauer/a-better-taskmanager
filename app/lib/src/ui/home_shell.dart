@@ -3,14 +3,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/connections.dart';
 import '../model/monitor_controller.dart';
+import '../model/process_actions.dart';
+import 'connections_page.dart';
 import 'dashboard_page.dart';
 import 'processes_page.dart';
 
 /// App frame: app bar with the sampling-interval menu, and navigation
 /// between the overview and the process list.
 ///
-/// Keyboard: Ctrl+F jumps to the process search, Escape leaves it, and
+/// Keyboard: Ctrl+F jumps to the search of the process list (or of the
+/// connections, when they are shown), Escape leaves it, and
 /// Space pauses or resumes the charts on the overview (unless a control has
 /// the focus, where Space keeps its usual meaning).
 class HomeShell extends StatefulWidget {
@@ -20,10 +24,14 @@ class HomeShell extends StatefulWidget {
     required this.sampleInterval,
     required this.onSampleIntervalChanged,
     this.settings,
+    this.connectionSource = const RustConnectionSource(),
+    this.processActions = const RustProcessActions(),
   });
 
   final MonitorController controller;
   final AppSettings? settings;
+  final ConnectionSource connectionSource;
+  final ProcessActions processActions;
   final Duration sampleInterval;
   final ValueChanged<Duration> onSampleIntervalChanged;
 
@@ -35,6 +43,8 @@ class _HomeShellState extends State<HomeShell> {
   int _page = 0;
   final _searchFocus = FocusNode(debugLabel: 'process-search');
   final _rootFocus = FocusNode(debugLabel: 'home');
+  final _connectionSearchFocus = FocusNode(debugLabel: 'connection-search');
+  final _connectionsProcess = ValueNotifier<int?>(null);
   final _dashboard = GlobalKey<DashboardPageState>();
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
 
@@ -42,15 +52,24 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _searchFocus.dispose();
     _rootFocus.dispose();
+    _connectionSearchFocus.dispose();
+    _connectionsProcess.dispose();
     super.dispose();
   }
 
   void _focusSearch() {
-    setState(() => _page = 1);
+    final onConnections = _page == 2;
+    if (!onConnections) setState(() => _page = 1);
     // The page becomes visible in this frame; focus right after it.
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _searchFocus.requestFocus(),
+      (_) => (onConnections ? _connectionSearchFocus : _searchFocus)
+          .requestFocus(),
     );
+  }
+
+  void _showConnections(int pid) {
+    _connectionsProcess.value = pid;
+    setState(() => _page = 2);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -63,7 +82,7 @@ class _HomeShellState extends State<HomeShell> {
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape &&
-        focused == _searchFocus) {
+        (focused == _searchFocus || focused == _connectionSearchFocus)) {
       _rootFocus.requestFocus();
       return KeyEventResult.handled;
     }
@@ -76,6 +95,7 @@ class _HomeShellState extends State<HomeShell> {
     final destinations = [
       (Icons.dashboard_outlined, Icons.dashboard, l10n.navOverview),
       (Icons.list_alt_outlined, Icons.list_alt, l10n.navProcesses),
+      (Icons.lan_outlined, Icons.lan, l10n.navConnections),
     ];
     final body = ListenableBuilder(
       listenable: widget.controller,
@@ -97,6 +117,14 @@ class _HomeShellState extends State<HomeShell> {
               controller: widget.controller,
               settings: _settings,
               searchFocus: _searchFocus,
+              actions: widget.processActions,
+              onShowConnections: _showConnections,
+            ),
+            ConnectionsPage(
+              controller: widget.controller,
+              source: widget.connectionSource,
+              processFilter: _connectionsProcess,
+              searchFocus: _connectionSearchFocus,
             ),
           ].indexed)
             TickerMode(enabled: i == _page, child: page),

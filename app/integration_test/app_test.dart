@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:a_better_taskmanager/main.dart';
 import 'package:a_better_taskmanager/src/rust/api/actions.dart';
+import 'package:a_better_taskmanager/src/rust/api/connections.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/rust/frb_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,5 +109,17 @@ void main() {
     );
     expect(outcome.status, ActionStatus.done);
     await child.exitCode.timeout(const Duration(seconds: 10));
+  });
+
+  test('lists this app\'s own listening socket with its PID', () async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    final all = await listConnections();
+    final own = all.where(
+      (c) => c.protocol == NetProtocol.tcp && c.localPort == server.port,
+    );
+    expect(own, isNotEmpty);
+    expect(own.first.state, NetState.listen);
+    expect(own.first.pid, pid);
   });
 }

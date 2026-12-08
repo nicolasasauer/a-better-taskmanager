@@ -428,4 +428,103 @@ class AppLocalizationsEn extends AppLocalizations {
   String networkUp(String rate) {
     return 'Up $rate';
   }
+
+  @override
+  String get navConnections => 'Connections';
+
+  @override
+  String get searchConnectionsHint =>
+      'Search by process, address or port (Ctrl+F)';
+
+  @override
+  String get connectionsActive => 'Active';
+
+  @override
+  String get connectionsListening => 'Listening';
+
+  @override
+  String get connectionsAll => 'All';
+
+  @override
+  String get columnProtocol => 'Protocol';
+
+  @override
+  String get columnLocal => 'Local address';
+
+  @override
+  String get columnRemote => 'Remote address';
+
+  @override
+  String get columnState => 'State';
+
+  @override
+  String get stateListen => 'Listening';
+
+  @override
+  String get stateConnecting => 'Connecting';
+
+  @override
+  String get stateEstablished => 'Connected';
+
+  @override
+  String get stateClosing => 'Closing';
+
+  @override
+  String get stateTimeWait => 'Closed recently';
+
+  @override
+  String get stateClosed => 'Closed';
+
+  @override
+  String get stateUnknown => 'Unknown';
+
+  @override
+  String get ownerUnknown => 'Unknown process';
+
+  @override
+  String get ownerUnknownHint =>
+      'This connection belongs to another user\'s process. The background service can show which one.';
+
+  @override
+  String connectionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count connections',
+      one: '1 connection',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String connectionsProcessFilter(String name, int pid) {
+    return 'Process: $name ($pid)';
+  }
+
+  @override
+  String get removeFilter => 'Remove filter';
+
+  @override
+  String get noConnectionsMatch => 'No matching connections';
+
+  @override
+  String get actionShowConnections => 'Show network connections';
+
+  @override
+  String get listeningHint =>
+      'Listening ports wait for incoming connections from other programs or computers.';
+
+  @override
+  String get reachLocal => 'Local only';
+
+  @override
+  String get reachLocalHint =>
+      'Only programs on this computer can connect (loopback address).';
+
+  @override
+  String get reachNetwork => 'Network';
+
+  @override
+  String get reachNetworkHint =>
+      'Other computers can connect too, unless a firewall blocks them.';
 }

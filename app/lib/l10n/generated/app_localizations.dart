@@ -742,6 +742,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Up {rate}'**
   String networkUp(String rate);
+
+  /// No description provided for @navConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'Connections'**
+  String get navConnections;
+
+  /// No description provided for @searchConnectionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by process, address or port (Ctrl+F)'**
+  String get searchConnectionsHint;
+
+  /// No description provided for @connectionsActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get connectionsActive;
+
+  /// No description provided for @connectionsListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening'**
+  String get connectionsListening;
+
+  /// No description provided for @connectionsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get connectionsAll;
+
+  /// No description provided for @columnProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get columnProtocol;
+
+  /// No description provided for @columnLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local address'**
+  String get columnLocal;
+
+  /// No description provided for @columnRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote address'**
+  String get columnRemote;
+
+  /// No description provided for @columnState.
+  ///
+  /// In en, this message translates to:
+  /// **'State'**
+  String get columnState;
+
+  /// No description provided for @stateListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening'**
+  String get stateListen;
+
+  /// No description provided for @stateConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get stateConnecting;
+
+  /// No description provided for @stateEstablished.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get stateEstablished;
+
+  /// No description provided for @stateClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing'**
+  String get stateClosing;
+
+  /// No description provided for @stateTimeWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed recently'**
+  String get stateTimeWait;
+
+  /// No description provided for @stateClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get stateClosed;
+
+  /// No description provided for @stateUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get stateUnknown;
+
+  /// No description provided for @ownerUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown process'**
+  String get ownerUnknown;
+
+  /// No description provided for @ownerUnknownHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This connection belongs to another user\'s process. The background service can show which one.'**
+  String get ownerUnknownHint;
+
+  /// No description provided for @connectionsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 connection} other{{count} connections}}'**
+  String connectionsCount(int count);
+
+  /// No description provided for @connectionsProcessFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Process: {name} ({pid})'**
+  String connectionsProcessFilter(String name, int pid);
+
+  /// No description provided for @removeFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove filter'**
+  String get removeFilter;
+
+  /// No description provided for @noConnectionsMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching connections'**
+  String get noConnectionsMatch;
+
+  /// No description provided for @actionShowConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'Show network connections'**
+  String get actionShowConnections;
+
+  /// No description provided for @listeningHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening ports wait for incoming connections from other programs or computers.'**
+  String get listeningHint;
+
+  /// Connections page: who can reach a listening port
+  ///
+  /// In en, this message translates to:
+  /// **'Local only'**
+  String get reachLocal;
+
+  /// Connections page: who can reach a listening port (tooltip)
+  ///
+  /// In en, this message translates to:
+  /// **'Only programs on this computer can connect (loopback address).'**
+  String get reachLocalHint;
+
+  /// Connections page: who can reach a listening port
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get reachNetwork;
+
+  /// Connections page: who can reach a listening port (tooltip)
+  ///
+  /// In en, this message translates to:
+  /// **'Other computers can connect too, unless a firewall blocks them.'**
+  String get reachNetworkHint;
 }
 
 class _AppLocalizationsDelegate

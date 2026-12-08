@@ -331,6 +331,10 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let all = connections();
+        if !cfg!(any(target_os = "linux", windows)) {
+            assert!(all.is_empty(), "no implementation on this platform yet");
+            return;
+        }
         let own = all
             .iter()
             .find(|c| c.protocol == Protocol::Tcp && c.local.port() == port)
@@ -349,6 +353,10 @@ mod tests {
         let _server = listener.accept().unwrap();
         let local = client.local_addr().unwrap();
         let all = connections();
+        if !cfg!(any(target_os = "linux", windows)) {
+            assert!(all.is_empty(), "no implementation on this platform yet");
+            return;
+        }
         let c = all
             .iter()
             .find(|c| c.local == local)

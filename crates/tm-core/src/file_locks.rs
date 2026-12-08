@@ -441,6 +441,13 @@ mod tests {
         let mut file = std::fs::File::create(&path).unwrap();
         file.write_all(b"x").unwrap();
 
+        if !cfg!(any(target_os = "linux", windows)) {
+            assert!(
+                file_users(&path).is_err(),
+                "no implementation on this platform yet"
+            );
+            return;
+        }
         let report = file_users(&path).unwrap();
         let me = report
             .users
@@ -465,6 +472,13 @@ mod tests {
         let dir = temp_dir("folder");
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         let file = std::fs::File::create(dir.join("sub").join("inner.log")).unwrap();
+        if !cfg!(any(target_os = "linux", windows)) {
+            assert!(
+                file_users(&dir).is_err(),
+                "no implementation on this platform yet"
+            );
+            return;
+        }
         let report = file_users(&dir).unwrap();
         assert!(report.users.iter().any(|u| u.pid == std::process::id()));
         assert!(!report.truncated);

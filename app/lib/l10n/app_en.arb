@@ -1313,6 +1313,44 @@
   "capBackgroundHistory": "Record history while the app is closed",
   "capRemoteAccess": "Remote access from a phone",
   "capTitleShort": "This computer",
+  "storageTabChanges": "Changes",
+  "storageChangesSince": "Since {date}: {delta}",
+  "@storageChangesSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
+  "storageChangesTotals": "{before} then, {after} now",
+  "@storageChangesTotals": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "storageChangesFirst": "This first analysis of the folder is now remembered. Analyze it again later – in a few days, say – to see which folders grew and where caches filled up.",
+  "storageChangesNone": "No folder changed by more than {size} since then.",
+  "@storageChangesNone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageChangesUnavailable": "Earlier analyses are kept with the history, which is not available.",
+  "storageChangesPrivacy": "Only folder paths and sizes are kept, on this computer; deleting the history deletes them too.",
+  "storageChangeNew": "new",
+  "storageChangeGone": "gone",
+  "storageChangeCache": "cache",
+  "storageChangeCacheHint": "A cache or temporary folder: programs fill it on their own, and it can usually be cleaned up.",
   "storageTabCleanup": "Clean up",
   "cleanupIntro": "Suggestions only – nothing is removed until you choose it, and everything goes to the recycle bin first.",
   "cleanupTotal": "Up to {size} can be freed here",

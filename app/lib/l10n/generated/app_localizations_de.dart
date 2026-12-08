@@ -1468,6 +1468,49 @@ class AppLocalizationsDe extends AppLocalizations {
   String get capTitleShort => 'Dieser Computer';
 
   @override
+  String get storageTabChanges => 'Verlauf';
+
+  @override
+  String storageChangesSince(String date, String delta) {
+    return 'Seit $date: $delta';
+  }
+
+  @override
+  String storageChangesTotals(String before, String after) {
+    return 'Damals $before, jetzt $after';
+  }
+
+  @override
+  String get storageChangesFirst =>
+      'Diese erste Analyse des Ordners ist jetzt gespeichert. Analysiere ihn später noch einmal – zum Beispiel in ein paar Tagen –, um zu sehen, welche Ordner gewachsen sind und wo sich Caches gefüllt haben.';
+
+  @override
+  String storageChangesNone(String size) {
+    return 'Seitdem hat sich kein Ordner um mehr als $size verändert.';
+  }
+
+  @override
+  String get storageChangesUnavailable =>
+      'Frühere Analysen werden mit dem Verlauf gespeichert, der nicht verfügbar ist.';
+
+  @override
+  String get storageChangesPrivacy =>
+      'Gespeichert werden nur Ordnerpfade und Größen, auf diesem Computer; wer den Verlauf löscht, löscht sie mit.';
+
+  @override
+  String get storageChangeNew => 'neu';
+
+  @override
+  String get storageChangeGone => 'entfernt';
+
+  @override
+  String get storageChangeCache => 'Cache';
+
+  @override
+  String get storageChangeCacheHint =>
+      'Ein Cache- oder Temp-Ordner: Programme füllen ihn von selbst, und er lässt sich meist aufräumen.';
+
+  @override
   String get storageTabCleanup => 'Aufräumen';
 
   @override

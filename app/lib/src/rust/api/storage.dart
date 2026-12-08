@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `i`, `of`
+// These functions are ignored because they are not marked as `pub`: `clear_storage_history`, `close_storage_history`, `i`, `now_ms`, `of`, `open_storage_history`
 
 /// The drives (Windows) or mounted file systems (Linux) worth analysing.
 List<VolumeInfo> listVolumes() =>
@@ -50,6 +50,11 @@ Future<CleanOutcome> storageClean({
   generation: generation,
   index: index,
 );
+
+/// Compares scan `generation` with the previous analysis of the same
+/// folder; `None` when that scan has been replaced or no history is open.
+Future<StorageChangesInfo?> storageChanges({required int generation}) =>
+    RustLib.instance.api.crateApiStorageStorageChanges(generation: generation);
 
 class CleanOutcome {
   final CleanStatus status;
@@ -347,6 +352,87 @@ enum ScanUpdateKind {
   /// The path is a file.
   notAFolder,
   failed,
+}
+
+/// A folder that grew or shrank since an earlier analysis.
+class StorageChangeInfo {
+  final String path;
+
+  /// `None`: new, or too small to be remembered then.
+  final PlatformInt64? before;
+
+  /// `None`: gone, or too small to be remembered now.
+  final PlatformInt64? after;
+  final PlatformInt64 delta;
+
+  /// A cache or temporary folder.
+  final bool isCache;
+
+  const StorageChangeInfo({
+    required this.path,
+    this.before,
+    this.after,
+    required this.delta,
+    required this.isCache,
+  });
+
+  @override
+  int get hashCode =>
+      path.hashCode ^
+      before.hashCode ^
+      after.hashCode ^
+      delta.hashCode ^
+      isCache.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StorageChangeInfo &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          before == other.before &&
+          after == other.after &&
+          delta == other.delta &&
+          isCache == other.isCache;
+}
+
+/// What changed in the scanned folder since its previous analysis.
+class StorageChangesInfo {
+  /// Analyses of this folder that are remembered, this one included.
+  final int scans;
+
+  /// The analysis compared with; `None` for the first one.
+  final PlatformInt64? beforeMs;
+  final PlatformInt64 beforeTotal;
+  final PlatformInt64 afterTotal;
+  final List<StorageChangeInfo> changes;
+
+  const StorageChangesInfo({
+    required this.scans,
+    this.beforeMs,
+    required this.beforeTotal,
+    required this.afterTotal,
+    required this.changes,
+  });
+
+  @override
+  int get hashCode =>
+      scans.hashCode ^
+      beforeMs.hashCode ^
+      beforeTotal.hashCode ^
+      afterTotal.hashCode ^
+      changes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StorageChangesInfo &&
+          runtimeType == other.runtimeType &&
+          scans == other.scans &&
+          beforeMs == other.beforeMs &&
+          beforeTotal == other.beforeTotal &&
+          afterTotal == other.afterTotal &&
+          changes == other.changes;
 }
 
 /// A drive or mounted file system to analyse.

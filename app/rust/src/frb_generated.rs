@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1672534623;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -920486769;
 
 // Section: executor
 
@@ -1342,6 +1342,40 @@ fn wire__crate__api__storage__start_storage_scan_impl(
         },
     )
 }
+fn wire__crate__api__storage__storage_changes_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "storage_changes",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_generation = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok =
+                        Ok::<_, ()>(crate::api::storage::storage_changes(api_generation))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__storage__storage_clean_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -2484,6 +2518,20 @@ impl SseDecode for Vec<crate::api::startup::StartupEntry> {
     }
 }
 
+impl SseDecode for Vec<crate::api::storage::StorageChangeInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::storage::StorageChangeInfo>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::process_details::ThreadCpuSample> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2633,6 +2681,19 @@ impl SseDecode for Option<crate::api::actions::ProcessPriority> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::actions::ProcessPriority>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::storage::StorageChangesInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::storage::StorageChangesInfo>::sse_decode(
                 deserializer,
             ));
         } else {
@@ -3067,6 +3128,43 @@ impl SseDecode for crate::api::startup::StartupSourceKind {
     }
 }
 
+impl SseDecode for crate::api::storage::StorageChangeInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_before = <Option<i64>>::sse_decode(deserializer);
+        let mut var_after = <Option<i64>>::sse_decode(deserializer);
+        let mut var_delta = <i64>::sse_decode(deserializer);
+        let mut var_isCache = <bool>::sse_decode(deserializer);
+        return crate::api::storage::StorageChangeInfo {
+            path: var_path,
+            before: var_before,
+            after: var_after,
+            delta: var_delta,
+            is_cache: var_isCache,
+        };
+    }
+}
+
+impl SseDecode for crate::api::storage::StorageChangesInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_scans = <u32>::sse_decode(deserializer);
+        let mut var_beforeMs = <Option<i64>>::sse_decode(deserializer);
+        let mut var_beforeTotal = <i64>::sse_decode(deserializer);
+        let mut var_afterTotal = <i64>::sse_decode(deserializer);
+        let mut var_changes =
+            <Vec<crate::api::storage::StorageChangeInfo>>::sse_decode(deserializer);
+        return crate::api::storage::StorageChangesInfo {
+            scans: var_scans,
+            before_ms: var_beforeMs,
+            before_total: var_beforeTotal,
+            after_total: var_afterTotal,
+            changes: var_changes,
+        };
+    }
+}
+
 impl SseDecode for crate::api::monitor::SystemSample {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3240,11 +3338,12 @@ fn pde_ffi_dispatcher_primary_impl(
             wire__crate__api__startup__set_startup_enabled_impl(port, ptr, rust_vec_len, data_len)
         }
         37 => wire__crate__api__storage__start_storage_scan_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__storage__storage_clean_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__storage__storage_cleanup_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__actions__suspend_process_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__agent__uninstall_agent_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__storage__storage_changes_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__storage__storage_clean_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__storage__storage_cleanup_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__actions__suspend_process_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__agent__uninstall_agent_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3263,8 +3362,8 @@ fn pde_ffi_dispatcher_sync_impl(
         20 => wire__crate__api__monitor__min_sample_interval_ms_impl(ptr, rust_vec_len, data_len),
         31 => wire__crate__api__monitor__sample_interval_ms_impl(ptr, rust_vec_len, data_len),
         35 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__storage__storage_folder_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__storage__storage_largest_files_impl(ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__storage__storage_folder_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__storage__storage_largest_files_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4495,6 +4594,54 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::startup::StartupSourceKind>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::storage::StorageChangeInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.path.into_into_dart().into_dart(),
+            self.before.into_into_dart().into_dart(),
+            self.after.into_into_dart().into_dart(),
+            self.delta.into_into_dart().into_dart(),
+            self.is_cache.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::storage::StorageChangeInfo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::storage::StorageChangeInfo>
+    for crate::api::storage::StorageChangeInfo
+{
+    fn into_into_dart(self) -> crate::api::storage::StorageChangeInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::storage::StorageChangesInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.scans.into_into_dart().into_dart(),
+            self.before_ms.into_into_dart().into_dart(),
+            self.before_total.into_into_dart().into_dart(),
+            self.after_total.into_into_dart().into_dart(),
+            self.changes.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::storage::StorageChangesInfo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::storage::StorageChangesInfo>
+    for crate::api::storage::StorageChangesInfo
+{
+    fn into_into_dart(self) -> crate::api::storage::StorageChangesInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::monitor::SystemSample {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -5293,6 +5440,16 @@ impl SseEncode for Vec<crate::api::startup::StartupEntry> {
     }
 }
 
+impl SseEncode for Vec<crate::api::storage::StorageChangeInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::storage::StorageChangeInfo>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::process_details::ThreadCpuSample> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5430,6 +5587,16 @@ impl SseEncode for Option<crate::api::actions::ProcessPriority> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::actions::ProcessPriority>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::storage::StorageChangesInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::storage::StorageChangesInfo>::sse_encode(value, serializer);
         }
     }
 }
@@ -5787,6 +5954,28 @@ impl SseEncode for crate::api::startup::StartupSourceKind {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::storage::StorageChangeInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.path, serializer);
+        <Option<i64>>::sse_encode(self.before, serializer);
+        <Option<i64>>::sse_encode(self.after, serializer);
+        <i64>::sse_encode(self.delta, serializer);
+        <bool>::sse_encode(self.is_cache, serializer);
+    }
+}
+
+impl SseEncode for crate::api::storage::StorageChangesInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.scans, serializer);
+        <Option<i64>>::sse_encode(self.before_ms, serializer);
+        <i64>::sse_encode(self.before_total, serializer);
+        <i64>::sse_encode(self.after_total, serializer);
+        <Vec<crate::api::storage::StorageChangeInfo>>::sse_encode(self.changes, serializer);
     }
 }
 

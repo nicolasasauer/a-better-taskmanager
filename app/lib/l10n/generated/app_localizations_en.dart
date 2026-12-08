@@ -1454,6 +1454,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get capTitleShort => 'This computer';
 
   @override
+  String get storageTabChanges => 'Changes';
+
+  @override
+  String storageChangesSince(String date, String delta) {
+    return 'Since $date: $delta';
+  }
+
+  @override
+  String storageChangesTotals(String before, String after) {
+    return '$before then, $after now';
+  }
+
+  @override
+  String get storageChangesFirst =>
+      'This first analysis of the folder is now remembered. Analyze it again later – in a few days, say – to see which folders grew and where caches filled up.';
+
+  @override
+  String storageChangesNone(String size) {
+    return 'No folder changed by more than $size since then.';
+  }
+
+  @override
+  String get storageChangesUnavailable =>
+      'Earlier analyses are kept with the history, which is not available.';
+
+  @override
+  String get storageChangesPrivacy =>
+      'Only folder paths and sizes are kept, on this computer; deleting the history deletes them too.';
+
+  @override
+  String get storageChangeNew => 'new';
+
+  @override
+  String get storageChangeGone => 'gone';
+
+  @override
+  String get storageChangeCache => 'cache';
+
+  @override
+  String get storageChangeCacheHint =>
+      'A cache or temporary folder: programs fill it on their own, and it can usually be cleaned up.';
+
+  @override
   String get storageTabCleanup => 'Clean up';
 
   @override

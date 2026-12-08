@@ -183,6 +183,38 @@ class FakeStorage implements StorageSource {
     );
   }
 
+  /// What [changes] answers; `null`: no history.
+  StorageChangesInfo? changesInfo = StorageChangesInfo(
+    scans: 2,
+    beforeMs: DateTime(2026, 12, 1, 9, 30).millisecondsSinceEpoch,
+    beforeTotal: 600 * mb,
+    afterTotal: 1000 * mb,
+    changes: [
+      StorageChangeInfo(
+        path: '/data/.cache/thumbnails',
+        before: 50 * mb,
+        after: 350 * mb,
+        delta: 300 * mb,
+        isCache: true,
+      ),
+      StorageChangeInfo(
+        path: '/data/projects/app',
+        after: 200 * mb,
+        delta: 200 * mb,
+        isCache: false,
+      ),
+      StorageChangeInfo(
+        path: '/data/old',
+        before: 100 * mb,
+        delta: -100 * mb,
+        isCache: false,
+      ),
+    ],
+  );
+
+  @override
+  Future<StorageChangesInfo?> changes(int generation) async => changesInfo;
+
   @override
   List<LargeFileInfo> largestFiles(int generation) => [
     LargeFileInfo(path: '/data/projects/app/video.mp4', size: 400 * mb),
@@ -464,6 +496,69 @@ void main() {
     expect(find.textContaining('no longer available'), findsOneWidget);
   });
 
+  testWidgets('shows what grew since the previous analysis', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await finish(tester);
+    await tester.tap(find.text('Changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Since Dec 1, 2026 09:30: +400.0 MB'), findsOneWidget);
+    expect(find.text('600.0 MB then, 1,000.0 MB now'), findsOneWidget);
+    // Largest growth first; caches, new and removed folders are marked.
+    final rows = find.byType(LinearProgressIndicator);
+    expect(rows, findsNWidgets(3));
+    expect(find.text('thumbnails'), findsOneWidget);
+    expect(find.text('+300.0 MB'), findsOneWidget);
+    expect(find.text('cache'), findsOneWidget);
+    expect(find.text('new'), findsOneWidget);
+    expect(find.text('gone'), findsOneWidget);
+    expect(find.text('−100.0 MB'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('thumbnails')).dy,
+      lessThan(tester.getTopLeft(find.text('old')).dy),
+    );
+    // A removed folder can't be opened.
+    expect(find.byTooltip('Open in file manager'), findsNWidgets(2));
+    await tester.tap(find.byTooltip('Open in file manager').first);
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['reveal /data/.cache/thumbnails']);
+  });
+
+  testWidgets('the first analysis of a folder says what comes later', (
+    tester,
+  ) async {
+    source.changesInfo = StorageChangesInfo(
+      scans: 1,
+      beforeTotal: 0,
+      afterTotal: 1000 * mb,
+      changes: const [],
+    );
+    await pumpPage(tester, locale: const Locale('de'));
+    await tester.tap(find.text('Analysieren').first);
+    await tester.pump();
+    await finish(tester);
+    await tester.tap(find.text('Verlauf'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('storage-changes-first')), findsOneWidget);
+  });
+
+  testWidgets('without a history, changes are explained as unavailable', (
+    tester,
+  ) async {
+    source.changesInfo = null;
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await finish(tester);
+    await tester.tap(find.text('Changes'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('storage-changes-unavailable')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('fits a phone in German', (tester) async {
     await pumpPage(
       tester,
@@ -479,6 +574,10 @@ void main() {
       find.text('1.000,0 MB in 120 Dateien · gelesen in 3 s'),
       findsOneWidget,
     );
+    await tester.tap(find.text('Verlauf'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('thumbnails'), findsOneWidget);
   });
 
   testWidgets('a phone reaches the other pages through "More"', (tester) async {

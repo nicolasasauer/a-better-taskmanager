@@ -2243,6 +2243,72 @@ abstract class AppLocalizations {
   /// **'This computer'**
   String get capTitleShort;
 
+  /// No description provided for @storageTabChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes'**
+  String get storageTabChanges;
+
+  /// No description provided for @storageChangesSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Since {date}: {delta}'**
+  String storageChangesSince(String date, String delta);
+
+  /// No description provided for @storageChangesTotals.
+  ///
+  /// In en, this message translates to:
+  /// **'{before} then, {after} now'**
+  String storageChangesTotals(String before, String after);
+
+  /// No description provided for @storageChangesFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'This first analysis of the folder is now remembered. Analyze it again later – in a few days, say – to see which folders grew and where caches filled up.'**
+  String get storageChangesFirst;
+
+  /// No description provided for @storageChangesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No folder changed by more than {size} since then.'**
+  String storageChangesNone(String size);
+
+  /// No description provided for @storageChangesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier analyses are kept with the history, which is not available.'**
+  String get storageChangesUnavailable;
+
+  /// No description provided for @storageChangesPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Only folder paths and sizes are kept, on this computer; deleting the history deletes them too.'**
+  String get storageChangesPrivacy;
+
+  /// No description provided for @storageChangeNew.
+  ///
+  /// In en, this message translates to:
+  /// **'new'**
+  String get storageChangeNew;
+
+  /// No description provided for @storageChangeGone.
+  ///
+  /// In en, this message translates to:
+  /// **'gone'**
+  String get storageChangeGone;
+
+  /// No description provided for @storageChangeCache.
+  ///
+  /// In en, this message translates to:
+  /// **'cache'**
+  String get storageChangeCache;
+
+  /// No description provided for @storageChangeCacheHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A cache or temporary folder: programs fill it on their own, and it can usually be cleaned up.'**
+  String get storageChangeCacheHint;
+
   /// No description provided for @storageTabCleanup.
   ///
   /// In en, this message translates to:

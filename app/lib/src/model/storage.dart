@@ -6,6 +6,7 @@ import '../rust/api/storage.dart'
         FolderInfo,
         LargeFileInfo,
         ScanUpdate,
+        StorageChangesInfo,
         VolumeInfo;
 
 export '../rust/api/storage.dart'
@@ -19,6 +20,8 @@ export '../rust/api/storage.dart'
         LargeFileInfo,
         ScanUpdate,
         ScanUpdateKind,
+        StorageChangeInfo,
+        StorageChangesInfo,
         VolumeInfo;
 
 /// Storage analysis. An interface so the UI can be tested without walking
@@ -39,6 +42,10 @@ abstract interface class StorageSource {
 
   /// Cleans suggestion [index] of [cleanup] – to the recycle bin.
   Future<CleanOutcome> clean(int generation, int index);
+
+  /// What changed since the previous analysis of the same folder; `null`
+  /// once the scan is replaced or without a history.
+  Future<StorageChangesInfo?> changes(int generation);
 }
 
 /// The real implementation, backed by the Rust core.
@@ -69,4 +76,8 @@ class RustStorageSource implements StorageSource {
   @override
   Future<CleanOutcome> clean(int generation, int index) =>
       rust.storageClean(generation: generation, index: index);
+
+  @override
+  Future<StorageChangesInfo?> changes(int generation) =>
+      rust.storageChanges(generation: generation);
 }

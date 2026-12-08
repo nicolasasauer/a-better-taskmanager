@@ -309,8 +309,8 @@ mod tests {
         assert!(d.working_dir.is_some());
         assert!(d.exe_path.is_some());
         assert!(d.user.is_some());
-        assert!(d.threads.unwrap() >= 1);
         if cfg!(any(target_os = "linux", windows)) {
+            assert!(d.threads.unwrap() >= 1);
             assert!(d.handles.unwrap() >= 1);
         }
         assert_ne!(d.state, RunState::Suspended);

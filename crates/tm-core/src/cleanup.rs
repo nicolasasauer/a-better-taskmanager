@@ -297,6 +297,17 @@ fn empty_recycle_bin() -> Result<CleanResult, CleanError> {
 /// (and the app is only a remote viewer there).
 #[cfg(not(target_os = "android"))]
 fn move_to_trash(path: &std::path::Path) -> Result<(), CleanError> {
+    #[cfg(target_os = "macos")]
+    {
+        // The default asks Finder by AppleScript, which needs an automation
+        // permission and a logged-in Finder; the file manager call needs
+        // neither (but offers no "Put Back").
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        let mut ctx = trash::TrashContext::default();
+        ctx.set_delete_method(DeleteMethod::NsFileManager);
+        ctx.delete(path).map_err(trash_error)
+    }
+    #[cfg(not(target_os = "macos"))]
     trash::delete(path).map_err(trash_error)
 }
 

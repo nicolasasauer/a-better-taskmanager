@@ -12,6 +12,7 @@ import '../model/storage.dart';
 import '../util/format.dart';
 import 'cleanup_view.dart';
 import 'file_locks_page.dart' show PathPicker;
+import 'storage_changes_view.dart';
 
 Future<String?> _pickFolder() => picker.getDirectoryPath();
 
@@ -298,6 +299,18 @@ class _StoragePageState extends State<StoragePage> {
       trail.insert(0, f);
     }
 
+    final tabs = [
+      l10n.storageTabFolders,
+      l10n.storageTabLargest,
+      l10n.storageTabCleanup,
+      l10n.storageTabChanges,
+    ];
+    const tabIcons = [
+      Icons.folder_outlined,
+      Icons.description_outlined,
+      Icons.cleaning_services_outlined,
+      Icons.history,
+    ];
     final summary = [
       _newScanButton(context),
       const SizedBox(height: 4),
@@ -317,32 +330,51 @@ class _StoragePageState extends State<StoragePage> {
           key: const Key('storage-cancelled'),
         ),
       const SizedBox(height: 12),
-      // On a phone the labels need the room the icons would take.
-      SegmentedButton<int>(
-        key: const Key('storage-tabs'),
-        showSelectedIcon: false,
-        segments: [
-          ButtonSegment(
-            value: 0,
-            icon: narrow ? null : const Icon(Icons.folder_outlined),
-            label: Text(l10n.storageTabFolders),
-          ),
-          ButtonSegment(
-            value: 1,
-            icon: narrow ? null : const Icon(Icons.description_outlined),
-            label: Text(l10n.storageTabLargest),
-          ),
-          ButtonSegment(
-            value: 2,
-            icon: narrow ? null : const Icon(Icons.cleaning_services_outlined),
-            label: Text(l10n.storageTabCleanup),
-          ),
-        ],
-        selected: {_tab},
-        onSelectionChanged: (s) => setState(() => _tab = s.first),
-      ),
+      if (narrow)
+        // On a phone four segments don't fit in a row: chips that wrap.
+        Wrap(
+          key: const Key('storage-tabs'),
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final (i, label) in tabs.indexed)
+              ChoiceChip(
+                label: Text(label),
+                selected: _tab == i,
+                showCheckmark: false,
+                onSelected: (_) => setState(() => _tab = i),
+              ),
+          ],
+        )
+      else
+        SegmentedButton<int>(
+          key: const Key('storage-tabs'),
+          showSelectedIcon: false,
+          segments: [
+            for (final (i, label) in tabs.indexed)
+              ButtonSegment(
+                value: i,
+                icon: Icon(tabIcons[i]),
+                label: Text(label),
+              ),
+          ],
+          selected: {_tab},
+          onSelectionChanged: (s) => setState(() => _tab = s.first),
+        ),
       const SizedBox(height: 12),
     ];
+
+    if (_tab == 3) {
+      return [
+        ...summary,
+        StorageChangesView(
+          key: ValueKey(done.generation),
+          source: widget.source,
+          generation: done.generation,
+          onReveal: _reveal,
+        ),
+      ];
+    }
 
     if (_tab == 2) {
       return [

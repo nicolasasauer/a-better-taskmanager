@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -118,6 +118,34 @@ jobs:
       - name: Integration test (real Rust backend)
         if: runner.os == 'Windows'
         run: flutter test integration_test -d windows
+
+  macos:
+    name: macOS (app)
+    # Built and tested here only: nobody on the team has a Mac.
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          # Release builds are universal (Apple silicon and Intel).
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build macos --release
+      - name: Integration test (real Rust backend)
+        run: flutter test integration_test -d macos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a-better-taskmanager-macos
+          path: app/build/macos/Build/Products/Release/a_better_taskmanager.app
+          retention-days: 14
 
   android:
     name: Android (APK)

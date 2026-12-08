@@ -87,6 +87,16 @@ def main():
             / f"mipmap-{folder}" / "ic_launcher.png"
         )
 
+    # macOS: the tile sits on Apple's icon grid (824 of 1024, centred), so it
+    # lines up with the other icons in the Dock.
+    mac = APP / "macos" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset"
+    for n in [16, 32, 64, 128, 256, 512, 1024]:
+        inner = round(n * 824 / 1024)
+        canvas = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+        offset = (n - inner) // 2
+        canvas.alpha_composite(draw(inner), (offset, offset))
+        canvas.save(mac / f"app_icon_{n}.png")
+
     master.save(ROOT / "docs" / "icon.png")
 
 

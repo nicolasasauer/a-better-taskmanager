@@ -26,6 +26,7 @@ mod services;
 mod snapshot;
 mod startup;
 pub mod storage;
+pub mod storage_history;
 
 pub use capabilities::{capabilities, Availability, Capabilities, CapabilityItem, Feature, Reason};
 pub use collector::{Collector, CollectorError};

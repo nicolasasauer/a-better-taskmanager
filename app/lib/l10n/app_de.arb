@@ -481,5 +481,12 @@
   "affinityNone": "Wähle mindestens einen Kern.",
   "affinityUnreadable": "Die Kerne von {name} sind nicht lesbar.",
   "resultAffinitySet": "{name} nutzt jetzt {count} von {total} Kernen.",
-  "apply": "Übernehmen"
+  "apply": "Übernehmen",
+  "detailsCores": "CPU-Kerne",
+  "coresBusy": "≈ {busy} von {total} Kernen ausgelastet",
+  "coresActivityHint": "Jedes Kästchen ist ein logischer Kern: Je voller es ist, desto mehr hat dieser Prozess davon in der letzten Sekunde genutzt. Blasse Kerne sind für ihn nicht erlaubt (siehe CPU-Kerne …).",
+  "coresWindowsHint": "Auf welchen Kernen ein Prozess läuft, verrät Windows nur mit Administrator-Rechten; gezeigt sind die Kerne, die er nutzen darf.",
+  "coreUse": "Kern {n}: {percent}",
+  "coreAllowed": "Kern {n}: erlaubt",
+  "coreNotAllowed": "Kern {n}: nicht erlaubt"
 }

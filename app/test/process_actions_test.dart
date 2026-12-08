@@ -100,6 +100,18 @@ class FakeActions implements ProcessActions {
     calls.add('open $url');
     return _outcome;
   }
+
+  /// Readings [threadCpus] answers one after another; the last one repeats.
+  /// Empty means the system doesn't tell (Windows).
+  List<List<ThreadCpuSample>> threadReadings = [];
+
+  @override
+  Future<List<ThreadCpuSample>?> threadCpus(ProcessSample p) async {
+    if (threadReadings.isEmpty) return null;
+    return threadReadings.length > 1
+        ? threadReadings.removeAt(0)
+        : threadReadings.single;
+  }
 }
 
 void main() {
@@ -274,6 +286,7 @@ void main() {
     testWidgets('opens on double-click and shows what the system says', (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(1200, 1400);
       await pumpPage(tester, [
         process(1, 'init'),
         process(20, 'editor', exe: '/usr/bin/editor', parent: 1, cpu: 12),
@@ -335,6 +348,7 @@ void main() {
     });
 
     testWidgets('says which values are not readable', (tester) async {
+      tester.view.physicalSize = const Size(1200, 1400);
       actions.info = const ProcessInfoResult(
         status: ActionStatus.done,
         info: ProcessInfo(
@@ -417,6 +431,46 @@ void main() {
       stream.add(sample(t: 2000, processes: [process(30, 'shell')]));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('details-ended')), findsOneWidget);
+    });
+
+    testWidgets('shows which cores the process keeps busy (Linux)', (
+      tester,
+    ) async {
+      // 80 ticks (0.8 s of CPU time) per second, on core 1.
+      actions.threadReadings = [
+        for (var i = 0; i < 20; i++)
+          [ThreadCpuSample(threadId: 20, cpu: 1, cpuTicks: 100 + i * 80)],
+      ];
+      await pumpPage(tester, [process(20, 'editor', cpu: 40)]);
+      await openDetails(tester, 'editor');
+      // The test sample has two cores.
+      expect(find.text('≈ 0.8 of 2 cores busy'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      final cell = tester.widget<Tooltip>(
+        find.descendant(
+          of: find.byKey(const Key('core-1')),
+          matching: find.byType(Tooltip),
+        ),
+      );
+      expect(cell.message, 'Core 1: 80%');
+      expect(find.textContaining('administrator rights'), findsNothing);
+    });
+
+    testWidgets('explains why Windows shows only the allowed cores', (
+      tester,
+    ) async {
+      actions.cores = [1];
+      await pumpPage(tester, [process(20, 'editor')]);
+      await openDetails(tester, 'editor');
+      expect(find.textContaining('administrator rights'), findsOneWidget);
+      final cell = tester.widget<Tooltip>(
+        find.descendant(
+          of: find.byKey(const Key('core-0')),
+          matching: find.byType(Tooltip),
+        ),
+      );
+      expect(cell.message, 'Core 0: not allowed');
     });
   });
 }

@@ -104,6 +104,39 @@ pub fn details(process: ProcessRef) -> Result<ProcessDetails, ActionError> {
     })
 }
 
+/// Where one thread ran last and how much CPU time it has used so far.
+/// Two readings a moment apart show which logical CPUs the process kept
+/// busy in between.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThreadCpu {
+    pub thread_id: u32,
+    /// The logical CPU the thread ran on last.
+    pub cpu: u32,
+    /// User plus kernel time, in clock ticks (usually 1/100 s).
+    pub cpu_ticks: u64,
+}
+
+/// The threads of `process` with the CPU each ran on last. Linux only:
+/// Windows tells this only through ETW, which needs administrator rights.
+pub fn thread_cpus(process: ProcessRef) -> Result<Vec<ThreadCpu>, ActionError> {
+    actions::verify(process)?;
+    imp::thread_cpus(process.pid)
+}
+
+/// The fields of a `/proc/<pid>/task/<tid>/stat` line that [ThreadCpu]
+/// needs: (last CPU, utime + stime).
+#[allow(dead_code)] // only used on Linux
+fn parse_thread_stat(stat: &str) -> Option<(u32, u64)> {
+    // The name (field 2) can hold spaces and parentheses; the fields after
+    // the last ')' start with the state (field 3).
+    let rest = &stat[stat.rfind(')')? + 1..];
+    let fields: Vec<&str> = rest.split_whitespace().collect();
+    let utime: u64 = fields.get(11)?.parse().ok()?;
+    let stime: u64 = fields.get(12)?.parse().ok()?;
+    let cpu: u32 = fields.get(36)?.parse().ok()?;
+    Some((cpu, utime + stime))
+}
+
 /// The `Threads:` line of a `/proc/<pid>/status` file.
 #[allow(dead_code)] // only used on Linux
 fn parse_threads(status: &str) -> Option<u32> {
@@ -121,6 +154,29 @@ mod imp {
     pub fn handles(pid: u32) -> Option<u32> {
         let entries = std::fs::read_dir(format!("/proc/{pid}/fd")).ok()?;
         u32::try_from(entries.count()).ok()
+    }
+
+    pub fn thread_cpus(pid: u32) -> Result<Vec<super::ThreadCpu>, super::ActionError> {
+        let tasks = std::fs::read_dir(format!("/proc/{pid}/task"))
+            .map_err(|_| super::ActionError::NotFound)?;
+        let mut threads = Vec::new();
+        for task in tasks.flatten() {
+            let Some(thread_id) = task.file_name().to_str().and_then(|t| t.parse().ok()) else {
+                continue;
+            };
+            // A thread can end between listing and reading; skip it.
+            let Ok(stat) = std::fs::read_to_string(task.path().join("stat")) else {
+                continue;
+            };
+            if let Some((cpu, cpu_ticks)) = super::parse_thread_stat(&stat) {
+                threads.push(super::ThreadCpu {
+                    thread_id,
+                    cpu,
+                    cpu_ticks,
+                });
+            }
+        }
+        Ok(threads)
     }
 }
 
@@ -159,6 +215,11 @@ mod imp {
         }
     }
 
+    /// Needs ETW (administrator rights); see `thread_cpus`.
+    pub fn thread_cpus(_pid: u32) -> Result<Vec<super::ThreadCpu>, super::ActionError> {
+        Err(super::ActionError::Unsupported)
+    }
+
     pub fn handles(pid: u32) -> Option<u32> {
         // SAFETY: plain FFI calls; the handle is closed below.
         unsafe {
@@ -182,6 +243,10 @@ mod imp {
 
     pub fn handles(_pid: u32) -> Option<u32> {
         None
+    }
+
+    pub fn thread_cpus(_pid: u32) -> Result<Vec<super::ThreadCpu>, super::ActionError> {
+        Err(super::ActionError::Unsupported)
     }
 }
 
@@ -207,6 +272,33 @@ mod tests {
     fn reads_the_threads_line() {
         assert_eq!(parse_threads("Name:\tx\nThreads:\t12\n"), Some(12));
         assert_eq!(parse_threads("Name:\tx\n"), None);
+    }
+
+    #[test]
+    fn reads_a_thread_stat_line() {
+        // Field 2 with a space and a ')' inside; processor is field 39.
+        let mut fields = vec!["S"; 50];
+        fields[11] = "120"; // utime (field 14)
+        fields[12] = "30"; // stime (field 15)
+        fields[36] = "5"; // processor (field 39)
+        let line = format!("4242 (my (odd) app) {}", fields.join(" "));
+        assert_eq!(parse_thread_stat(&line), Some((5, 150)));
+        assert_eq!(parse_thread_stat("4242 (x) S 1"), None);
+    }
+
+    #[test]
+    fn tells_where_the_threads_of_this_process_ran() {
+        let result = thread_cpus(me());
+        if cfg!(target_os = "linux") {
+            let threads = result.unwrap();
+            assert!(!threads.is_empty());
+            let cpus = std::thread::available_parallelism().unwrap().get() as u32;
+            // Containers can hide CPUs, so only check that the numbers are sane.
+            assert!(threads.iter().all(|t| t.cpu < cpus.max(1024)));
+            assert!(threads.iter().any(|t| t.thread_id == std::process::id()));
+        } else {
+            assert_eq!(result, Err(ActionError::Unsupported));
+        }
     }
 
     #[test]

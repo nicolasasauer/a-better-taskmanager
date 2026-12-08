@@ -15,12 +15,32 @@ What it does today (Windows and Linux, no admin rights needed):
 - Process list, tree and per-app groups with icons, a frozen order while you point at it, end process
   (tree) and priority.
 - Details of a process (double-click or Enter): command line, owner, parent, threads, who published and
-  signed the program (Windows), its recent CPU and memory; suspend/resume, choose CPU cores, look it up online.
+  signed the program (Windows), its recent CPU and memory, how many cores it keeps busy (and on Linux which);
+  suspend/resume, choose CPU cores, look it up online.
 - Memory pressure in plain words, commit charge, and how much of each process is out of RAM.
 - Network connections per process, disk active time per drive, GPU per engine and video memory.
 - Who is locking a file, startup programs, services, a storage analyser with cleanup suggestions.
 - A page that says what works on this computer and what the optional background service adds.
 - Light and dark theme, English and German, layouts from phone to wide screen.
+
+## Screenshots
+
+The overview during a build, an antivirus scan and a backup: event markers show where each began.
+
+![Overview, dark](docs/screenshots/overview-dark.png)
+
+| Process details | Phone (German, dark) |
+|---|---|
+| ![Process list with the details of a browser process](docs/screenshots/process-details.png) | ![Overview on a phone, in German](docs/screenshots/phone-de-dark.png) |
+
+<details><summary>Overview, light</summary>
+
+![Overview, light](docs/screenshots/overview-light.png)
+
+</details>
+
+The pictures come from a scripted demo (`app/tool/readme_screenshots_test.dart`), not from a real computer;
+`cd app && flutter test tool/readme_screenshots_test.dart --update-goldens` renders them again.
 
 ## Layout
 

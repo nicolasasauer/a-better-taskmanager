@@ -150,6 +150,13 @@ void main() {
       expect(info.company, contains('Microsoft'));
     }
 
+    final threads = await processThreadCpus(pid: target.pid, startTimeS: start);
+    if (Platform.isLinux) {
+      expect(threads, isNotEmpty);
+    } else {
+      expect(threads, isNull);
+    }
+
     final suspended = await suspendProcess(
       pid: target.pid,
       startTimeS: start,

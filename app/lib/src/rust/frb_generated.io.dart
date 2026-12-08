@@ -239,6 +239,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<StartupEntry> dco_decode_list_startup_entry(dynamic raw);
 
   @protected
+  List<ThreadCpuSample> dco_decode_list_thread_cpu_sample(dynamic raw);
+
+  @protected
   List<VolumeInfo> dco_decode_list_volume_info(dynamic raw);
 
   @protected
@@ -299,6 +302,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ProcessSample>? dco_decode_opt_list_process_sample(dynamic raw);
 
   @protected
+  List<ThreadCpuSample>? dco_decode_opt_list_thread_cpu_sample(dynamic raw);
+
+  @protected
   PagingSample dco_decode_paging_sample(dynamic raw);
 
   @protected
@@ -348,6 +354,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SystemSample dco_decode_system_sample(dynamic raw);
+
+  @protected
+  ThreadCpuSample dco_decode_thread_cpu_sample(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -610,6 +619,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ThreadCpuSample> sse_decode_list_thread_cpu_sample(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<VolumeInfo> sse_decode_list_volume_info(SseDeserializer deserializer);
 
   @protected
@@ -688,6 +702,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ThreadCpuSample>? sse_decode_opt_list_thread_cpu_sample(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PagingSample sse_decode_paging_sample(SseDeserializer deserializer);
 
   @protected
@@ -741,6 +760,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SystemSample sse_decode_system_sample(SseDeserializer deserializer);
+
+  @protected
+  ThreadCpuSample sse_decode_thread_cpu_sample(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -1091,6 +1113,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_thread_cpu_sample(
+    List<ThreadCpuSample> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_volume_info(
     List<VolumeInfo> self,
     SseSerializer serializer,
@@ -1190,6 +1218,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_list_thread_cpu_sample(
+    List<ThreadCpuSample>? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_paging_sample(PagingSample self, SseSerializer serializer);
 
   @protected
@@ -1266,6 +1300,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_system_sample(SystemSample self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_thread_cpu_sample(
+    ThreadCpuSample self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);

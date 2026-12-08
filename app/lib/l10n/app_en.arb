@@ -1810,5 +1810,59 @@
   "apply": "Apply",
   "@apply": {
     "description": "Dialog button"
+  },
+  "detailsCores": "CPU cores",
+  "@detailsCores": {
+    "description": "Process details: section"
+  },
+  "coresBusy": "≈ {busy} of {total} cores busy",
+  "@coresBusy": {
+    "description": "Process details: CPU use as a number of cores",
+    "placeholders": {
+      "busy": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "coresActivityHint": "Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores …).",
+  "@coresActivityHint": {
+    "description": "Process details: tooltip"
+  },
+  "coresWindowsHint": "Windows tells which cores a process runs on only with administrator rights; shown are the cores it may use.",
+  "@coresWindowsHint": {
+    "description": "Process details: note on Windows"
+  },
+  "coreUse": "Core {n}: {percent}",
+  "@coreUse": {
+    "description": "Process details: tooltip of one core",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "coreAllowed": "Core {n}: allowed",
+  "@coreAllowed": {
+    "description": "Process details: tooltip of one core (Windows)",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "coreNotAllowed": "Core {n}: not allowed",
+  "@coreNotAllowed": {
+    "description": "Process details: tooltip of one core",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
   }
 }

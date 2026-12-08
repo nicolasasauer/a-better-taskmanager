@@ -182,7 +182,8 @@ fn new_system() -> Result<System, ActionError> {
     System::new().map_err(|e| ActionError::Other(e.to_string()))
 }
 
-fn verify(process: ProcessRef) -> Result<(), ActionError> {
+/// Fails unless `process` still runs with the same start time.
+pub(crate) fn verify(process: ProcessRef) -> Result<(), ActionError> {
     let mut system = new_system()?;
     let pid = Pid::from_u32(process.pid);
     system.refresh_processes_specifics(

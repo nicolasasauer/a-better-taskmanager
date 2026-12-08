@@ -102,3 +102,32 @@ pub fn process_info(pid: u32, start_time_s: i64) -> ProcessInfoResult {
         },
     }
 }
+
+/// Where one thread ran last and its CPU time so far (Linux).
+pub struct ThreadCpuSample {
+    pub thread_id: u32,
+    /// The logical CPU it ran on last.
+    pub cpu: u32,
+    /// User plus kernel time in clock ticks.
+    pub cpu_ticks: i64,
+}
+
+/// The threads of a process with the CPU each ran on last; `None` where the
+/// system doesn't tell (Windows without the elevated service) or the
+/// process is gone.
+pub fn process_thread_cpus(pid: u32, start_time_s: i64) -> Option<Vec<ThreadCpuSample>> {
+    let process = ProcessRef {
+        pid,
+        start_time_s: u64::try_from(start_time_s).unwrap_or(0),
+    };
+    process_details::thread_cpus(process).ok().map(|threads| {
+        threads
+            .into_iter()
+            .map(|t| ThreadCpuSample {
+                thread_id: t.thread_id,
+                cpu: t.cpu,
+                cpu_ticks: i64::try_from(t.cpu_ticks).unwrap_or(i64::MAX),
+            })
+            .collect()
+    })
+}

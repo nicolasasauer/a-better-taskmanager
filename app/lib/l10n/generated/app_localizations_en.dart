@@ -1921,4 +1921,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get apply => 'Apply';
+
+  @override
+  String get detailsCores => 'CPU cores';
+
+  @override
+  String coresBusy(String busy, String total) {
+    return '≈ $busy of $total cores busy';
+  }
+
+  @override
+  String get coresActivityHint =>
+      'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores …).';
+
+  @override
+  String get coresWindowsHint =>
+      'Windows tells which cores a process runs on only with administrator rights; shown are the cores it may use.';
+
+  @override
+  String coreUse(String n, String percent) {
+    return 'Core $n: $percent';
+  }
+
+  @override
+  String coreAllowed(String n) {
+    return 'Core $n: allowed';
+  }
+
+  @override
+  String coreNotAllowed(String n) {
+    return 'Core $n: not allowed';
+  }
 }

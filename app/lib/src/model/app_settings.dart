@@ -94,7 +94,7 @@ class AppSettings extends ChangeNotifier {
   }
 
   ProcessView get processView =>
-      _enum(_processViewKey, ProcessView.values, ProcessView.list);
+      _enum(_processViewKey, ProcessView.values, ProcessView.apps);
   set processView(ProcessView value) => _set(_processViewKey, value.name);
 
   ProcessSortKey get sortKey =>

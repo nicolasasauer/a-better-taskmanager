@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../model/core_activity.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
 import '../model/process_history.dart';
@@ -80,9 +82,23 @@ class ProcessDetailsSheet extends StatefulWidget {
   State<ProcessDetailsSheet> createState() => _ProcessDetailsSheetState();
 }
 
+/// How often the sheet looks where the threads run.
+const _coreInterval = Duration(seconds: 1);
+
 class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
   ProcessInfoResult? _result;
   bool _busy = false;
+
+  /// Cores the process may run on; `null` until read or if unreadable.
+  List<int>? _allowed;
+
+  /// Use of each core by the process in the last second (Linux).
+  List<double>? _coreUse;
+
+  /// Whether the system tells where the threads run (`null`: not known yet).
+  bool? _threadsKnown;
+  final _activity = CoreActivity();
+  Timer? _coreTimer;
 
   ProcessSample get _process => widget.process;
 
@@ -90,6 +106,50 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
   void initState() {
     super.initState();
     _load();
+    _loadAllowed();
+    _readCores();
+    _coreTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _readCores(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _coreTimer?.cancel();
+    super.dispose();
+  }
+
+  int get _coreCount => widget.controller.latest?.cpuPerCore.length ?? 0;
+
+  Future<void> _loadAllowed() async {
+    final allowed = await widget.actions.affinity(_process);
+    if (mounted) setState(() => _allowed = allowed);
+  }
+
+  Future<void> _readCores() async {
+    final threads = await widget.actions.threadCpus(_process);
+    if (!mounted) return;
+    if (threads == null) {
+      // Not available here, or the process is gone: stop asking.
+      _coreTimer?.cancel();
+      setState(() {
+        _threadsKnown ??= false;
+        _coreUse = null;
+      });
+      return;
+    }
+    // The timer's period, not a measured one: ticks are coarse (10 ms)
+    // anyway, and it keeps the result independent of the wall clock.
+    final use = _activity.update(
+      threads,
+      _coreCount,
+      intervalMs: _coreInterval.inMilliseconds,
+    );
+    setState(() {
+      _threadsKnown = true;
+      if (use != null) _coreUse = use;
+    });
   }
 
   Future<void> _load() async {
@@ -165,6 +225,8 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
     );
     if (chosen == null || !mounted) return;
     final outcome = await widget.actions.setAffinity(_process, chosen);
+    if (!mounted) return;
+    await _loadAllowed();
     if (!mounted) return;
     _report(
       outcome.status == ActionStatus.done
@@ -246,6 +308,8 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
                               : null,
                         ),
                         _liveValues(context, current ?? _process, ended),
+                        const SizedBox(height: 16),
+                        _cores(context, current ?? _process, ended),
                         const SizedBox(height: 16),
                         _actionButtons(context, ended),
                         const SizedBox(height: 16),
@@ -376,6 +440,82 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
             ),
           ],
         ),
+      ],
+    );
+  }
+
+  Widget _cores(BuildContext context, ProcessSample p, bool ended) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = ChartColors.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final total = _coreCount;
+    if (total == 0) return const SizedBox.shrink();
+    final busy = NumberFormat.decimalPatternDigits(
+      locale: locale,
+      decimalDigits: 1,
+    ).format(busyCores(p.cpuPercent, total));
+    final use = ended ? null : _coreUse;
+    final allowed = _allowed?.toSet();
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Column(
+      key: const Key('details-cores'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(l10n.detailsCores, style: muted),
+            const SizedBox(width: 4),
+            Tooltip(
+              message: l10n.coresActivityHint,
+              child: Icon(
+                Icons.info_outline,
+                size: 14,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              ended ? '–' : l10n.coresBusy(busy, '$total'),
+              key: const Key('details-cores-busy'),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 3,
+          runSpacing: 3,
+          children: [
+            for (var i = 0; i < total; i++)
+              _CoreCell(
+                key: Key('core-$i'),
+                use: use != null && i < use.length ? use[i] : 0,
+                allowed: allowed == null || allowed.contains(i),
+                color: colors.cpu,
+                track: colors.grid,
+                tooltip: allowed != null && !allowed.contains(i)
+                    ? l10n.coreNotAllowed('$i')
+                    : use != null && i < use.length
+                    ? l10n.coreUse('$i', formatPercent(use[i] * 100, locale))
+                    : l10n.coreAllowed('$i'),
+              ),
+          ],
+        ),
+        // Shown from the start where it is known not to work (Windows), so
+        // nothing below moves when the first reading comes back.
+        if (_threadsKnown == false ||
+            (_threadsKnown == null &&
+                defaultTargetPlatform == TargetPlatform.windows)) ...[
+          const SizedBox(height: 4),
+          Text(
+            l10n.coresWindowsHint,
+            key: const Key('details-cores-note'),
+            style: muted,
+          ),
+        ],
       ],
     );
   }
@@ -711,6 +851,52 @@ class _InfoRow extends StatelessWidget {
                 ),
         );
       },
+    );
+  }
+}
+
+/// One logical core: filled from the bottom by how much of it the process
+/// used; faded when the process may not run on it.
+class _CoreCell extends StatelessWidget {
+  const _CoreCell({
+    super.key,
+    required this.use,
+    required this.allowed,
+    required this.color,
+    required this.track,
+    required this.tooltip,
+  });
+
+  final double use;
+  final bool allowed;
+  final Color color;
+  final Color track;
+  final String tooltip;
+
+  static const size = 18.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Opacity(
+        opacity: allowed ? 1 : 0.3,
+        child: Container(
+          width: size,
+          height: size,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: allowed ? color : track),
+          ),
+          alignment: Alignment.bottomCenter,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            height: size * use,
+            color: color.withValues(alpha: 0.75),
+          ),
+        ),
+      ),
     );
   }
 }

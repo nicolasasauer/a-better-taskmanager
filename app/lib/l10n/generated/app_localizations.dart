@@ -2986,6 +2986,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Apply'**
   String get apply;
+
+  /// Process details: section
+  ///
+  /// In en, this message translates to:
+  /// **'CPU cores'**
+  String get detailsCores;
+
+  /// Process details: CPU use as a number of cores
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {busy} of {total} cores busy'**
+  String coresBusy(String busy, String total);
+
+  /// Process details: tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores …).'**
+  String get coresActivityHint;
+
+  /// Process details: note on Windows
+  ///
+  /// In en, this message translates to:
+  /// **'Windows tells which cores a process runs on only with administrator rights; shown are the cores it may use.'**
+  String get coresWindowsHint;
+
+  /// Process details: tooltip of one core
+  ///
+  /// In en, this message translates to:
+  /// **'Core {n}: {percent}'**
+  String coreUse(String n, String percent);
+
+  /// Process details: tooltip of one core (Windows)
+  ///
+  /// In en, this message translates to:
+  /// **'Core {n}: allowed'**
+  String coreAllowed(String n);
+
+  /// Process details: tooltip of one core
+  ///
+  /// In en, this message translates to:
+  /// **'Core {n}: not allowed'**
+  String coreNotAllowed(String n);
 }
 
 class _AppLocalizationsDelegate

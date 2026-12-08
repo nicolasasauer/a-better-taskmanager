@@ -327,6 +327,8 @@ Done:
   swap/page file per process; process details (command line, working folder, user, parent, threads,
   handles/open files, publisher and signature checked offline on Windows, resource history) with suspend/
   resume, CPU cores (affinity), open folder, look up online and connections.
+  The details also show how many cores a process keeps busy and (Linux) on which logical cores its threads
+  ran in the last second; Windows tells that only via ETW (elevated service).
 - **Background service, stage 1:** `tm-agent` installs from the app and records the history while the app is
   closed; the app reads it.
 - **Comfort:** dark/light toggle, explorable charts (zoom, event hover), live panel, program icons, settings
@@ -343,6 +345,7 @@ Open, **without admin rights** (next):
 - Phase 4: anomalies, leak detection, rules/notifications, snapshot comparison.
 
 Open, **needs the background service with elevated rights** (later):
+- Which logical cores a process runs on, on Windows (ETW context switches).
 - Bandwidth per process and per-file I/O (ETW / eBPF); exact hard faults per process.
 - Fast storage analyser and space history (NTFS MFT + USN journal).
 - End/raise other users' processes, start/stop services, change system startup items from the app.

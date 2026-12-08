@@ -17,6 +17,7 @@ import 'package:a_better_taskmanager/l10n/generated/app_localizations.dart';
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/process_actions.dart';
+import 'package:a_better_taskmanager/src/model/process_arrangement.dart';
 import 'package:a_better_taskmanager/src/model/process_icons.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/app_theme.dart';
@@ -373,6 +374,15 @@ class _DemoActions implements ProcessActions {
   );
 
   @override
+  Future<List<int>?> affinity(ProcessSample p) async => [
+    for (var i = 0; i < _cores; i++) i,
+  ];
+
+  // Like Windows without the elevated service.
+  @override
+  Future<List<ThreadCpuSample>?> threadCpus(ProcessSample p) async => null;
+
+  @override
   noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -435,6 +445,8 @@ void main() {
       addTearDown(controller.dispose);
       final settings = AppSettings.inMemory()
         ..chartRange = const Duration(minutes: 5)
+        // Single processes, so the details open on one browser process.
+        ..processView = ProcessView.list
         ..themeMode = brightness == Brightness.dark
             ? ThemeMode.dark
             : ThemeMode.light;

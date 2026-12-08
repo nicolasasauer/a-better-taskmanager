@@ -18,6 +18,17 @@ Future<ProcessInfoResult> processInfo({
   startTimeS: startTimeS,
 );
 
+/// The threads of a process with the CPU each ran on last; `None` where the
+/// system doesn't tell (Windows without the elevated service) or the
+/// process is gone.
+Future<List<ThreadCpuSample>?> processThreadCpus({
+  required int pid,
+  required PlatformInt64 startTimeS,
+}) => RustLib.instance.api.crateApiProcessDetailsProcessThreadCpus(
+  pid: pid,
+  startTimeS: startTimeS,
+);
+
 /// Whether the program file is signed (mirrors `SignatureState`).
 enum FileSignature { valid, unsigned, invalid, unknown }
 
@@ -125,3 +136,32 @@ class ProcessInfoResult {
 
 /// What the process is doing (mirrors `tm_core::process_details::RunState`).
 enum ProcessRunState { running, sleeping, suspended, zombie, unknown }
+
+/// Where one thread ran last and its CPU time so far (Linux).
+class ThreadCpuSample {
+  final int threadId;
+
+  /// The logical CPU it ran on last.
+  final int cpu;
+
+  /// User plus kernel time in clock ticks.
+  final PlatformInt64 cpuTicks;
+
+  const ThreadCpuSample({
+    required this.threadId,
+    required this.cpu,
+    required this.cpuTicks,
+  });
+
+  @override
+  int get hashCode => threadId.hashCode ^ cpu.hashCode ^ cpuTicks.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ThreadCpuSample &&
+          runtimeType == other.runtimeType &&
+          threadId == other.threadId &&
+          cpu == other.cpu &&
+          cpuTicks == other.cpuTicks;
+}

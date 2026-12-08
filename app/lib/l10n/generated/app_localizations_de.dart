@@ -1935,4 +1935,35 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get apply => 'Übernehmen';
+
+  @override
+  String get detailsCores => 'CPU-Kerne';
+
+  @override
+  String coresBusy(String busy, String total) {
+    return '≈ $busy von $total Kernen ausgelastet';
+  }
+
+  @override
+  String get coresActivityHint =>
+      'Jedes Kästchen ist ein logischer Kern: Je voller es ist, desto mehr hat dieser Prozess davon in der letzten Sekunde genutzt. Blasse Kerne sind für ihn nicht erlaubt (siehe CPU-Kerne …).';
+
+  @override
+  String get coresWindowsHint =>
+      'Auf welchen Kernen ein Prozess läuft, verrät Windows nur mit Administrator-Rechten; gezeigt sind die Kerne, die er nutzen darf.';
+
+  @override
+  String coreUse(String n, String percent) {
+    return 'Kern $n: $percent';
+  }
+
+  @override
+  String coreAllowed(String n) {
+    return 'Kern $n: erlaubt';
+  }
+
+  @override
+  String coreNotAllowed(String n) {
+    return 'Kern $n: nicht erlaubt';
+  }
 }

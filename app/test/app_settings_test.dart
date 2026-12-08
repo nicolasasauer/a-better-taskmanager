@@ -7,7 +7,7 @@ void main() {
     final s = AppSettings.inMemory();
     expect(s.sampleInterval, isNull);
     expect(s.chartRange, isNull);
-    expect(s.processView, ProcessView.list);
+    expect(s.processView, ProcessView.apps);
     expect(s.sortKey, ProcessSortKey.cpu);
     expect(s.sortDescending, isTrue);
   });
@@ -39,7 +39,7 @@ void main() {
     );
     expect(s.sampleInterval, isNull);
     expect(s.chartRange, isNull);
-    expect(s.processView, ProcessView.list);
+    expect(s.processView, ProcessView.apps);
     expect(s.sortKey, ProcessSortKey.cpu);
   });
 

@@ -94,6 +94,7 @@ Goal: make it obvious when RAM runs out and the system starts moving memory to t
 | **Commit charge** vs. commit limit (Windows) – how close the system is to "out of memory" | Yes | Performance counters / `GetPerformanceInfo` |
 | **Paging activity** – pages written to / read from the disk per second (the actual "swapping right now" signal; usage alone stays high long after the pressure is gone) | Yes | PDH `Memory\Pages Output/sec`, `Pages Input/sec`; Linux `/proc/vmstat` (`pswpout`, `pswpin`) |
 | **Memory compression** (Windows compresses memory before paging it out) | Yes | Size of the compressed store |
+| How much of each process is **out of RAM** | Yes – Linux: exact (`VmSwap`); Windows: an upper bound (private memory outside the working set: paged out, compressed or never touched), labelled "Not in RAM" | `/proc/<pid>/status`; `GetProcessMemoryInfo` (`PROCESS_MEMORY_COUNTERS_EX2`) |
 | Which process is being paged (hard faults per process) | Approximate: page-fault counts per process (include soft faults) | Exact: ETW hard-fault events via the optional service |
 
 **RAM in plain language:** every memory figure gets a short explanation on hover, e.g.
@@ -103,6 +104,10 @@ a full cache is normal and healthy.
 
 UI: a "memory pressure" state (relaxed / tight / swapping) with icon + label on the dashboard,
 a paging-activity line under the memory chart, and an event marker on the timeline when swapping starts.
+A "swap / page file in use" chart shows the size over time; an event names how much it grew and which
+process grew most ("Swap grew by 2.3 GB – most from firefox (+1.6 GB)"); clicking a moment lists the
+processes with the most memory out of RAM. Which *data* lies in the page file can't be read – only how
+much belongs to which process.
 The disk chart marks how much of the disk activity is caused by paging, which ties into the spike
 drill-down of section 2.2.1.
 
@@ -123,7 +128,12 @@ drill-down of section 2.2.1.
 - **Stable lists while pointing:** while the mouse is over the process list, the row order is frozen
   (values keep updating, a small "sorting paused" hint is shown), so rows don't jump away from the cursor.
   An explicit click on a column header still re-sorts.
-- Dark/light theme, consistent colours: every app keeps its colour across all charts.
+- Dark/light theme with a sun/moon toggle in the app bar (circular reveal from the button; follows the
+  system until switched), consistent colours: every app keeps its colour across all charts.
+- **Charts you can explore:** drag across a chart (or Ctrl + mouse wheel) to zoom in; hovering an event
+  marker explains it; every stat tile leads to its chart.
+- **Live panel:** small sparklines of CPU, memory, disk, network and GPU stay pinned beside every page.
+- **Program icons** in the process list (Windows: from the executable; Linux: from the desktop entry).
 - Export (CSV/JSON) and sharing a snapshot.
 
 ---
@@ -292,11 +302,52 @@ Desktop extras: `window_manager`, `tray_manager`, `hotkey_manager`.
 
 | Phase | Scope | Outcome |
 |---|---|---|
-| **0 – Scaffold** | Cargo workspace + Flutter project, `flutter_rust_bridge` wired up, CI for Windows/Linux | Live CPU/RAM charts fed by Rust |
-| **1 – MVP Windows/Linux** | Tiered sampling (100 ms), process list (incl. read/write rate per process, frozen order on hover) + tree, app grouping, ring buffer/timeline with per-process history and spike drill-down, swap usage + paging activity + memory-pressure indicator, end process/priority, UI localisation (English + German) | A usable task manager, with a better overview than the original |
-| **2 – Deep insights** | Optional privileged agent (ETW/eBPF), "Capabilities" page, network/disk/GPU per app, disk active time, per-file I/O, storage analyser (MFT + USN journal) with space history, RAM treemap, event markers, SQLite history | The "why" questions become answerable |
+| **0 – Scaffold** ✅ | Cargo workspace + Flutter project, `flutter_rust_bridge` wired up, CI for Windows/Linux | Live CPU/RAM charts fed by Rust |
+| **1 – MVP Windows/Linux** ✅ | Tiered sampling (100 ms), process list (incl. read/write rate per process, frozen order on hover) + tree, app grouping, ring buffer/timeline with per-process history and spike drill-down, swap usage + paging activity + memory-pressure indicator, end process/priority, UI localisation (English + German) | A usable task manager, with a better overview than the original |
+| **2 – Deep insights** 🚧 | Optional privileged agent (ETW/eBPF), "Capabilities" page, network/disk/GPU per app, disk active time, per-file I/O, storage analyser (MFT + USN journal) with space history, RAM treemap, event markers, SQLite history | The "why" questions become answerable |
 | **3 – Remote & Android** | Agent as a server (TLS, QR-code pairing), Android app as viewer + basic local view | A well-rounded cross-platform product |
 | **4 – Intelligence** | "What's going on?" summary, anomalies, leak detection, rules/notifications, snapshot comparison | Unique selling point |
+
+✅ done · 🚧 in progress · no mark: not started
+
+### 6.1 Status (2026-12-08)
+
+**Order from here:** first everything that works **without admin rights**, then the parts that need the
+background service with elevated rights (ETW/eBPF, MFT/USN, remote access).
+
+Done:
+- **Phase 0 and 1** completely: tiered sampling (100 ms), process list/tree/app groups with frozen order on
+  hover, timeline with pause, rewind, zoom and spike drill-down, memory pressure with swap, commit charge and
+  paging, end process (tree) and priority, English and German.
+- **Phase 2, without admin rights:** "What works on this computer" page; network per adapter and
+  connections per process; disk active time per drive; GPU per engine and VRAM; event markers (CPU spike,
+  busy drive, swapping, swap growth, notable process start/end, antivirus scan, system update, indexing,
+  maintenance, crash reporter); SQLite history (1 h full, 7 days downsampled, adjustable); "who is
+  locking this file?"; startup items; services; storage analyser (directory walk) with cleanup suggestions;
+  swap/page file per process.
+- **Background service, stage 1:** `tm-agent` installs from the app and records the history while the app is
+  closed; the app reads it.
+- **Comfort:** dark/light toggle, explorable charts (zoom, event hover), live panel, program icons, settings
+  that survive a restart, layouts from phone to wide screen.
+
+Open, **without admin rights** (next):
+- "What's going on?" summary sentence + traffic light (phase 4 in the roadmap, but it needs no rights).
+- Stacked area charts per app; consistent colour per app across charts.
+- Process details: command line, signature/publisher, threads, handles, start time, resource history,
+  connections; actions suspend/resume, affinity, open folder, look up online.
+- RAM breakdown (treemap: apps, cache, compressed, standby) and memory compression.
+- CPU breakdown: user vs. kernel time per process, system-wide DPC/ISR time.
+- Temperatures, clock speeds, fans, battery (where readable without a driver).
+- Scheduled tasks as event markers.
+- Export (CSV/JSON), fuzzy search, configurable columns, mini overlay / tray widget.
+- Phase 4: anomalies, leak detection, rules/notifications, snapshot comparison.
+
+Open, **needs the background service with elevated rights** (later):
+- Bandwidth per process and per-file I/O (ETW / eBPF); exact hard faults per process.
+- Fast storage analyser and space history (NTFS MFT + USN journal).
+- End/raise other users' processes, start/stop services, change system startup items from the app.
+- High-resolution mode (ETW CPU sampling).
+- Phase 3: remote access (agent as server, pairing) and the Android viewer.
 
 ---
 
@@ -312,6 +363,8 @@ Desktop extras: `window_manager`, `tray_manager`, `hotkey_manager`.
 | 2026-12-07 | Disk & storage | Per-process I/O rates and spike drill-down without admin (phase 1); exact per-file I/O and the storage analyser (MFT + USN change journal, event-driven, no rescanning) in the optional service (phase 2). See section 2.2.1. |
 | 2026-12-08 | History | **1 h at full resolution, 7 days downsampled, local only.** Downsampled buckets keep min/average/max, so short spikes stay visible. Both durations are adjustable; the settings show the expected disk space for the chosen values. |
 | 2026-12-08 | Usability under load | **The task manager stays usable under full load** (usability principle 9 in section 2.5): bounded work per tick, skip instead of queue, input before rendering. |
+| 2026-12-08 | Swap per process | Linux shows the exact swap per process. Windows has no per-process page file figure, so it shows "Not in RAM" (private memory outside the working set) and says that this is an upper bound. The page file in use comes from `\Paging File(_Total)\% Usage`, not from commit charge beyond RAM. |
+| 2026-12-08 | Order of work | Everything that works without admin rights first; the features that need the elevated background service afterwards. |
 | 2026-12-07 | Sampling rate | **Tiered, faster than the Windows Task Manager:** system totals every 100 ms (10 Hz), process list every 0.5–1 s, adjustable by the user; high-resolution mode via the service in phase 2 (see "Sampling rates" in section 4). |
 
 ## 8. Open questions

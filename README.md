@@ -4,7 +4,21 @@ A cross-platform task manager (Windows, Linux, Android) that doesn't just show n
 
 Rust core + Flutter UI. Concept, roadmap and decisions: [docs/CONCEPT.md](docs/CONCEPT.md)
 
-> Status: phase 0 done – scaffold with live CPU and RAM charts.
+> Status: phases 0 and 1 done, phase 2 in progress – details in [docs/CONCEPT.md, section 6.1](docs/CONCEPT.md#61-status-2026-12-08).
+
+What it does today (Windows and Linux, no admin rights needed):
+
+- Live charts sampled every 100 ms – CPU, memory, disk, network, GPU, paging and swap – with hover values,
+  zoom (drag or Ctrl + wheel), pause and a timeline that scrolls back through the stored history.
+- Click any moment to see which processes were busiest then; events mark CPU spikes, busy drives,
+  swapping, swap growth, crashes and typical background work (antivirus, updates, indexing).
+- Process list, tree and per-app groups with icons, a frozen order while you point at it, end process
+  (tree) and priority.
+- Memory pressure in plain words, commit charge, and how much of each process is out of RAM.
+- Network connections per process, disk active time per drive, GPU per engine and video memory.
+- Who is locking a file, startup programs, services, a storage analyser with cleanup suggestions.
+- A page that says what works on this computer and what the optional background service adds.
+- Light and dark theme, English and German, layouts from phone to wide screen.
 
 ## Layout
 

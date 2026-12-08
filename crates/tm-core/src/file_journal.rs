@@ -237,12 +237,14 @@ pub fn parse_position(text: &str) -> Option<(u64, i64)> {
 }
 
 /// Where to start reading a journal: where we stopped, if the journal is
-/// the same and still holds that entry; otherwise its oldest entry (a new
-/// journal, or one that wrapped while we were away).
-pub fn usn_start(saved: Option<(u64, i64)>, journal: u64, first: i64) -> i64 {
+/// the same and still holds that entry; its oldest entry if we have read it
+/// before but it is new or wrapped while we were away; and its end on the
+/// very first start, so that weeks of old changes are not reported as new.
+pub fn usn_start(saved: Option<(u64, i64)>, journal: u64, first: i64, end: i64) -> i64 {
     match saved {
         Some((id, next)) if id == journal && next >= first => next,
-        _ => first,
+        Some(_) => first,
+        None => end,
     }
 }
 
@@ -584,7 +586,7 @@ mod imp {
                 let saved = std::fs::read_to_string(position_file(state, root))
                     .ok()
                     .and_then(|t| parse_position(&t));
-                let next = usn_start(saved, data.UsnJournalID, data.FirstUsn);
+                let next = usn_start(saved, data.UsnJournalID, data.FirstUsn, data.NextUsn);
                 volumes.push(Volume {
                     root: root.clone(),
                     handle,
@@ -677,8 +679,13 @@ mod imp {
                 // The journal was deleted, recreated or has wrapped: start
                 // again from what it holds.
                 let data = query(volume.handle)?;
+                volume.next = usn_start(
+                    Some((volume.journal, volume.next)),
+                    data.UsnJournalID,
+                    data.FirstUsn,
+                    data.NextUsn,
+                );
                 volume.journal = data.UsnJournalID;
-                volume.next = usn_start(None, data.UsnJournalID, data.FirstUsn);
                 return None;
             }
             let bytes =
@@ -838,12 +845,13 @@ mod tests {
 
     #[test]
     fn reading_goes_on_where_it_stopped_if_it_can() {
-        assert_eq!(usn_start(Some((1, 500)), 1, 100), 500);
+        assert_eq!(usn_start(Some((1, 500)), 1, 100, 900), 500);
         // The journal wrapped while the service was stopped.
-        assert_eq!(usn_start(Some((1, 50)), 1, 100), 100);
-        // A new journal, or the first start.
-        assert_eq!(usn_start(Some((1, 500)), 2, 100), 100);
-        assert_eq!(usn_start(None, 1, 100), 100);
+        assert_eq!(usn_start(Some((1, 50)), 1, 100, 900), 100);
+        // A new journal: all of it is new.
+        assert_eq!(usn_start(Some((1, 500)), 2, 100, 900), 100);
+        // The first start: only what happens from now on.
+        assert_eq!(usn_start(None, 1, 100, 900), 900);
         assert_eq!(parse_position("12 3456\n"), Some((12, 3456)));
         assert_eq!(parse_position("x"), None);
     }

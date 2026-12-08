@@ -152,7 +152,15 @@ T? nearest<T>(List<T> points, int timestampMs, int Function(T) timestampOf) {
 /// One device's line in a chart: a drive, an adapter, a GPU engine.
 @immutable
 class DeviceSeries {
-  const DeviceSeries(this.key, this.points);
+  const DeviceSeries(this.key, this.points, {this.peaks, this.label});
+
+  /// The highest value in each span, for stored history (whose [points]
+  /// are averages).
+  final List<ChartPoint>? peaks;
+
+  /// How the device is shown, where the series says (stored history): a
+  /// drive's model, a GPU's name.
+  final String? label;
 
   /// Identifies the device (its name, or GPU and engine), for its label and
   /// colour.
@@ -207,6 +215,34 @@ List<DeviceSeries> splitByDevice<T>(
     for (final k in keys)
       if (kept.contains(k)) DeviceSeries(k, byKey[k]!),
     DeviceSeries(otherDevicesKey, other),
+  ];
+}
+
+/// [series] with at most [maxDeviceLines] lines, as [splitByDevice] folds
+/// them: the busiest keep their own, the rest share one line of their
+/// highest value per moment.
+List<DeviceSeries> foldDevices(List<DeviceSeries> series) {
+  if (series.length <= maxDeviceLines) return series;
+  double peakOf(DeviceSeries s) =>
+      (s.peaks ?? s.points).fold(0.0, (m, p) => math.max(m, p.value));
+  final kept = (series.toList()..sort((a, b) => peakOf(b).compareTo(peakOf(a))))
+      .take(maxDeviceLines - 1)
+      .map((s) => s.key)
+      .toSet();
+  final other = <int, double>{};
+  for (final s in series) {
+    if (kept.contains(s.key)) continue;
+    for (final p in s.points) {
+      other[p.timestampMs] = math.max(other[p.timestampMs] ?? 0, p.value);
+    }
+  }
+  final times = other.keys.toList()..sort();
+  return [
+    for (final s in series)
+      if (kept.contains(s.key)) s,
+    DeviceSeries(otherDevicesKey, [
+      for (final t in times) ChartPoint(t, other[t]!),
+    ]),
   ];
 }
 

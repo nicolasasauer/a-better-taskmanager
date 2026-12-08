@@ -3478,6 +3478,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'removed'**
   String get deviceRemoved;
+
+  /// Chart tooltip, stored history: one device's average and highest value in the span.
+  ///
+  /// In en, this message translates to:
+  /// **'{device}: {average} (peak {peak})'**
+  String deviceAveragePeak(String device, String average, String peak);
 }
 
 class _AppLocalizationsDelegate

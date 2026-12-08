@@ -2216,4 +2216,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceRemoved => 'removed';
+
+  @override
+  String deviceAveragePeak(String device, String average, String peak) {
+    return '$device: $average (peak $peak)';
+  }
 }

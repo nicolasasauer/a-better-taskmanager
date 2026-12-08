@@ -563,5 +563,6 @@
   "otherDrives": "Weitere Laufwerke",
   "otherAdapters": "Weitere Adapter",
   "otherEngines": "Weitere Engines",
-  "deviceRemoved": "entfernt"
+  "deviceRemoved": "entfernt",
+  "deviceAveragePeak": "{device}: {average} (Spitze {peak})"
 }

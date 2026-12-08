@@ -66,6 +66,18 @@ Future<List<HistoryPointSample>> historyPoints({
   maxPoints: maxPoints,
 );
 
+/// Each device's values between `from_ms` and `to_ms`, in the spans of
+/// [`history_points`].
+Future<List<HistoryDeviceSeries>> historyDevicePoints({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+  required int maxPoints,
+}) => RustLib.instance.api.crateApiHistoryHistoryDevicePoints(
+  fromMs: fromMs,
+  toMs: toMs,
+  maxPoints: maxPoints,
+);
+
 /// The processes stored for the moment closest to `timestamp_ms` (within
 /// `tolerance_ms`, else the minute summary), busiest by CPU first.
 Future<List<HistoryProcess>> historyProcessesAt({
@@ -88,6 +100,53 @@ Future<List<HistoryEvent>> historyEvents({
 /// Timestamp of the oldest stored data, if any.
 Future<PlatformInt64?> historyOldestMs() =>
     RustLib.instance.api.crateApiHistoryHistoryOldestMs();
+
+/// One drive, adapter or GPU engine type over time.
+class HistoryDeviceSeries {
+  /// 0: a drive's active time (0–100); 1: an adapter's received + sent
+  /// bytes per second; 2: a GPU engine type's usage (0–100).
+  final int kind;
+
+  /// The drive's or adapter's name; for a GPU engine, the GPU's id, a NUL
+  /// and the engine type.
+  final String device;
+
+  /// A drive's model, a GPU's name.
+  final String? label;
+  final Int64List timestampsMs;
+  final Float32List avg;
+  final Float32List max;
+
+  const HistoryDeviceSeries({
+    required this.kind,
+    required this.device,
+    this.label,
+    required this.timestampsMs,
+    required this.avg,
+    required this.max,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      device.hashCode ^
+      label.hashCode ^
+      timestampsMs.hashCode ^
+      avg.hashCode ^
+      max.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HistoryDeviceSeries &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          device == other.device &&
+          label == other.label &&
+          timestampsMs == other.timestampsMs &&
+          avg == other.avg &&
+          max == other.max;
+}
 
 /// A notable moment detected by the UI, to be kept with the history.
 class HistoryEvent {

@@ -860,10 +860,7 @@ void main() {
       await tester.pumpAndSettle();
       final network = find.byKey(const Key('stat-network'));
       expect(network, findsOneWidget);
-      final chart = find.ancestor(
-        of: find.text('Network (per adapter)', skipOffstage: false),
-        matching: find.byType(Card, skipOffstage: false),
-      );
+      final chart = find.byKey(const Key('chart-network'), skipOffstage: false);
       expect(tester.getRect(chart).top, greaterThan(700), reason: 'below');
       await tester.tap(network);
       await tester.pumpAndSettle();

@@ -164,10 +164,15 @@ class DashboardPageState extends State<DashboardPage> {
     final (range, endMs) = key;
     final fromMs = endMs - range.inMilliseconds;
     try {
-      final (points, events, oldest) = await (
+      final (points, events, oldest, devices) = await (
         history.points(fromMs, endMs, maxStoredPoints),
         history.events(fromMs, endMs),
         history.oldestMs(),
+        // An older database has no devices: the charts fall back to one
+        // line per resource.
+        history
+            .devices(fromMs, endMs, maxStoredPoints)
+            .catchError((Object _) => <HistoryDeviceSeries>[]),
       ).wait;
       if (!mounted || _requested != key) return;
       setState(
@@ -177,6 +182,7 @@ class DashboardPageState extends State<DashboardPage> {
           points: points,
           events: events,
           oldestMs: oldest,
+          devices: devices,
         ),
       );
     } catch (_) {
@@ -621,8 +627,9 @@ class DashboardPageState extends State<DashboardPage> {
     String percent(double v) => formatPercent(v, locale);
     String bytes(double v) => formatBytes(v.round(), locale);
 
-    // One line per device (live only: the history on disk keeps the
-    // busiest one). The lines, the legend and a tooltip listing each.
+    // One line per device: the lines, the legend and a tooltip listing
+    // each. Stored spans show each device's average, with its peak in the
+    // tooltip.
     (List<ChartLine>, List<_DeviceEntry>, String Function(int)?) devicesOf(
       List<DeviceSeries> series,
       Color base,
@@ -630,7 +637,14 @@ class DashboardPageState extends State<DashboardPage> {
       String Function(double) format, {
       String Function(String key)? tooltip,
     }) {
-      if (stored || series.isEmpty) return (const [], const [], null);
+      if (series.isEmpty) return (const [], const [], null);
+      // A device without a point this close to the right edge was
+      // unplugged (stored spans: a few of their spans).
+      // Stored spans hold one-minute summaries, so the newest can be
+      // a couple of minutes old.
+      final goneAfter = stored
+          ? math.max(150000, 3 * rangeMs ~/ maxStoredPoints)
+          : 5000;
       final lines = <ChartLine>[];
       final entries = <_DeviceEntry>[];
       for (final (i, s) in series.indexed) {
@@ -646,7 +660,7 @@ class DashboardPageState extends State<DashboardPage> {
         // A device unplugged before the right edge says so, instead of
         // showing its last value as if it were current.
         final gone =
-            s.points.isEmpty || s.points.last.timestampMs < endMs - 5000;
+            s.points.isEmpty || s.points.last.timestampMs < endMs - goneAfter;
         lines.add(line);
         entries.add(
           _DeviceEntry(
@@ -664,48 +678,88 @@ class DashboardPageState extends State<DashboardPage> {
       String at(int ms) => [
         for (final (i, s) in series.indexed)
           if (nearest(s.points, ms, (p) => p.timestampMs) case final p?
-              when (p.timestampMs - ms).abs() <= 2000)
-            '${entries[i].label}: ${format(p.value)}',
+              when (p.timestampMs - ms).abs() <= goneAfter)
+            switch (s.peaks == null
+                ? null
+                : nearest(s.peaks!, ms, (p) => p.timestampMs)) {
+              final peak? => l10n.deviceAveragePeak(
+                entries[i].label,
+                format(p.value),
+                format(peak.value),
+              ),
+              null => '${entries[i].label}: ${format(p.value)}',
+            },
       ].join('\n');
       return (lines, entries, at);
     }
 
+    // Live from the controller; stored spans from the history on disk.
+    final driveSeries = stored
+        ? window?.drives ?? const <DeviceSeries>[]
+        : controller.driveSeries;
+    final adapterSeries = stored
+        ? window?.adapters ?? const <DeviceSeries>[]
+        : controller.networkSeries;
+    final engineSeries = stored
+        ? window?.gpuEngines ?? const <DeviceSeries>[]
+        : controller.gpuEngineSeries;
+    // What the stored series say about their device (a drive's model, a
+    // GPU's name), for devices no longer connected.
+    final storedLabels = {
+      for (final s in [...driveSeries, ...engineSeries])
+        if (s.label != null) s.key: s.label!,
+    };
+    String? modelOf(String key) =>
+        controller.lastDrive(key)?.model ?? storedLabels[key];
+
     final (driveLines, driveEntries, driveTooltip) = devicesOf(
-      controller.driveSeries,
+      driveSeries,
       colors.disk,
       (key) => key == otherDevicesKey
           ? l10n.otherDrives
-          : switch (controller.lastDrive(key)) {
-              final d? => driveLabel(l10n, d),
-              null => key,
-            },
+          : driveLabel(
+              l10n,
+              controller.lastDrive(key) ??
+                  DriveSample(
+                    name: key,
+                    model: storedLabels[key],
+                    activePercent: 0,
+                    readBytesPerSec: 0,
+                    writeBytesPerSec: 0,
+                  ),
+            ),
       percent,
-      tooltip: (key) => controller.lastDrive(key)?.model ?? '',
+      tooltip: (key) => modelOf(key) ?? '',
     );
     final (networkLines, networkEntries, networkTooltip) = devicesOf(
-      controller.networkSeries,
+      adapterSeries,
       colors.network,
       (key) => key == otherDevicesKey ? l10n.otherAdapters : key,
       rate,
     );
-    final gpuIds = {
-      for (final s in controller.gpuEngineSeries) s.key.split('\u0000').first,
-    }..remove('');
-    final (gpuLines, gpuEntries, gpuTooltip) = devicesOf(
-      controller.gpuEngineSeries,
-      colors.gpu,
-      (key) {
-        if (key == otherDevicesKey) return l10n.otherEngines;
-        final [id, engine] = key.split('\u0000');
-        final type = GpuEngineType.values.byName(engine);
-        final label = gpuEngineLabel(l10n, type);
-        // The card's name only where there are several.
-        return gpuIds.length > 1
-            ? '${controller.lastGpu(id)?.name ?? id} · $label'
-            : label;
-      },
-      percent,
-    );
+    final gpuIds = {for (final s in engineSeries) s.key.split('\u0000').first}
+      ..remove('');
+    final (
+      gpuLines,
+      gpuEntries,
+      gpuTooltip,
+    ) = devicesOf(engineSeries, colors.gpu, (key) {
+      if (key == otherDevicesKey) return l10n.otherEngines;
+      final [id, engine] = key.split('\u0000');
+      final type = GpuEngineType.values
+          .where((t) => t.name == engine)
+          .firstOrNull;
+      final label = type == null ? engine : gpuEngineLabel(l10n, type);
+      // The card's name only where there are several.
+      return gpuIds.length > 1
+          ? '${controller.lastGpu(id)?.name ?? storedLabels[key] ?? id} · $label'
+          : label;
+    }, percent);
+    // The titles say what is drawn: one line per device, or (history
+    // written before devices were stored) the busiest or the sum.
+    final perDrive = driveEntries.isNotEmpty;
+    final perAdapter = networkEntries.isNotEmpty;
+    final perEngine = gpuEntries.isNotEmpty;
 
     Widget chartCard(
       OverviewChart which, {
@@ -777,7 +831,9 @@ class DashboardPageState extends State<DashboardPage> {
           chartCard(
             OverviewChart.diskActive,
             value: current(controller.driveChart, window?.diskActive, percent),
-            title: stored ? l10n.diskActiveTitle : l10n.diskActivePerDriveTitle,
+            title: perDrive
+                ? l10n.diskActivePerDriveTitle
+                : l10n.diskActiveTitle,
             tooltip: l10n.diskActiveHint,
             color: colors.disk,
             devices: driveEntries,
@@ -826,7 +882,7 @@ class DashboardPageState extends State<DashboardPage> {
           chartCard(
             OverviewChart.network,
             value: current(controller.networkChart, window?.network, rate),
-            title: stored ? l10n.networkTitle : l10n.networkPerAdapterTitle,
+            title: perAdapter ? l10n.networkPerAdapterTitle : l10n.networkTitle,
             color: colors.network,
             devices: networkEntries,
             chart: chart(
@@ -858,7 +914,7 @@ class DashboardPageState extends State<DashboardPage> {
           chartCard(
             OverviewChart.gpu,
             value: current(controller.gpuChart, window?.gpu, percent),
-            title: stored ? l10n.gpuUsageTitle : l10n.gpuPerEngineTitle,
+            title: perEngine ? l10n.gpuPerEngineTitle : l10n.gpuUsageTitle,
             tooltip: l10n.gpuUsageHint,
             color: colors.gpu,
             devices: gpuEntries,

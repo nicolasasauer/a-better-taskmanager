@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data' hide Int64List;
 
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/events.dart';
@@ -9,6 +10,8 @@ import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show Int64List;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -108,6 +111,55 @@ void main() {
     expect(find.text('1 h'), findsOneWidget);
     expect(find.text('24 h'), findsOneWidget);
     expect(find.text('7 days'), findsOneWidget);
+  });
+
+  testWidgets('a stored span shows each drive, also one unplugged since', (
+    tester,
+  ) async {
+    HistoryDeviceSeries drive(String name, String? model, int minutes) =>
+        HistoryDeviceSeries(
+          kind: 0,
+          device: name,
+          label: model,
+          timestampsMs: Int64List.fromList([
+            for (var i = 0; i < minutes; i++) now - hour + i * 60000,
+          ]),
+          avg: Float32List.fromList([for (var i = 0; i < minutes; i++) 20]),
+          max: Float32List.fromList([for (var i = 0; i < minutes; i++) 40]),
+        );
+    history.storedDevices = [
+      drive('nvme0n1', 'NVMe SSD', 60),
+      drive('sdb', 'USB Flash Drive', 30),
+    ];
+    await pump(tester);
+    await tester.tap(find.text('1 h'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Disk active time (per drive)'), findsOneWidget);
+    Finder inLegend(String text) => find.descendant(
+      of: find.descendant(
+        of: find.byKey(const Key('chart-diskActive')),
+        matching: find.byKey(const Key('device-legend')),
+      ),
+      matching: find.text(text),
+    );
+    expect(inLegend('NVMe SSD'), findsOneWidget);
+    expect(inLegend('20%'), findsOneWidget);
+    expect(inLegend('USB Flash Drive'), findsOneWidget);
+    expect(inLegend('removed'), findsOneWidget);
+    final disk = tester
+        .widgetList<LiveAreaChart>(find.byType(LiveAreaChart))
+        .firstWhere((c) => c.lines.isNotEmpty);
+    expect(disk.lines, hasLength(2));
+  });
+
+  testWidgets('history without devices keeps one line per resource', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.text('1 h'));
+    await tester.pumpAndSettle();
+    expect(find.text('Disk active time (busiest drive)'), findsOneWidget);
   });
 
   testWidgets('a stored span shows averages with their peaks', (tester) async {

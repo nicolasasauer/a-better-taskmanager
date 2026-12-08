@@ -8,6 +8,7 @@
 
 import 'api/actions.dart';
 import 'api/connections.dart';
+import 'api/history.dart';
 import 'api/monitor.dart';
 
 import 'dart:async';
@@ -82,6 +83,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GpuSample dco_decode_gpu_sample(dynamic raw);
 
   @protected
+  HistoryEvent dco_decode_history_event(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
@@ -98,6 +102,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GpuSample> dco_decode_list_gpu_sample(dynamic raw);
+
+  @protected
+  List<HistoryEvent> dco_decode_list_history_event(dynamic raw);
 
   @protected
   List<NetworkSample> dco_decode_list_network_sample(dynamic raw);
@@ -172,6 +179,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_u_32(dynamic raw);
 
   @protected
+  BigInt dco_decode_u_64(dynamic raw);
+
+  @protected
   int dco_decode_u_8(dynamic raw);
 
   @protected
@@ -238,6 +248,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GpuSample sse_decode_gpu_sample(SseDeserializer deserializer);
 
   @protected
+  HistoryEvent sse_decode_history_event(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
@@ -258,6 +271,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GpuSample> sse_decode_list_gpu_sample(SseDeserializer deserializer);
+
+  @protected
+  List<HistoryEvent> sse_decode_list_history_event(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<NetworkSample> sse_decode_list_network_sample(
@@ -346,6 +364,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
@@ -427,6 +448,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_gpu_sample(GpuSample self, SseSerializer serializer);
 
   @protected
+  void sse_encode_history_event(HistoryEvent self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
@@ -453,6 +477,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_gpu_sample(
     List<GpuSample> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_history_event(
+    List<HistoryEvent> self,
     SseSerializer serializer,
   );
 
@@ -563,6 +593,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);

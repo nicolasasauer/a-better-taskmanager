@@ -276,7 +276,9 @@ pub fn watch_system(sink: StreamSink<SystemSample>) -> anyhow::Result<()> {
                 } else {
                     next = now; // We fell behind (e.g. system suspend): don't burst.
                 }
-                if sink.add(collector.sample().into()).is_err() {
+                let snapshot = collector.sample();
+                super::history::record_sample(&snapshot);
+                if sink.add(snapshot.into()).is_err() {
                     break; // Dart side has gone away.
                 }
             }

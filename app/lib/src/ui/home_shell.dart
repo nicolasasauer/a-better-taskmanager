@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
 import '../model/connections.dart';
+import '../model/history.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
 import 'connections_page.dart';
 import 'dashboard_page.dart';
 import 'processes_page.dart';
+import 'settings_dialog.dart';
 
 /// App frame: app bar with the sampling-interval menu, and navigation
 /// between the overview and the process list.
@@ -24,12 +26,16 @@ class HomeShell extends StatefulWidget {
     required this.sampleInterval,
     required this.onSampleIntervalChanged,
     this.settings,
+    this.history,
     this.connectionSource = const RustConnectionSource(),
     this.processActions = const RustProcessActions(),
   });
 
   final MonitorController controller;
   final AppSettings? settings;
+
+  /// The local history; without it there are no settings to show.
+  final HistoryService? history;
   final ConnectionSource connectionSource;
   final ProcessActions processActions;
   final Duration sampleInterval;
@@ -65,6 +71,17 @@ class _HomeShellState extends State<HomeShell> {
       (_) => (onConnections ? _connectionSearchFocus : _searchFocus)
           .requestFocus(),
     );
+  }
+
+  Future<void> _openSettings(HistoryService history) async {
+    final chosen = await showSettingsDialog(
+      context,
+      current: _settings.historyRetention,
+      history: history,
+    );
+    if (chosen == null) return;
+    _settings.historyRetention = chosen;
+    history.setRetention(chosen);
   }
 
   void _showConnections(int pid) {
@@ -152,6 +169,13 @@ class _HomeShellState extends State<HomeShell> {
                     current: widget.sampleInterval,
                     onSelected: widget.onSampleIntervalChanged,
                   ),
+                  if (widget.history case final history?)
+                    IconButton(
+                      key: const Key('settings'),
+                      tooltip: l10n.settingsTooltip,
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: () => _openSettings(history),
+                    ),
                   const SizedBox(width: 8),
                 ],
               ),

@@ -1,0 +1,1185 @@
+//! Persistent history in a local SQLite database: full resolution for the
+//! recent past, one-minute buckets (average and maximum, so spikes survive)
+//! for longer. Nothing leaves the machine.
+//!
+//! Writing happens on its own thread ([`HistoryRecorder`]): the sampling
+//! loop only hands over a compact [`Record`] and never waits for the disk.
+//! If the writer falls behind (e.g. a saturated disk), records are dropped
+//! instead of queued, so the task manager stays responsive under load.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
+use std::time::{Duration, Instant};
+
+use rusqlite::{params, Connection, OptionalExtension};
+
+use crate::{ProcessSnapshot, SystemSnapshot};
+
+/// How long data is kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Retention {
+    /// Every sample, as recorded.
+    pub full: Duration,
+    /// One-minute buckets.
+    pub downsampled: Duration,
+}
+
+impl Default for Retention {
+    /// 1 hour at full resolution, 7 days downsampled.
+    fn default() -> Self {
+        Self {
+            full: Duration::from_secs(3600),
+            downsampled: Duration::from_secs(7 * 24 * 3600),
+        }
+    }
+}
+
+/// Length of a downsampled bucket.
+pub const BUCKET: Duration = Duration::from_secs(60);
+
+/// Processes kept per process list: the busiest by CPU, memory, disk and
+/// GPU (a process can be in several of these lists; it is stored once).
+const TOP_PER_LIST: usize = 10;
+const TOP_GPU_PER_LIST: usize = 5;
+
+/// What is stored of one sample: system totals always, devices and the
+/// busiest processes on samples with a process list.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Record {
+    pub timestamp_ms: u64,
+    pub cpu: f32,
+    pub memory_used: u64,
+    pub memory_total: u64,
+    pub swap_used: u64,
+    pub devices: Option<DeviceRecord>,
+    pub processes: Vec<ProcessRecord>,
+}
+
+/// Device totals at one moment; `None` where the platform has no value.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DeviceRecord {
+    pub page_in: Option<u64>,
+    pub page_out: Option<u64>,
+    /// Active time of the busiest drive, 0–100.
+    pub disk_active: Option<f32>,
+    /// Read and write rates summed over all physical drives.
+    pub disk_read: Option<u64>,
+    pub disk_write: Option<u64>,
+    pub net_received: Option<u64>,
+    pub net_sent: Option<u64>,
+    /// Usage of the busiest GPU, 0–100.
+    pub gpu: Option<f32>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProcessRecord {
+    pub pid: u32,
+    pub name: String,
+    pub cpu: f32,
+    pub memory: u64,
+    /// Read + write bytes per second.
+    pub disk: u64,
+    pub gpu: Option<f32>,
+}
+
+impl Record {
+    /// The part of `s` that is stored.
+    pub fn of(s: &SystemSnapshot) -> Self {
+        let devices = s.processes.as_ref().map(|_| {
+            let sum = |values: Vec<u64>| (!values.is_empty()).then(|| values.iter().sum());
+            DeviceRecord {
+                page_in: s.paging.as_ref().and_then(|p| p.page_in_bytes_per_sec),
+                page_out: s.paging.as_ref().and_then(|p| p.page_out_bytes_per_sec),
+                disk_active: s
+                    .drives
+                    .as_ref()
+                    .and_then(|d| d.iter().map(|d| d.active_percent).reduce(f32::max)),
+                disk_read: s
+                    .drives
+                    .as_ref()
+                    .and_then(|d| sum(d.iter().map(|d| d.read_bytes_per_sec).collect())),
+                disk_write: s
+                    .drives
+                    .as_ref()
+                    .and_then(|d| sum(d.iter().map(|d| d.write_bytes_per_sec).collect())),
+                net_received: s
+                    .networks
+                    .as_ref()
+                    .and_then(|n| sum(n.iter().map(|n| n.received_bytes_per_sec).collect())),
+                net_sent: s
+                    .networks
+                    .as_ref()
+                    .and_then(|n| sum(n.iter().map(|n| n.sent_bytes_per_sec).collect())),
+                gpu: s
+                    .gpus
+                    .as_ref()
+                    .and_then(|g| g.iter().filter_map(|g| g.usage()).reduce(f32::max)),
+            }
+        });
+        Self {
+            timestamp_ms: s.timestamp_ms,
+            cpu: s.cpu.total,
+            memory_used: s.memory.used,
+            memory_total: s.memory.total,
+            swap_used: s.memory.swap_used,
+            devices,
+            processes: s.processes.as_deref().map(busiest).unwrap_or_default(),
+        }
+    }
+}
+
+/// The busiest processes of a list, each once.
+fn busiest(list: &[ProcessSnapshot]) -> Vec<ProcessRecord> {
+    let disk = |p: &ProcessSnapshot| p.disk_read_bytes_per_sec + p.disk_write_bytes_per_sec;
+    let mut chosen: Vec<&ProcessSnapshot> = Vec::new();
+    let mut add_top = |key: &dyn Fn(&ProcessSnapshot) -> f64, n: usize| {
+        let mut sorted: Vec<&ProcessSnapshot> = list.iter().filter(|p| key(p) > 0.0).collect();
+        sorted.sort_by(|a, b| key(b).total_cmp(&key(a)));
+        for p in sorted.into_iter().take(n) {
+            if !chosen.iter().any(|c| c.pid == p.pid) {
+                chosen.push(p);
+            }
+        }
+    };
+    add_top(&|p| f64::from(p.cpu_percent), TOP_PER_LIST);
+    add_top(&|p| p.memory_bytes as f64, TOP_PER_LIST);
+    add_top(&|p| disk(p) as f64, TOP_PER_LIST);
+    add_top(
+        &|p| f64::from(p.gpu_percent.unwrap_or(0.0)),
+        TOP_GPU_PER_LIST,
+    );
+    chosen
+        .into_iter()
+        .map(|p| ProcessRecord {
+            pid: p.pid,
+            name: p.name.clone(),
+            cpu: p.cpu_percent,
+            memory: p.memory_bytes,
+            disk: disk(p),
+            gpu: p.gpu_percent,
+        })
+        .collect()
+}
+
+/// A notable moment, as detected by the UI (see its event detector).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredEvent {
+    pub timestamp_ms: u64,
+    /// Stable name of the kind, e.g. `cpuSpike`.
+    pub kind: String,
+    pub process: Option<String>,
+    pub pid: Option<u32>,
+    pub percent: Option<f32>,
+    /// Further detail, e.g. the drive of a busy-drive event.
+    pub detail: Option<String>,
+}
+
+/// System totals over a span of time: the average and the maximum (so short
+/// spikes stay visible after downsampling).
+#[derive(Debug, Clone, PartialEq)]
+pub struct HistoryPoint {
+    /// Start of the span.
+    pub timestamp_ms: u64,
+    pub cpu_avg: f32,
+    pub cpu_max: f32,
+    pub memory_used_avg: u64,
+    pub memory_used_max: u64,
+    pub memory_total: u64,
+    pub swap_used_max: u64,
+    pub page_out_avg: Option<u64>,
+    pub page_out_max: Option<u64>,
+    pub disk_active_avg: Option<f32>,
+    pub disk_active_max: Option<f32>,
+    /// Read + write over all drives.
+    pub disk_avg: Option<u64>,
+    pub disk_max: Option<u64>,
+    /// Received + sent over all adapters.
+    pub net_avg: Option<u64>,
+    pub net_max: Option<u64>,
+    pub gpu_avg: Option<f32>,
+    pub gpu_max: Option<f32>,
+}
+
+/// A process at a moment (full resolution) or over a minute (average CPU,
+/// disk; maximum memory, GPU).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredProcess {
+    pub pid: u32,
+    pub name: String,
+    pub cpu: f32,
+    pub memory: u64,
+    pub disk: u64,
+    pub gpu: Option<f32>,
+}
+
+/// The database could not be opened or written.
+#[derive(Debug)]
+pub struct HistoryError(rusqlite::Error);
+
+impl std::fmt::Display for HistoryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "history database: {}", self.0)
+    }
+}
+
+impl std::error::Error for HistoryError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
+
+impl From<rusqlite::Error> for HistoryError {
+    fn from(e: rusqlite::Error) -> Self {
+        Self(e)
+    }
+}
+
+type Result<T> = std::result::Result<T, HistoryError>;
+
+/// Name of the database file in the directory given to [`HistoryStore::open`].
+pub const DATABASE_FILE: &str = "history.sqlite3";
+
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS samples (
+    ts INTEGER PRIMARY KEY,
+    cpu REAL NOT NULL, mem_used INTEGER NOT NULL, mem_total INTEGER NOT NULL,
+    swap_used INTEGER NOT NULL,
+    page_in INTEGER, page_out INTEGER, disk_active REAL, disk_read INTEGER,
+    disk_write INTEGER, net_rx INTEGER, net_tx INTEGER, gpu REAL
+);
+CREATE TABLE IF NOT EXISTS processes (
+    ts INTEGER NOT NULL, pid INTEGER NOT NULL, name TEXT NOT NULL,
+    cpu REAL NOT NULL, mem INTEGER NOT NULL, disk INTEGER NOT NULL, gpu REAL
+);
+CREATE INDEX IF NOT EXISTS processes_ts ON processes (ts);
+CREATE TABLE IF NOT EXISTS samples_min (
+    ts INTEGER PRIMARY KEY, n INTEGER NOT NULL,
+    cpu_avg REAL NOT NULL, cpu_max REAL NOT NULL,
+    mem_avg INTEGER NOT NULL, mem_max INTEGER NOT NULL, mem_total INTEGER NOT NULL,
+    swap_max INTEGER NOT NULL,
+    page_out_avg INTEGER, page_out_max INTEGER,
+    disk_active_avg REAL, disk_active_max REAL,
+    disk_avg INTEGER, disk_max INTEGER,
+    net_avg INTEGER, net_max INTEGER,
+    gpu_avg REAL, gpu_max REAL
+);
+CREATE TABLE IF NOT EXISTS processes_min (
+    ts INTEGER NOT NULL, pid INTEGER NOT NULL, name TEXT NOT NULL,
+    cpu REAL NOT NULL, mem INTEGER NOT NULL, disk INTEGER NOT NULL, gpu REAL
+);
+CREATE INDEX IF NOT EXISTS processes_min_ts ON processes_min (ts);
+CREATE TABLE IF NOT EXISTS events (
+    ts INTEGER NOT NULL, kind TEXT NOT NULL, process TEXT, pid INTEGER,
+    percent REAL, detail TEXT
+);
+CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
+";
+
+const FULL_POINTS: &str = "
+    SELECT (ts - ?1) / ?4, MIN(ts), AVG(cpu), MAX(cpu), AVG(mem_used), MAX(mem_used),
+           MAX(mem_total), MAX(swap_used), AVG(page_out), MAX(page_out),
+           AVG(disk_active), MAX(disk_active),
+           AVG(disk_read + disk_write), MAX(disk_read + disk_write),
+           AVG(net_rx + net_tx), MAX(net_rx + net_tx), AVG(gpu), MAX(gpu)
+    FROM samples WHERE ts >= ?2 AND ts < ?3 GROUP BY 1 ORDER BY 1";
+
+const BUCKET_POINTS: &str = "
+    SELECT (ts - ?1) / ?4, MIN(ts), SUM(cpu_avg * n) / SUM(n), MAX(cpu_max),
+           SUM(mem_avg * n) / SUM(n), MAX(mem_max), MAX(mem_total), MAX(swap_max),
+           AVG(page_out_avg), MAX(page_out_max),
+           AVG(disk_active_avg), MAX(disk_active_max),
+           AVG(disk_avg), MAX(disk_max), AVG(net_avg), MAX(net_max),
+           AVG(gpu_avg), MAX(gpu_max)
+    FROM samples_min WHERE ts >= ?2 AND ts < ?3 GROUP BY 1 ORDER BY 1";
+
+/// The history database.
+pub struct HistoryStore {
+    conn: Connection,
+    path: Option<PathBuf>,
+    retention: Retention,
+}
+
+fn i64_of(v: u64) -> i64 {
+    i64::try_from(v).unwrap_or(i64::MAX)
+}
+
+fn u64_of(v: i64) -> u64 {
+    u64::try_from(v).unwrap_or(0)
+}
+
+impl HistoryStore {
+    /// Opens (or creates) the database in `dir`.
+    pub fn open(dir: &Path, retention: Retention) -> Result<Self> {
+        let path = dir.join(DATABASE_FILE);
+        let conn = Connection::open(&path)?;
+        Self::init(conn, Some(path), retention)
+    }
+
+    /// A database that lives only in memory (tests, previews).
+    pub fn open_in_memory(retention: Retention) -> Result<Self> {
+        Self::init(Connection::open_in_memory()?, None, retention)
+    }
+
+    fn init(conn: Connection, path: Option<PathBuf>, retention: Retention) -> Result<Self> {
+        // Must come before the first table, so the file can shrink later.
+        conn.execute_batch("PRAGMA auto_vacuum = INCREMENTAL;")?;
+        // WAL: readers don't block the writer; NORMAL sync is safe with WAL
+        // and avoids a disk flush on every write.
+        conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
+        // Keep the write-ahead log from staying large after a burst.
+        conn.execute_batch("PRAGMA synchronous = NORMAL; PRAGMA journal_size_limit = 4194304;")?;
+        conn.execute_batch(SCHEMA)?;
+        Ok(Self {
+            conn,
+            path,
+            retention,
+        })
+    }
+
+    pub fn retention(&self) -> Retention {
+        self.retention
+    }
+
+    /// Takes effect at the next [`HistoryStore::maintain`].
+    pub fn set_retention(&mut self, retention: Retention) {
+        self.retention = retention;
+    }
+
+    /// Stores records in one transaction.
+    pub fn record(&mut self, records: &[Record]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        {
+            let mut sample = tx.prepare_cached(
+                "INSERT OR REPLACE INTO samples VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            )?;
+            let mut process =
+                tx.prepare_cached("INSERT INTO processes VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")?;
+            for r in records {
+                let d = r.devices.clone().unwrap_or_default();
+                let opt = |v: Option<u64>| v.map(i64_of);
+                sample.execute(params![
+                    i64_of(r.timestamp_ms),
+                    r.cpu,
+                    i64_of(r.memory_used),
+                    i64_of(r.memory_total),
+                    i64_of(r.swap_used),
+                    opt(d.page_in),
+                    opt(d.page_out),
+                    d.disk_active,
+                    opt(d.disk_read),
+                    opt(d.disk_write),
+                    opt(d.net_received),
+                    opt(d.net_sent),
+                    d.gpu,
+                ])?;
+                for p in &r.processes {
+                    process.execute(params![
+                        i64_of(r.timestamp_ms),
+                        p.pid,
+                        p.name,
+                        p.cpu,
+                        i64_of(p.memory),
+                        i64_of(p.disk),
+                        p.gpu,
+                    ])?;
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn record_events(&mut self, events: &[StoredEvent]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        {
+            let mut insert =
+                tx.prepare_cached("INSERT INTO events VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
+            for e in events {
+                insert.execute(params![
+                    i64_of(e.timestamp_ms),
+                    e.kind,
+                    e.process,
+                    e.pid,
+                    e.percent,
+                    e.detail,
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Downsamples completed minutes and removes data older than the
+    /// retention. Call about once a minute.
+    pub fn maintain(&mut self, now_ms: u64) -> Result<()> {
+        let bucket = BUCKET.as_millis() as u64;
+        let done_until = now_ms / bucket * bucket;
+        let tx = self.conn.transaction()?;
+        let from: Option<i64> = tx
+            .query_row(
+                "SELECT value FROM meta WHERE key = 'downsampled_until'",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let from = match from {
+            Some(v) => v,
+            None => tx
+                .query_row("SELECT MIN(ts) FROM samples", [], |r| {
+                    r.get::<_, Option<i64>>(0)
+                })?
+                .map(|ts| ts / bucket as i64 * bucket as i64)
+                .unwrap_or(i64_of(done_until)),
+        };
+        let to = i64_of(done_until);
+        if from < to {
+            downsample(&tx, from, to, bucket as i64)?;
+            tx.execute(
+                "INSERT OR REPLACE INTO meta VALUES ('downsampled_until', ?1)",
+                [to],
+            )?;
+        }
+        let full_cutoff = i64_of(now_ms.saturating_sub(self.retention.full.as_millis() as u64));
+        let down_cutoff =
+            i64_of(now_ms.saturating_sub(self.retention.downsampled.as_millis() as u64));
+        tx.execute("DELETE FROM samples WHERE ts < ?1", [full_cutoff])?;
+        tx.execute("DELETE FROM processes WHERE ts < ?1", [full_cutoff])?;
+        tx.execute("DELETE FROM samples_min WHERE ts < ?1", [down_cutoff])?;
+        tx.execute("DELETE FROM processes_min WHERE ts < ?1", [down_cutoff])?;
+        // Events are kept as long as the longer of the two.
+        tx.execute(
+            "DELETE FROM events WHERE ts < ?1",
+            [full_cutoff.min(down_cutoff)],
+        )?;
+        tx.commit()?;
+        // Give freed pages back to the file system, a bounded amount at a time.
+        self.conn
+            .execute_batch("PRAGMA incremental_vacuum(2000);")?;
+        Ok(())
+    }
+
+    /// Deletes all stored history.
+    pub fn clear(&mut self) -> Result<()> {
+        self.conn.execute_batch(
+            "DELETE FROM samples; DELETE FROM processes; DELETE FROM samples_min;
+             DELETE FROM processes_min; DELETE FROM events; DELETE FROM meta;",
+        )?;
+        self.conn
+            .execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?;
+        Ok(())
+    }
+
+    /// Space the database takes on disk, in bytes.
+    pub fn size_bytes(&self) -> u64 {
+        match &self.path {
+            Some(path) => {
+                let len = |p: PathBuf| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+                let mut wal = path.clone().into_os_string();
+                wal.push("-wal");
+                len(path.clone()) + len(PathBuf::from(wal))
+            }
+            None => self
+                .conn
+                .query_row(
+                    "SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()",
+                    [],
+                    |r| r.get::<_, i64>(0),
+                )
+                .map(u64_of)
+                .unwrap_or(0),
+        }
+    }
+
+    /// System totals between `from_ms` and `to_ms`, in at most `max_points`
+    /// spans. Full-resolution data where it is still kept, one-minute
+    /// buckets before that.
+    pub fn points(&self, from_ms: u64, to_ms: u64, max_points: u32) -> Result<Vec<HistoryPoint>> {
+        if to_ms <= from_ms || max_points == 0 {
+            return Ok(Vec::new());
+        }
+        let span = i64_of(((to_ms - from_ms) / u64::from(max_points)).max(1));
+        let (from, to) = (i64_of(from_ms), i64_of(to_ms));
+        let oldest_full: Option<i64> =
+            self.conn
+                .query_row("SELECT MIN(ts) FROM samples", [], |r| r.get(0))?;
+        // The span holding the oldest full sample and all after it come from
+        // the full data; a span is never mixed.
+        let split = match oldest_full {
+            Some(ts) if ts > from => from + (ts - from) / span * span,
+            Some(_) => from,
+            None => to + 1,
+        };
+        let mut points = Vec::new();
+        if split > from {
+            points.extend(self.query_points(BUCKET_POINTS, from, from, split.min(to + 1), span)?);
+        }
+        if split <= to {
+            points.extend(self.query_points(FULL_POINTS, from, split, to + 1, span)?);
+        }
+        Ok(points)
+    }
+
+    /// Runs one of the point queries for `[lower, upper)`, in spans of
+    /// `span` counted from `origin`.
+    fn query_points(
+        &self,
+        sql: &str,
+        origin: i64,
+        lower: i64,
+        upper: i64,
+        span: i64,
+    ) -> Result<Vec<HistoryPoint>> {
+        let mut stmt = self.conn.prepare_cached(sql)?;
+        let rows = stmt.query_map(params![origin, lower, upper, span], |r| {
+            let int = |i: usize| -> rusqlite::Result<Option<u64>> {
+                Ok(r.get::<_, Option<f64>>(i)?
+                    .map(|v| v.max(0.0).round() as u64))
+            };
+            let real = |i: usize| -> rusqlite::Result<Option<f32>> {
+                Ok(r.get::<_, Option<f64>>(i)?.map(|v| v as f32))
+            };
+            Ok(HistoryPoint {
+                timestamp_ms: u64_of(r.get(1)?),
+                cpu_avg: real(2)?.unwrap_or(0.0),
+                cpu_max: real(3)?.unwrap_or(0.0),
+                memory_used_avg: int(4)?.unwrap_or(0),
+                memory_used_max: int(5)?.unwrap_or(0),
+                memory_total: int(6)?.unwrap_or(0),
+                swap_used_max: int(7)?.unwrap_or(0),
+                page_out_avg: int(8)?,
+                page_out_max: int(9)?,
+                disk_active_avg: real(10)?,
+                disk_active_max: real(11)?,
+                disk_avg: int(12)?,
+                disk_max: int(13)?,
+                net_avg: int(14)?,
+                net_max: int(15)?,
+                gpu_avg: real(16)?,
+                gpu_max: real(17)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The processes stored for the moment closest to `ts_ms`: the process
+    /// list within `tolerance` at full resolution, else the minute bucket.
+    /// Busiest by CPU first.
+    pub fn processes_at(&self, ts_ms: u64, tolerance: Duration) -> Result<Vec<StoredProcess>> {
+        let ts = i64_of(ts_ms);
+        let tol = tolerance.as_millis() as i64;
+        let nearest: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT ts FROM processes WHERE ts BETWEEN ?1 - ?2 AND ?1 + ?2
+             ORDER BY ABS(ts - ?1) LIMIT 1",
+                [ts, tol],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let (table, at) = match nearest {
+            Some(at) => ("processes", at),
+            None => {
+                let bucket = BUCKET.as_millis() as i64;
+                ("processes_min", ts / bucket * bucket)
+            }
+        };
+        let mut stmt = self.conn.prepare_cached(&format!(
+            "SELECT pid, name, cpu, mem, disk, gpu FROM {table} WHERE ts = ?1 ORDER BY cpu DESC"
+        ))?;
+        let rows = stmt.query_map([at], |r| {
+            Ok(StoredProcess {
+                pid: r.get(0)?,
+                name: r.get(1)?,
+                cpu: r.get::<_, f64>(2)? as f32,
+                memory: u64_of(r.get(3)?),
+                disk: u64_of(r.get(4)?),
+                gpu: r.get::<_, Option<f64>>(5)?.map(|v| v as f32),
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Events between `from_ms` and `to_ms`, oldest first.
+    pub fn events(&self, from_ms: u64, to_ms: u64) -> Result<Vec<StoredEvent>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT ts, kind, process, pid, percent, detail FROM events
+             WHERE ts >= ?1 AND ts <= ?2 ORDER BY ts",
+        )?;
+        let rows = stmt.query_map([i64_of(from_ms), i64_of(to_ms)], |r| {
+            Ok(StoredEvent {
+                timestamp_ms: u64_of(r.get(0)?),
+                kind: r.get(1)?,
+                process: r.get(2)?,
+                pid: r.get(3)?,
+                percent: r.get::<_, Option<f64>>(4)?.map(|v| v as f32),
+                detail: r.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+}
+
+/// Aggregates `[from, to)` into one-minute buckets.
+fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -> Result<()> {
+    tx.execute(
+        "INSERT OR REPLACE INTO samples_min
+         SELECT ts / ?3 * ?3, COUNT(*), AVG(cpu), MAX(cpu), AVG(mem_used), MAX(mem_used),
+                MAX(mem_total), MAX(swap_used), AVG(page_out), MAX(page_out),
+                AVG(disk_active), MAX(disk_active),
+                AVG(disk_read + disk_write), MAX(disk_read + disk_write),
+                AVG(net_rx + net_tx), MAX(net_rx + net_tx), AVG(gpu), MAX(gpu)
+         FROM samples WHERE ts >= ?1 AND ts < ?2 GROUP BY ts / ?3",
+        [from, to, bucket],
+    )?;
+
+    // Processes: per bucket, the average CPU and disk over all process lists
+    // of the minute (a process missing from a list counts as idle), the
+    // highest memory and GPU; then the busiest of each kind.
+    struct Agg {
+        name: String,
+        cpu: f64,
+        disk: f64,
+        mem: i64,
+        gpu: Option<f64>,
+    }
+    let mut lists: HashMap<i64, std::collections::HashSet<i64>> = HashMap::new();
+    let mut by_bucket: HashMap<i64, HashMap<i64, Agg>> = HashMap::new();
+    {
+        let mut stmt = tx.prepare(
+            "SELECT ts, pid, name, cpu, mem, disk, gpu FROM processes
+             WHERE ts >= ?1 AND ts < ?2",
+        )?;
+        let mut rows = stmt.query([from, to])?;
+        while let Some(r) = rows.next()? {
+            let ts: i64 = r.get(0)?;
+            let b = ts / bucket * bucket;
+            lists.entry(b).or_default().insert(ts);
+            let a = by_bucket
+                .entry(b)
+                .or_default()
+                .entry(r.get(1)?)
+                .or_insert_with(|| Agg {
+                    name: String::new(),
+                    cpu: 0.0,
+                    disk: 0.0,
+                    mem: 0,
+                    gpu: None,
+                });
+            a.name = r.get(2)?;
+            a.cpu += r.get::<_, f64>(3)?;
+            a.mem = a.mem.max(r.get(4)?);
+            a.disk += r.get::<_, i64>(5)? as f64;
+            if let Some(g) = r.get::<_, Option<f64>>(6)? {
+                a.gpu = Some(a.gpu.unwrap_or(0.0).max(g));
+            }
+        }
+    }
+    let mut insert = tx.prepare("INSERT INTO processes_min VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")?;
+    for (b, procs) in by_bucket {
+        let n = lists.get(&b).map_or(1, |l| l.len().max(1)) as f64;
+        let mut all: Vec<(i64, Agg)> = procs.into_iter().collect();
+        let mut keep = std::collections::HashSet::new();
+        let mut top = |key: &dyn Fn(&Agg) -> f64| {
+            all.sort_by(|a, b| key(&b.1).total_cmp(&key(&a.1)));
+            for (pid, a) in all.iter().take(TOP_PER_LIST) {
+                if key(a) > 0.0 {
+                    keep.insert(*pid);
+                }
+            }
+        };
+        top(&|a| a.cpu);
+        top(&|a| a.mem as f64);
+        top(&|a| a.disk);
+        for (pid, a) in all.iter().filter(|(pid, _)| keep.contains(pid)) {
+            insert.execute(params![
+                b,
+                pid,
+                a.name,
+                a.cpu / n,
+                a.mem,
+                (a.disk / n).round() as i64,
+                a.gpu,
+            ])?;
+        }
+    }
+    Ok(())
+}
+
+/// Expected size of the database for a retention, in bytes, when sampling
+/// system totals every `sample_interval` and processes every
+/// `process_interval`. Measured with a typical process list; the real size
+/// can differ by some tens of percent.
+pub fn estimate_bytes(
+    retention: Retention,
+    sample_interval: Duration,
+    process_interval: Duration,
+) -> u64 {
+    let secs = |d: Duration| d.as_secs_f64();
+    let full = secs(retention.full);
+    let samples = full / secs(sample_interval).max(0.001);
+    let lists = full / secs(process_interval).max(0.001);
+    let buckets = secs(retention.downsampled) / secs(BUCKET);
+    let bytes = samples * BYTES_PER_SAMPLE
+        + lists * (BYTES_PER_DEVICE_SAMPLE + PROCESSES_PER_LIST * BYTES_PER_PROCESS)
+        + buckets * (BYTES_PER_BUCKET + PROCESSES_PER_BUCKET * BYTES_PER_BUCKET_PROCESS);
+    (bytes + BYTES_EMPTY) as u64
+}
+
+// Calibrated with `estimate_matches_a_real_database` and
+// `estimate_matches_downsampled_data` (bytes on disk,
+// including index and page overhead).
+const BYTES_EMPTY: f64 = 64.0 * 1024.0;
+const BYTES_PER_SAMPLE: f64 = 40.0;
+const BYTES_PER_DEVICE_SAMPLE: f64 = 40.0;
+const BYTES_PER_PROCESS: f64 = 48.0;
+const PROCESSES_PER_LIST: f64 = 25.0;
+const BYTES_PER_BUCKET: f64 = 110.0;
+const PROCESSES_PER_BUCKET: f64 = 22.0;
+const BYTES_PER_BUCKET_PROCESS: f64 = 56.0;
+
+enum Command {
+    Record(Box<Record>),
+    Events(Vec<StoredEvent>),
+    SetRetention(Retention),
+    Clear(mpsc::Sender<()>),
+    Size(mpsc::Sender<u64>),
+    Stop,
+}
+
+/// Writes the history on a background thread. Cheap to call from the
+/// sampling loop: records are handed over without waiting, and dropped if
+/// the writer is behind.
+pub struct HistoryRecorder {
+    tx: SyncSender<Command>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+/// Records buffered before they are written in one transaction.
+const FLUSH_INTERVAL: Duration = Duration::from_secs(1);
+const MAINTAIN_INTERVAL: Duration = Duration::from_secs(60);
+/// Commands that may wait for the writer; beyond that, records are dropped.
+const QUEUE: usize = 256;
+
+impl HistoryRecorder {
+    /// Starts writing to `store`.
+    pub fn start(store: HistoryStore) -> std::io::Result<Self> {
+        let (tx, rx) = mpsc::sync_channel(QUEUE);
+        let thread = std::thread::Builder::new()
+            .name("tm-history".into())
+            .spawn(move || writer(store, rx))?;
+        Ok(Self {
+            tx,
+            thread: Some(thread),
+        })
+    }
+
+    /// Hands a record to the writer; never blocks. Returns `false` if it
+    /// was dropped because the writer is behind.
+    pub fn record(&self, record: Record) -> bool {
+        !matches!(
+            self.tx.try_send(Command::Record(Box::new(record))),
+            Err(TrySendError::Full(_))
+        )
+    }
+
+    pub fn record_events(&self, events: Vec<StoredEvent>) {
+        let _ = self.tx.send(Command::Events(events));
+    }
+
+    pub fn set_retention(&self, retention: Retention) {
+        let _ = self.tx.send(Command::SetRetention(retention));
+    }
+
+    /// Deletes all stored history; returns when done.
+    pub fn clear(&self) {
+        let (done, wait) = mpsc::channel();
+        if self.tx.send(Command::Clear(done)).is_ok() {
+            let _ = wait.recv();
+        }
+    }
+
+    /// Current size of the database on disk.
+    pub fn size_bytes(&self) -> u64 {
+        let (reply, wait) = mpsc::channel();
+        if self.tx.send(Command::Size(reply)).is_err() {
+            return 0;
+        }
+        wait.recv().unwrap_or(0)
+    }
+}
+
+impl Drop for HistoryRecorder {
+    /// Writes what is buffered and waits for the writer to finish.
+    fn drop(&mut self) {
+        let _ = self.tx.send(Command::Stop);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn writer(mut store: HistoryStore, rx: Receiver<Command>) {
+    let mut buffer: Vec<Record> = Vec::new();
+    let mut last_flush = Instant::now();
+    let mut last_maintain: Option<Instant> = None;
+    let now_ms = || crate::collector::now_ms();
+    loop {
+        let timeout = FLUSH_INTERVAL.saturating_sub(last_flush.elapsed());
+        let command = match rx.recv_timeout(timeout) {
+            Ok(c) => Some(c),
+            Err(mpsc::RecvTimeoutError::Timeout) => None,
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        };
+        match command {
+            Some(Command::Record(r)) => buffer.push(*r),
+            Some(Command::Events(e)) => {
+                let _ = store.record_events(&e);
+            }
+            Some(Command::SetRetention(r)) => {
+                store.set_retention(r);
+                last_maintain = None;
+            }
+            Some(Command::Clear(done)) => {
+                buffer.clear();
+                let _ = store.clear();
+                let _ = done.send(());
+            }
+            Some(Command::Size(reply)) => {
+                let _ = reply.send(store.size_bytes());
+            }
+            Some(Command::Stop) => break,
+            None => {}
+        }
+        if last_flush.elapsed() >= FLUSH_INTERVAL {
+            if !buffer.is_empty() {
+                // A failed write (e.g. disk full) loses these records but
+                // never stops the task manager.
+                let _ = store.record(&buffer);
+                buffer.clear();
+            }
+            last_flush = Instant::now();
+            if last_maintain.is_none_or(|t| t.elapsed() >= MAINTAIN_INTERVAL) {
+                let _ = store.maintain(now_ms());
+                last_maintain = Some(Instant::now());
+            }
+        }
+    }
+    let _ = store.record(&buffer);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MIN: u64 = 60_000;
+
+    fn record(ts: u64, cpu: f32, processes: Vec<ProcessRecord>) -> Record {
+        Record {
+            timestamp_ms: ts,
+            cpu,
+            memory_used: 4 << 30,
+            memory_total: 16 << 30,
+            swap_used: 0,
+            devices: (!processes.is_empty()).then(|| DeviceRecord {
+                disk_active: Some(cpu / 2.0),
+                disk_read: Some(1000),
+                disk_write: Some(500),
+                net_received: Some(10),
+                net_sent: Some(5),
+                ..Default::default()
+            }),
+            processes,
+        }
+    }
+
+    fn proc(pid: u32, name: &str, cpu: f32) -> ProcessRecord {
+        ProcessRecord {
+            pid,
+            name: name.into(),
+            cpu,
+            memory: u64::from(pid) << 20,
+            disk: 100,
+            gpu: None,
+        }
+    }
+
+    #[test]
+    fn keeps_only_the_busiest_processes() {
+        let list: Vec<ProcessSnapshot> = (0..100)
+            .map(|i| ProcessSnapshot {
+                pid: i,
+                parent_pid: None,
+                name: format!("p{i}"),
+                exe_path: None,
+                cpu_percent: if i == 7 { 50.0 } else { 0.0 },
+                memory_bytes: u64::from(i),
+                disk_read_bytes_per_sec: if i == 3 { 1 << 20 } else { 0 },
+                disk_write_bytes_per_sec: 0,
+                gpu_percent: None,
+                start_time_s: 0,
+            })
+            .collect();
+        let kept = busiest(&list);
+        let pids: Vec<u32> = kept.iter().map(|p| p.pid).collect();
+        assert_eq!(pids[0], 7, "busiest CPU first");
+        assert!(pids.contains(&99) && pids.contains(&90), "top memory");
+        assert!(pids.contains(&3), "top disk");
+        assert!(kept.len() <= 3 * TOP_PER_LIST);
+        let mut unique = pids.clone();
+        unique.dedup();
+        assert_eq!(unique.len(), pids.len(), "each process once");
+    }
+
+    #[test]
+    fn records_queries_and_downsamples_with_peaks() {
+        let mut store = HistoryStore::open_in_memory(Retention::default()).unwrap();
+        // Two minutes at 100 ms, process lists every second, one spike.
+        let mut records = Vec::new();
+        for i in 0..1200u64 {
+            let ts = 10 * MIN + i * 100;
+            let cpu = if i == 600 { 99.0 } else { 10.0 };
+            let procs = if i % 10 == 0 {
+                vec![proc(1, "idle", 1.0), proc(2, "build", 40.0)][..if i < 600 { 2 } else { 1 }]
+                    .to_vec()
+            } else {
+                Vec::new()
+            };
+            records.push(record(ts, cpu, procs));
+        }
+        store.record(&records).unwrap();
+
+        let points = store.points(10 * MIN, 12 * MIN, 2).unwrap();
+        assert_eq!(points.len(), 2);
+        assert_eq!(points[1].cpu_max, 99.0, "the spike survives");
+        assert!((points[0].cpu_avg - 10.0).abs() < 0.01);
+        assert_eq!(points[0].disk_avg, Some(1500));
+        assert_eq!(points[0].net_max, Some(15));
+
+        let at = store
+            .processes_at(10 * MIN + 30_000, Duration::from_millis(1500))
+            .unwrap();
+        assert_eq!(at[0].name, "build");
+
+        store.maintain(12 * MIN + 1).unwrap();
+        let rows: i64 = store
+            .conn
+            .query_row("SELECT COUNT(*) FROM samples_min", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 2, "one bucket per minute");
+        let (avg, max): (f64, f64) = store
+            .conn
+            .query_row(
+                "SELECT cpu_avg, cpu_max FROM samples_min WHERE ts = ?1",
+                [i64_of(11 * MIN)],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert!(avg < 11.0 && max == 99.0);
+
+        // Per-minute processes: average over all lists of the minute.
+        let minute = store
+            .processes_at(10 * MIN + 30_000, Duration::ZERO)
+            .unwrap();
+        let build = minute.iter().find(|p| p.name == "build").unwrap();
+        assert!((build.cpu - 40.0).abs() < 0.01, "{}", build.cpu);
+        let minute = store
+            .processes_at(11 * MIN + 30_000, Duration::ZERO)
+            .unwrap();
+        assert!(minute.iter().all(|p| p.name != "build"), "ended, not kept");
+
+        // Running maintenance again doesn't duplicate buckets.
+        store.maintain(12 * MIN + 2).unwrap();
+        let rows: i64 = store
+            .conn
+            .query_row("SELECT COUNT(*) FROM processes_min", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 3, "idle in two buckets, build in one");
+    }
+
+    #[test]
+    fn uses_buckets_once_full_resolution_is_gone() {
+        let retention = Retention {
+            full: Duration::from_secs(60),
+            downsampled: Duration::from_secs(3600),
+        };
+        let mut store = HistoryStore::open_in_memory(retention).unwrap();
+        let records: Vec<Record> = (0..300u64)
+            .map(|i| record(i * 1000, if i == 30 { 90.0 } else { 20.0 }, Vec::new()))
+            .collect();
+        store.record(&records).unwrap();
+        store.maintain(5 * MIN).unwrap();
+
+        let full: i64 = store
+            .conn
+            .query_row("SELECT COUNT(*) FROM samples", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(full, 60, "only the last minute at full resolution");
+        let points = store.points(0, 5 * MIN, 5).unwrap();
+        assert_eq!(points.len(), 5);
+        assert_eq!(points[0].cpu_max, 90.0, "from the buckets, with the peak");
+
+        // Beyond the downsampled retention everything goes.
+        store.maintain(5 * MIN + 3_600_000).unwrap();
+        assert!(store.points(0, 5 * MIN, 5).unwrap().is_empty());
+    }
+
+    #[test]
+    fn stores_events_and_clears() {
+        let mut store = HistoryStore::open_in_memory(Retention::default()).unwrap();
+        let event = StoredEvent {
+            timestamp_ms: 5000,
+            kind: "cpuSpike".into(),
+            process: Some("ffmpeg".into()),
+            pid: Some(7),
+            percent: Some(97.0),
+            detail: None,
+        };
+        store.record_events(std::slice::from_ref(&event)).unwrap();
+        assert_eq!(store.events(0, 10_000).unwrap(), vec![event]);
+        assert!(store.events(6000, 10_000).unwrap().is_empty());
+        store.clear().unwrap();
+        assert!(store.events(0, 10_000).unwrap().is_empty());
+    }
+
+    #[test]
+    fn recorder_writes_in_the_background() {
+        let dir = std::env::temp_dir().join(format!("tm-history-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = HistoryStore::open(&dir, Retention::default()).unwrap();
+        let recorder = HistoryRecorder::start(store).unwrap();
+        let now = crate::collector::now_ms();
+        assert!(recorder.record(record(now, 50.0, vec![proc(1, "a", 5.0)])));
+        drop(recorder); // flushes and waits
+        let store = HistoryStore::open(&dir, Retention::default()).unwrap();
+        let points = store.points(now - 1, now + 1, 1).unwrap();
+        assert_eq!(points.len(), 1);
+        assert!(store.size_bytes() > 0);
+        drop(store);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Calibrates [`estimate_bytes`]: fills a real database with a typical
+    /// load and compares.
+    #[test]
+    fn estimate_matches_a_real_database() {
+        let dir = std::env::temp_dir().join(format!("tm-estimate-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let retention = Retention {
+            full: Duration::from_secs(600),
+            downsampled: Duration::from_secs(600),
+        };
+        let mut store = HistoryStore::open(&dir, retention).unwrap();
+        // 10 minutes at 100 ms, process lists every second with ~25 kept.
+        for chunk in 0..60u64 {
+            let records: Vec<Record> = (0..100u64)
+                .map(|i| {
+                    let n = chunk * 100 + i;
+                    let procs = if n % 10 == 0 {
+                        (0..25u32)
+                            .map(|p| proc(p, &format!("process-{p}.exe"), (n % 7) as f32))
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
+                    record(n * 100, (n % 100) as f32, procs)
+                })
+                .collect();
+            store.record(&records).unwrap();
+        }
+        store.maintain(10 * MIN + 1).unwrap();
+        store
+            .conn
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+            .unwrap();
+        let actual = store.size_bytes() as f64;
+        let estimate = estimate_bytes(
+            retention,
+            Duration::from_millis(100),
+            Duration::from_secs(1),
+        ) as f64;
+        drop(store);
+        let _ = std::fs::remove_dir_all(&dir);
+        let ratio = estimate / actual;
+        assert!(
+            (0.7..=1.3).contains(&ratio),
+            "estimate {estimate} vs actual {actual} (ratio {ratio:.2})"
+        );
+    }
+
+    /// Calibrates the downsampled part of [`estimate_bytes`]: a day of
+    /// buckets with a varied process list.
+    #[test]
+    fn estimate_matches_downsampled_data() {
+        let dir = std::env::temp_dir().join(format!("tm-estimate-min-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let day = 24 * 60 * MIN;
+        let retention = Retention {
+            full: Duration::ZERO,
+            downsampled: Duration::from_millis(day),
+        };
+        let mut store = HistoryStore::open(&dir, retention).unwrap();
+        for hour in 0..24u64 {
+            let records: Vec<Record> = (0..3600u64)
+                .map(|i| {
+                    let n = hour * 3600 + i;
+                    let procs = if n % 10 == 0 {
+                        (0..40u32)
+                            .map(|p| ProcessRecord {
+                                pid: p,
+                                name: format!("process-{p}.exe"),
+                                cpu: ((n / 10 + u64::from(p)) % 40) as f32,
+                                memory: u64::from(p) << 24,
+                                disk: (u64::from(p * 7) + n) % 40 * 1000,
+                                gpu: None,
+                            })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
+                    record(n * 1000, (n % 100) as f32, procs)
+                })
+                .collect();
+            store.record(&records).unwrap();
+            store.maintain((hour + 1) * 60 * MIN).unwrap();
+        }
+        store.maintain(day).unwrap();
+        store
+            .conn
+            .execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")
+            .unwrap();
+        let per_bucket: f64 = store
+            .conn
+            .query_row(
+                "SELECT CAST((SELECT COUNT(*) FROM processes_min) AS REAL) / COUNT(*) FROM samples_min",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let actual = store.size_bytes() as f64;
+        let estimate =
+            estimate_bytes(retention, Duration::from_secs(1), Duration::from_secs(10)) as f64;
+        drop(store);
+        let _ = std::fs::remove_dir_all(&dir);
+        let ratio = estimate / actual;
+        assert!(
+            (0.7..=1.3).contains(&ratio),
+            "estimate {estimate} vs actual {actual} (ratio {ratio:.2})"
+        );
+        assert!(
+            (PROCESSES_PER_BUCKET - per_bucket).abs() < 3.0,
+            "{per_bucket} processes per bucket"
+        );
+    }
+
+    #[test]
+    fn default_estimate_is_a_few_dozen_megabytes_at_most() {
+        let bytes = estimate_bytes(
+            Retention::default(),
+            Duration::from_millis(100),
+            Duration::from_secs(1),
+        );
+        assert!(bytes > 1 << 20 && bytes < 100 << 20, "{bytes}");
+    }
+}

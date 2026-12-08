@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'history.dart';
 import 'process_arrangement.dart';
 
 /// Where settings are kept: shared preferences in the app, a map in tests.
@@ -32,7 +33,7 @@ class MemorySettingsStore implements SettingsStore {
 }
 
 /// The user's choices that survive a restart: sampling interval, chart time
-/// span, process view and sort order.
+/// span, process view and sort order, history retention.
 ///
 /// Unknown or invalid stored values fall back to the defaults, so a
 /// settings file from another version never breaks the app.
@@ -53,6 +54,8 @@ class AppSettings extends ChangeNotifier {
   static const _processViewKey = 'processView';
   static const _sortKeyKey = 'processSortKey';
   static const _sortDescendingKey = 'processSortDescending';
+  static const _historyFullKey = 'historyFullMinutes';
+  static const _historyDownsampledKey = 'historyDownsampledMinutes';
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) {
     final stored = _store.read(key);
@@ -97,4 +100,31 @@ class AppSettings extends ChangeNotifier {
 
   bool get sortDescending => _store.read(_sortDescendingKey) != 'false';
   set sortDescending(bool value) => _set(_sortDescendingKey, '$value');
+
+  /// How long history is kept on disk; values that are not offered fall
+  /// back to the recommendation.
+  HistoryRetention get historyRetention {
+    Duration pick(String key, List<Duration> options, Duration fallback) {
+      final minutes = _int(key);
+      return options
+              .where((d) => minutes != null && d.inMinutes == minutes)
+              .firstOrNull ??
+          fallback;
+    }
+
+    const r = HistoryRetention.recommended;
+    return HistoryRetention(
+      pick(_historyFullKey, HistoryRetention.fullOptions, r.full),
+      pick(
+        _historyDownsampledKey,
+        HistoryRetention.downsampledOptions,
+        r.downsampled,
+      ),
+    );
+  }
+
+  set historyRetention(HistoryRetention value) {
+    _set(_historyFullKey, '${value.full.inMinutes}');
+    _set(_historyDownsampledKey, '${value.downsampled.inMinutes}');
+  }
 }

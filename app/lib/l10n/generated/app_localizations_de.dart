@@ -682,4 +682,116 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventShowHint => 'Diesen Moment anzeigen';
+
+  @override
+  String get settingsTooltip => 'Einstellungen';
+
+  @override
+  String get settingsTitle => 'Einstellungen';
+
+  @override
+  String get save => 'Speichern';
+
+  @override
+  String get historyTitle => 'Verlauf';
+
+  @override
+  String get historyLocalHint =>
+      'Wird nur auf diesem Computer gespeichert und nirgendwohin gesendet.';
+
+  @override
+  String get historyFullLabel => 'Volle Auflösung für';
+
+  @override
+  String get historyFullHelp => 'Jeder Messwert, wie live angezeigt.';
+
+  @override
+  String get historyDownsampledLabel => 'Minutenübersicht für';
+
+  @override
+  String get historyDownsampledHelp =>
+      'Durchschnitt und Spitze jeder Minute, damit kurze Spitzen sichtbar bleiben.';
+
+  @override
+  String durationMinutes(int count) {
+    return '$count Min.';
+  }
+
+  @override
+  String durationHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Stunden',
+      one: '1 Stunde',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String durationDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Tage',
+      one: '1 Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historyOptionRecommended(String option) {
+    return '$option (empfohlen)';
+  }
+
+  @override
+  String historyOptionSize(String size) {
+    return 'etwa $size';
+  }
+
+  @override
+  String historyEstimate(String size) {
+    return 'Erwartete Größe: etwa $size';
+  }
+
+  @override
+  String get historyEstimateSame => 'Aktuelle Einstellung';
+
+  @override
+  String historyEstimateMore(String size) {
+    return '$size mehr als jetzt';
+  }
+
+  @override
+  String historyEstimateLess(String size) {
+    return '$size weniger als jetzt';
+  }
+
+  @override
+  String get historyEstimateHint =>
+      'Geschätzt für das aktuelle Aktualisierungsintervall; die tatsächliche Größe kann um etwa 20 % abweichen.';
+
+  @override
+  String historyCurrentSize(String size) {
+    return 'Belegt jetzt $size auf dem Datenträger';
+  }
+
+  @override
+  String get historyCurrentSizeLoading =>
+      'Belegter Speicherplatz wird ermittelt …';
+
+  @override
+  String historyUnavailable(String error) {
+    return 'Verlauf nicht verfügbar: $error';
+  }
+
+  @override
+  String get historyDelete => 'Verlauf löschen';
+
+  @override
+  String get historyDeleteTitle => 'Gespeicherten Verlauf löschen?';
+
+  @override
+  String get historyDeleteBody =>
+      'Alles bisher Aufgezeichnete wird entfernt. Die Aufzeichnung läuft weiter.';
 }

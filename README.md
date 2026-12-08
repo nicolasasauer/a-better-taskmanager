@@ -1,12 +1,53 @@
 # a-better-taskmanager
 
-A cross-platform task manager (Windows, Linux, Android) that doesn't just show numbers but explains what your computer is actually doing.
+A task manager for Windows and Linux (Android to follow) that doesn't just show numbers but **explains what your
+computer is doing – and what it was doing a minute ago**.
 
-Rust core + Flutter UI. Concept, roadmap and decisions: [docs/CONCEPT.md](docs/CONCEPT.md)
+![The overview during a build, an antivirus scan and a backup](docs/screenshots/overview-dark.png)
+
+## Why this one?
+
+Most task managers show a snapshot of *now*: a list that keeps jumping and numbers without context. By the time you
+look, the spike that froze your PC is gone. This one is built around the questions you actually have:
+
+- **"What just happened?"** – It keeps a history: 100 ms live, then hours and days on disk, and with the optional
+  background service even while the app is closed. Scroll back, click any moment and see which processes were busy
+  then.
+- **"Why?"** – Markers on the charts name the usual hidden causes: an antivirus scan, Windows Update, the search
+  indexer, a crash, swapping, a drive at its limit. Memory is described in plain words (*relaxed*, *tight*,
+  *swapping*) instead of a bare "87 %".
+- **"Which program is it?"** – Processes are grouped by app (one *Firefox* instead of twelve `firefox.exe`) or shown
+  as a tree, with program icons. While you point at the list, its order stays put, so you hit the row you aimed for.
+- **"Who is using my network, GPU, disk?"** – Every resource per process: connections, GPU engines and video memory,
+  disk rates, memory that is out of RAM, how many cores a process keeps busy.
+- **"Can I trust this process?"** – Details show the command line, owner, parent and, on Windows, who published and
+  signed the program – checked offline.
+- **Everyday chores in one place** – who is locking a file, what starts with the computer, which services run, what
+  fills the disk (with cleanup suggestions).
+- **No admin rights needed** – everything above works as a normal user; a page says what works on this computer and
+  what the optional background service would add.
+- **Yours** – open source (MIT or Apache 2.0), no account, no telemetry. It only goes online when you ask it to
+  (*Search the web*).
+
+| Process details | On a phone (German, dark) |
+|---|---|
+| ![Process list with the details of a browser process](docs/screenshots/process-details.png) | ![Overview on a phone, in German](docs/screenshots/phone-de-dark.png) |
+
+<details><summary>Overview, light</summary>
+
+![Overview, light](docs/screenshots/overview-light.png)
+
+</details>
+
+The pictures come from a scripted demo (`app/tool/readme_screenshots_test.dart`), not from a real computer;
+`cd app && flutter test tool/readme_screenshots_test.dart --update-goldens` renders them again.
+
+## What it does today
 
 > Status: phases 0 and 1 done, phase 2 in progress – details in [docs/CONCEPT.md, section 6.1](docs/CONCEPT.md#61-status-2026-12-08).
+> Concept, roadmap and decisions: [docs/CONCEPT.md](docs/CONCEPT.md). Rust core + Flutter UI.
 
-What it does today (Windows and Linux, no admin rights needed):
+Windows and Linux, no admin rights needed:
 
 - Live charts sampled every 100 ms – CPU, memory, disk, network, GPU, paging and swap – with hover values,
   zoom (drag or Ctrl + wheel), pause and a timeline that scrolls back through the stored history.
@@ -22,25 +63,6 @@ What it does today (Windows and Linux, no admin rights needed):
 - Who is locking a file, startup programs, services, a storage analyser with cleanup suggestions.
 - A page that says what works on this computer and what the optional background service adds.
 - Light and dark theme, English and German, layouts from phone to wide screen.
-
-## Screenshots
-
-The overview during a build, an antivirus scan and a backup: event markers show where each began.
-
-![Overview, dark](docs/screenshots/overview-dark.png)
-
-| Process details | Phone (German, dark) |
-|---|---|
-| ![Process list with the details of a browser process](docs/screenshots/process-details.png) | ![Overview on a phone, in German](docs/screenshots/phone-de-dark.png) |
-
-<details><summary>Overview, light</summary>
-
-![Overview, light](docs/screenshots/overview-light.png)
-
-</details>
-
-The pictures come from a scripted demo (`app/tool/readme_screenshots_test.dart`), not from a real computer;
-`cd app && flutter test tool/readme_screenshots_test.dart --update-goldens` renders them again.
 
 ## Layout
 

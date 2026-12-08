@@ -656,6 +656,68 @@ pub fn drive_changes(root: String, since_ms: i64, limit: u32) -> Option<StorageC
     changes_info(history, &root, before, newest.total_bytes, limit as usize)
 }
 
+/// A stored analysis of a drive or folder.
+pub struct AnalysisInfo {
+    pub id: i64,
+    pub at_ms: i64,
+    pub total_bytes: i64,
+}
+
+/// The stored analyses of `root`, the newest first.
+pub fn drive_analyses(root: String) -> Vec<AnalysisInfo> {
+    let guard = HISTORY.lock().unwrap();
+    let Some(history) = guard.as_ref() else {
+        return Vec::new();
+    };
+    history
+        .scans(&root)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| AnalysisInfo {
+            id: s.id,
+            at_ms: i(s.at_ms),
+            total_bytes: i(s.total_bytes),
+        })
+        .collect()
+}
+
+/// What changed on `root` between analysis `before_id` and its newest one.
+pub fn drive_changes_from(root: String, before_id: i64, limit: u32) -> Option<StorageChangesInfo> {
+    let guard = HISTORY.lock().unwrap();
+    let history = guard.as_ref()?;
+    let total = history.scans(&root).ok()?.first()?.total_bytes;
+    changes_info(history, &root, Some(before_id), total, limit as usize)
+}
+
+/// A folder's size in one analysis; `None` when it was too small to be
+/// kept then (or didn't exist).
+pub struct FolderSizeAt {
+    pub at_ms: i64,
+    pub bytes: Option<i64>,
+}
+
+/// The size of `path` in every stored analysis of `root`, oldest first.
+pub fn folder_history(root: String, path: String) -> Vec<FolderSizeAt> {
+    let guard = HISTORY.lock().unwrap();
+    let Some(history) = guard.as_ref() else {
+        return Vec::new();
+    };
+    let sizes: std::collections::HashMap<u64, u64> = history
+        .folder_series(&root, &path)
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
+    let mut scans = history.scans(&root).unwrap_or_default();
+    scans.reverse();
+    scans
+        .into_iter()
+        .map(|s| FolderSizeAt {
+            at_ms: i(s.at_ms),
+            bytes: sizes.get(&s.at_ms).copied().map(i),
+        })
+        .collect()
+}
+
 fn changes_info(
     history: &StorageHistory,
     root: &str,

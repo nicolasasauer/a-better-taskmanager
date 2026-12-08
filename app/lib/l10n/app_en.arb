@@ -2381,5 +2381,66 @@
       }
     }
   },
-  "storageGrowthLater": "After the next analysis, the folders that grew show here."
+  "storageGrowthLater": "After the next analysis, the folders that grew show here.",
+  "storageHistoryAll": "All changes …",
+  "storageHistoryBack": "Drives",
+  "storageHistoryTitle": "Changes on {root}",
+  "@storageHistoryTitle": {
+    "placeholders": {
+      "root": {
+        "type": "String"
+      }
+    }
+  },
+  "storageHistoryTooFew": "There is only one analysis of this drive so far. After the next one, you can compare them here.",
+  "storageHistoryCompare": "Compare",
+  "storageHistoryWith": "with the newest analysis ({time} · {size})",
+  "@storageHistoryWith": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageHistoryChange": "{change} in total – the folders that explain it ({count}):",
+  "@storageHistoryChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "storageFolderAt": "{time}: {size}",
+  "@storageFolderAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageFolderSmall": "under 16 MB",
+  "storageFolderGrewMost": "Grew most ({change}) between {from} and {to}",
+  "@storageFolderGrewMost": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "storageFolderSteady": "Didn't grow between the analyses"
 }

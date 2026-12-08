@@ -2405,4 +2405,48 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get storageGrowthLater =>
       'Nach der nächsten Analyse stehen hier die Ordner, die gewachsen sind.';
+
+  @override
+  String get storageHistoryAll => 'Alle Veränderungen …';
+
+  @override
+  String get storageHistoryBack => 'Laufwerke';
+
+  @override
+  String storageHistoryTitle(String root) {
+    return 'Veränderungen auf $root';
+  }
+
+  @override
+  String get storageHistoryTooFew =>
+      'Von diesem Laufwerk gibt es bisher nur eine Analyse. Nach der nächsten kannst du sie hier vergleichen.';
+
+  @override
+  String get storageHistoryCompare => 'Vergleichen';
+
+  @override
+  String storageHistoryWith(String time, String size) {
+    return 'mit der neuesten Analyse ($time · $size)';
+  }
+
+  @override
+  String storageHistoryChange(String change, String count) {
+    return 'Insgesamt $change – die Ordner, die das erklären ($count):';
+  }
+
+  @override
+  String storageFolderAt(String time, String size) {
+    return '$time: $size';
+  }
+
+  @override
+  String get storageFolderSmall => 'unter 16 MB';
+
+  @override
+  String storageFolderGrewMost(String change, String from, String to) {
+    return 'Am stärksten gewachsen ($change) zwischen $from und $to';
+  }
+
+  @override
+  String get storageFolderSteady => 'Zwischen den Analysen nicht gewachsen';
 }

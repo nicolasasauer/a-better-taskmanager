@@ -3766,6 +3766,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'After the next analysis, the folders that grew show here.'**
   String get storageGrowthLater;
+
+  /// No description provided for @storageHistoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All changes …'**
+  String get storageHistoryAll;
+
+  /// No description provided for @storageHistoryBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Drives'**
+  String get storageHistoryBack;
+
+  /// No description provided for @storageHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes on {root}'**
+  String storageHistoryTitle(String root);
+
+  /// No description provided for @storageHistoryTooFew.
+  ///
+  /// In en, this message translates to:
+  /// **'There is only one analysis of this drive so far. After the next one, you can compare them here.'**
+  String get storageHistoryTooFew;
+
+  /// No description provided for @storageHistoryCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get storageHistoryCompare;
+
+  /// No description provided for @storageHistoryWith.
+  ///
+  /// In en, this message translates to:
+  /// **'with the newest analysis ({time} · {size})'**
+  String storageHistoryWith(String time, String size);
+
+  /// No description provided for @storageHistoryChange.
+  ///
+  /// In en, this message translates to:
+  /// **'{change} in total – the folders that explain it ({count}):'**
+  String storageHistoryChange(String change, String count);
+
+  /// No description provided for @storageFolderAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}: {size}'**
+  String storageFolderAt(String time, String size);
+
+  /// No description provided for @storageFolderSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'under 16 MB'**
+  String get storageFolderSmall;
+
+  /// No description provided for @storageFolderGrewMost.
+  ///
+  /// In en, this message translates to:
+  /// **'Grew most ({change}) between {from} and {to}'**
+  String storageFolderGrewMost(String change, String from, String to);
+
+  /// No description provided for @storageFolderSteady.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t grow between the analyses'**
+  String get storageFolderSteady;
 }
 
 class _AppLocalizationsDelegate

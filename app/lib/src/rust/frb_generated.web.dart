@@ -68,6 +68,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AgentRunState dco_decode_agent_run_state(dynamic raw);
 
   @protected
+  AnalysisInfo dco_decode_analysis_info(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
@@ -152,6 +155,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FolderInfo dco_decode_folder_info(dynamic raw);
 
   @protected
+  FolderSizeAt dco_decode_folder_size_at(dynamic raw);
+
+  @protected
   GpuEngineSample dco_decode_gpu_engine_sample(dynamic raw);
 
   @protected
@@ -185,6 +191,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<AnalysisInfo> dco_decode_list_analysis_info(dynamic raw);
+
+  @protected
   List<CapabilityEntry> dco_decode_list_capability_entry(dynamic raw);
 
   @protected
@@ -204,6 +213,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FolderChild> dco_decode_list_folder_child(dynamic raw);
+
+  @protected
+  List<FolderSizeAt> dco_decode_list_folder_size_at(dynamic raw);
 
   @protected
   List<GpuEngineSample> dco_decode_list_gpu_engine_sample(dynamic raw);
@@ -456,6 +468,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AgentRunState sse_decode_agent_run_state(SseDeserializer deserializer);
 
   @protected
+  AnalysisInfo sse_decode_analysis_info(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
@@ -546,6 +561,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FolderInfo sse_decode_folder_info(SseDeserializer deserializer);
 
   @protected
+  FolderSizeAt sse_decode_folder_size_at(SseDeserializer deserializer);
+
+  @protected
   GpuEngineSample sse_decode_gpu_engine_sample(SseDeserializer deserializer);
 
   @protected
@@ -583,6 +601,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<AnalysisInfo> sse_decode_list_analysis_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<CapabilityEntry> sse_decode_list_capability_entry(
     SseDeserializer deserializer,
   );
@@ -608,6 +631,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FolderChild> sse_decode_list_folder_child(SseDeserializer deserializer);
+
+  @protected
+  List<FolderSizeAt> sse_decode_list_folder_size_at(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<GpuEngineSample> sse_decode_list_gpu_engine_sample(
@@ -921,6 +949,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_agent_run_state(AgentRunState self, SseSerializer serializer);
 
   @protected
+  void sse_encode_analysis_info(AnalysisInfo self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
@@ -1047,6 +1078,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_folder_info(FolderInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_folder_size_at(FolderSizeAt self, SseSerializer serializer);
+
+  @protected
   void sse_encode_gpu_engine_sample(
     GpuEngineSample self,
     SseSerializer serializer,
@@ -1092,6 +1126,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_analysis_info(
+    List<AnalysisInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_capability_entry(
     List<CapabilityEntry> self,
     SseSerializer serializer,
@@ -1130,6 +1170,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_folder_child(
     List<FolderChild> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_folder_size_at(
+    List<FolderSizeAt> self,
     SseSerializer serializer,
   );
 

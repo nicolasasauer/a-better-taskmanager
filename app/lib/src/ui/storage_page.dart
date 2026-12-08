@@ -12,6 +12,7 @@ import '../model/process_actions.dart';
 import '../model/storage.dart';
 import '../util/format.dart';
 import 'cleanup_view.dart';
+import 'drive_history_view.dart';
 import 'file_locks_page.dart' show PathPicker;
 import 'space_chart.dart';
 import 'storage_changes_view.dart';
@@ -46,7 +47,7 @@ class StoragePage extends StatefulWidget {
   State<StoragePage> createState() => _StoragePageState();
 }
 
-enum _Phase { choose, scanning, result, error }
+enum _Phase { choose, scanning, result, error, history }
 
 /// How far back the drives' fill level is shown.
 enum SpaceRange {
@@ -75,6 +76,9 @@ class _StoragePageState extends State<StoragePage> {
   int _tab = 0;
 
   SpaceRange _range = SpaceRange.week;
+
+  /// The drive whose changes are shown ([_Phase.history]).
+  String? _historyRoot;
 
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
 
@@ -225,6 +229,7 @@ class _StoragePageState extends State<StoragePage> {
         _Phase.scanning => [_scanning(context)],
         _Phase.result => _result(context),
         _Phase.error => _failure(context),
+        _Phase.history => _driveHistory(context),
       },
     ];
 
@@ -266,6 +271,10 @@ class _StoragePageState extends State<StoragePage> {
           toMs: _span.$2,
           lastAnalysis: _lastAnalysis[v.mountPoint],
           analysing: _dailyRunning == v.mountPoint,
+          onHistory: () => setState(() {
+            _historyRoot = v.mountPoint;
+            _phase = _Phase.history;
+          }),
         ),
       if (volumes.isNotEmpty) _autoScanChooser(context),
       const SizedBox(height: 8),
@@ -277,6 +286,35 @@ class _StoragePageState extends State<StoragePage> {
           icon: const Icon(Icons.folder_outlined),
           label: Text(l10n.storageChooseFolder),
         ),
+      ),
+    ];
+  }
+
+  List<Widget> _driveHistory(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final root = _historyRoot!;
+    return [
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          key: const Key('storage-history-back'),
+          onPressed: () => setState(() {
+            _phase = _Phase.choose;
+            _readVolumes();
+          }),
+          icon: const Icon(Icons.arrow_back),
+          label: Text(l10n.storageHistoryBack),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(l10n.storageHistoryTitle(root), style: theme.textTheme.titleMedium),
+      const SizedBox(height: 12),
+      DriveHistoryView(
+        key: ValueKey(root),
+        source: widget.source,
+        root: root,
+        onReveal: (path) => unawaited(_reveal(path)),
       ),
     ];
   }
@@ -696,11 +734,15 @@ class _VolumeCard extends StatelessWidget {
     required this.lastAnalysis,
     required this.analysing,
     required this.changes,
+    required this.onHistory,
   });
 
   /// What grew since the start of the shown span; `null` while read or
   /// without an analysis.
   final StorageChangesInfo? changes;
+
+  /// Opens every change between the stored analyses.
+  final VoidCallback onHistory;
 
   final VolumeInfo volume;
 
@@ -818,6 +860,7 @@ class _VolumeCard extends StatelessWidget {
                     changes: changes,
                     analysed: lastAnalysis != null,
                     root: volume.mountPoint,
+                    onHistory: onHistory,
                   ),
                 ],
               ),
@@ -941,7 +984,10 @@ class _Growth extends StatelessWidget {
     required this.changes,
     required this.analysed,
     required this.root,
+    required this.onHistory,
   });
+
+  final VoidCallback onHistory;
 
   final StorageChangesInfo? changes;
   final bool analysed;
@@ -1024,6 +1070,14 @@ class _Growth extends StatelessWidget {
               ),
             ),
           ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            key: Key('storage-history-open-$root'),
+            onPressed: onHistory,
+            child: Text(l10n.storageHistoryAll),
+          ),
+        ),
       ],
     );
   }

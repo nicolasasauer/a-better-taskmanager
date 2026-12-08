@@ -99,6 +99,52 @@ Future<StorageChangesInfo?> driveChanges({
   limit: limit,
 );
 
+/// The stored analyses of `root`, the newest first.
+Future<List<AnalysisInfo>> driveAnalyses({required String root}) =>
+    RustLib.instance.api.crateApiStorageDriveAnalyses(root: root);
+
+/// What changed on `root` between analysis `before_id` and its newest one.
+Future<StorageChangesInfo?> driveChangesFrom({
+  required String root,
+  required PlatformInt64 beforeId,
+  required int limit,
+}) => RustLib.instance.api.crateApiStorageDriveChangesFrom(
+  root: root,
+  beforeId: beforeId,
+  limit: limit,
+);
+
+/// The size of `path` in every stored analysis of `root`, oldest first.
+Future<List<FolderSizeAt>> folderHistory({
+  required String root,
+  required String path,
+}) => RustLib.instance.api.crateApiStorageFolderHistory(root: root, path: path);
+
+/// A stored analysis of a drive or folder.
+class AnalysisInfo {
+  final PlatformInt64 id;
+  final PlatformInt64 atMs;
+  final PlatformInt64 totalBytes;
+
+  const AnalysisInfo({
+    required this.id,
+    required this.atMs,
+    required this.totalBytes,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ atMs.hashCode ^ totalBytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AnalysisInfo &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          atMs == other.atMs &&
+          totalBytes == other.totalBytes;
+}
+
 class CleanOutcome {
   final CleanStatus status;
   final PlatformInt64 moved;
@@ -307,6 +353,26 @@ class FolderInfo {
           ownFiles == other.ownFiles &&
           unreadable == other.unreadable &&
           children == other.children;
+}
+
+/// A folder's size in one analysis; `None` when it was too small to be
+/// kept then (or didn't exist).
+class FolderSizeAt {
+  final PlatformInt64 atMs;
+  final PlatformInt64? bytes;
+
+  const FolderSizeAt({required this.atMs, this.bytes});
+
+  @override
+  int get hashCode => atMs.hashCode ^ bytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FolderSizeAt &&
+          runtimeType == other.runtimeType &&
+          atMs == other.atMs &&
+          bytes == other.bytes;
 }
 
 class LargeFileInfo {

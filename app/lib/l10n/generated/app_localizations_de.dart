@@ -1181,4 +1181,126 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get servicesNeedAdmin =>
       'Dienste zu starten und zu stoppen erfordert Administratorrechte.';
+
+  @override
+  String get navStorage => 'Speicher';
+
+  @override
+  String get navMore => 'Mehr';
+
+  @override
+  String get storageTitle => 'Was belegt den Speicherplatz?';
+
+  @override
+  String get storageIntro =>
+      'Liest die Ordner einmal, wenn du es startest, mit niedriger Priorität – der Computer bleibt dabei bedienbar. Es wird nichts verändert oder gelöscht.';
+
+  @override
+  String storageVolumeFree(String free, String total) {
+    return '$free frei von $total';
+  }
+
+  @override
+  String get storageAnalyze => 'Analysieren';
+
+  @override
+  String get storageChooseFolder => 'Ordner analysieren …';
+
+  @override
+  String storageScanning(String files, String size) {
+    return 'Ordner werden gelesen … $files Dateien, $size';
+  }
+
+  @override
+  String get storageCancel => 'Stoppen';
+
+  @override
+  String get storageCancelled =>
+      'Vorzeitig gestoppt – die Größen sind unvollständig.';
+
+  @override
+  String storageSummary(String size, String files, String duration) {
+    return '$size in $files Dateien · gelesen in $duration';
+  }
+
+  @override
+  String storageUnreadable(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString Ordner konnten nicht gelesen werden (keine Berechtigung).',
+      one: '1 Ordner konnte nicht gelesen werden (keine Berechtigung).',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageFilesHere => 'Dateien in diesem Ordner';
+
+  @override
+  String storageFileCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString Dateien',
+      one: '1 Datei',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageEmptyFolder => 'Dieser Ordner ist leer.';
+
+  @override
+  String get storageTabFolders => 'Ordner';
+
+  @override
+  String get storageTabLargest => 'Größte Dateien';
+
+  @override
+  String get storageUp => 'Eine Ebene höher';
+
+  @override
+  String get storageOpenFolder => 'Im Dateimanager öffnen';
+
+  @override
+  String get storageNotFound => 'Dieser Ordner existiert nicht.';
+
+  @override
+  String get storageNotAFolder => 'Das ist eine Datei, kein Ordner.';
+
+  @override
+  String storageFailed(String error) {
+    return 'Die Analyse ist fehlgeschlagen: $error';
+  }
+
+  @override
+  String get storageStale =>
+      'Das Ergebnis ist nicht mehr verfügbar. Bitte erneut analysieren.';
+
+  @override
+  String get storageNoVolumes =>
+      'Keine Laufwerke gefunden. Analysiere stattdessen einen Ordner.';
+
+  @override
+  String get storageNewScan => 'Etwas anderes analysieren';
+
+  @override
+  String storageShare(String percent) {
+    return '$percent dieses Ordners';
+  }
+
+  @override
+  String durationSeconds(int count) {
+    return '$count s';
+  }
 }

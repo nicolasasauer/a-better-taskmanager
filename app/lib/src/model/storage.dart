@@ -1,0 +1,48 @@
+import '../rust/api/storage.dart' as rust;
+import '../rust/api/storage.dart'
+    show FolderInfo, LargeFileInfo, ScanUpdate, VolumeInfo;
+
+export '../rust/api/storage.dart'
+    show
+        FolderChild,
+        FolderInfo,
+        LargeFileInfo,
+        ScanUpdate,
+        ScanUpdateKind,
+        VolumeInfo;
+
+/// Storage analysis. An interface so the UI can be tested without walking
+/// real folders.
+abstract interface class StorageSource {
+  List<VolumeInfo> volumes();
+
+  /// Analyses [path]; ends with a done or error update.
+  Stream<ScanUpdate> scan(String path);
+  void cancel();
+
+  /// Folder [id] of scan [generation]; `null` once that scan is replaced.
+  FolderInfo? folder(int generation, int id);
+  List<LargeFileInfo> largestFiles(int generation);
+}
+
+/// The real implementation, backed by the Rust core.
+class RustStorageSource implements StorageSource {
+  const RustStorageSource();
+
+  @override
+  List<VolumeInfo> volumes() => rust.listVolumes();
+
+  @override
+  Stream<ScanUpdate> scan(String path) => rust.startStorageScan(path: path);
+
+  @override
+  void cancel() => rust.cancelStorageScan();
+
+  @override
+  FolderInfo? folder(int generation, int id) =>
+      rust.storageFolder(generation: generation, id: id);
+
+  @override
+  List<LargeFileInfo> largestFiles(int generation) =>
+      rust.storageLargestFiles(generation: generation);
+}

@@ -10,6 +10,7 @@ import 'api/history.dart';
 import 'api/monitor.dart';
 import 'api/services.dart';
 import 'api/startup.dart';
+import 'api/storage.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -31,6 +32,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
+  RustStreamSink<ScanUpdate> dco_decode_StreamSink_scan_update_Sse(dynamic raw);
+
+  @protected
   RustStreamSink<SystemSample> dco_decode_StreamSink_system_sample_Sse(
     dynamic raw,
   );
@@ -49,6 +53,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double dco_decode_box_autoadd_f_32(dynamic raw);
+
+  @protected
+  FolderInfo dco_decode_box_autoadd_folder_info(dynamic raw);
 
   @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
@@ -84,6 +91,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileUserInfo dco_decode_file_user_info(dynamic raw);
 
   @protected
+  FolderChild dco_decode_folder_child(dynamic raw);
+
+  @protected
+  FolderInfo dco_decode_folder_info(dynamic raw);
+
+  @protected
   GpuEngineSample dco_decode_gpu_engine_sample(dynamic raw);
 
   @protected
@@ -108,6 +121,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  LargeFileInfo dco_decode_large_file_info(dynamic raw);
+
+  @protected
   List<ConnectionInfo> dco_decode_list_connection_info(dynamic raw);
 
   @protected
@@ -118,6 +134,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FileUserInfo> dco_decode_list_file_user_info(dynamic raw);
+
+  @protected
+  List<FolderChild> dco_decode_list_folder_child(dynamic raw);
 
   @protected
   List<GpuEngineSample> dco_decode_list_gpu_engine_sample(dynamic raw);
@@ -133,6 +152,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HistoryProcess> dco_decode_list_history_process(dynamic raw);
+
+  @protected
+  List<LargeFileInfo> dco_decode_list_large_file_info(dynamic raw);
 
   @protected
   List<NetworkSample> dco_decode_list_network_sample(dynamic raw);
@@ -153,6 +175,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<StartupEntry> dco_decode_list_startup_entry(dynamic raw);
 
   @protected
+  List<VolumeInfo> dco_decode_list_volume_info(dynamic raw);
+
+  @protected
   NetProtocol dco_decode_net_protocol(dynamic raw);
 
   @protected
@@ -166,6 +191,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? dco_decode_opt_box_autoadd_f_32(dynamic raw);
+
+  @protected
+  FolderInfo? dco_decode_opt_box_autoadd_folder_info(dynamic raw);
 
   @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
@@ -202,6 +230,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessSample dco_decode_process_sample(dynamic raw);
+
+  @protected
+  ScanUpdate dco_decode_scan_update(dynamic raw);
+
+  @protected
+  ScanUpdateKind dco_decode_scan_update_kind(dynamic raw);
 
   @protected
   ServiceCommand dco_decode_service_command(dynamic raw);
@@ -246,7 +280,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void dco_decode_unit(dynamic raw);
 
   @protected
+  VolumeInfo dco_decode_volume_info(dynamic raw);
+
+  @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
+
+  @protected
+  RustStreamSink<ScanUpdate> sse_decode_StreamSink_scan_update_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
   RustStreamSink<SystemSample> sse_decode_StreamSink_system_sample_Sse(
@@ -267,6 +309,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double sse_decode_box_autoadd_f_32(SseDeserializer deserializer);
+
+  @protected
+  FolderInfo sse_decode_box_autoadd_folder_info(SseDeserializer deserializer);
 
   @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
@@ -306,6 +351,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileUserInfo sse_decode_file_user_info(SseDeserializer deserializer);
 
   @protected
+  FolderChild sse_decode_folder_child(SseDeserializer deserializer);
+
+  @protected
+  FolderInfo sse_decode_folder_info(SseDeserializer deserializer);
+
+  @protected
   GpuEngineSample sse_decode_gpu_engine_sample(SseDeserializer deserializer);
 
   @protected
@@ -332,6 +383,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  LargeFileInfo sse_decode_large_file_info(SseDeserializer deserializer);
+
+  @protected
   List<ConnectionInfo> sse_decode_list_connection_info(
     SseDeserializer deserializer,
   );
@@ -346,6 +400,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<FileUserInfo> sse_decode_list_file_user_info(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<FolderChild> sse_decode_list_folder_child(SseDeserializer deserializer);
 
   @protected
   List<GpuEngineSample> sse_decode_list_gpu_engine_sample(
@@ -367,6 +424,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HistoryProcess> sse_decode_list_history_process(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<LargeFileInfo> sse_decode_list_large_file_info(
     SseDeserializer deserializer,
   );
 
@@ -397,6 +459,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<VolumeInfo> sse_decode_list_volume_info(SseDeserializer deserializer);
+
+  @protected
   NetProtocol sse_decode_net_protocol(SseDeserializer deserializer);
 
   @protected
@@ -410,6 +475,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer);
+
+  @protected
+  FolderInfo? sse_decode_opt_box_autoadd_folder_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
@@ -458,6 +528,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProcessSample sse_decode_process_sample(SseDeserializer deserializer);
 
   @protected
+  ScanUpdate sse_decode_scan_update(SseDeserializer deserializer);
+
+  @protected
+  ScanUpdateKind sse_decode_scan_update_kind(SseDeserializer deserializer);
+
+  @protected
   ServiceCommand sse_decode_service_command(SseDeserializer deserializer);
 
   @protected
@@ -502,8 +578,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
+  VolumeInfo sse_decode_volume_info(SseDeserializer deserializer);
+
+  @protected
   void sse_encode_AnyhowException(
     AnyhowException self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_scan_update_Sse(
+    RustStreamSink<ScanUpdate> self,
     SseSerializer serializer,
   );
 
@@ -527,6 +612,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_folder_info(
+    FolderInfo self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_i_64(
@@ -577,6 +668,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_file_user_info(FileUserInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_folder_child(FolderChild self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_folder_info(FolderInfo self, SseSerializer serializer);
+
+  @protected
   void sse_encode_gpu_engine_sample(
     GpuEngineSample self,
     SseSerializer serializer,
@@ -610,6 +707,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_large_file_info(LargeFileInfo self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_connection_info(
     List<ConnectionInfo> self,
     SseSerializer serializer,
@@ -630,6 +730,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_file_user_info(
     List<FileUserInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_folder_child(
+    List<FolderChild> self,
     SseSerializer serializer,
   );
 
@@ -660,6 +766,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_history_process(
     List<HistoryProcess> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_large_file_info(
+    List<LargeFileInfo> self,
     SseSerializer serializer,
   );
 
@@ -700,6 +812,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_volume_info(
+    List<VolumeInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_net_protocol(NetProtocol self, SseSerializer serializer);
 
   @protected
@@ -713,6 +831,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_folder_info(
+    FolderInfo? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_i_64(
@@ -775,6 +899,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_process_sample(ProcessSample self, SseSerializer serializer);
 
   @protected
+  void sse_encode_scan_update(ScanUpdate self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_scan_update_kind(
+    ScanUpdateKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_service_command(
     ServiceCommand self,
     SseSerializer serializer,
@@ -830,6 +963,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_volume_info(VolumeInfo self, SseSerializer serializer);
 }
 
 // Section: wire_class

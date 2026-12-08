@@ -10,12 +10,14 @@ import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
 import '../model/services.dart';
 import '../model/startup.dart';
+import '../model/storage.dart';
 import 'connections_page.dart';
 import 'dashboard_page.dart';
 import 'file_locks_page.dart';
 import 'processes_page.dart';
 import 'settings_dialog.dart';
 import 'startup_page.dart';
+import 'storage_page.dart';
 
 /// App frame: app bar with the sampling-interval menu, and navigation
 /// between the overview, the process list, the connections, the file lock
@@ -37,6 +39,7 @@ class HomeShell extends StatefulWidget {
     this.fileLockSource = const RustFileLockSource(),
     this.startupSource = const RustStartupSource(),
     this.serviceSource = const RustServiceSource(),
+    this.storageSource = const RustStorageSource(),
     this.processActions = const RustProcessActions(),
   });
 
@@ -49,6 +52,7 @@ class HomeShell extends StatefulWidget {
   final FileLockSource fileLockSource;
   final StartupSource startupSource;
   final ServiceSource serviceSource;
+  final StorageSource storageSource;
   final ProcessActions processActions;
   final Duration sampleInterval;
   final ValueChanged<Duration> onSampleIntervalChanged;
@@ -94,6 +98,35 @@ class _HomeShellState extends State<HomeShell> {
     if (chosen == null) return;
     _settings.historyRetention = chosen;
     history.setRetention(chosen);
+  }
+
+  /// Pages in the narrow bottom bar; the others are under "More".
+  static const _barPages = 3;
+
+  Future<void> _showMore(
+    List<(IconData, IconData, String, String)> destinations,
+  ) async {
+    final page = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, (icon, selected, label, _)) in destinations.indexed)
+              if (i >= _barPages)
+                ListTile(
+                  key: Key('nav-more-$i'),
+                  leading: Icon(i == _page ? selected : icon),
+                  title: Text(label),
+                  selected: i == _page,
+                  onTap: () => Navigator.pop(context, i),
+                ),
+          ],
+        ),
+      ),
+    );
+    if (page != null && mounted) setState(() => _page = page);
   }
 
   void _showConnections(int pid) {
@@ -153,6 +186,12 @@ class _HomeShellState extends State<HomeShell> {
         l10n.navStartup,
         l10n.navStartup,
       ),
+      (
+        Icons.pie_chart_outline,
+        Icons.pie_chart,
+        l10n.navStorage,
+        l10n.navStorage,
+      ),
     ];
     final body = ListenableBuilder(
       listenable: widget.controller,
@@ -194,6 +233,10 @@ class _HomeShellState extends State<HomeShell> {
               source: widget.startupSource,
               actions: widget.processActions,
               serviceSource: widget.serviceSource,
+            ),
+            StoragePage(
+              source: widget.storageSource,
+              actions: widget.processActions,
             ),
           ].indexed)
             TickerMode(enabled: i == _page, child: page),
@@ -257,17 +300,26 @@ class _HomeShellState extends State<HomeShell> {
               bottomNavigationBar: wide
                   ? null
                   : NavigationBar(
-                      selectedIndex: _page,
-                      onDestinationSelected: (i) => setState(() => _page = i),
+                      // A phone shows the first pages and "More" for the
+                      // rest, so the labels keep their room.
+                      selectedIndex: _page < _barPages ? _page : _barPages,
+                      onDestinationSelected: (i) => i < _barPages
+                          ? setState(() => _page = i)
+                          : _showMore(destinations),
                       destinations: [
                         for (final (icon, selected, label, short)
-                            in destinations)
+                            in destinations.take(_barPages))
                           NavigationDestination(
                             icon: Icon(icon),
                             selectedIcon: Icon(selected),
                             label: short,
                             tooltip: label,
                           ),
+                        NavigationDestination(
+                          key: const Key('nav-more'),
+                          icon: const Icon(Icons.more_horiz),
+                          label: l10n.navMore,
+                        ),
                       ],
                     ),
             );

@@ -1127,5 +1127,102 @@
       }
     }
   },
-  "servicesNeedAdmin": "Starting and stopping services needs administrator rights."
+  "servicesNeedAdmin": "Starting and stopping services needs administrator rights.",
+  "navStorage": "Storage",
+  "navMore": "More",
+  "storageTitle": "What takes up space?",
+  "storageIntro": "Reads the folders once, when you start it, at low priority – so the computer stays responsive meanwhile. Nothing is changed or deleted.",
+  "storageVolumeFree": "{free} free of {total}",
+  "@storageVolumeFree": {
+    "placeholders": {
+      "free": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "storageAnalyze": "Analyze",
+  "storageChooseFolder": "Analyze a folder…",
+  "storageScanning": "Reading folders… {files} files, {size}",
+  "@storageScanning": {
+    "placeholders": {
+      "files": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageCancel": "Stop",
+  "storageCancelled": "Stopped early – the sizes are incomplete.",
+  "storageSummary": "{size} in {files} files · read in {duration}",
+  "@storageSummary": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "files": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "storageUnreadable": "{count, plural, =1{1 folder could not be read (no permission).} other{{count} folders could not be read (no permission).}}",
+  "@storageUnreadable": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "storageFilesHere": "Files in this folder",
+  "storageFileCount": "{count, plural, =1{1 file} other{{count} files}}",
+  "@storageFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "storageEmptyFolder": "This folder is empty.",
+  "storageTabFolders": "Folders",
+  "storageTabLargest": "Largest files",
+  "storageUp": "Up one level",
+  "storageOpenFolder": "Open in file manager",
+  "storageNotFound": "This folder doesn't exist.",
+  "storageNotAFolder": "That is a file, not a folder.",
+  "storageFailed": "The analysis failed: {error}",
+  "@storageFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "storageStale": "The result is no longer available. Analyze again.",
+  "storageNoVolumes": "No drives found. Analyze a folder instead.",
+  "storageNewScan": "Analyze something else",
+  "storageShare": "{percent} of this folder",
+  "@storageShare": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "durationSeconds": "{count} s",
+  "@durationSeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

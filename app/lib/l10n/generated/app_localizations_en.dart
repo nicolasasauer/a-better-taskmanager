@@ -1172,4 +1172,123 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get servicesNeedAdmin =>
       'Starting and stopping services needs administrator rights.';
+
+  @override
+  String get navStorage => 'Storage';
+
+  @override
+  String get navMore => 'More';
+
+  @override
+  String get storageTitle => 'What takes up space?';
+
+  @override
+  String get storageIntro =>
+      'Reads the folders once, when you start it, at low priority – so the computer stays responsive meanwhile. Nothing is changed or deleted.';
+
+  @override
+  String storageVolumeFree(String free, String total) {
+    return '$free free of $total';
+  }
+
+  @override
+  String get storageAnalyze => 'Analyze';
+
+  @override
+  String get storageChooseFolder => 'Analyze a folder…';
+
+  @override
+  String storageScanning(String files, String size) {
+    return 'Reading folders… $files files, $size';
+  }
+
+  @override
+  String get storageCancel => 'Stop';
+
+  @override
+  String get storageCancelled => 'Stopped early – the sizes are incomplete.';
+
+  @override
+  String storageSummary(String size, String files, String duration) {
+    return '$size in $files files · read in $duration';
+  }
+
+  @override
+  String storageUnreadable(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString folders could not be read (no permission).',
+      one: '1 folder could not be read (no permission).',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageFilesHere => 'Files in this folder';
+
+  @override
+  String storageFileCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageEmptyFolder => 'This folder is empty.';
+
+  @override
+  String get storageTabFolders => 'Folders';
+
+  @override
+  String get storageTabLargest => 'Largest files';
+
+  @override
+  String get storageUp => 'Up one level';
+
+  @override
+  String get storageOpenFolder => 'Open in file manager';
+
+  @override
+  String get storageNotFound => 'This folder doesn\'t exist.';
+
+  @override
+  String get storageNotAFolder => 'That is a file, not a folder.';
+
+  @override
+  String storageFailed(String error) {
+    return 'The analysis failed: $error';
+  }
+
+  @override
+  String get storageStale =>
+      'The result is no longer available. Analyze again.';
+
+  @override
+  String get storageNoVolumes => 'No drives found. Analyze a folder instead.';
+
+  @override
+  String get storageNewScan => 'Analyze something else';
+
+  @override
+  String storageShare(String percent) {
+    return '$percent of this folder';
+  }
+
+  @override
+  String durationSeconds(int count) {
+    return '$count s';
+  }
 }

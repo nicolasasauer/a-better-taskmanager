@@ -19,6 +19,7 @@ mod process;
 mod services;
 mod snapshot;
 mod startup;
+pub mod storage;
 
 pub use collector::{Collector, CollectorError};
 pub use connections::{connections, Connection, ConnectionState, Protocol};

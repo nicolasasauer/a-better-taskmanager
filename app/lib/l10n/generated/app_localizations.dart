@@ -1858,6 +1858,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Starting and stopping services needs administrator rights.'**
   String get servicesNeedAdmin;
+
+  /// No description provided for @navStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get navStorage;
+
+  /// No description provided for @navMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get navMore;
+
+  /// No description provided for @storageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What takes up space?'**
+  String get storageTitle;
+
+  /// No description provided for @storageIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads the folders once, when you start it, at low priority – so the computer stays responsive meanwhile. Nothing is changed or deleted.'**
+  String get storageIntro;
+
+  /// No description provided for @storageVolumeFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{free} free of {total}'**
+  String storageVolumeFree(String free, String total);
+
+  /// No description provided for @storageAnalyze.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze'**
+  String get storageAnalyze;
+
+  /// No description provided for @storageChooseFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze a folder…'**
+  String get storageChooseFolder;
+
+  /// No description provided for @storageScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading folders… {files} files, {size}'**
+  String storageScanning(String files, String size);
+
+  /// No description provided for @storageCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get storageCancel;
+
+  /// No description provided for @storageCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped early – the sizes are incomplete.'**
+  String get storageCancelled;
+
+  /// No description provided for @storageSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} in {files} files · read in {duration}'**
+  String storageSummary(String size, String files, String duration);
+
+  /// No description provided for @storageUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 folder could not be read (no permission).} other{{count} folders could not be read (no permission).}}'**
+  String storageUnreadable(int count);
+
+  /// No description provided for @storageFilesHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Files in this folder'**
+  String get storageFilesHere;
+
+  /// No description provided for @storageFileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}'**
+  String storageFileCount(int count);
+
+  /// No description provided for @storageEmptyFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is empty.'**
+  String get storageEmptyFolder;
+
+  /// No description provided for @storageTabFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get storageTabFolders;
+
+  /// No description provided for @storageTabLargest.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest files'**
+  String get storageTabLargest;
+
+  /// No description provided for @storageUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up one level'**
+  String get storageUp;
+
+  /// No description provided for @storageOpenFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in file manager'**
+  String get storageOpenFolder;
+
+  /// No description provided for @storageNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder doesn\'t exist.'**
+  String get storageNotFound;
+
+  /// No description provided for @storageNotAFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'That is a file, not a folder.'**
+  String get storageNotAFolder;
+
+  /// No description provided for @storageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The analysis failed: {error}'**
+  String storageFailed(String error);
+
+  /// No description provided for @storageStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The result is no longer available. Analyze again.'**
+  String get storageStale;
+
+  /// No description provided for @storageNoVolumes.
+  ///
+  /// In en, this message translates to:
+  /// **'No drives found. Analyze a folder instead.'**
+  String get storageNoVolumes;
+
+  /// No description provided for @storageNewScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze something else'**
+  String get storageNewScan;
+
+  /// No description provided for @storageShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} of this folder'**
+  String storageShare(String percent);
+
+  /// No description provided for @durationSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} s'**
+  String durationSeconds(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -8,6 +8,7 @@ import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/rust/api/services.dart';
 import 'package:a_better_taskmanager/src/rust/api/startup.dart';
+import 'package:a_better_taskmanager/src/rust/api/storage.dart';
 import 'package:a_better_taskmanager/src/rust/frb_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -180,6 +181,26 @@ void main() {
       command: ServiceCommand.start,
     );
     expect(missing.status, isNot(ActionStatus.done));
+  });
+
+  test('analyses the space a folder takes', () async {
+    final dir = await Directory.systemTemp.createTemp('tm-storage-');
+    addTearDown(() => dir.delete(recursive: true));
+    File('${dir.path}/a.bin').writeAsBytesSync(List.filled(1000, 0));
+    Directory('${dir.path}/big').createSync();
+    File('${dir.path}/big/b.bin').writeAsBytesSync(List.filled(5000, 0));
+
+    expect(listVolumes(), isNotEmpty);
+    final done = await startStorageScan(path: dir.path)
+        .firstWhere((u) => u.kind != ScanUpdateKind.progress);
+    expect(done.kind, ScanUpdateKind.done);
+    expect(done.cancelled, isFalse);
+    final root = storageFolder(generation: done.generation, id: 0)!;
+    expect(root.size, 6000);
+    expect(root.files, 2);
+    expect(root.children.single.name, 'big');
+    expect(storageLargestFiles(generation: done.generation).first.size, 5000);
+    expect(storageFolder(generation: done.generation + 1, id: 0), isNull);
   });
 
   testWidgets('records the history on disk while sampling', (tester) async {

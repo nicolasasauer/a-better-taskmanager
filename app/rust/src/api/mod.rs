@@ -6,3 +6,4 @@ pub mod history;
 pub mod monitor;
 pub mod services;
 pub mod startup;
+pub mod storage;

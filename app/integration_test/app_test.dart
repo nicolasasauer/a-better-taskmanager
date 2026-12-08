@@ -5,6 +5,7 @@ import 'package:a_better_taskmanager/src/rust/api/actions.dart';
 import 'package:a_better_taskmanager/src/rust/api/connections.dart';
 import 'package:a_better_taskmanager/src/rust/api/file_locks.dart';
 import 'package:a_better_taskmanager/src/rust/api/history.dart';
+import 'package:a_better_taskmanager/src/rust/api/icons.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/rust/api/services.dart';
 import 'package:a_better_taskmanager/src/rust/api/agent.dart';
@@ -191,6 +192,23 @@ void main() {
     expect(report.entries.first.status, CapabilityStatus.available);
     // The test build doesn't ship the background service.
     expect(agentInfo().bundled, isFalse);
+  });
+
+  test('looks up program icons', () async {
+    // Windows: every program has its own icon. Linux: only programs with a
+    // desktop entry, which the test runner may not have.
+    final own = await processIcon(
+      name: 'a_better_taskmanager',
+      exePath: Platform.resolvedExecutable,
+    );
+    if (Platform.isWindows) {
+      expect(own, isNotNull);
+      expect(String.fromCharCodes(own!.sublist(1, 4)), 'PNG');
+    }
+    expect(
+      await processIcon(name: 'no-such-program', exePath: '/no/such/file'),
+      isNull,
+    );
   });
 
   test('analyses the space a folder takes', () async {

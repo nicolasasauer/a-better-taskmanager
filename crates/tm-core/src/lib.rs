@@ -14,6 +14,7 @@ mod file_locks;
 mod gpu;
 mod history;
 pub mod history_store;
+pub mod icons;
 mod network;
 mod paging;
 #[cfg(windows)]

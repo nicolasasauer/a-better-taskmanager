@@ -9,6 +9,7 @@ import 'api/capabilities.dart';
 import 'api/connections.dart';
 import 'api/file_locks.dart';
 import 'api/history.dart';
+import 'api/icons.dart';
 import 'api/monitor.dart';
 import 'api/services.dart';
 import 'api/startup.dart';
@@ -268,6 +269,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<NetworkSample>? dco_decode_opt_list_network_sample(dynamic raw);
+
+  @protected
+  Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
   List<ProcessSample>? dco_decode_opt_list_process_sample(dynamic raw);
@@ -618,6 +622,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<NetworkSample>? sse_decode_opt_list_network_sample(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
   List<ProcessSample>? sse_decode_opt_list_process_sample(
@@ -1064,6 +1071,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_list_network_sample(
     List<NetworkSample>? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_list_prim_u_8_strict(
+    Uint8List? self,
     SseSerializer serializer,
   );
 

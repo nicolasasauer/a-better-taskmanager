@@ -9,6 +9,7 @@ import '../model/process_arrangement.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'process_icon.dart';
 import 'process_menu.dart';
 
 /// Searchable, sortable list of all processes, as a flat list, a process
@@ -316,6 +317,9 @@ class _Cols {
   static const gpu = 80.0;
   static const indent = 16.0;
   static const toggle = 28.0;
+
+  /// The program icon and its gap to the name.
+  static const icon = 26.0;
   static const menu = 36.0;
   static const padding = EdgeInsets.symmetric(horizontal: 16);
 }
@@ -382,7 +386,7 @@ class _HeaderRow extends StatelessWidget {
       padding: _Cols.padding,
       child: Row(
         children: [
-          const SizedBox(width: _Cols.toggle),
+          const SizedBox(width: _Cols.toggle + _Cols.icon),
           cell(l10n.columnName, ProcessSortKey.name),
           if (frozen)
             Tooltip(
@@ -490,6 +494,8 @@ class _ProcessRow extends StatelessWidget {
                         )
                       : null,
                 ),
+                ProcessIcon(name: r.iconName, exePath: r.iconExePath),
+                const SizedBox(width: _Cols.icon - 18),
                 Expanded(
                   child: Text(
                     name,

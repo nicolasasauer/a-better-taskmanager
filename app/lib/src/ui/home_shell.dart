@@ -9,6 +9,7 @@ import '../model/file_locks.dart';
 import '../model/history.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
+import '../model/process_icons.dart';
 import '../model/services.dart';
 import '../model/startup.dart';
 import '../model/storage.dart';
@@ -45,6 +46,7 @@ class HomeShell extends StatefulWidget {
     this.storageSource = const RustStorageSource(),
     this.capabilitySource = const RustCapabilitySource(),
     this.processActions = const RustProcessActions(),
+    this.processIconSource = const RustProcessIconSource(),
   });
 
   final MonitorController controller;
@@ -59,6 +61,7 @@ class HomeShell extends StatefulWidget {
   final StorageSource storageSource;
   final CapabilitySource capabilitySource;
   final ProcessActions processActions;
+  final ProcessIconSource processIconSource;
   final Duration sampleInterval;
   final ValueChanged<Duration> onSampleIntervalChanged;
 
@@ -74,6 +77,7 @@ class _HomeShellState extends State<HomeShell> {
   final _connectionsProcess = ValueNotifier<int?>(null);
   final _dashboard = GlobalKey<DashboardPageState>();
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
+  late final _icons = ProcessIconCache(widget.processIconSource);
 
   @override
   void dispose() {
@@ -81,6 +85,7 @@ class _HomeShellState extends State<HomeShell> {
     _rootFocus.dispose();
     _connectionSearchFocus.dispose();
     _connectionsProcess.dispose();
+    _icons.dispose();
     super.dispose();
   }
 
@@ -250,160 +255,167 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
 
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            _focusSearch,
-      },
-      child: Focus(
-        focusNode: _rootFocus,
-        autofocus: true,
-        onKeyEvent: _onKey,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 640;
-            // Beside every page but the overview, which shows it all.
-            final panelFits =
-                constraints.maxWidth >= livePanelMinWindowWidth && _page != 0;
-            final panel = panelFits && _settings.livePanel;
-            return Scaffold(
-              appBar: AppBar(
-                // Brand on wide windows; on a phone the page's name, as
-                // the bottom bar shows only short labels.
-                titleSpacing: 16,
-                title: Row(
-                  children: [
-                    Image.asset(
-                      'assets/icon/app_icon.png',
-                      key: const Key('app-icon'),
-                      width: 28,
-                      height: 28,
-                      filterQuality: FilterQuality.medium,
-                      excludeFromSemantics: true,
+    return ProcessIconScope(
+      cache: _icons,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+              _focusSearch,
+        },
+        child: Focus(
+          focusNode: _rootFocus,
+          autofocus: true,
+          onKeyEvent: _onKey,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 640;
+              // Beside every page but the overview, which shows it all.
+              final panelFits =
+                  constraints.maxWidth >= livePanelMinWindowWidth && _page != 0;
+              final panel = panelFits && _settings.livePanel;
+              return Scaffold(
+                appBar: AppBar(
+                  // Brand on wide windows; on a phone the page's name, as
+                  // the bottom bar shows only short labels.
+                  titleSpacing: 16,
+                  title: Row(
+                    children: [
+                      Image.asset(
+                        'assets/icon/app_icon.png',
+                        key: const Key('app-icon'),
+                        width: 28,
+                        height: 28,
+                        filterQuality: FilterQuality.medium,
+                        excludeFromSemantics: true,
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Text(
+                          wide ? l10n.appTitle : destinations[_page].$3,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    if (panelFits)
+                      IconButton(
+                        key: const Key('live-panel-toggle'),
+                        tooltip: panel
+                            ? l10n.livePanelHide
+                            : l10n.livePanelShow,
+                        isSelected: panel,
+                        icon: const Icon(Icons.view_sidebar_outlined),
+                        selectedIcon: const Icon(Icons.view_sidebar),
+                        onPressed: () => setState(
+                          () => _settings.livePanel = !_settings.livePanel,
+                        ),
+                      ),
+                    SampleIntervalMenu(
+                      current: widget.sampleInterval,
+                      onSelected: widget.onSampleIntervalChanged,
                     ),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: Text(
-                        wide ? l10n.appTitle : destinations[_page].$3,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                    IconButton(
+                      key: const Key('capabilities'),
+                      tooltip: l10n.capTitle,
+                      icon: const Icon(Icons.fact_check_outlined),
+                      onPressed: () => showCapabilitiesPage(
+                        context,
+                        source: widget.capabilitySource,
                       ),
                     ),
+                    if (widget.history case final history?)
+                      IconButton(
+                        key: const Key('settings'),
+                        tooltip: l10n.settingsTooltip,
+                        icon: const Icon(Icons.settings_outlined),
+                        onPressed: () => _openSettings(history),
+                      ),
+                    const SizedBox(width: 8),
                   ],
                 ),
-                actions: [
-                  if (panelFits)
-                    IconButton(
-                      key: const Key('live-panel-toggle'),
-                      tooltip: panel ? l10n.livePanelHide : l10n.livePanelShow,
-                      isSelected: panel,
-                      icon: const Icon(Icons.view_sidebar_outlined),
-                      selectedIcon: const Icon(Icons.view_sidebar),
-                      onPressed: () => setState(
-                        () => _settings.livePanel = !_settings.livePanel,
-                      ),
-                    ),
-                  SampleIntervalMenu(
-                    current: widget.sampleInterval,
-                    onSelected: widget.onSampleIntervalChanged,
-                  ),
-                  IconButton(
-                    key: const Key('capabilities'),
-                    tooltip: l10n.capTitle,
-                    icon: const Icon(Icons.fact_check_outlined),
-                    onPressed: () => showCapabilitiesPage(
-                      context,
-                      source: widget.capabilitySource,
-                    ),
-                  ),
-                  if (widget.history case final history?)
-                    IconButton(
-                      key: const Key('settings'),
-                      tooltip: l10n.settingsTooltip,
-                      icon: const Icon(Icons.settings_outlined),
-                      onPressed: () => _openSettings(history),
-                    ),
-                  const SizedBox(width: 8),
-                ],
-              ),
-              body: wide
-                  ? Row(
-                      children: [
-                        NavigationRail(
-                          selectedIndex: _page,
-                          onDestinationSelected: (i) =>
-                              setState(() => _page = i),
-                          labelType: NavigationRailLabelType.all,
-                          destinations: [
-                            for (final (icon, selected, label, _)
-                                in destinations)
-                              NavigationRailDestination(
-                                icon: Icon(icon),
-                                selectedIcon: Icon(selected),
-                                label: Text(label),
-                              ),
-                          ],
-                        ),
-                        const VerticalDivider(width: 1),
-                        Expanded(
-                          // Pages size themselves by the window; with the
-                          // panel, they get the window less the panel.
-                          child: panel
-                              ? MediaQuery(
-                                  data: MediaQuery.of(context).copyWith(
-                                    size: Size(
-                                      constraints.maxWidth - livePanelWidth - 1,
-                                      constraints.maxHeight,
-                                    ),
-                                  ),
-                                  child: body,
-                                )
-                              : body,
-                        ),
-                        if (panel) ...[
+                body: wide
+                    ? Row(
+                        children: [
+                          NavigationRail(
+                            selectedIndex: _page,
+                            onDestinationSelected: (i) =>
+                                setState(() => _page = i),
+                            labelType: NavigationRailLabelType.all,
+                            destinations: [
+                              for (final (icon, selected, label, _)
+                                  in destinations)
+                                NavigationRailDestination(
+                                  icon: Icon(icon),
+                                  selectedIcon: Icon(selected),
+                                  label: Text(label),
+                                ),
+                            ],
+                          ),
                           const VerticalDivider(width: 1),
-                          LivePanel(
-                            key: const Key('live-panel'),
-                            controller: widget.controller,
-                            onOpen: (chart) {
-                              setState(() => _page = 0);
-                              _dashboard.currentState?.showChart(chart);
-                            },
-                            onHide: () =>
-                                setState(() => _settings.livePanel = false),
+                          Expanded(
+                            // Pages size themselves by the window; with the
+                            // panel, they get the window less the panel.
+                            child: panel
+                                ? MediaQuery(
+                                    data: MediaQuery.of(context).copyWith(
+                                      size: Size(
+                                        constraints.maxWidth -
+                                            livePanelWidth -
+                                            1,
+                                        constraints.maxHeight,
+                                      ),
+                                    ),
+                                    child: body,
+                                  )
+                                : body,
+                          ),
+                          if (panel) ...[
+                            const VerticalDivider(width: 1),
+                            LivePanel(
+                              key: const Key('live-panel'),
+                              controller: widget.controller,
+                              onOpen: (chart) {
+                                setState(() => _page = 0);
+                                _dashboard.currentState?.showChart(chart);
+                              },
+                              onHide: () =>
+                                  setState(() => _settings.livePanel = false),
+                            ),
+                          ],
+                        ],
+                      )
+                    : body,
+                bottomNavigationBar: wide
+                    ? null
+                    : NavigationBar(
+                        // A phone shows the first pages and "More" for the
+                        // rest, so the labels keep their room.
+                        selectedIndex: _page < _barPages ? _page : _barPages,
+                        onDestinationSelected: (i) => i < _barPages
+                            ? setState(() => _page = i)
+                            : _showMore(destinations),
+                        destinations: [
+                          for (final (icon, selected, label, short)
+                              in destinations.take(_barPages))
+                            NavigationDestination(
+                              icon: Icon(icon),
+                              selectedIcon: Icon(selected),
+                              label: short,
+                              tooltip: label,
+                            ),
+                          NavigationDestination(
+                            key: const Key('nav-more'),
+                            icon: const Icon(Icons.more_horiz),
+                            label: l10n.navMore,
                           ),
                         ],
-                      ],
-                    )
-                  : body,
-              bottomNavigationBar: wide
-                  ? null
-                  : NavigationBar(
-                      // A phone shows the first pages and "More" for the
-                      // rest, so the labels keep their room.
-                      selectedIndex: _page < _barPages ? _page : _barPages,
-                      onDestinationSelected: (i) => i < _barPages
-                          ? setState(() => _page = i)
-                          : _showMore(destinations),
-                      destinations: [
-                        for (final (icon, selected, label, short)
-                            in destinations.take(_barPages))
-                          NavigationDestination(
-                            icon: Icon(icon),
-                            selectedIcon: Icon(selected),
-                            label: short,
-                            tooltip: label,
-                          ),
-                        NavigationDestination(
-                          key: const Key('nav-more'),
-                          icon: const Icon(Icons.more_horiz),
-                          label: l10n.navMore,
-                        ),
-                      ],
-                    ),
-            );
-          },
+                      ),
+              );
+            },
+          ),
         ),
       ),
     );

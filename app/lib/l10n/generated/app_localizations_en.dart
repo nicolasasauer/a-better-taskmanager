@@ -2394,7 +2394,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'After the next analysis, the folders that grew show here.';
 
   @override
-  String get storageHistoryAll => 'All changes …';
+  String get storageHistoryAll => 'New files and all changes …';
 
   @override
   String get storageHistoryBack => 'Drives';
@@ -2436,4 +2436,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageFolderSteady => 'Didn\'t grow between the analyses';
+
+  @override
+  String get storageHistoryTabFiles => 'New files';
+
+  @override
+  String get storageHistoryTabFolders => 'Folders compared';
+
+  @override
+  String get storageFilesSortRelevant => 'Relevant';
+
+  @override
+  String get storageFilesSortNewest => 'Newest';
+
+  @override
+  String get storageFilesSortLargest => 'Largest';
+
+  @override
+  String get storageFilesSortRelevantHint =>
+      'Large and recent files first: a big download from yesterday comes before a small file from today.';
+
+  @override
+  String get storageFilesSortNewestHint =>
+      'Newest first, by when a file was created or last written.';
+
+  @override
+  String get storageFilesSortLargestHint =>
+      'Largest first, of the files added or changed in the last 90 days.';
+
+  @override
+  String storageFilesSummary(int count, String size) {
+    return '$count files · $size';
+  }
+
+  @override
+  String get storageFilesEmpty =>
+      'New and changed files of 1 MB or more appear here after the next analysis, with when they came in.';
+
+  @override
+  String get storageFilesToday => 'Today';
+
+  @override
+  String get storageFilesYesterday => 'Yesterday';
+
+  @override
+  String get storageFilesGone => 'deleted';
+
+  @override
+  String storageFilesMore(int count) {
+    return 'Show $count more';
+  }
+
+  @override
+  String get storageFilesJustNow => 'just now';
+
+  @override
+  String storageFilesMinutesAgo(int count) {
+    return '$count min ago';
+  }
+
+  @override
+  String storageFilesHoursAgo(int count) {
+    return '$count h ago';
+  }
 }

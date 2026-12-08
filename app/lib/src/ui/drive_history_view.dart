@@ -7,27 +7,38 @@ import '../../l10n/generated/app_localizations.dart';
 import '../model/storage.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'recent_files_view.dart';
 import 'storage_changes_view.dart';
 
-/// What changed on a drive between two stored analyses – chosen freely –
-/// and, per folder, its size in every analysis: when it grew.
+/// What changed on a drive: the larger files that were added or changed,
+/// with when; and between two stored analyses – chosen freely – which
+/// folders grew, each with its size in every analysis.
 class DriveHistoryView extends StatefulWidget {
   const DriveHistoryView({
     super.key,
     required this.source,
     required this.root,
     required this.onReveal,
+    this.nowMs,
   });
 
   final StorageSource source;
   final String root;
   final ValueChanged<String> onReveal;
 
+  /// The current time (tests); the clock's by default.
+  final int? nowMs;
+
   @override
   State<DriveHistoryView> createState() => _DriveHistoryViewState();
 }
 
+/// The two ways to look at a drive's changes.
+enum DriveHistoryTab { files, folders }
+
 class _DriveHistoryViewState extends State<DriveHistoryView> {
+  DriveHistoryTab _tab = DriveHistoryTab.files;
+  List<RecentFileInfo>? _files;
   List<AnalysisInfo>? _analyses;
 
   /// The analysis the newest one is compared with.
@@ -46,9 +57,11 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
   }
 
   Future<void> _load() async {
+    final files = await widget.source.recentFiles(widget.root);
     final analyses = await widget.source.analyses(widget.root);
     if (!mounted) return;
     setState(() {
+      _files = files;
       _analyses = analyses;
       // The previous analysis to start with.
       _before = analyses.length > 1 ? analyses[1].id : null;
@@ -89,6 +102,50 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SegmentedButton<DriveHistoryTab>(
+            key: const Key('storage-history-tabs'),
+            segments: [
+              ButtonSegment(
+                value: DriveHistoryTab.files,
+                icon: const Icon(Icons.schedule),
+                label: Text(
+                  l10n.storageHistoryTabFiles,
+                  key: const Key('storage-history-tab-files'),
+                ),
+              ),
+              ButtonSegment(
+                value: DriveHistoryTab.folders,
+                icon: const Icon(Icons.folder_outlined),
+                label: Text(
+                  l10n.storageHistoryTabFolders,
+                  key: const Key('storage-history-tab-folders'),
+                ),
+              ),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+        ),
+        const SizedBox(height: 16),
+        switch (_tab) {
+          DriveHistoryTab.files => RecentFilesView(
+            files: _files,
+            onReveal: widget.onReveal,
+            nowMs: widget.nowMs,
+          ),
+          DriveHistoryTab.folders => _folders(context),
+        },
+      ],
+    );
+  }
+
+  Widget _folders(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toString();
@@ -174,22 +231,34 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
               l10n.storageChangesNone(bytes(storageMinChangeBytes)),
               style: secondary,
             ),
-          for (final c in list) ...[
-            StorageChangeRow(
-              key: Key('storage-history-row-${c.path}'),
-              change: c,
-              deltaText: signed(c.delta),
-              share: c.delta.abs() / largest,
-              onReveal: c.after == null ? null : () => widget.onReveal(c.path),
-              onTap: () => unawaited(_toggle(c.path)),
-              expanded: _open == c.path,
+          if (list.isNotEmpty)
+            RowGroup(
+              indent: 0,
+              children: [
+                for (final c in list)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      StorageChangeRow(
+                        key: Key('storage-history-row-${c.path}'),
+                        change: c,
+                        deltaText: signed(c.delta),
+                        share: c.delta.abs() / largest,
+                        onReveal: c.after == null
+                            ? null
+                            : () => widget.onReveal(c.path),
+                        onTap: () => unawaited(_toggle(c.path)),
+                        expanded: _open == c.path,
+                      ),
+                      if (_open == c.path)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(40, 0, 48, 12),
+                          child: FolderTimeline(history: _history),
+                        ),
+                    ],
+                  ),
+              ],
             ),
-            if (_open == c.path)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(40, 0, 48, 12),
-                child: FolderTimeline(history: _history),
-              ),
-          ],
         ],
       ],
     );

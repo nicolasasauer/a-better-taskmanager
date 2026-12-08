@@ -3770,7 +3770,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageHistoryAll.
   ///
   /// In en, this message translates to:
-  /// **'All changes …'**
+  /// **'New files and all changes …'**
   String get storageHistoryAll;
 
   /// No description provided for @storageHistoryBack.
@@ -3832,6 +3832,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Didn\'t grow between the analyses'**
   String get storageFolderSteady;
+
+  /// No description provided for @storageHistoryTabFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'New files'**
+  String get storageHistoryTabFiles;
+
+  /// No description provided for @storageHistoryTabFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders compared'**
+  String get storageHistoryTabFolders;
+
+  /// No description provided for @storageFilesSortRelevant.
+  ///
+  /// In en, this message translates to:
+  /// **'Relevant'**
+  String get storageFilesSortRelevant;
+
+  /// No description provided for @storageFilesSortNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest'**
+  String get storageFilesSortNewest;
+
+  /// No description provided for @storageFilesSortLargest.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest'**
+  String get storageFilesSortLargest;
+
+  /// No description provided for @storageFilesSortRelevantHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Large and recent files first: a big download from yesterday comes before a small file from today.'**
+  String get storageFilesSortRelevantHint;
+
+  /// No description provided for @storageFilesSortNewestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first, by when a file was created or last written.'**
+  String get storageFilesSortNewestHint;
+
+  /// No description provided for @storageFilesSortLargestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest first, of the files added or changed in the last 90 days.'**
+  String get storageFilesSortLargestHint;
+
+  /// No description provided for @storageFilesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} files · {size}'**
+  String storageFilesSummary(int count, String size);
+
+  /// No description provided for @storageFilesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'New and changed files of 1 MB or more appear here after the next analysis, with when they came in.'**
+  String get storageFilesEmpty;
+
+  /// No description provided for @storageFilesToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get storageFilesToday;
+
+  /// No description provided for @storageFilesYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get storageFilesYesterday;
+
+  /// No description provided for @storageFilesGone.
+  ///
+  /// In en, this message translates to:
+  /// **'deleted'**
+  String get storageFilesGone;
+
+  /// No description provided for @storageFilesMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} more'**
+  String storageFilesMore(int count);
+
+  /// No description provided for @storageFilesJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get storageFilesJustNow;
+
+  /// No description provided for @storageFilesMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min ago'**
+  String storageFilesMinutesAgo(int count);
+
+  /// No description provided for @storageFilesHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} h ago'**
+  String storageFilesHoursAgo(int count);
 }
 
 class _AppLocalizationsDelegate

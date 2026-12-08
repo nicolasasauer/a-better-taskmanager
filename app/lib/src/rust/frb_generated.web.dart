@@ -260,6 +260,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ProcessSample> dco_decode_list_process_sample(dynamic raw);
 
   @protected
+  List<RecentFileInfo> dco_decode_list_recent_file_info(dynamic raw);
+
+  @protected
   List<ServiceEntry> dco_decode_list_service_entry(dynamic raw);
 
   @protected
@@ -365,6 +368,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessSample dco_decode_process_sample(dynamic raw);
+
+  @protected
+  RecentFileInfo dco_decode_recent_file_info(dynamic raw);
 
   @protected
   ScanUpdate dco_decode_scan_update(dynamic raw);
@@ -696,6 +702,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<RecentFileInfo> sse_decode_list_recent_file_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ServiceEntry> sse_decode_list_service_entry(
     SseDeserializer deserializer,
   );
@@ -833,6 +844,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessSample sse_decode_process_sample(SseDeserializer deserializer);
+
+  @protected
+  RecentFileInfo sse_decode_recent_file_info(SseDeserializer deserializer);
 
   @protected
   ScanUpdate sse_decode_scan_update(SseDeserializer deserializer);
@@ -1264,6 +1278,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_recent_file_info(
+    List<RecentFileInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_service_entry(
     List<ServiceEntry> self,
     SseSerializer serializer,
@@ -1442,6 +1462,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_process_sample(ProcessSample self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_recent_file_info(
+    RecentFileInfo self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_scan_update(ScanUpdate self, SseSerializer serializer);

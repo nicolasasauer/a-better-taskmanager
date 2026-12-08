@@ -275,6 +275,7 @@ class _StoragePageState extends State<StoragePage> {
             _historyRoot = v.mountPoint;
             _phase = _Phase.history;
           }),
+          onReveal: (path) => unawaited(_reveal(path)),
         ),
       if (volumes.isNotEmpty) _autoScanChooser(context),
       const SizedBox(height: 8),
@@ -315,6 +316,7 @@ class _StoragePageState extends State<StoragePage> {
         source: widget.source,
         root: root,
         onReveal: (path) => unawaited(_reveal(path)),
+        nowMs: widget.now(),
       ),
     ];
   }
@@ -592,6 +594,7 @@ class _StoragePageState extends State<StoragePage> {
           key: ValueKey(done.generation),
           source: widget.source,
           generation: done.generation,
+          onReveal: (path) => unawaited(_reveal(path)),
         ),
       ];
     }
@@ -735,7 +738,11 @@ class _VolumeCard extends StatelessWidget {
     required this.analysing,
     required this.changes,
     required this.onHistory,
+    required this.onReveal,
   });
+
+  /// Opens a folder in the file manager.
+  final ValueChanged<String> onReveal;
 
   /// What grew since the start of the shown span; `null` while read or
   /// without an analysis.
@@ -861,6 +868,7 @@ class _VolumeCard extends StatelessWidget {
                     analysed: lastAnalysis != null,
                     root: volume.mountPoint,
                     onHistory: onHistory,
+                    onReveal: onReveal,
                   ),
                 ],
               ),
@@ -967,7 +975,7 @@ class _SizeRow extends StatelessWidget {
                   : IconButton(
                       tooltip: l10n.storageOpenFolder,
                       onPressed: onReveal,
-                      icon: const Icon(Icons.open_in_new),
+                      icon: const Icon(Icons.folder_open_outlined),
                     ),
             ),
           ],
@@ -985,9 +993,11 @@ class _Growth extends StatelessWidget {
     required this.analysed,
     required this.root,
     required this.onHistory,
+    required this.onReveal,
   });
 
   final VoidCallback onHistory;
+  final ValueChanged<String> onReveal;
 
   final StorageChangesInfo? changes;
   final bool analysed;
@@ -1006,15 +1016,30 @@ class _Growth extends StatelessWidget {
         b < 0 ? '−${formatBytes(-b, locale)}' : '+${formatBytes(b, locale)}';
     final info = changes;
     final before = info?.beforeMs;
+    final openHistory = Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton.icon(
+        key: Key('storage-history-open-$root'),
+        onPressed: onHistory,
+        icon: const Icon(Icons.manage_search, size: 18),
+        label: Text(l10n.storageHistoryAll),
+      ),
+    );
     if (info == null || before == null) {
       if (!analysed) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          l10n.storageGrowthLater,
-          key: Key('storage-growth-later-$root'),
-          style: secondary,
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              l10n.storageGrowthLater,
+              key: Key('storage-growth-later-$root'),
+              style: secondary,
+            ),
+          ),
+          openHistory,
+        ],
       );
     }
     final grown = [
@@ -1041,43 +1066,47 @@ class _Growth extends StatelessWidget {
           ),
         for (final c in grown.take(3))
           Tooltip(
-            message: c.path,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                children: [
-                  Icon(Icons.trending_up, size: 16, color: scheme.primary),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      _shortPath(c.path),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall,
+            message: '${c.path}\n${l10n.storageOpenFolder}',
+            child: InkWell(
+              key: Key('storage-growth-row-${c.path}'),
+              borderRadius: BorderRadius.circular(4),
+              onTap: c.after == null ? null : () => onReveal(c.path),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Icon(Icons.trending_up, size: 16, color: scheme.primary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _shortPath(c.path),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
                     ),
-                  ),
-                  if (c.before == null) _tag(context, l10n.storageChangeNew),
-                  if (c.isCache) _tag(context, l10n.storageChangeCache),
-                  const SizedBox(width: 6),
-                  Text(
-                    signed(c.delta),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      fontWeight: FontWeight.w600,
+                    if (c.before == null) _tag(context, l10n.storageChangeNew),
+                    if (c.isCache) _tag(context, l10n.storageChangeCache),
+                    const SizedBox(width: 6),
+                    Text(
+                      signed(c.delta),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.folder_open_outlined,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            key: Key('storage-history-open-$root'),
-            onPressed: onHistory,
-            child: Text(l10n.storageHistoryAll),
-          ),
-        ),
+        openHistory,
       ],
     );
   }

@@ -4,7 +4,10 @@
 //! kept – the sizes of the larger folders, not the whole tree – in a small
 //! SQLite database next to the metrics history. Comparing the newest summary
 //! of a folder with an earlier one shows where space was added or freed.
-//! Only folder paths and sizes are stored, never file names or contents.
+//! Besides folder paths and sizes it keeps the paths, sizes and times of
+//! the most recently added or changed larger files ([`RecentFile`]), so the
+//! app can show what came in when; never file contents. It all stays on
+//! this computer.
 //!
 //! It also keeps how full each drive was over time ([`SpacePoint`]): a row
 //! whenever the free space changed by [`SPACE_CHANGE`], at least every
@@ -16,7 +19,7 @@ use std::time::Duration;
 
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 
-use crate::storage::StorageScan;
+use crate::storage::{RecentFile, StorageScan};
 
 /// File name of the database, next to the metrics history.
 pub const DATABASE_FILE: &str = "storage.sqlite3";
@@ -35,6 +38,12 @@ pub const KEEP_DAILY_SCANS: Duration = Duration::from_secs(90 * 24 * 3600);
 
 /// …and never more than this many per folder.
 pub const KEEP_SCANS: usize = 200;
+
+/// Recently changed files are kept this long after they changed…
+pub const KEEP_FILES: Duration = Duration::from_secs(90 * 24 * 3600);
+
+/// …and at most this many per analysed folder, the newest.
+pub const KEEP_FILES_COUNT: usize = 5000;
 
 /// A drive's used space is written at least this often…
 pub const SPACE_EVERY: Duration = Duration::from_secs(10 * 60);
@@ -145,6 +154,14 @@ CREATE TABLE IF NOT EXISTS space (
     free INTEGER NOT NULL,
     PRIMARY KEY (volume, at_ms)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS files (
+    root TEXT NOT NULL,
+    path TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    changed_ms INTEGER NOT NULL,
+    PRIMARY KEY (root, path)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS files_changed ON files (root, changed_ms);
 ";
 
 fn i64_of(v: u64) -> i64 {
@@ -242,6 +259,27 @@ impl StorageHistory {
             let rows = stmt.query_map([&scan.root_path], |r| Ok((r.get(0)?, u64_of(r.get(1)?))))?;
             rows.collect::<rusqlite::Result<_>>()?
         };
+        {
+            let mut upsert = tx.prepare(
+                "INSERT INTO files (root, path, bytes, changed_ms) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (root, path) DO UPDATE
+                 SET bytes = excluded.bytes, changed_ms = excluded.changed_ms",
+            )?;
+            for f in &scan.recent_files {
+                upsert.execute(params![
+                    scan.root_path,
+                    f.path,
+                    i64_of(f.size),
+                    i64_of(f.changed_ms)
+                ])?;
+            }
+            let oldest = at_ms.saturating_sub(KEEP_FILES.as_millis() as u64);
+            tx.execute(
+                "DELETE FROM files WHERE root = ?1 AND (changed_ms < ?2 OR path NOT IN
+                 (SELECT path FROM files WHERE root = ?1 ORDER BY changed_ms DESC LIMIT ?3))",
+                params![scan.root_path, i64_of(oldest), KEEP_FILES_COUNT as i64],
+            )?;
+        }
         {
             let mut delete = tx.prepare("DELETE FROM scans WHERE id = ?1")?;
             for id in scans_to_drop(&stored) {
@@ -344,6 +382,24 @@ impl StorageHistory {
         rows.collect()
     }
 
+    /// The most recently added or changed larger files found by the
+    /// analyses of `root`, the newest first, at most `limit`. A file that
+    /// was deleted since may still be listed.
+    pub fn recent_files(&self, root: &str, limit: usize) -> rusqlite::Result<Vec<RecentFile>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT path, bytes, changed_ms FROM files WHERE root = ?1
+             ORDER BY changed_ms DESC, path LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![root, limit as i64], |r| {
+            Ok(RecentFile {
+                path: r.get(0)?,
+                size: u64_of(r.get(1)?),
+                changed_ms: u64_of(r.get(2)?),
+            })
+        })?;
+        rows.collect()
+    }
+
     /// Notes how full each drive (mount point, total, free) is at `at_ms`;
     /// only what changed noticeably or is due (see [`SPACE_EVERY`]) is
     /// written. Drops what is older than [`KEEP_SPACE`]. Returns the rows
@@ -442,10 +498,11 @@ impl StorageHistory {
         rows.collect()
     }
 
-    /// Deletes every stored analysis and drive fill level.
+    /// Deletes every stored analysis, recently changed file and drive fill
+    /// level.
     pub fn clear(&mut self) -> rusqlite::Result<()> {
         self.conn.execute_batch(
-            "DELETE FROM folders; DELETE FROM scans; DELETE FROM space;
+            "DELETE FROM folders; DELETE FROM scans; DELETE FROM space; DELETE FROM files;
              PRAGMA incremental_vacuum;",
         )
     }
@@ -679,6 +736,56 @@ mod tests {
         assert_eq!(h.space_series("C:", 0, later, 1000).unwrap().len(), 1);
         h.clear().unwrap();
         assert!(h.space_series("C:", 0, later, 1000).unwrap().is_empty());
+    }
+
+    #[test]
+    fn keeps_recently_changed_files() {
+        let mut h = StorageHistory::open_in_memory().unwrap();
+        let file = |path: &str, size: u64, changed_ms: u64| RecentFile {
+            changed_ms,
+            size,
+            path: path.into(),
+        };
+        let day = 24 * 3600 * 1000;
+        let mut first = scan("/home", vec![node("home", None, GB, vec![])]);
+        first.recent_files = vec![
+            file("/home/a.iso", 5 * GB, 10 * day),
+            file("/home/b.zip", MB, 9 * day),
+        ];
+        h.save(&first, 10 * day).unwrap();
+
+        // The next analysis finds b.zip changed and a new file.
+        let mut second = scan("/home", vec![node("home", None, GB, vec![])]);
+        second.recent_files = vec![
+            file("/home/c.bin", 2 * MB, 12 * day),
+            file("/home/b.zip", 3 * MB, 11 * day),
+        ];
+        h.save(&second, 12 * day).unwrap();
+        let got = h.recent_files("/home", 10).unwrap();
+        assert_eq!(
+            got,
+            vec![
+                file("/home/c.bin", 2 * MB, 12 * day),
+                file("/home/b.zip", 3 * MB, 11 * day),
+                file("/home/a.iso", 5 * GB, 10 * day),
+            ]
+        );
+        assert_eq!(h.recent_files("/home", 1).unwrap().len(), 1);
+        assert!(h.recent_files("/other", 10).unwrap().is_empty());
+
+        // Files that changed long ago are dropped.
+        let later = 12 * day + KEEP_FILES.as_millis() as u64 - day / 2;
+        h.save(&scan("/home", vec![node("home", None, GB, vec![])]), later)
+            .unwrap();
+        let left: Vec<_> = h
+            .recent_files("/home", 10)
+            .unwrap()
+            .into_iter()
+            .map(|f| f.path)
+            .collect();
+        assert_eq!(left, vec!["/home/c.bin"]);
+        h.clear().unwrap();
+        assert!(h.recent_files("/home", 10).unwrap().is_empty());
     }
 
     #[test]

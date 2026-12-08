@@ -268,7 +268,7 @@ class StorageChangeRow extends StatelessWidget {
                 : IconButton(
                     tooltip: l10n.storageOpenFolder,
                     onPressed: onReveal,
-                    icon: const Icon(Icons.open_in_new),
+                    icon: const Icon(Icons.folder_open_outlined),
                   ),
           ),
         ],

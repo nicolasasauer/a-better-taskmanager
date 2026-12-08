@@ -42,6 +42,16 @@ pub struct LargeFile {
     pub path: String,
 }
 
+/// A file that was added or changed recently, found by a scan.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct RecentFile {
+    /// When it was created or last written, whichever is later, in
+    /// milliseconds since the Unix epoch.
+    pub changed_ms: u64,
+    pub size: u64,
+    pub path: String,
+}
+
 /// The result of [`scan`]: folders in an arena, the root at index 0.
 #[derive(Debug, Clone, Default)]
 pub struct StorageScan {
@@ -49,6 +59,9 @@ pub struct StorageScan {
     pub nodes: Vec<DirNode>,
     /// The largest files, largest first.
     pub largest_files: Vec<LargeFile>,
+    /// The most recently added or changed files of at least
+    /// [`RECENT_MIN_BYTES`], newest first.
+    pub recent_files: Vec<RecentFile>,
     /// The scan was stopped before it finished; sizes are too small.
     pub cancelled: bool,
     pub duration: Duration,
@@ -117,6 +130,13 @@ impl std::error::Error for ScanError {}
 /// How many of the largest files a scan keeps.
 pub const LARGEST_FILES: usize = 100;
 
+/// How many of the most recently changed files a scan keeps.
+pub const RECENT_FILES: usize = 1000;
+
+/// Smaller files are not kept as recently changed: they only add up in
+/// their folder's size.
+pub const RECENT_MIN_BYTES: u64 = 1 << 20;
+
 /// How often [`scan`] reports progress.
 const PROGRESS_EVERY: Duration = Duration::from_millis(200);
 
@@ -150,6 +170,7 @@ pub fn scan(
             unreadable: 0,
         }],
         largest: BinaryHeap::new(),
+        recent: BinaryHeap::new(),
         seen_links: HashSet::new(),
         progress: ScanProgress::default(),
         last_report: Instant::now(),
@@ -210,6 +231,9 @@ pub fn scan(
                 state.progress.files += 1;
                 state.progress.bytes += size;
                 state.consider_large(size, || entry.path());
+                if size >= RECENT_MIN_BYTES {
+                    state.consider_recent(changed_ms(&meta), size, || entry.path());
+                }
             }
         }
     }
@@ -227,10 +251,13 @@ pub fn scan(
     }
     let mut largest: Vec<LargeFile> = state.largest.into_iter().map(|Reverse(f)| f).collect();
     largest.sort_by(|a, b| b.cmp(a));
+    let mut recent: Vec<RecentFile> = state.recent.into_iter().map(|Reverse(f)| f).collect();
+    recent.sort_by(|a, b| b.cmp(a));
     Ok(StorageScan {
         root_path: root.to_string_lossy().into_owned(),
         nodes: state.nodes,
         largest_files: largest,
+        recent_files: recent,
         cancelled,
         duration: started.elapsed(),
     })
@@ -240,6 +267,8 @@ struct Walk {
     nodes: Vec<DirNode>,
     /// The largest files so far, smallest on top.
     largest: BinaryHeap<Reverse<LargeFile>>,
+    /// The most recently changed files so far, oldest on top.
+    recent: BinaryHeap<Reverse<RecentFile>>,
     seen_links: HashSet<(u64, u64)>,
     progress: ScanProgress,
     last_report: Instant,
@@ -260,6 +289,35 @@ impl Walk {
             path: path().to_string_lossy().into_owned(),
         }));
     }
+}
+
+impl Walk {
+    fn consider_recent(&mut self, changed_ms: u64, size: u64, path: impl FnOnce() -> PathBuf) {
+        if self.recent.len() >= RECENT_FILES {
+            match self.recent.peek() {
+                Some(Reverse(oldest)) if oldest.changed_ms >= changed_ms => return,
+                _ => {
+                    self.recent.pop();
+                }
+            }
+        }
+        self.recent.push(Reverse(RecentFile {
+            changed_ms,
+            size,
+            path: path().to_string_lossy().into_owned(),
+        }));
+    }
+}
+
+/// When a file was created or last written, whichever is later: a copied
+/// or downloaded file can keep an old modification time, but it is new.
+fn changed_ms(meta: &std::fs::Metadata) -> u64 {
+    let ms = |t: std::io::Result<std::time::SystemTime>| {
+        t.ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_millis() as u64)
+    };
+    ms(meta.modified()).max(ms(meta.created()))
 }
 
 /// Lowers the calling thread's CPU and I/O priority, so a scan doesn't slow
@@ -451,6 +509,32 @@ mod tests {
             PathBuf::from(&scan.largest_files[0].path),
             d.0.join("big").join("one.bin")
         );
+    }
+
+    #[test]
+    fn keeps_recently_changed_files_newest_first() {
+        let d = temp("recent");
+        let mb = RECENT_MIN_BYTES as usize;
+        write(&d.0.join("small.txt"), 100);
+        let soon = std::time::SystemTime::now() + Duration::from_secs(3600);
+        for (name, hours) in [("old.iso", 1u64), ("new.iso", 3), ("mid.iso", 2)] {
+            let path = d.0.join("dl").join(name);
+            write(&path, mb);
+            fs::File::options()
+                .write(true)
+                .open(&path)
+                .unwrap()
+                .set_modified(soon + Duration::from_secs(hours * 3600))
+                .unwrap();
+        }
+        let scan = scan(&d.0, &AtomicBool::new(false), |_| {}).unwrap();
+        let names: Vec<&str> = scan
+            .recent_files
+            .iter()
+            .map(|f| f.path.rsplit(['/', '\\']).next().unwrap())
+            .collect();
+        assert_eq!(names, ["new.iso", "mid.iso", "old.iso"]);
+        assert!(scan.recent_files.iter().all(|f| f.size == mb as u64));
     }
 
     #[test]

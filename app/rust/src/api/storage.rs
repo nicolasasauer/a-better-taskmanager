@@ -718,6 +718,42 @@ pub fn folder_history(root: String, path: String) -> Vec<FolderSizeAt> {
         .collect()
 }
 
+/// A larger file that an analysis found added or changed.
+pub struct RecentFileInfo {
+    pub path: String,
+    pub bytes: i64,
+    /// When it was created or last written, whichever is later.
+    pub changed_ms: i64,
+    /// It is still there (not deleted since).
+    pub exists: bool,
+    /// It lies in a cache or temporary folder.
+    pub is_cache: bool,
+}
+
+/// The most recently added or changed larger files the analyses of `root`
+/// found, the newest first, at most `limit`.
+pub fn recent_files(root: String, limit: u32) -> Vec<RecentFileInfo> {
+    let files = {
+        let guard = HISTORY.lock().unwrap();
+        let Some(history) = guard.as_ref() else {
+            return Vec::new();
+        };
+        history
+            .recent_files(&root, limit as usize)
+            .unwrap_or_default()
+    };
+    files
+        .into_iter()
+        .map(|f| RecentFileInfo {
+            exists: std::path::Path::new(&f.path).exists(),
+            is_cache: tm_core::storage_history::is_cache_path(&f.path),
+            bytes: i(f.size),
+            changed_ms: i(f.changed_ms),
+            path: f.path,
+        })
+        .collect()
+}
+
 fn changes_info(
     history: &StorageHistory,
     root: &str,

@@ -52,3 +52,13 @@ String formatDateTime(int timestampMs, String locale) =>
     DateFormat.MMMd(locale)
         .add_Hm()
         .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));
+
+/// A time of day without seconds, e.g. `14:03`.
+String formatTimeOfDay(int timestampMs, String locale) =>
+    DateFormat.Hm(locale)
+        .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));
+
+/// Weekday and date, e.g. `Mon, Dec 7` (`Mo., 7. Dez.`), for a day.
+String formatWeekdayDate(int timestampMs, String locale) =>
+    DateFormat.MMMEd(locale)
+        .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -85,6 +86,15 @@ class _FileLocksPageState extends State<FileLocksPage> {
   Future<void> _pick(PathPicker pick) async {
     final path = await pick();
     if (path != null) await _check(path);
+  }
+
+  Future<void> _reveal(String path) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final outcome = await widget.actions.reveal(path);
+    if (outcome.status != ActionStatus.done) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.resultUnsupported)));
+    }
   }
 
   Future<void> _end(FileUserInfo user) async {
@@ -197,6 +207,7 @@ class _FileLocksPageState extends State<FileLocksPage> {
             folder: _result?.isFolder ?? false,
             checking: _checking,
             onEnd: _end,
+            onReveal: (path) => unawaited(_reveal(path)),
             onCheckAgain: () => _check(_checkedPath),
           ),
         ),
@@ -279,6 +290,7 @@ class _ResultView extends StatelessWidget {
     required this.folder,
     required this.checking,
     required this.onEnd,
+    required this.onReveal,
     required this.onCheckAgain,
   });
 
@@ -288,6 +300,7 @@ class _ResultView extends StatelessWidget {
   final bool folder;
   final bool checking;
   final ValueChanged<FileUserInfo> onEnd;
+  final ValueChanged<String> onReveal;
   final VoidCallback onCheckAgain;
 
   @override
@@ -395,6 +408,7 @@ class _ResultView extends StatelessWidget {
               user: user,
               showPath: result.isFolder,
               onEnd: checking ? null : () => onEnd(user),
+              onReveal: () => onReveal(user.path),
             ),
         ],
         for (final note in notes)
@@ -439,6 +453,7 @@ class _UserCard extends StatelessWidget {
     required this.user,
     required this.showPath,
     required this.onEnd,
+    required this.onReveal,
   });
 
   final FileUserInfo user;
@@ -446,6 +461,9 @@ class _UserCard extends StatelessWidget {
   /// Whether to show the held file (for a folder: which file inside).
   final bool showPath;
   final VoidCallback? onEnd;
+
+  /// Shows the held file in the file manager.
+  final VoidCallback onReveal;
 
   @override
   Widget build(BuildContext context) {
@@ -477,11 +495,31 @@ class _UserCard extends StatelessWidget {
         const SizedBox(height: 2),
         Text(details, style: secondary),
         if (showPath && user.path.isNotEmpty)
-          Text(
-            user.path,
-            style: secondary?.copyWith(fontFamily: 'monospace'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          Tooltip(
+            message: l10n.storageOpenFolder,
+            child: InkWell(
+              key: Key('file-lock-reveal-${user.pid}'),
+              borderRadius: BorderRadius.circular(4),
+              onTap: onReveal,
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      user.path,
+                      style: secondary?.copyWith(fontFamily: 'monospace'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.folder_open_outlined,
+                    size: 16,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
           ),
         if (user.critical)
           Padding(

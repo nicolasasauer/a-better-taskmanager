@@ -2407,7 +2407,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nach der nächsten Analyse stehen hier die Ordner, die gewachsen sind.';
 
   @override
-  String get storageHistoryAll => 'Alle Veränderungen …';
+  String get storageHistoryAll => 'Neue Dateien und alle Veränderungen …';
 
   @override
   String get storageHistoryBack => 'Laufwerke';
@@ -2449,4 +2449,67 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get storageFolderSteady => 'Zwischen den Analysen nicht gewachsen';
+
+  @override
+  String get storageHistoryTabFiles => 'Neue Dateien';
+
+  @override
+  String get storageHistoryTabFolders => 'Ordner im Vergleich';
+
+  @override
+  String get storageFilesSortRelevant => 'Relevant';
+
+  @override
+  String get storageFilesSortNewest => 'Neueste';
+
+  @override
+  String get storageFilesSortLargest => 'Größte';
+
+  @override
+  String get storageFilesSortRelevantHint =>
+      'Große und neue Dateien zuerst: Ein großer Download von gestern kommt vor einer kleinen Datei von heute.';
+
+  @override
+  String get storageFilesSortNewestHint =>
+      'Neueste zuerst, danach, wann eine Datei angelegt oder zuletzt geschrieben wurde.';
+
+  @override
+  String get storageFilesSortLargestHint =>
+      'Größte zuerst, von den Dateien, die in den letzten 90 Tagen hinzukamen oder sich änderten.';
+
+  @override
+  String storageFilesSummary(int count, String size) {
+    return '$count Dateien · $size';
+  }
+
+  @override
+  String get storageFilesEmpty =>
+      'Neue und geänderte Dateien ab 1 MB erscheinen hier nach der nächsten Analyse – mit dem Zeitpunkt, zu dem sie hinzukamen.';
+
+  @override
+  String get storageFilesToday => 'Heute';
+
+  @override
+  String get storageFilesYesterday => 'Gestern';
+
+  @override
+  String get storageFilesGone => 'gelöscht';
+
+  @override
+  String storageFilesMore(int count) {
+    return '$count weitere zeigen';
+  }
+
+  @override
+  String get storageFilesJustNow => 'gerade eben';
+
+  @override
+  String storageFilesMinutesAgo(int count) {
+    return 'vor $count Min.';
+  }
+
+  @override
+  String storageFilesHoursAgo(int count) {
+    return 'vor $count Std.';
+  }
 }

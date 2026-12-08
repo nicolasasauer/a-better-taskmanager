@@ -1044,4 +1044,422 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get navFileLocksShort => 'Sperren';
+
+  @override
+  String get startupTabPrograms => 'Programme';
+
+  @override
+  String get startupTabServices => 'Dienste';
+
+  @override
+  String get servicesTitle => 'Hintergrunddienste';
+
+  @override
+  String get servicesIntro =>
+      'Dienste laufen ohne Fenster im Hintergrund, viele davon für das System selbst. Wird einer gestoppt, funktioniert anderes womöglich nicht mehr.';
+
+  @override
+  String get servicesLoading => 'Dienste werden gelesen …';
+
+  @override
+  String servicesUnavailable(String reason) {
+    return 'Dienste lassen sich hier nicht lesen: $reason';
+  }
+
+  @override
+  String get servicesSearch => 'Dienste durchsuchen';
+
+  @override
+  String get servicesFilterRunning => 'Laufend';
+
+  @override
+  String get servicesFilterAll => 'Alle';
+
+  @override
+  String servicesCount(int shown, int total) {
+    return '$shown von $total Diensten';
+  }
+
+  @override
+  String get servicesNoMatch => 'Kein Dienst passt.';
+
+  @override
+  String get serviceRunning => 'Läuft';
+
+  @override
+  String get serviceStopped => 'Gestoppt';
+
+  @override
+  String get serviceStarting => 'Startet …';
+
+  @override
+  String get serviceStopping => 'Stoppt …';
+
+  @override
+  String get servicePaused => 'Angehalten';
+
+  @override
+  String get serviceFailed => 'Fehlgeschlagen';
+
+  @override
+  String get serviceOther => 'Unbekannt';
+
+  @override
+  String get serviceStartAutomatic => 'Startet automatisch';
+
+  @override
+  String get serviceStartDelayed => 'Startet automatisch, verzögert';
+
+  @override
+  String get serviceStartManual => 'Startet bei Bedarf';
+
+  @override
+  String get serviceStartDisabled => 'Deaktiviert';
+
+  @override
+  String get serviceUserService => 'Deine Sitzung';
+
+  @override
+  String get serviceStart => 'Starten';
+
+  @override
+  String get serviceStop => 'Stoppen';
+
+  @override
+  String get serviceRestart => 'Neu starten';
+
+  @override
+  String get serviceCopyName => 'Dienstnamen kopieren';
+
+  @override
+  String get serviceNameCopied => 'Dienstname kopiert.';
+
+  @override
+  String serviceConfirmStopTitle(String name) {
+    return '$name stoppen?';
+  }
+
+  @override
+  String serviceConfirmRestartTitle(String name) {
+    return '$name neu starten?';
+  }
+
+  @override
+  String get serviceConfirmBody =>
+      'Programme und Teile des Systems, die diesen Dienst nutzen, funktionieren womöglich nicht, bis er wieder läuft.';
+
+  @override
+  String serviceResultStarted(String name) {
+    return '$name wird gestartet.';
+  }
+
+  @override
+  String serviceResultStopped(String name) {
+    return '$name wird gestoppt.';
+  }
+
+  @override
+  String serviceResultRestarted(String name) {
+    return '$name wird neu gestartet.';
+  }
+
+  @override
+  String serviceResultGone(String name) {
+    return '$name existiert nicht mehr.';
+  }
+
+  @override
+  String serviceResultDenied(String name) {
+    return '$name zu starten oder zu stoppen erfordert Administratorrechte.';
+  }
+
+  @override
+  String serviceResultFailed(String name, String error) {
+    return '$name konnte nicht geändert werden: $error';
+  }
+
+  @override
+  String get servicesNeedAdmin =>
+      'Dienste zu starten und zu stoppen erfordert Administratorrechte.';
+
+  @override
+  String get navStorage => 'Speicher';
+
+  @override
+  String get navMore => 'Mehr';
+
+  @override
+  String get storageTitle => 'Was belegt den Speicherplatz?';
+
+  @override
+  String get storageIntro =>
+      'Liest die Ordner einmal, wenn du es startest, mit niedriger Priorität – der Computer bleibt dabei bedienbar. Es wird nichts verändert oder gelöscht.';
+
+  @override
+  String storageVolumeFree(String free, String total) {
+    return '$free frei von $total';
+  }
+
+  @override
+  String get storageAnalyze => 'Analysieren';
+
+  @override
+  String get storageChooseFolder => 'Ordner analysieren …';
+
+  @override
+  String storageScanning(String files, String size) {
+    return 'Ordner werden gelesen … $files Dateien, $size';
+  }
+
+  @override
+  String get storageCancel => 'Stoppen';
+
+  @override
+  String get storageCancelled =>
+      'Vorzeitig gestoppt – die Größen sind unvollständig.';
+
+  @override
+  String storageSummary(String size, String files, String duration) {
+    return '$size in $files Dateien · gelesen in $duration';
+  }
+
+  @override
+  String storageUnreadable(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString Ordner konnten nicht gelesen werden (keine Berechtigung).',
+      one: '1 Ordner konnte nicht gelesen werden (keine Berechtigung).',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageFilesHere => 'Dateien in diesem Ordner';
+
+  @override
+  String storageFileCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString Dateien',
+      one: '1 Datei',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageEmptyFolder => 'Dieser Ordner ist leer.';
+
+  @override
+  String get storageTabFolders => 'Ordner';
+
+  @override
+  String get storageTabLargest => 'Größte Dateien';
+
+  @override
+  String get storageUp => 'Eine Ebene höher';
+
+  @override
+  String get storageOpenFolder => 'Im Dateimanager öffnen';
+
+  @override
+  String get storageNotFound => 'Dieser Ordner existiert nicht.';
+
+  @override
+  String get storageNotAFolder => 'Das ist eine Datei, kein Ordner.';
+
+  @override
+  String storageFailed(String error) {
+    return 'Die Analyse ist fehlgeschlagen: $error';
+  }
+
+  @override
+  String get storageStale =>
+      'Das Ergebnis ist nicht mehr verfügbar. Bitte erneut analysieren.';
+
+  @override
+  String get storageNoVolumes =>
+      'Keine Laufwerke gefunden. Analysiere stattdessen einen Ordner.';
+
+  @override
+  String get storageNewScan => 'Etwas anderes analysieren';
+
+  @override
+  String storageShare(String percent) {
+    return '$percent dieses Ordners';
+  }
+
+  @override
+  String durationSeconds(int count) {
+    return '$count s';
+  }
+
+  @override
+  String get capTitle => 'Was auf diesem Computer funktioniert';
+
+  @override
+  String get capIntro =>
+      'Live auf diesem Computer geprüft. Manche Funktionen brauchen mehr Rechte, andere den optionalen Hintergrunddienst.';
+
+  @override
+  String capRunningElevated(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Läuft als Administrator',
+      'other': 'Läuft als Root',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capRunningStandard(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Läuft ohne Administrator-Rechte',
+      'other': 'Läuft ohne Root-Rechte',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capElevateHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Starte die App als Administrator (Rechtsklick, dann „Als Administrator ausführen“), um die Funktionen freizuschalten, die das brauchen.',
+      'other': 'Root-Rechte schalten die Funktionen frei, die sie brauchen. Die ganze App als Root zu starten wird nicht empfohlen – der geplante Hintergrunddienst erledigt das sicherer.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capSummary(int available, int partial, int missing) {
+    final intl.NumberFormat availableNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String availableString = availableNumberFormat.format(available);
+    final intl.NumberFormat partialNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String partialString = partialNumberFormat.format(partial);
+    final intl.NumberFormat missingNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String missingString = missingNumberFormat.format(missing);
+
+    return '$availableString verfügbar · $partialString teilweise · $missingString nicht verfügbar';
+  }
+
+  @override
+  String get capCheckAgain => 'Erneut prüfen';
+
+  @override
+  String get capAvailable => 'Verfügbar';
+
+  @override
+  String get capPartial => 'Teilweise';
+
+  @override
+  String get capMissing => 'Nicht verfügbar';
+
+  @override
+  String capReasonNeedsAdmin(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Administrator',
+      'other': 'Root',
+    });
+    return 'Braucht $_temp0-Rechte.';
+  }
+
+  @override
+  String capReasonSomeNeedAdmin(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Administrator',
+      'other': 'Root',
+    });
+    return 'Einige Einträge brauchen $_temp0-Rechte.';
+  }
+
+  @override
+  String get capReasonOwnProcessesOnly =>
+      'Nur für deine eigenen Prozesse; die anderer Benutzer brauchen Root-Rechte.';
+
+  @override
+  String get capReasonUserServicesOnly =>
+      'Nur deine eigenen Benutzerdienste; Systemdienste brauchen Root-Rechte.';
+
+  @override
+  String get capReasonDriverDependent =>
+      'Hängt vom Grafiktreiber ab; nicht jeder Treiber meldet die Auslastung pro Prozess.';
+
+  @override
+  String get capReasonNoGpu => 'Keine unterstützte Grafikkarte gefunden.';
+
+  @override
+  String get capReasonNoServiceManager =>
+      'Auf diesem System wurde keine Dienstverwaltung gefunden.';
+
+  @override
+  String get capReasonNeedsService =>
+      'Braucht den optionalen Hintergrunddienst – geplant, noch nicht verfügbar.';
+
+  @override
+  String get capSystemTotals => 'CPU, Arbeitsspeicher und Auslagerung (gesamt)';
+
+  @override
+  String get capProcessList => 'Prozessliste mit CPU und Speicher';
+
+  @override
+  String get capOtherProcessDetails =>
+      'Pfad und Befehlszeile von Prozessen anderer Benutzer';
+
+  @override
+  String get capDiskIoPerProcess => 'Lesen und Schreiben pro Prozess';
+
+  @override
+  String get capConnectionsPerProcess => 'Netzwerkverbindungen pro Prozess';
+
+  @override
+  String get capFileLocks => 'Welches Programm eine Datei benutzt';
+
+  @override
+  String get capGpuPerProcess => 'GPU-Auslastung pro Prozess';
+
+  @override
+  String get capEndOtherProcesses => 'Prozesse anderer Benutzer beenden';
+
+  @override
+  String get capServicesView => 'Dienste anzeigen';
+
+  @override
+  String get capServicesControl => 'Dienste starten und stoppen';
+
+  @override
+  String get capStartupChange => 'Autostart-Programme ein- und ausschalten';
+
+  @override
+  String get capStorageScan => 'Speicheranalyse (liest die Ordner)';
+
+  @override
+  String get capStorageFast => 'Schnelle Speicheranalyse und Platzverlauf';
+
+  @override
+  String get capFileLevelIo =>
+      'Welche Datei gerade gelesen oder geschrieben wird';
+
+  @override
+  String get capBandwidthPerProcess => 'Bandbreite pro Prozess';
+
+  @override
+  String get capBackgroundHistory =>
+      'Verlauf aufzeichnen, während die App geschlossen ist';
+
+  @override
+  String get capRemoteAccess => 'Fernzugriff vom Handy';
+
+  @override
+  String get capTitleShort => 'Dieser Computer';
 }

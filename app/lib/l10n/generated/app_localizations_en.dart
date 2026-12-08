@@ -1035,4 +1035,417 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navFileLocksShort => 'Locks';
+
+  @override
+  String get startupTabPrograms => 'Programs';
+
+  @override
+  String get startupTabServices => 'Services';
+
+  @override
+  String get servicesTitle => 'Background services';
+
+  @override
+  String get servicesIntro =>
+      'Services run in the background without a window, many of them for the system itself. Stopping one can make other things stop working.';
+
+  @override
+  String get servicesLoading => 'Reading the services…';
+
+  @override
+  String servicesUnavailable(String reason) {
+    return 'Services can\'t be read here: $reason';
+  }
+
+  @override
+  String get servicesSearch => 'Search services';
+
+  @override
+  String get servicesFilterRunning => 'Running';
+
+  @override
+  String get servicesFilterAll => 'All';
+
+  @override
+  String servicesCount(int shown, int total) {
+    return '$shown of $total services';
+  }
+
+  @override
+  String get servicesNoMatch => 'No service matches.';
+
+  @override
+  String get serviceRunning => 'Running';
+
+  @override
+  String get serviceStopped => 'Stopped';
+
+  @override
+  String get serviceStarting => 'Starting…';
+
+  @override
+  String get serviceStopping => 'Stopping…';
+
+  @override
+  String get servicePaused => 'Paused';
+
+  @override
+  String get serviceFailed => 'Failed';
+
+  @override
+  String get serviceOther => 'Unknown';
+
+  @override
+  String get serviceStartAutomatic => 'Starts automatically';
+
+  @override
+  String get serviceStartDelayed => 'Starts automatically, delayed';
+
+  @override
+  String get serviceStartManual => 'Starts when needed';
+
+  @override
+  String get serviceStartDisabled => 'Disabled';
+
+  @override
+  String get serviceUserService => 'Your session';
+
+  @override
+  String get serviceStart => 'Start';
+
+  @override
+  String get serviceStop => 'Stop';
+
+  @override
+  String get serviceRestart => 'Restart';
+
+  @override
+  String get serviceCopyName => 'Copy service name';
+
+  @override
+  String get serviceNameCopied => 'Service name copied.';
+
+  @override
+  String serviceConfirmStopTitle(String name) {
+    return 'Stop $name?';
+  }
+
+  @override
+  String serviceConfirmRestartTitle(String name) {
+    return 'Restart $name?';
+  }
+
+  @override
+  String get serviceConfirmBody =>
+      'Programs and parts of the system that use this service may stop working until it runs again.';
+
+  @override
+  String serviceResultStarted(String name) {
+    return '$name is starting.';
+  }
+
+  @override
+  String serviceResultStopped(String name) {
+    return '$name is stopping.';
+  }
+
+  @override
+  String serviceResultRestarted(String name) {
+    return '$name is restarting.';
+  }
+
+  @override
+  String serviceResultGone(String name) {
+    return '$name no longer exists.';
+  }
+
+  @override
+  String serviceResultDenied(String name) {
+    return 'Starting or stopping $name needs administrator rights.';
+  }
+
+  @override
+  String serviceResultFailed(String name, String error) {
+    return '$name could not be changed: $error';
+  }
+
+  @override
+  String get servicesNeedAdmin =>
+      'Starting and stopping services needs administrator rights.';
+
+  @override
+  String get navStorage => 'Storage';
+
+  @override
+  String get navMore => 'More';
+
+  @override
+  String get storageTitle => 'What takes up space?';
+
+  @override
+  String get storageIntro =>
+      'Reads the folders once, when you start it, at low priority – so the computer stays responsive meanwhile. Nothing is changed or deleted.';
+
+  @override
+  String storageVolumeFree(String free, String total) {
+    return '$free free of $total';
+  }
+
+  @override
+  String get storageAnalyze => 'Analyze';
+
+  @override
+  String get storageChooseFolder => 'Analyze a folder…';
+
+  @override
+  String storageScanning(String files, String size) {
+    return 'Reading folders… $files files, $size';
+  }
+
+  @override
+  String get storageCancel => 'Stop';
+
+  @override
+  String get storageCancelled => 'Stopped early – the sizes are incomplete.';
+
+  @override
+  String storageSummary(String size, String files, String duration) {
+    return '$size in $files files · read in $duration';
+  }
+
+  @override
+  String storageUnreadable(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString folders could not be read (no permission).',
+      one: '1 folder could not be read (no permission).',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageFilesHere => 'Files in this folder';
+
+  @override
+  String storageFileCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageEmptyFolder => 'This folder is empty.';
+
+  @override
+  String get storageTabFolders => 'Folders';
+
+  @override
+  String get storageTabLargest => 'Largest files';
+
+  @override
+  String get storageUp => 'Up one level';
+
+  @override
+  String get storageOpenFolder => 'Open in file manager';
+
+  @override
+  String get storageNotFound => 'This folder doesn\'t exist.';
+
+  @override
+  String get storageNotAFolder => 'That is a file, not a folder.';
+
+  @override
+  String storageFailed(String error) {
+    return 'The analysis failed: $error';
+  }
+
+  @override
+  String get storageStale =>
+      'The result is no longer available. Analyze again.';
+
+  @override
+  String get storageNoVolumes => 'No drives found. Analyze a folder instead.';
+
+  @override
+  String get storageNewScan => 'Analyze something else';
+
+  @override
+  String storageShare(String percent) {
+    return '$percent of this folder';
+  }
+
+  @override
+  String durationSeconds(int count) {
+    return '$count s';
+  }
+
+  @override
+  String get capTitle => 'What works on this computer';
+
+  @override
+  String get capIntro =>
+      'Checked live on this computer. Some features need more rights, others the optional background service.';
+
+  @override
+  String capRunningElevated(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Running as administrator',
+      'other': 'Running as root',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capRunningStandard(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Running without administrator rights',
+      'other': 'Running without root rights',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capElevateHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Start the app as administrator (right-click, then “Run as administrator”) to unlock the features that need it.',
+      'other': 'Root rights unlock the features that need them. Running the whole app as root is not recommended – the planned background service will do that more safely.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String capSummary(int available, int partial, int missing) {
+    final intl.NumberFormat availableNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String availableString = availableNumberFormat.format(available);
+    final intl.NumberFormat partialNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String partialString = partialNumberFormat.format(partial);
+    final intl.NumberFormat missingNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String missingString = missingNumberFormat.format(missing);
+
+    return '$availableString available · $partialString partly · $missingString not available';
+  }
+
+  @override
+  String get capCheckAgain => 'Check again';
+
+  @override
+  String get capAvailable => 'Available';
+
+  @override
+  String get capPartial => 'Partly';
+
+  @override
+  String get capMissing => 'Not available';
+
+  @override
+  String capReasonNeedsAdmin(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'administrator',
+      'other': 'root',
+    });
+    return 'Needs $_temp0 rights.';
+  }
+
+  @override
+  String capReasonSomeNeedAdmin(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'administrator',
+      'other': 'root',
+    });
+    return 'Some items need $_temp0 rights.';
+  }
+
+  @override
+  String get capReasonOwnProcessesOnly =>
+      'Only for your own processes; other users\' processes need root rights.';
+
+  @override
+  String get capReasonUserServicesOnly =>
+      'Only your own user services; system services need root rights.';
+
+  @override
+  String get capReasonDriverDependent =>
+      'Depends on the graphics driver; not every driver reports usage per process.';
+
+  @override
+  String get capReasonNoGpu => 'No supported graphics card found.';
+
+  @override
+  String get capReasonNoServiceManager =>
+      'No service manager found on this system.';
+
+  @override
+  String get capReasonNeedsService =>
+      'Needs the optional background service – planned, not available yet.';
+
+  @override
+  String get capSystemTotals => 'CPU, memory and swap totals';
+
+  @override
+  String get capProcessList => 'Process list with CPU and memory';
+
+  @override
+  String get capOtherProcessDetails =>
+      'Path and command line of other users\' processes';
+
+  @override
+  String get capDiskIoPerProcess => 'Disk reads and writes per process';
+
+  @override
+  String get capConnectionsPerProcess => 'Network connections per process';
+
+  @override
+  String get capFileLocks => 'Which program is using a file';
+
+  @override
+  String get capGpuPerProcess => 'GPU usage per process';
+
+  @override
+  String get capEndOtherProcesses => 'End other users\' processes';
+
+  @override
+  String get capServicesView => 'View services';
+
+  @override
+  String get capServicesControl => 'Start and stop services';
+
+  @override
+  String get capStartupChange => 'Switch startup programs on and off';
+
+  @override
+  String get capStorageScan => 'Storage analysis (reads the folders)';
+
+  @override
+  String get capStorageFast => 'Fast storage analysis and space history';
+
+  @override
+  String get capFileLevelIo => 'Which file is being read or written';
+
+  @override
+  String get capBandwidthPerProcess => 'Bandwidth per process';
+
+  @override
+  String get capBackgroundHistory => 'Record history while the app is closed';
+
+  @override
+  String get capRemoteAccess => 'Remote access from a phone';
+
+  @override
+  String get capTitleShort => 'This computer';
 }

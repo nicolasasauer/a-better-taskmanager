@@ -1013,5 +1013,303 @@
   "startupCommandCopied": "Command copied.",
   "startupRefresh": "Refresh",
   "navConnectionsShort": "Network",
-  "navFileLocksShort": "Locks"
+  "navFileLocksShort": "Locks",
+  "startupTabPrograms": "Programs",
+  "startupTabServices": "Services",
+  "servicesTitle": "Background services",
+  "servicesIntro": "Services run in the background without a window, many of them for the system itself. Stopping one can make other things stop working.",
+  "servicesLoading": "Reading the services…",
+  "servicesUnavailable": "Services can't be read here: {reason}",
+  "@servicesUnavailable": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "servicesSearch": "Search services",
+  "servicesFilterRunning": "Running",
+  "servicesFilterAll": "All",
+  "servicesCount": "{shown} of {total} services",
+  "@servicesCount": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "servicesNoMatch": "No service matches.",
+  "serviceRunning": "Running",
+  "serviceStopped": "Stopped",
+  "serviceStarting": "Starting…",
+  "serviceStopping": "Stopping…",
+  "servicePaused": "Paused",
+  "serviceFailed": "Failed",
+  "serviceOther": "Unknown",
+  "serviceStartAutomatic": "Starts automatically",
+  "serviceStartDelayed": "Starts automatically, delayed",
+  "serviceStartManual": "Starts when needed",
+  "serviceStartDisabled": "Disabled",
+  "serviceUserService": "Your session",
+  "serviceStart": "Start",
+  "serviceStop": "Stop",
+  "serviceRestart": "Restart",
+  "serviceCopyName": "Copy service name",
+  "serviceNameCopied": "Service name copied.",
+  "serviceConfirmStopTitle": "Stop {name}?",
+  "@serviceConfirmStopTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceConfirmRestartTitle": "Restart {name}?",
+  "@serviceConfirmRestartTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceConfirmBody": "Programs and parts of the system that use this service may stop working until it runs again.",
+  "serviceResultStarted": "{name} is starting.",
+  "@serviceResultStarted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceResultStopped": "{name} is stopping.",
+  "@serviceResultStopped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceResultRestarted": "{name} is restarting.",
+  "@serviceResultRestarted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceResultGone": "{name} no longer exists.",
+  "@serviceResultGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceResultDenied": "Starting or stopping {name} needs administrator rights.",
+  "@serviceResultDenied": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceResultFailed": "{name} could not be changed: {error}",
+  "@serviceResultFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "servicesNeedAdmin": "Starting and stopping services needs administrator rights.",
+  "navStorage": "Storage",
+  "navMore": "More",
+  "storageTitle": "What takes up space?",
+  "storageIntro": "Reads the folders once, when you start it, at low priority – so the computer stays responsive meanwhile. Nothing is changed or deleted.",
+  "storageVolumeFree": "{free} free of {total}",
+  "@storageVolumeFree": {
+    "placeholders": {
+      "free": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "storageAnalyze": "Analyze",
+  "storageChooseFolder": "Analyze a folder…",
+  "storageScanning": "Reading folders… {files} files, {size}",
+  "@storageScanning": {
+    "placeholders": {
+      "files": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageCancel": "Stop",
+  "storageCancelled": "Stopped early – the sizes are incomplete.",
+  "storageSummary": "{size} in {files} files · read in {duration}",
+  "@storageSummary": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "files": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "storageUnreadable": "{count, plural, =1{1 folder could not be read (no permission).} other{{count} folders could not be read (no permission).}}",
+  "@storageUnreadable": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "storageFilesHere": "Files in this folder",
+  "storageFileCount": "{count, plural, =1{1 file} other{{count} files}}",
+  "@storageFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "storageEmptyFolder": "This folder is empty.",
+  "storageTabFolders": "Folders",
+  "storageTabLargest": "Largest files",
+  "storageUp": "Up one level",
+  "storageOpenFolder": "Open in file manager",
+  "storageNotFound": "This folder doesn't exist.",
+  "storageNotAFolder": "That is a file, not a folder.",
+  "storageFailed": "The analysis failed: {error}",
+  "@storageFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "storageStale": "The result is no longer available. Analyze again.",
+  "storageNoVolumes": "No drives found. Analyze a folder instead.",
+  "storageNewScan": "Analyze something else",
+  "storageShare": "{percent} of this folder",
+  "@storageShare": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "durationSeconds": "{count} s",
+  "@durationSeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "capTitle": "What works on this computer",
+  "capIntro": "Checked live on this computer. Some features need more rights, others the optional background service.",
+  "capRunningElevated": "{os, select, windows{Running as administrator} other{Running as root}}",
+  "@capRunningElevated": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "capRunningStandard": "{os, select, windows{Running without administrator rights} other{Running without root rights}}",
+  "@capRunningStandard": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "capElevateHint": "{os, select, windows{Start the app as administrator (right-click, then “Run as administrator”) to unlock the features that need it.} other{Root rights unlock the features that need them. Running the whole app as root is not recommended – the planned background service will do that more safely.}}",
+  "@capElevateHint": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "capSummary": "{available} available · {partial} partly · {missing} not available",
+  "@capSummary": {
+    "placeholders": {
+      "available": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "partial": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "missing": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "capCheckAgain": "Check again",
+  "capAvailable": "Available",
+  "capPartial": "Partly",
+  "capMissing": "Not available",
+  "capReasonNeedsAdmin": "Needs {os, select, windows{administrator} other{root}} rights.",
+  "@capReasonNeedsAdmin": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "capReasonSomeNeedAdmin": "Some items need {os, select, windows{administrator} other{root}} rights.",
+  "@capReasonSomeNeedAdmin": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "capReasonOwnProcessesOnly": "Only for your own processes; other users' processes need root rights.",
+  "capReasonUserServicesOnly": "Only your own user services; system services need root rights.",
+  "capReasonDriverDependent": "Depends on the graphics driver; not every driver reports usage per process.",
+  "capReasonNoGpu": "No supported graphics card found.",
+  "capReasonNoServiceManager": "No service manager found on this system.",
+  "capReasonNeedsService": "Needs the optional background service – planned, not available yet.",
+  "capSystemTotals": "CPU, memory and swap totals",
+  "capProcessList": "Process list with CPU and memory",
+  "capOtherProcessDetails": "Path and command line of other users' processes",
+  "capDiskIoPerProcess": "Disk reads and writes per process",
+  "capConnectionsPerProcess": "Network connections per process",
+  "capFileLocks": "Which program is using a file",
+  "capGpuPerProcess": "GPU usage per process",
+  "capEndOtherProcesses": "End other users' processes",
+  "capServicesView": "View services",
+  "capServicesControl": "Start and stop services",
+  "capStartupChange": "Switch startup programs on and off",
+  "capStorageScan": "Storage analysis (reads the folders)",
+  "capStorageFast": "Fast storage analysis and space history",
+  "capFileLevelIo": "Which file is being read or written",
+  "capBandwidthPerProcess": "Bandwidth per process",
+  "capBackgroundHistory": "Record history while the app is closed",
+  "capRemoteAccess": "Remote access from a phone",
+  "capTitleShort": "This computer"
 }

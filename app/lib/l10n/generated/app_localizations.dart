@@ -1630,6 +1630,612 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Locks'**
   String get navFileLocksShort;
+
+  /// No description provided for @startupTabPrograms.
+  ///
+  /// In en, this message translates to:
+  /// **'Programs'**
+  String get startupTabPrograms;
+
+  /// No description provided for @startupTabServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get startupTabServices;
+
+  /// No description provided for @servicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background services'**
+  String get servicesTitle;
+
+  /// No description provided for @servicesIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Services run in the background without a window, many of them for the system itself. Stopping one can make other things stop working.'**
+  String get servicesIntro;
+
+  /// No description provided for @servicesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the services…'**
+  String get servicesLoading;
+
+  /// No description provided for @servicesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Services can\'t be read here: {reason}'**
+  String servicesUnavailable(String reason);
+
+  /// No description provided for @servicesSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search services'**
+  String get servicesSearch;
+
+  /// No description provided for @servicesFilterRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get servicesFilterRunning;
+
+  /// No description provided for @servicesFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get servicesFilterAll;
+
+  /// No description provided for @servicesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total} services'**
+  String servicesCount(int shown, int total);
+
+  /// No description provided for @servicesNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No service matches.'**
+  String get servicesNoMatch;
+
+  /// No description provided for @serviceRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get serviceRunning;
+
+  /// No description provided for @serviceStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get serviceStopped;
+
+  /// No description provided for @serviceStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting…'**
+  String get serviceStarting;
+
+  /// No description provided for @serviceStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping…'**
+  String get serviceStopping;
+
+  /// No description provided for @servicePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get servicePaused;
+
+  /// No description provided for @serviceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get serviceFailed;
+
+  /// No description provided for @serviceOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get serviceOther;
+
+  /// No description provided for @serviceStartAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts automatically'**
+  String get serviceStartAutomatic;
+
+  /// No description provided for @serviceStartDelayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts automatically, delayed'**
+  String get serviceStartDelayed;
+
+  /// No description provided for @serviceStartManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts when needed'**
+  String get serviceStartManual;
+
+  /// No description provided for @serviceStartDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get serviceStartDisabled;
+
+  /// No description provided for @serviceUserService.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session'**
+  String get serviceUserService;
+
+  /// No description provided for @serviceStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get serviceStart;
+
+  /// No description provided for @serviceStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get serviceStop;
+
+  /// No description provided for @serviceRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get serviceRestart;
+
+  /// No description provided for @serviceCopyName.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy service name'**
+  String get serviceCopyName;
+
+  /// No description provided for @serviceNameCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Service name copied.'**
+  String get serviceNameCopied;
+
+  /// No description provided for @serviceConfirmStopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop {name}?'**
+  String serviceConfirmStopTitle(String name);
+
+  /// No description provided for @serviceConfirmRestartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart {name}?'**
+  String serviceConfirmRestartTitle(String name);
+
+  /// No description provided for @serviceConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Programs and parts of the system that use this service may stop working until it runs again.'**
+  String get serviceConfirmBody;
+
+  /// No description provided for @serviceResultStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is starting.'**
+  String serviceResultStarted(String name);
+
+  /// No description provided for @serviceResultStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is stopping.'**
+  String serviceResultStopped(String name);
+
+  /// No description provided for @serviceResultRestarted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is restarting.'**
+  String serviceResultRestarted(String name);
+
+  /// No description provided for @serviceResultGone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} no longer exists.'**
+  String serviceResultGone(String name);
+
+  /// No description provided for @serviceResultDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting or stopping {name} needs administrator rights.'**
+  String serviceResultDenied(String name);
+
+  /// No description provided for @serviceResultFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} could not be changed: {error}'**
+  String serviceResultFailed(String name, String error);
+
+  /// No description provided for @servicesNeedAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting and stopping services needs administrator rights.'**
+  String get servicesNeedAdmin;
+
+  /// No description provided for @navStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get navStorage;
+
+  /// No description provided for @navMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get navMore;
+
+  /// No description provided for @storageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What takes up space?'**
+  String get storageTitle;
+
+  /// No description provided for @storageIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads the folders once, when you start it, at low priority – so the computer stays responsive meanwhile. Nothing is changed or deleted.'**
+  String get storageIntro;
+
+  /// No description provided for @storageVolumeFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{free} free of {total}'**
+  String storageVolumeFree(String free, String total);
+
+  /// No description provided for @storageAnalyze.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze'**
+  String get storageAnalyze;
+
+  /// No description provided for @storageChooseFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze a folder…'**
+  String get storageChooseFolder;
+
+  /// No description provided for @storageScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading folders… {files} files, {size}'**
+  String storageScanning(String files, String size);
+
+  /// No description provided for @storageCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get storageCancel;
+
+  /// No description provided for @storageCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped early – the sizes are incomplete.'**
+  String get storageCancelled;
+
+  /// No description provided for @storageSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} in {files} files · read in {duration}'**
+  String storageSummary(String size, String files, String duration);
+
+  /// No description provided for @storageUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 folder could not be read (no permission).} other{{count} folders could not be read (no permission).}}'**
+  String storageUnreadable(int count);
+
+  /// No description provided for @storageFilesHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Files in this folder'**
+  String get storageFilesHere;
+
+  /// No description provided for @storageFileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}'**
+  String storageFileCount(int count);
+
+  /// No description provided for @storageEmptyFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is empty.'**
+  String get storageEmptyFolder;
+
+  /// No description provided for @storageTabFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get storageTabFolders;
+
+  /// No description provided for @storageTabLargest.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest files'**
+  String get storageTabLargest;
+
+  /// No description provided for @storageUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up one level'**
+  String get storageUp;
+
+  /// No description provided for @storageOpenFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in file manager'**
+  String get storageOpenFolder;
+
+  /// No description provided for @storageNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder doesn\'t exist.'**
+  String get storageNotFound;
+
+  /// No description provided for @storageNotAFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'That is a file, not a folder.'**
+  String get storageNotAFolder;
+
+  /// No description provided for @storageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The analysis failed: {error}'**
+  String storageFailed(String error);
+
+  /// No description provided for @storageStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The result is no longer available. Analyze again.'**
+  String get storageStale;
+
+  /// No description provided for @storageNoVolumes.
+  ///
+  /// In en, this message translates to:
+  /// **'No drives found. Analyze a folder instead.'**
+  String get storageNoVolumes;
+
+  /// No description provided for @storageNewScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze something else'**
+  String get storageNewScan;
+
+  /// No description provided for @storageShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} of this folder'**
+  String storageShare(String percent);
+
+  /// No description provided for @durationSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} s'**
+  String durationSeconds(int count);
+
+  /// No description provided for @capTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What works on this computer'**
+  String get capTitle;
+
+  /// No description provided for @capIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked live on this computer. Some features need more rights, others the optional background service.'**
+  String get capIntro;
+
+  /// No description provided for @capRunningElevated.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Running as administrator} other{Running as root}}'**
+  String capRunningElevated(String os);
+
+  /// No description provided for @capRunningStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Running without administrator rights} other{Running without root rights}}'**
+  String capRunningStandard(String os);
+
+  /// No description provided for @capElevateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Start the app as administrator (right-click, then “Run as administrator”) to unlock the features that need it.} other{Root rights unlock the features that need them. Running the whole app as root is not recommended – the planned background service will do that more safely.}}'**
+  String capElevateHint(String os);
+
+  /// No description provided for @capSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{available} available · {partial} partly · {missing} not available'**
+  String capSummary(int available, int partial, int missing);
+
+  /// No description provided for @capCheckAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get capCheckAgain;
+
+  /// No description provided for @capAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get capAvailable;
+
+  /// No description provided for @capPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partly'**
+  String get capPartial;
+
+  /// No description provided for @capMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get capMissing;
+
+  /// No description provided for @capReasonNeedsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs {os, select, windows{administrator} other{root}} rights.'**
+  String capReasonNeedsAdmin(String os);
+
+  /// No description provided for @capReasonSomeNeedAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Some items need {os, select, windows{administrator} other{root}} rights.'**
+  String capReasonSomeNeedAdmin(String os);
+
+  /// No description provided for @capReasonOwnProcessesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only for your own processes; other users\' processes need root rights.'**
+  String get capReasonOwnProcessesOnly;
+
+  /// No description provided for @capReasonUserServicesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only your own user services; system services need root rights.'**
+  String get capReasonUserServicesOnly;
+
+  /// No description provided for @capReasonDriverDependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Depends on the graphics driver; not every driver reports usage per process.'**
+  String get capReasonDriverDependent;
+
+  /// No description provided for @capReasonNoGpu.
+  ///
+  /// In en, this message translates to:
+  /// **'No supported graphics card found.'**
+  String get capReasonNoGpu;
+
+  /// No description provided for @capReasonNoServiceManager.
+  ///
+  /// In en, this message translates to:
+  /// **'No service manager found on this system.'**
+  String get capReasonNoServiceManager;
+
+  /// No description provided for @capReasonNeedsService.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs the optional background service – planned, not available yet.'**
+  String get capReasonNeedsService;
+
+  /// No description provided for @capSystemTotals.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU, memory and swap totals'**
+  String get capSystemTotals;
+
+  /// No description provided for @capProcessList.
+  ///
+  /// In en, this message translates to:
+  /// **'Process list with CPU and memory'**
+  String get capProcessList;
+
+  /// No description provided for @capOtherProcessDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Path and command line of other users\' processes'**
+  String get capOtherProcessDetails;
+
+  /// No description provided for @capDiskIoPerProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk reads and writes per process'**
+  String get capDiskIoPerProcess;
+
+  /// No description provided for @capConnectionsPerProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Network connections per process'**
+  String get capConnectionsPerProcess;
+
+  /// No description provided for @capFileLocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Which program is using a file'**
+  String get capFileLocks;
+
+  /// No description provided for @capGpuPerProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'GPU usage per process'**
+  String get capGpuPerProcess;
+
+  /// No description provided for @capEndOtherProcesses.
+  ///
+  /// In en, this message translates to:
+  /// **'End other users\' processes'**
+  String get capEndOtherProcesses;
+
+  /// No description provided for @capServicesView.
+  ///
+  /// In en, this message translates to:
+  /// **'View services'**
+  String get capServicesView;
+
+  /// No description provided for @capServicesControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Start and stop services'**
+  String get capServicesControl;
+
+  /// No description provided for @capStartupChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch startup programs on and off'**
+  String get capStartupChange;
+
+  /// No description provided for @capStorageScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage analysis (reads the folders)'**
+  String get capStorageScan;
+
+  /// No description provided for @capStorageFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast storage analysis and space history'**
+  String get capStorageFast;
+
+  /// No description provided for @capFileLevelIo.
+  ///
+  /// In en, this message translates to:
+  /// **'Which file is being read or written'**
+  String get capFileLevelIo;
+
+  /// No description provided for @capBandwidthPerProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Bandwidth per process'**
+  String get capBandwidthPerProcess;
+
+  /// No description provided for @capBackgroundHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Record history while the app is closed'**
+  String get capBackgroundHistory;
+
+  /// No description provided for @capRemoteAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote access from a phone'**
+  String get capRemoteAccess;
+
+  /// No description provided for @capTitleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer'**
+  String get capTitleShort;
 }
 
 class _AppLocalizationsDelegate

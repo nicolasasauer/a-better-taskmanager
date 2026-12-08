@@ -7,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
+import '../model/services.dart';
 import '../model/startup.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'process_menu.dart';
+import 'services_view.dart';
 
 /// Programs that start with the computer, each with a switch to turn it
 /// off (or on again), and whether it is running right now.
@@ -23,12 +25,14 @@ class StartupPage extends StatefulWidget {
     required this.controller,
     this.source = const RustStartupSource(),
     this.actions = const RustProcessActions(),
+    this.serviceSource = const RustServiceSource(),
   });
 
   /// Provides the process list, to show which entries are running.
   final MonitorController controller;
   final StartupSource source;
   final ProcessActions actions;
+  final ServiceSource serviceSource;
 
   @override
   State<StartupPage> createState() => _StartupPageState();
@@ -42,6 +46,7 @@ class _StartupPageState extends State<StartupPage> {
   final _pending = <String>{};
   ValueListenable<TickerModeData>? _visible;
   bool _loading = false;
+  bool _services = false;
 
   @override
   void didChangeDependencies() {
@@ -169,12 +174,12 @@ class _StartupPageState extends State<StartupPage> {
       ],
     );
 
-    return ValueListenableBuilder(
+    final programs = ValueListenableBuilder(
       valueListenable: widget.controller.processes,
       builder: (context, processes, _) {
         final running = _runningByExecutable(processes);
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
             for (final child in [
               header,
@@ -200,6 +205,54 @@ class _StartupPageState extends State<StartupPage> {
           ],
         );
       },
+    );
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SegmentedButton<bool>(
+                  key: const Key('startup-tabs'),
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      icon: const Icon(Icons.rocket_launch_outlined),
+                      label: Text(l10n.startupTabPrograms),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      icon: const Icon(Icons.settings_applications_outlined),
+                      label: Text(l10n.startupTabServices),
+                    ),
+                  ],
+                  selected: {_services},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) =>
+                      setState(() => _services = s.first),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          // Both stay alive, so switching back keeps search and scrolling.
+          child: IndexedStack(
+            index: _services ? 1 : 0,
+            children: [
+              TickerMode(enabled: !_services, child: programs),
+              TickerMode(
+                enabled: _services,
+                child: ServicesView(source: widget.serviceSource),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -6,7 +6,10 @@ import 'package:a_better_taskmanager/src/rust/api/connections.dart';
 import 'package:a_better_taskmanager/src/rust/api/file_locks.dart';
 import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/rust/api/services.dart';
+import 'package:a_better_taskmanager/src/rust/api/capabilities.dart';
 import 'package:a_better_taskmanager/src/rust/api/startup.dart';
+import 'package:a_better_taskmanager/src/rust/api/storage.dart';
 import 'package:a_better_taskmanager/src/rust/frb_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -159,6 +162,52 @@ void main() {
       enabled: false,
     );
     expect(missing.status, ActionStatus.gone);
+  });
+
+  test('reads the services, or says why it can\'t', () async {
+    final list = await listServices();
+    if (Platform.isWindows) {
+      expect(list.unavailable, isNull);
+      expect(
+        list.services.where((s) => s.state == ServiceRunState.running),
+        isNotEmpty,
+      );
+    } else {
+      // Containers may have no systemd; then the reason is given.
+      expect(list.services.isNotEmpty || list.unavailable != null, isTrue);
+    }
+    final missing = await controlService(
+      name: 'tm-no-such-service${Platform.isWindows ? '' : '.service'}',
+      userService: !Platform.isWindows,
+      command: ServiceCommand.start,
+    );
+    expect(missing.status, isNot(ActionStatus.done));
+  });
+
+  test('checks what works on this computer', () async {
+    final report = await readCapabilities();
+    expect(report.entries, hasLength(CapabilityFeature.values.length));
+    expect(report.entries.first.status, CapabilityStatus.available);
+  });
+
+  test('analyses the space a folder takes', () async {
+    final dir = await Directory.systemTemp.createTemp('tm-storage-');
+    addTearDown(() => dir.delete(recursive: true));
+    File('${dir.path}/a.bin').writeAsBytesSync(List.filled(1000, 0));
+    Directory('${dir.path}/big').createSync();
+    File('${dir.path}/big/b.bin').writeAsBytesSync(List.filled(5000, 0));
+
+    expect(listVolumes(), isNotEmpty);
+    final done = await startStorageScan(path: dir.path)
+        .firstWhere((u) => u.kind != ScanUpdateKind.progress);
+    expect(done.kind, ScanUpdateKind.done);
+    expect(done.cancelled, isFalse);
+    final root = storageFolder(generation: done.generation, id: 0)!;
+    expect(root.size, 6000);
+    expect(root.files, 2);
+    expect(root.children.single.name, 'big');
+    expect(storageLargestFiles(generation: done.generation).first.size, 5000);
+    expect(storageFolder(generation: done.generation + 1, id: 0), isNull);
   });
 
   testWidgets('records the history on disk while sampling', (tester) async {

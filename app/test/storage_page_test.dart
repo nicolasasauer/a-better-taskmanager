@@ -1,0 +1,363 @@
+import 'dart:async';
+
+import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
+import 'package:a_better_taskmanager/src/model/storage.dart';
+import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/ui/home_shell.dart';
+import 'package:a_better_taskmanager/src/ui/storage_page.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers.dart';
+import 'process_actions_test.dart' show FakeActions;
+
+const mb = 1 << 20;
+
+ScanUpdate update(
+  ScanUpdateKind kind, {
+  int files = 0,
+  int bytes = 0,
+  String current = '',
+  int generation = 0,
+  bool cancelled = false,
+  String? error,
+}) => ScanUpdate(
+  kind: kind,
+  files: files,
+  folders: 0,
+  bytes: bytes,
+  current: current,
+  generation: generation,
+  cancelled: cancelled,
+  durationMs: 2500,
+  error: error,
+);
+
+FolderChild child(int id, String name, int size, {int files = 1}) =>
+    FolderChild(
+      id: id,
+      name: name,
+      size: size,
+      files: files,
+      hasChildren: true,
+    );
+
+/// A scan of /data: projects (with app and lib inside), music, and files.
+class FakeStorage implements StorageSource {
+  final scans = <String>[];
+  int cancels = 0;
+  int volumeReads = 0;
+  int generation = 1;
+  StreamController<ScanUpdate>? running;
+
+  @override
+  List<VolumeInfo> volumes() {
+    volumeReads++;
+    return [
+      VolumeInfo(
+        mountPoint: '/',
+        name: 'nvme0n1p2',
+        totalBytes: 512 * 1024 * mb,
+        availableBytes: 200 * 1024 * mb,
+        removable: false,
+      ),
+      VolumeInfo(
+        mountPoint: '/media/usb',
+        name: 'USB',
+        totalBytes: 64 * 1024 * mb,
+        availableBytes: 2 * 1024 * mb,
+        removable: true,
+      ),
+    ];
+  }
+
+  @override
+  Stream<ScanUpdate> scan(String path) {
+    scans.add(path);
+    running = StreamController<ScanUpdate>();
+    return running!.stream;
+  }
+
+  @override
+  void cancel() => cancels++;
+
+  final folders = <int, FolderInfo>{
+    0: FolderInfo(
+      id: 0,
+      name: '/data',
+      path: '/data',
+      size: 1000 * mb,
+      files: 120,
+      ownSize: 100 * mb,
+      ownFiles: 3,
+      unreadable: 2,
+      children: [child(1, 'projects', 600 * mb), child(2, 'music', 300 * mb)],
+    ),
+    1: FolderInfo(
+      id: 1,
+      name: 'projects',
+      path: '/data/projects',
+      parent: 0,
+      size: 600 * mb,
+      files: 100,
+      ownSize: 0,
+      ownFiles: 0,
+      unreadable: 0,
+      children: [child(3, 'app', 500 * mb), child(4, 'lib', 100 * mb)],
+    ),
+    3: FolderInfo(
+      id: 3,
+      name: 'app',
+      path: '/data/projects/app',
+      parent: 1,
+      size: 500 * mb,
+      files: 90,
+      ownSize: 500 * mb,
+      ownFiles: 90,
+      unreadable: 0,
+      children: const [],
+    ),
+  };
+
+  @override
+  FolderInfo? folder(int generation, int id) =>
+      generation == this.generation ? folders[id] : null;
+
+  @override
+  List<LargeFileInfo> largestFiles(int generation) => [
+    LargeFileInfo(path: '/data/projects/app/video.mp4', size: 400 * mb),
+    LargeFileInfo(path: '/data/music/album.flac', size: 200 * mb),
+  ];
+}
+
+void main() {
+  late FakeStorage source;
+  late FakeActions actions;
+
+  setUp(() {
+    source = FakeStorage();
+    actions = FakeActions();
+  });
+
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    Locale locale = const Locale('en'),
+    Size size = const Size(1200, 900),
+    String? picked,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      localizedApp(
+        Scaffold(
+          body: StoragePage(
+            source: source,
+            actions: actions,
+            pickFolder: () async => picked,
+          ),
+        ),
+        locale: locale,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> finish(WidgetTester tester, {bool cancelled = false}) async {
+    source.running!.add(
+      update(
+        ScanUpdateKind.done,
+        generation: source.generation,
+        cancelled: cancelled,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('offers the drives with their free space', (tester) async {
+    await pumpPage(tester);
+    expect(find.text('200.0 GB free of 512.0 GB'), findsOneWidget);
+    expect(find.text('/media/usb  USB'), findsOneWidget);
+    expect(find.byIcon(Icons.usb), findsOneWidget);
+  });
+
+  testWidgets('shows progress, then the largest folders first', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    expect(source.scans, ['/']);
+    expect(find.byKey(const Key('storage-scanning')), findsOneWidget);
+    final card = tester.getSize(find.byKey(const Key('storage-scanning')));
+
+    source.running!.add(
+      update(
+        ScanUpdateKind.progress,
+        files: 12345,
+        bytes: 3 * 1024 * mb,
+        current: '/usr/share/doc',
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Reading folders… 12,345 files, 3.0 GB'), findsOneWidget);
+    expect(find.text('/usr/share/doc'), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const Key('storage-scanning'))),
+      card,
+      reason: 'the card keeps its size',
+    );
+
+    await finish(tester);
+    expect(find.text('1,000.0 MB in 120 files · read in 3 s'), findsOneWidget);
+    expect(
+      find.text('2 folders could not be read (no permission).'),
+      findsOneWidget,
+    );
+    final projects = tester.getTopLeft(
+      find.byKey(const Key('storage-folder-projects')),
+    );
+    final music = tester.getTopLeft(
+      find.byKey(const Key('storage-folder-music')),
+    );
+    expect(projects.dy, lessThan(music.dy));
+    // The files directly in the folder come last.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('storage-files-here'))).dy,
+      greaterThan(music.dy),
+    );
+  });
+
+  testWidgets('drills down and back up', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await finish(tester);
+
+    await tester.tap(find.byKey(const Key('storage-folder-projects')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('storage-folder-app')));
+    await tester.pumpAndSettle();
+    expect(find.text('500.0 MB · 90 files'), findsOneWidget);
+    // Breadcrumbs lead back.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('storage-trail')),
+        matching: find.text('projects'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('storage-up')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('storage-folder-lib')), findsOneWidget);
+    await tester.tap(find.text('/data'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('storage-folder-music')), findsOneWidget);
+    final up = tester.widget<IconButton>(find.byKey(const Key('storage-up')));
+    expect(up.onPressed, isNull, reason: 'already at the top');
+  });
+
+  testWidgets('lists the largest files and opens their folder', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await finish(tester);
+    await tester.tap(find.text('Largest files'));
+    await tester.pumpAndSettle();
+    expect(find.text('video.mp4'), findsOneWidget);
+    expect(find.text('/data/music/album.flac'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open in file manager').first);
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['reveal /data/projects/app/video.mp4']);
+  });
+
+  testWidgets('can be stopped, and says the result is incomplete', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('storage-cancel')));
+    expect(source.cancels, 1);
+    await finish(tester, cancelled: true);
+    expect(find.byKey(const Key('storage-cancelled')), findsOneWidget);
+  });
+
+  testWidgets('a chosen folder is analysed; errors are explained', (
+    tester,
+  ) async {
+    await pumpPage(tester, picked: '/home/me/file.txt');
+    await tester.tap(find.byKey(const Key('storage-choose-folder')));
+    await tester.pump();
+    await tester.pump();
+    expect(source.scans, ['/home/me/file.txt']);
+    source.running!.add(update(ScanUpdateKind.notAFolder));
+    await tester.pumpAndSettle();
+    expect(find.text('That is a file, not a folder.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('storage-new')));
+    await tester.pumpAndSettle();
+    expect(find.text('Analyze'), findsNWidgets(2));
+  });
+
+  testWidgets('a replaced result is not shown stale', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await finish(tester);
+    source.generation = 2; // another scan replaced it
+    await tester.tap(find.byKey(const Key('storage-folder-projects')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no longer available'), findsOneWidget);
+  });
+
+  testWidgets('fits a phone in German', (tester) async {
+    await pumpPage(
+      tester,
+      locale: const Locale('de'),
+      size: const Size(360, 800),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Analysieren').first);
+    await tester.pump();
+    await finish(tester);
+    expect(tester.takeException(), isNull);
+    expect(
+      find.text('1.000,0 MB in 120 Dateien · gelesen in 3 s'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a phone reaches the other pages through "More"', (tester) async {
+    final stream = StreamController<SystemSample>();
+    final controller = MonitorController(stream.stream);
+    addTearDown(() async {
+      controller.dispose();
+      await stream.close();
+    });
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      localizedApp(
+        HomeShell(
+          controller: controller,
+          sampleInterval: const Duration(seconds: 1),
+          onSampleIntervalChanged: (_) {},
+          storageSource: source,
+        ),
+        locale: const Locale('de'),
+      ),
+    );
+    stream.add(sample(t: 0, processes: [process(1, 'init')]));
+    await tester.pumpAndSettle();
+    expect(source.volumeReads, 0, reason: 'not read while hidden');
+    expect(find.text('Mehr'), findsOneWidget);
+    expect(find.text('Speicher'), findsNothing);
+    await tester.tap(find.byKey(const Key('nav-more')));
+    await tester.pumpAndSettle();
+    expect(find.text('Dateisperren'), findsOneWidget);
+    await tester.tap(find.text('Speicher'));
+    await tester.pumpAndSettle();
+    expect(source.volumeReads, 1);
+    expect(find.text('Was belegt den Speicherplatz?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

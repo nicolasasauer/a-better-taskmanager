@@ -1,0 +1,114 @@
+//! What works on this computer, for the Capabilities page.
+
+use tm_core::{Availability, Feature, Reason};
+
+/// A feature the Capabilities page reports on.
+pub enum CapabilityFeature {
+    SystemTotals,
+    ProcessList,
+    OtherProcessDetails,
+    DiskIoPerProcess,
+    ConnectionsPerProcess,
+    FileLocks,
+    GpuPerProcess,
+    EndOtherProcesses,
+    ServicesView,
+    ServicesControl,
+    StartupChange,
+    StorageScan,
+    StorageFast,
+    FileLevelIo,
+    BandwidthPerProcess,
+    BackgroundHistory,
+    RemoteAccess,
+}
+
+pub enum CapabilityStatus {
+    Available,
+    Partial,
+    Missing,
+}
+
+/// Why a feature is limited or missing.
+pub enum CapabilityReason {
+    None,
+    NeedsAdmin,
+    SomeNeedAdmin,
+    OwnProcessesOnly,
+    UserServicesOnly,
+    DriverDependent,
+    NoGpu,
+    NoServiceManager,
+    NeedsService,
+}
+
+pub struct CapabilityEntry {
+    pub feature: CapabilityFeature,
+    pub status: CapabilityStatus,
+    pub reason: CapabilityReason,
+}
+
+pub struct CapabilityReport {
+    /// Running with administrator (Windows) or root (Linux) rights.
+    pub elevated: bool,
+    pub entries: Vec<CapabilityEntry>,
+}
+
+/// Checks every feature on this computer; takes up to a second or two.
+pub fn read_capabilities() -> CapabilityReport {
+    let report = tm_core::capabilities();
+    CapabilityReport {
+        elevated: report.elevated,
+        entries: report
+            .items
+            .into_iter()
+            .map(|item| CapabilityEntry {
+                feature: feature(item.feature),
+                status: match item.availability {
+                    Availability::Available => CapabilityStatus::Available,
+                    Availability::Partial => CapabilityStatus::Partial,
+                    Availability::Missing => CapabilityStatus::Missing,
+                },
+                reason: reason(item.reason),
+            })
+            .collect(),
+    }
+}
+
+fn feature(f: Feature) -> CapabilityFeature {
+    use CapabilityFeature as C;
+    match f {
+        Feature::SystemTotals => C::SystemTotals,
+        Feature::ProcessList => C::ProcessList,
+        Feature::OtherProcessDetails => C::OtherProcessDetails,
+        Feature::DiskIoPerProcess => C::DiskIoPerProcess,
+        Feature::ConnectionsPerProcess => C::ConnectionsPerProcess,
+        Feature::FileLocks => C::FileLocks,
+        Feature::GpuPerProcess => C::GpuPerProcess,
+        Feature::EndOtherProcesses => C::EndOtherProcesses,
+        Feature::ServicesView => C::ServicesView,
+        Feature::ServicesControl => C::ServicesControl,
+        Feature::StartupChange => C::StartupChange,
+        Feature::StorageScan => C::StorageScan,
+        Feature::StorageFast => C::StorageFast,
+        Feature::FileLevelIo => C::FileLevelIo,
+        Feature::BandwidthPerProcess => C::BandwidthPerProcess,
+        Feature::BackgroundHistory => C::BackgroundHistory,
+        Feature::RemoteAccess => C::RemoteAccess,
+    }
+}
+
+fn reason(r: Reason) -> CapabilityReason {
+    use CapabilityReason as C;
+    match r {
+        Reason::None => C::None,
+        Reason::NeedsAdmin => C::NeedsAdmin,
+        Reason::SomeNeedAdmin => C::SomeNeedAdmin,
+        Reason::OwnProcessesOnly => C::OwnProcessesOnly,
+        Reason::UserServicesOnly => C::UserServicesOnly,
+        Reason::DriverDependent => C::DriverDependent,
+        Reason::NoGpu => C::NoGpu,
+        Reason::NoServiceManager => C::NoServiceManager,
+        Reason::NeedsService => C::NeedsService,
+    }
+}

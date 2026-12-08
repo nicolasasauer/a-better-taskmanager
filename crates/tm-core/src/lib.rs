@@ -4,6 +4,7 @@
 //! plain data types that any frontend (Flutter, CLI, remote agent) can use.
 
 pub mod actions;
+mod capabilities;
 mod collector;
 mod connections;
 mod drives;
@@ -16,9 +17,12 @@ mod paging;
 #[cfg(windows)]
 mod pdh;
 mod process;
+mod services;
 mod snapshot;
 mod startup;
+pub mod storage;
 
+pub use capabilities::{capabilities, Availability, Capabilities, CapabilityItem, Feature, Reason};
 pub use collector::{Collector, CollectorError};
 pub use connections::{connections, Connection, ConnectionState, Protocol};
 pub use drives::{DriveReader, DriveSnapshot};
@@ -31,6 +35,10 @@ pub use history_store::{HistoryRecorder, HistoryStore, Record, Retention};
 pub use network::{NetworkReader, NetworkSnapshot};
 pub use paging::{PagingReader, PagingSnapshot};
 pub use process::ProcessSnapshot;
+pub use services::{
+    control_service, services, ServiceAction, ServiceError, ServiceInfo, ServiceStartMode,
+    ServiceState,
+};
 pub use snapshot::{CpuSnapshot, MemorySnapshot, SystemSnapshot};
 pub use startup::{
     executable_of, set_startup_enabled, startup_items, StartupError, StartupItem, StartupScope,

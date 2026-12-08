@@ -169,6 +169,43 @@ jobs:
           name: linux
           path: dist/
 
+  macos:
+    name: macOS (zip)
+    needs: version
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BUILD: ${{ needs.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build macos --release --build-name="$VERSION" --build-number="$BUILD"
+      - name: Zip the app
+        run: |
+          mkdir -p ../dist
+          cd build/macos/Build/Products/Release
+          mv a_better_taskmanager.app "A Better Taskmanager.app"
+          # ditto keeps the bundle's links and attributes, as Finder's "Compress" does.
+          ditto -c -k --keepParent "A Better Taskmanager.app" \
+            "$GITHUB_WORKSPACE/dist/a-better-taskmanager-$VERSION-macos-universal.zip"
+          echo "macOS app not signed or notarised: on first start, right-click it and choose Open (see README)." \
+            > "$GITHUB_WORKSPACE/dist/notes-macos.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/
+
   android:
     name: Android (APK)
     needs: version
@@ -231,7 +268,7 @@ jobs:
 
   publish:
     name: Publish v${{ needs.version.outputs.version }}
-    needs: [version, windows, linux, android]
+    needs: [version, windows, linux, macos, android]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
@@ -251,6 +288,7 @@ jobs:
             echo
             echo "- **Windows:** \`…-windows-x64.zip\` – unpack and start \`a_better_taskmanager.exe\`; \`…-windows-x64.msix\` – app package."
             echo "- **Linux:** \`…-linux-x64.tar.gz\` – unpack and start \`a_better_taskmanager\`."
+            echo "- **macOS:** \`…-macos-universal.zip\` – unpack, move to Applications, right-click → Open the first time."
             echo "- **Android:** \`…-android-arm64-v8a.apk\` for most phones."
             echo
             cat dist/notes-*.md | sed 's/^/- /'

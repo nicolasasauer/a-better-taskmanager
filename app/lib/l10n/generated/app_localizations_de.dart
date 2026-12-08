@@ -847,4 +847,121 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chartRangeTooltip => 'Zeitraum';
+
+  @override
+  String get navFileLocks => 'Dateisperren';
+
+  @override
+  String get fileLocksTitle => 'Wer verwendet diese Datei?';
+
+  @override
+  String get fileLocksIntro =>
+      'Findet die Programme, die eine Datei oder einen Ordner geöffnet halten, sodass sie sich nicht löschen, verschieben oder umbenennen lässt.';
+
+  @override
+  String get fileLocksPathLabel => 'Datei oder Ordner';
+
+  @override
+  String get fileLocksPathHint =>
+      'Pfad, oder eine Datei auf diese Seite ziehen';
+
+  @override
+  String get fileLocksChooseFile => 'Datei wählen …';
+
+  @override
+  String get fileLocksChooseFolder => 'Ordner wählen …';
+
+  @override
+  String get fileLocksCheck => 'Prüfen';
+
+  @override
+  String get fileLocksCheckAgain => 'Erneut prüfen';
+
+  @override
+  String get fileLocksDropHere => 'Loslassen, um zu prüfen, wer sie verwendet';
+
+  @override
+  String get fileLocksIdle =>
+      'Ziehe eine Datei oder einen Ordner auf diese Seite, wähle sie aus oder gib den Pfad ein.';
+
+  @override
+  String get fileLocksChecking => 'Wird geprüft …';
+
+  @override
+  String get fileLocksNotFound =>
+      'Diese Datei bzw. dieser Ordner existiert nicht.';
+
+  @override
+  String get fileLocksFree => 'Kein Programm verwendet sie.';
+
+  @override
+  String get fileLocksFreeHint =>
+      'Lässt sie sich trotzdem nicht löschen, prüfe, ob sie schreibgeschützt ist und ob du sie ändern darfst.';
+
+  @override
+  String fileLocksUsers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Programme verwenden sie',
+      one: '1 Programm verwendet sie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileUseOpen => 'Geöffnet';
+
+  @override
+  String get fileUseWorkingDirectory => 'Arbeitsordner';
+
+  @override
+  String get fileUseExecutable => 'Laufendes Programm';
+
+  @override
+  String get fileUseMapped => 'In den Speicher geladen';
+
+  @override
+  String fileLocksPid(int pid) {
+    return 'PID $pid';
+  }
+
+  @override
+  String fileLocksService(String name) {
+    return 'Dienst $name';
+  }
+
+  @override
+  String get fileLocksCritical =>
+      'Systemprozess – Beenden hält den Computer an';
+
+  @override
+  String fileLocksUnchecked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Prozesse anderer Benutzer konnten nicht geprüft werden; dafür sind Administratorrechte nötig.',
+      one: '1 Prozess eines anderen Benutzers konnte nicht geprüft werden; dafür sind Administratorrechte nötig.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileLocksUncheckedSome =>
+      'Einige Prozesse anderer Benutzer konnten nicht geprüft werden; dafür sind Administratorrechte nötig.';
+
+  @override
+  String fileLocksTruncated(int count) {
+    return 'Nur die ersten $count Dateien des Ordners wurden geprüft.';
+  }
+
+  @override
+  String get fileLocksFolderNote =>
+      'Windows meldet nur geöffnete Dateien: Ein Programm, dessen Arbeitsordner darin liegt, wird nicht gefunden.';
+
+  @override
+  String fileLocksError(String error) {
+    return 'Die Prüfung ist fehlgeschlagen: $error';
+  }
 }

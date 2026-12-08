@@ -840,4 +840,119 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chartRangeTooltip => 'Time span';
+
+  @override
+  String get navFileLocks => 'File locks';
+
+  @override
+  String get fileLocksTitle => 'Who is using this file?';
+
+  @override
+  String get fileLocksIntro =>
+      'Finds the programs that keep a file or folder open, so it can\'t be deleted, moved or renamed.';
+
+  @override
+  String get fileLocksPathLabel => 'File or folder';
+
+  @override
+  String get fileLocksPathHint => 'Path, or drop a file onto this page';
+
+  @override
+  String get fileLocksChooseFile => 'Choose file…';
+
+  @override
+  String get fileLocksChooseFolder => 'Choose folder…';
+
+  @override
+  String get fileLocksCheck => 'Check';
+
+  @override
+  String get fileLocksCheckAgain => 'Check again';
+
+  @override
+  String get fileLocksDropHere => 'Drop to check who is using it';
+
+  @override
+  String get fileLocksIdle =>
+      'Drop a file or folder onto this page, choose one, or enter its path.';
+
+  @override
+  String get fileLocksChecking => 'Checking…';
+
+  @override
+  String get fileLocksNotFound => 'This file or folder doesn\'t exist.';
+
+  @override
+  String get fileLocksFree => 'No program is using it.';
+
+  @override
+  String get fileLocksFreeHint =>
+      'If it still can\'t be deleted, check whether it is read-only and whether you may change it.';
+
+  @override
+  String fileLocksUsers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count programs are using it',
+      one: '1 program is using it',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileUseOpen => 'Open';
+
+  @override
+  String get fileUseWorkingDirectory => 'Working folder';
+
+  @override
+  String get fileUseExecutable => 'Running program';
+
+  @override
+  String get fileUseMapped => 'Loaded into memory';
+
+  @override
+  String fileLocksPid(int pid) {
+    return 'PID $pid';
+  }
+
+  @override
+  String fileLocksService(String name) {
+    return 'Service $name';
+  }
+
+  @override
+  String get fileLocksCritical =>
+      'System process – ending it stops the computer';
+
+  @override
+  String fileLocksUnchecked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count processes of other users could not be checked; that needs administrator rights.',
+      one: '1 process of another user could not be checked; that needs administrator rights.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileLocksUncheckedSome =>
+      'Some processes of other users could not be checked; that needs administrator rights.';
+
+  @override
+  String fileLocksTruncated(int count) {
+    return 'Only the first $count files of the folder were checked.';
+  }
+
+  @override
+  String get fileLocksFolderNote =>
+      'Windows reports open files only: a program whose working folder is inside isn\'t found.';
+
+  @override
+  String fileLocksError(String error) {
+    return 'The check failed: $error';
+  }
 }

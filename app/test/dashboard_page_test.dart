@@ -212,11 +212,20 @@ void main() {
       hasLength(3),
     );
 
+    await tester.ensureVisible(inEvents('CPU at 95% – mostly compiler'));
+    await tester.pumpAndSettle();
     await tester.tap(inEvents('CPU at 95% – mostly compiler'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+    expect(
+      find.byKey(const Key('paused-banner'), skipOffstage: false),
+      findsOneWidget,
+    );
+    // Scrolled up to the CPU chart, with the busiest processes below it.
+    final cpu = find.byType(LiveAreaChart).first;
+    expect(tester.getRect(cpu).top, inInclusiveRange(0, 200));
     final top = find.byKey(const Key('top-processes'));
     expect(top, findsOneWidget);
+    expect(tester.getTopLeft(top).dy, greaterThan(tester.getRect(cpu).bottom));
     expect(
       find.descendant(of: top, matching: find.text('compiler')),
       findsWidgets,
@@ -668,6 +677,109 @@ void main() {
       await mouse.moveTo(Offset(xOf(tester, ended, 60000, 60000) + 4, y));
       await tester.pump();
       expect(find.textContaining('compiler ended'), findsNWidgets(2));
+    });
+  });
+
+  group('tiles and live panel', () {
+    void feed() {
+      for (var t = 0; t <= 60000; t += 1000) {
+        stream.add(sample(t: t, processes: [process(1, 'idle')]));
+      }
+    }
+
+    testWidgets('a tile scrolls to its chart; processes open the list', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 700);
+      await tester.pumpWidget(shell());
+      feed();
+      await tester.pumpAndSettle();
+      final network = find.byKey(const Key('stat-network'));
+      expect(network, findsOneWidget);
+      final chart = find.ancestor(
+        of: find.text('Network (all adapters)', skipOffstage: false),
+        matching: find.byType(Card, skipOffstage: false),
+      );
+      expect(tester.getRect(chart).top, greaterThan(700), reason: 'below');
+      await tester.tap(network);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(chart).top, inInclusiveRange(0, 200));
+
+      await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('stat-processes')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('process-search')), findsOneWidget);
+    });
+
+    testWidgets('wide windows show two charts side by side; phones one, '
+        'with two tiles per row', (tester) async {
+      await tester.pumpWidget(shell());
+      feed();
+      await tester.pumpAndSettle();
+      final charts = find.byType(LiveAreaChart, skipOffstage: false);
+      final cpu = charts.at(0);
+      final memory = charts.at(1);
+      expect(tester.getRect(cpu).top, tester.getRect(memory).top);
+
+      tester.view.physicalSize = const Size(360, 800);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(memory).top,
+        greaterThan(tester.getRect(cpu).bottom),
+      );
+      final a = tester.getRect(find.byKey(const Key('stat-cpu')));
+      final b = tester.getRect(find.byKey(const Key('stat-memory')));
+      expect(a.top, b.top, reason: 'two tiles per row');
+      expect(a.width, b.width);
+    });
+
+    testWidgets('the live panel stays beside other pages and opens charts', (
+      tester,
+    ) async {
+      final settings = AppSettings.inMemory();
+      tester.view.physicalSize = const Size(1400, 900);
+      await tester.pumpWidget(shell(settings: settings));
+      feed();
+      await tester.pumpAndSettle();
+      final panel = find.byKey(const Key('live-panel'));
+      expect(panel, findsNothing, reason: 'not on the overview');
+
+      await tester.tap(find.text('Processes').first);
+      await tester.pumpAndSettle();
+      expect(panel, findsOneWidget);
+      expect(
+        find.descendant(of: panel, matching: find.text('CPU')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('live-panel-hide')));
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(settings.livePanel, isFalse);
+      await tester.tap(find.byKey(const Key('live-panel-toggle')));
+      await tester.pumpAndSettle();
+      expect(panel, findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('live-memory')));
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing, reason: 'back on the overview');
+      final memory = find
+          .ancestor(of: find.text('Memory'), matching: find.byType(Card))
+          .last;
+      expect(tester.getRect(memory).top, inInclusiveRange(0, 200));
+    });
+
+    testWidgets('narrow windows have no live panel', (tester) async {
+      tester.view.physicalSize = const Size(1000, 900);
+      await tester.pumpWidget(shell());
+      feed();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Processes').first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('live-panel')), findsNothing);
+      expect(find.byKey(const Key('live-panel-toggle')), findsNothing);
     });
   });
 }

@@ -158,4 +158,12 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     expect(shellSource.calls, calls);
   });
+
+  testWidgets('the toolbar fits every width, in German', (tester) async {
+    for (final width in [400.0, 730.0, 900.0, 1100.0, 1300.0, 1600.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      await pumpPage(tester, locale: const Locale('de'));
+      expect(tester.takeException(), isNull, reason: 'at $width px');
+    }
+  });
 }

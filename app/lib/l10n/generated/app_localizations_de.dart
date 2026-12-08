@@ -1704,4 +1704,16 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get zoomReset => 'Ganzer Zeitraum';
+
+  @override
+  String get disk => 'Datenträger';
+
+  @override
+  String get livePanelTitle => 'Live';
+
+  @override
+  String get livePanelHide => 'Live-Leiste ausblenden';
+
+  @override
+  String get livePanelShow => 'Live-Leiste einblenden';
 }

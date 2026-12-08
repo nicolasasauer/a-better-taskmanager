@@ -1690,4 +1690,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get zoomReset => 'Whole span';
+
+  @override
+  String get disk => 'Disk';
+
+  @override
+  String get livePanelTitle => 'Live';
+
+  @override
+  String get livePanelHide => 'Hide the live panel';
+
+  @override
+  String get livePanelShow => 'Show the live panel';
 }

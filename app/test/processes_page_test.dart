@@ -201,4 +201,14 @@ void main() {
     await pumpPage(tester, settings: settings);
     expect(_rowNames(tester), ['shell', 'editor', 'browser']);
   });
+
+  testWidgets('fits every width, in German', (tester) async {
+    for (final width in [400.0, 730.0, 900.0, 1100.0, 1600.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpPage(tester, locale: const Locale('de'));
+      expect(tester.takeException(), isNull, reason: 'at $width px');
+    }
+  });
 }

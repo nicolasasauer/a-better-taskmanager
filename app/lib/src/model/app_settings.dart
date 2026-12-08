@@ -56,6 +56,7 @@ class AppSettings extends ChangeNotifier {
   static const _sortDescendingKey = 'processSortDescending';
   static const _historyFullKey = 'historyFullMinutes';
   static const _historyDownsampledKey = 'historyDownsampledMinutes';
+  static const _livePanelKey = 'livePanel';
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) {
     final stored = _store.read(key);
@@ -100,6 +101,10 @@ class AppSettings extends ChangeNotifier {
 
   bool get sortDescending => _store.read(_sortDescendingKey) != 'false';
   set sortDescending(bool value) => _set(_sortDescendingKey, '$value');
+
+  /// Whether the live panel with small charts is shown beside the pages.
+  bool get livePanel => _store.read(_livePanelKey) != 'false';
+  set livePanel(bool value) => _set(_livePanelKey, '$value');
 
   /// How long history is kept on disk; values that are not offered fall
   /// back to the recommendation.

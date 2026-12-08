@@ -16,6 +16,7 @@ import 'capabilities_page.dart';
 import 'connections_page.dart';
 import 'dashboard_page.dart';
 import 'file_locks_page.dart';
+import 'live_panel.dart';
 import 'processes_page.dart';
 import 'settings_dialog.dart';
 import 'startup_page.dart';
@@ -213,6 +214,7 @@ class _HomeShellState extends State<HomeShell> {
               controller: widget.controller,
               settings: _settings,
               history: widget.history,
+              onOpenProcesses: () => setState(() => _page = 1),
             ),
             ProcessesPage(
               controller: widget.controller,
@@ -260,6 +262,10 @@ class _HomeShellState extends State<HomeShell> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 640;
+            // Beside every page but the overview, which shows it all.
+            final panelFits =
+                constraints.maxWidth >= livePanelMinWindowWidth && _page != 0;
+            final panel = panelFits && _settings.livePanel;
             return Scaffold(
               appBar: AppBar(
                 // Brand on wide windows; on a phone the page's name, as
@@ -287,6 +293,17 @@ class _HomeShellState extends State<HomeShell> {
                   ],
                 ),
                 actions: [
+                  if (panelFits)
+                    IconButton(
+                      key: const Key('live-panel-toggle'),
+                      tooltip: panel ? l10n.livePanelHide : l10n.livePanelShow,
+                      isSelected: panel,
+                      icon: const Icon(Icons.view_sidebar_outlined),
+                      selectedIcon: const Icon(Icons.view_sidebar),
+                      onPressed: () => setState(
+                        () => _settings.livePanel = !_settings.livePanel,
+                      ),
+                    ),
                   SampleIntervalMenu(
                     current: widget.sampleInterval,
                     onSelected: widget.onSampleIntervalChanged,
@@ -329,7 +346,34 @@ class _HomeShellState extends State<HomeShell> {
                           ],
                         ),
                         const VerticalDivider(width: 1),
-                        Expanded(child: body),
+                        Expanded(
+                          // Pages size themselves by the window; with the
+                          // panel, they get the window less the panel.
+                          child: panel
+                              ? MediaQuery(
+                                  data: MediaQuery.of(context).copyWith(
+                                    size: Size(
+                                      constraints.maxWidth - livePanelWidth - 1,
+                                      constraints.maxHeight,
+                                    ),
+                                  ),
+                                  child: body,
+                                )
+                              : body,
+                        ),
+                        if (panel) ...[
+                          const VerticalDivider(width: 1),
+                          LivePanel(
+                            key: const Key('live-panel'),
+                            controller: widget.controller,
+                            onOpen: (chart) {
+                              setState(() => _page = 0);
+                              _dashboard.currentState?.showChart(chart);
+                            },
+                            onHide: () =>
+                                setState(() => _settings.livePanel = false),
+                          ),
+                        ],
                       ],
                     )
                   : body,

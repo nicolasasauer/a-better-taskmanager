@@ -65,9 +65,13 @@ class DashboardPage extends StatefulWidget {
     required this.controller,
     this.settings,
     this.history,
+    this.onOpenProcesses,
   });
 
   final MonitorController controller;
+
+  /// Opens the process list (from the processes tile).
+  final VoidCallback? onOpenProcesses;
 
   /// The history on disk, for the longer time spans.
   final HistoryService? history;
@@ -118,9 +122,27 @@ class DashboardPageState extends State<DashboardPage> {
 
   /// Which chart the moment was picked in; the details appear right below
   /// it, so the clicked chart doesn't move away from the pointer.
-  _Chart? _selectedChart;
+  OverviewChart? _selectedChart;
 
   MonitorController get controller => widget.controller;
+
+  final _chartKeys = {for (final c in OverviewChart.values) c: GlobalKey()};
+  final _coresKey = GlobalKey();
+
+  /// Scrolls [chart] into view (for the tiles and the live panel).
+  void showChart(OverviewChart chart) {
+    // The page may only just have become visible: wait for its layout.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _chartKeys[chart]?.currentContext;
+      if (target == null || !target.mounted) return;
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+        alignment: 0.05,
+      );
+    });
+  }
 
   /// Reads the window ending at `key.$2` from the history; a newer request
   /// supersedes it.
@@ -151,7 +173,7 @@ class DashboardPageState extends State<DashboardPage> {
   }
 
   /// Selects a moment in [chart]; for stored spans, loads its processes.
-  void _select(int ms, _Chart chart) {
+  void _select(int ms, OverviewChart chart) {
     setState(() {
       _selectedMs = ms;
       _selectedChart = chart;
@@ -232,6 +254,11 @@ class DashboardPageState extends State<DashboardPage> {
         if (hasCommit) l10n.commitUsage(bytes(commitUsed), bytes(commitLimit)),
       ].join('\n'),
       tooltip: hasCommit ? '$hint\n\n${l10n.commitHint}' : hint,
+      onTap: () => showChart(
+        controller.latestPaging?.pageOutBytesPerSec != null
+            ? OverviewChart.paging
+            : OverviewChart.memory,
+      ),
     );
   }
 
@@ -255,6 +282,7 @@ class DashboardPageState extends State<DashboardPage> {
           '${l10n.networkDown(rate(total!.receivedBytesPerSec))}\n'
               '${l10n.networkUp(rate(total.sentBytesPerSec))}',
       },
+      onTap: () => showChart(OverviewChart.network),
     );
   }
 
@@ -283,6 +311,7 @@ class DashboardPageState extends State<DashboardPage> {
           ? l10n.gpuNoEngineData
           : null,
       tooltip: l10n.gpuUsageHint,
+      onTap: () => showChart(OverviewChart.gpu),
     );
   }
 
@@ -409,7 +438,7 @@ class DashboardPageState extends State<DashboardPage> {
         if (e.timestampMs == ms) eventText(l10n, locale, e),
     ].join('\n');
     Widget chart(
-      _Chart which,
+      OverviewChart which,
       List<ChartPoint> points,
       Color color, {
       StoredSeries? history,
@@ -456,136 +485,115 @@ class DashboardPageState extends State<DashboardPage> {
 
     String rate(double v) => l10n.perSecond(formatBytes(v.round(), locale));
 
-    List<Widget> details(_Chart which) {
+    Widget? details(OverviewChart which) {
       final selected = _selectedMs;
-      if (selected == null || _selectedChart != which) return const [];
+      if (selected == null || _selectedChart != which) return null;
       final storedTop = _storedTop;
-      return [
-        const SizedBox(height: 8),
-        _TopProcessesCard(
-          time: clock(selected),
-          loading: stored && storedTop == null,
-          top: (metric) => stored
-              ? _topOf(storedTop ?? const [], metric)
-              : controller.processHistory.topAt(selected, metric)?.$2 ??
-                    const [],
-          onClose: () => setState(() => _selectedMs = null),
-        ),
-      ];
+      return _TopProcessesCard(
+        time: clock(selected),
+        loading: stored && storedTop == null,
+        top: (metric) => stored
+            ? _topOf(storedTop ?? const [], metric)
+            : controller.processHistory.topAt(selected, metric)?.$2 ?? const [],
+        onClose: () => setState(() => _selectedMs = null),
+      );
     }
 
     // In stored spans, each chart names its two lines.
     final legend = stored ? l10n.chartLegendHint : null;
+    final drives = controller.latestDrives;
+    final gpus = controller.latestGpus;
+    final busiestDrive = drives == null ? null : DrivePoint.of(0, drives);
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            _StatTile(
-              key: const Key('stat-cpu'),
-              label: l10n.cpu,
-              value: formatPercent(latest.cpuTotal, locale),
-              detail: l10n.logicalCoresCount(latest.cpuPerCore.length),
-              color: colors.cpu,
-            ),
-            _StatTile(
-              key: const Key('stat-memory'),
-              label: l10n.memory,
-              value: formatPercent(
-                MonitorController.memoryPercent(latest),
-                locale,
-              ),
-              detail: l10n.memoryUsedOfTotal(
-                formatBytes(latest.memoryUsedBytes, locale),
-                formatBytes(latest.memoryTotalBytes, locale),
-              ),
-              color: colors.memory,
-            ),
-            _pressureTile(context, latest),
-            _networkTile(context),
-            if (controller.latestGpus?.isNotEmpty ?? true)
-              _gpuTile(context, controller.latestGpus),
-            _StatTile(
-              key: const Key('stat-processes'),
-              label: l10n.processes,
-              value: '${latest.processCount}',
-            ),
-          ],
+    // Each tile leads to its chart (or, for processes, to the list).
+    final tiles = <Widget>[
+      _StatTile(
+        key: const Key('stat-cpu'),
+        label: l10n.cpu,
+        value: formatPercent(latest.cpuTotal, locale),
+        detail: l10n.logicalCoresCount(latest.cpuPerCore.length),
+        color: colors.cpu,
+        onTap: () => showChart(OverviewChart.cpu),
+      ),
+      _StatTile(
+        key: const Key('stat-memory'),
+        label: l10n.memory,
+        value: formatPercent(MonitorController.memoryPercent(latest), locale),
+        detail: l10n.memoryUsedOfTotal(
+          formatBytes(latest.memoryUsedBytes, locale),
+          formatBytes(latest.memoryTotalBytes, locale),
         ),
-        const SizedBox(height: 16),
-        _TimelineBar(
-          ranges: _ranges,
-          range: _range,
-          onRange: (r) => setState(() {
-            _range = r;
-            _zoom = null;
-            _settings.chartRange = r;
-            // A moment picked in another span may not be in this one.
-            _selectedMs = null;
-            if (!storedChartRanges.contains(r)) _window = null;
-          }),
-          live: live,
-          pausedAt: live ? null : clock(endMs),
-          zoomedTo: _zoom == null
-              ? null
-              : l10n.zoomedTo(clock(endMs - rangeMs), clock(endMs)),
-          onResetZoom: _resetZoom,
-          onTogglePause: togglePause,
-          // Always shown, so pausing doesn't shift the layout; dragging it
-          // pauses and scrolls back through the stored history.
-          slider: Slider(
-            key: const Key('timeline-slider'),
-            min: (oldestMs + rangeMs).toDouble(),
-            max: math.max(oldestMs + rangeMs, newestMs).toDouble(),
-            value: endMs
-                .clamp(
-                  oldestMs + rangeMs,
-                  math.max(oldestMs + rangeMs, newestMs),
-                )
-                .toDouble(),
-            label: clock(endMs),
-            semanticFormatterCallback: (v) => clock(v.round()),
-            onChanged: newestMs - oldestMs <= rangeMs
-                ? null
-                : (v) => setState(() => _endMs = v.round()),
-          ),
-        ),
-        const SizedBox(height: 16),
-        _EventsCard(
-          events: events,
-          time: clock,
-          onShow: (e) {
-            // Pause with the event in the middle (or at the newest data),
-            // and show the busiest processes of that moment.
-            setState(
-              () => _endMs = math.min(newestMs, e.timestampMs + rangeMs ~/ 2),
-            );
-            _select(e.timestampMs, _Chart.cpu);
+        color: colors.memory,
+        onTap: () => showChart(OverviewChart.memory),
+      ),
+      _pressureTile(context, latest),
+      if (drives?.isNotEmpty ?? true)
+        _StatTile(
+          key: const Key('stat-disk'),
+          label: l10n.disk,
+          value: busiestDrive == null
+              ? '–'
+              : formatPercent(busiestDrive.activePercent, locale),
+          detail: switch (busiestDrive?.busiest) {
+            final d? => driveLabel(l10n, d),
+            null => drives == null ? null : l10n.drivesIdle,
           },
+          color: colors.disk,
+          tooltip: l10n.diskActiveHint,
+          onTap: () => showChart(OverviewChart.diskActive),
         ),
-        const SizedBox(height: 16),
-        _ChartCard(
+      _networkTile(context),
+      if (gpus?.isNotEmpty ?? true) _gpuTile(context, gpus),
+      _StatTile(
+        key: const Key('stat-processes'),
+        label: l10n.processes,
+        value: '${latest.processCount}',
+        onTap: widget.onOpenProcesses,
+      ),
+    ];
+
+    Widget chartCard(
+      OverviewChart which, {
+      required String title,
+      required Color color,
+      required Widget chart,
+      String? tooltip,
+    }) => KeyedSubtree(
+      key: _chartKeys[which],
+      child: _ChartCard(
+        title: title,
+        tooltip: tooltip,
+        legend: legend,
+        color: color,
+        child: chart,
+      ),
+    );
+
+    // The charts in the order they're shown; paging last, as the memory
+    // pressure tile already sums it up.
+    final charts = <(OverviewChart, Widget)>[
+      (
+        OverviewChart.cpu,
+        chartCard(
+          OverviewChart.cpu,
           title: l10n.cpuUsageTitle,
-          legend: legend,
           color: colors.cpu,
-          child: chart(
-            _Chart.cpu,
+          chart: chart(
+            OverviewChart.cpu,
             controller.cpu,
             colors.cpu,
             history: window?.cpu ?? (stored ? StoredSeries.empty : null),
           ),
         ),
-        ...details(_Chart.cpu),
-        const SizedBox(height: 16),
-        _ChartCard(
+      ),
+      (
+        OverviewChart.memory,
+        chartCard(
+          OverviewChart.memory,
           title: l10n.memoryUsageTitle,
-          legend: legend,
           color: colors.memory,
-          child: chart(
-            _Chart.memory,
+          chart: chart(
+            OverviewChart.memory,
             controller.memory,
             colors.memory,
             history: window?.memory ?? (stored ? StoredSeries.empty : null),
@@ -595,16 +603,116 @@ class DashboardPageState extends State<DashboardPage> {
             ),
           ),
         ),
-        ...details(_Chart.memory),
-        if (controller.latestPaging == null ||
-            controller.latestPaging!.pageOutBytesPerSec != null) ...[
-          const SizedBox(height: 16),
-          _ChartCard(
+      ),
+      if (drives?.isNotEmpty ?? true)
+        (
+          OverviewChart.diskActive,
+          chartCard(
+            OverviewChart.diskActive,
+            title: l10n.diskActiveTitle,
+            tooltip: l10n.diskActiveHint,
+            color: colors.disk,
+            chart: chart(
+              OverviewChart.diskActive,
+              controller.driveChart,
+              colors.disk,
+              history:
+                  window?.diskActive ?? (stored ? StoredSeries.empty : null),
+              tooltipValue: (p) => l10n.diskActiveTooltip(
+                formatPercent(p.value, locale),
+                switch (controller.driveAt(p.timestampMs)?.busiest) {
+                  final d? => driveLabel(l10n, d),
+                  null => l10n.drivesIdle,
+                },
+              ),
+            ),
+          ),
+        ),
+      (
+        OverviewChart.disk,
+        chartCard(
+          OverviewChart.disk,
+          title: l10n.diskActivityTitle,
+          color: colors.disk,
+          chart: chart(
+            OverviewChart.disk,
+            controller.disk,
+            colors.disk,
+            history: window?.disk ?? (stored ? StoredSeries.empty : null),
+            autoScale: true,
+            ceiling: niceBytesCeiling,
+            valueLabel: rate,
+            axisLabel: (v) =>
+                l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
+          ),
+        ),
+      ),
+      if (controller.latestNetworks?.isNotEmpty ?? true)
+        (
+          OverviewChart.network,
+          chartCard(
+            OverviewChart.network,
+            title: l10n.networkTitle,
+            color: colors.network,
+            chart: chart(
+              OverviewChart.network,
+              controller.networkChart,
+              colors.network,
+              history: window?.network ?? (stored ? StoredSeries.empty : null),
+              autoScale: true,
+              ceiling: niceBytesCeiling,
+              valueLabel: rate,
+              axisLabel: (v) =>
+                  l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
+              tooltipValue: (p) {
+                final n = controller.networkAt(p.timestampMs);
+                return n == null
+                    ? rate(p.value)
+                    : '${l10n.networkDown(rate(n.receivedBytesPerSec.toDouble()))}'
+                          ' · ${l10n.networkUp(rate(n.sentBytesPerSec.toDouble()))}';
+              },
+            ),
+          ),
+        ),
+      if ((gpus?.isNotEmpty ?? true) &&
+          (gpus?.any((g) => g.engines.isNotEmpty) ?? true))
+        (
+          OverviewChart.gpu,
+          chartCard(
+            OverviewChart.gpu,
+            title: l10n.gpuUsageTitle,
+            tooltip: l10n.gpuUsageHint,
+            color: colors.gpu,
+            chart: chart(
+              OverviewChart.gpu,
+              controller.gpuChart,
+              colors.gpu,
+              history: window?.gpu ?? (stored ? StoredSeries.empty : null),
+              tooltipValue: (p) {
+                final percent = formatPercent(p.value, locale);
+                final gpu = controller.gpuAt(p.timestampMs)?.busiest;
+                final engine = gpu == null ? null : busiestEngine(gpu);
+                return gpu == null || engine == null
+                    ? '$percent · ${l10n.gpusIdle}'
+                    : l10n.gpuTooltip(
+                        percent,
+                        gpu.name,
+                        gpuEngineLabel(l10n, engine.engine),
+                      );
+              },
+            ),
+          ),
+        ),
+      if (controller.latestPaging == null ||
+          controller.latestPaging!.pageOutBytesPerSec != null)
+        (
+          OverviewChart.paging,
+          chartCard(
+            OverviewChart.paging,
             title: l10n.pagingTitle,
-            legend: legend,
             color: colors.memory,
-            child: chart(
-              _Chart.paging,
+            chart: chart(
+              OverviewChart.paging,
               controller.pagingChart,
               colors.memory,
               history: window?.paging ?? (stored ? StoredSeries.empty : null),
@@ -624,124 +732,173 @@ class DashboardPageState extends State<DashboardPage> {
               },
             ),
           ),
-          ...details(_Chart.paging),
-        ],
-        if (controller.latestDrives?.isNotEmpty ?? true) ...[
-          const SizedBox(height: 16),
-          _ChartCard(
-            title: l10n.diskActiveTitle,
-            tooltip: l10n.diskActiveHint,
-            legend: legend,
-            color: colors.disk,
-            child: chart(
-              _Chart.diskActive,
-              controller.driveChart,
-              colors.disk,
-              history:
-                  window?.diskActive ?? (stored ? StoredSeries.empty : null),
-              tooltipValue: (p) => l10n.diskActiveTooltip(
-                formatPercent(p.value, locale),
-                switch (controller.driveAt(p.timestampMs)?.busiest) {
-                  final d? => driveLabel(l10n, d),
-                  null => l10n.drivesIdle,
-                },
+        ),
+    ];
+
+    final devices = <Widget>[
+      if (drives case final drives? when drives.isNotEmpty)
+        _DrivesCard(drives: drives, color: colors.disk),
+      if (gpus case final gpus? when gpus.isNotEmpty)
+        _GpusCard(gpus: gpus, color: colors.gpu),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Wide windows show two charts side by side, so CPU, memory and
+        // the drives fit on one screen.
+        final columns = constraints.maxWidth >= twoColumnWidth ? 2 : 1;
+        final rows = <Widget>[];
+        for (var i = 0; i < charts.length; i += columns) {
+          final row = charts.sublist(i, math.min(i + columns, charts.length));
+          rows.add(const SizedBox(height: 16));
+          rows.add(
+            columns == 1
+                ? row.single.$2
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: row[0].$2),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: row.length > 1 ? row[1].$2 : const SizedBox(),
+                      ),
+                    ],
+                  ),
+          );
+          // Details below the row of the clicked chart, so it stays put.
+          for (final (which, _) in row) {
+            if (details(which) case final card?) {
+              rows
+                ..add(const SizedBox(height: 8))
+                ..add(card);
+            }
+          }
+        }
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          // Builds every chart, so a tile can scroll to any of them.
+          scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
+          children: [
+            _TileGrid(tiles: tiles),
+            const SizedBox(height: 16),
+            _TimelineBar(
+              ranges: _ranges,
+              range: _range,
+              onRange: (r) => setState(() {
+                _range = r;
+                _zoom = null;
+                _settings.chartRange = r;
+                // A moment picked in another span may not be in this one.
+                _selectedMs = null;
+                if (!storedChartRanges.contains(r)) _window = null;
+              }),
+              live: live,
+              pausedAt: live ? null : clock(endMs),
+              zoomedTo: _zoom == null
+                  ? null
+                  : l10n.zoomedTo(clock(endMs - rangeMs), clock(endMs)),
+              onResetZoom: _resetZoom,
+              onTogglePause: togglePause,
+              // Always shown, so pausing doesn't shift the layout; dragging
+              // it pauses and scrolls back through the stored history.
+              slider: Slider(
+                key: const Key('timeline-slider'),
+                min: (oldestMs + rangeMs).toDouble(),
+                max: math.max(oldestMs + rangeMs, newestMs).toDouble(),
+                value: endMs
+                    .clamp(
+                      oldestMs + rangeMs,
+                      math.max(oldestMs + rangeMs, newestMs),
+                    )
+                    .toDouble(),
+                label: clock(endMs),
+                semanticFormatterCallback: (v) => clock(v.round()),
+                onChanged: newestMs - oldestMs <= rangeMs
+                    ? null
+                    : (v) => setState(() => _endMs = v.round()),
               ),
             ),
-          ),
-          ...details(_Chart.diskActive),
-          if (controller.latestDrives case final drives?) ...[
-            const SizedBox(height: 8),
-            _DrivesCard(drives: drives, color: colors.disk),
-          ],
-        ],
-        const SizedBox(height: 16),
-        _ChartCard(
-          title: l10n.diskActivityTitle,
-          legend: legend,
-          color: colors.disk,
-          child: chart(
-            _Chart.disk,
-            controller.disk,
-            colors.disk,
-            history: window?.disk ?? (stored ? StoredSeries.empty : null),
-            autoScale: true,
-            ceiling: niceBytesCeiling,
-            valueLabel: rate,
-            axisLabel: (v) =>
-                l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
-          ),
-        ),
-        ...details(_Chart.disk),
-        if (controller.latestNetworks?.isNotEmpty ?? true) ...[
-          const SizedBox(height: 16),
-          _ChartCard(
-            title: l10n.networkTitle,
-            legend: legend,
-            color: colors.network,
-            child: chart(
-              _Chart.network,
-              controller.networkChart,
-              colors.network,
-              history: window?.network ?? (stored ? StoredSeries.empty : null),
-              autoScale: true,
-              ceiling: niceBytesCeiling,
-              valueLabel: rate,
-              axisLabel: (v) =>
-                  l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
-              tooltipValue: (p) {
-                final n = controller.networkAt(p.timestampMs);
-                return n == null
-                    ? rate(p.value)
-                    : '${l10n.networkDown(rate(n.receivedBytesPerSec.toDouble()))}'
-                          ' · ${l10n.networkUp(rate(n.sentBytesPerSec.toDouble()))}';
+            ...rows,
+            const SizedBox(height: 16),
+            _EventsCard(
+              events: events,
+              time: clock,
+              onShow: (e) {
+                // Pause with the event in the middle (or at the newest
+                // data), and show the busiest processes of that moment.
+                setState(
+                  () =>
+                      _endMs = math.min(newestMs, e.timestampMs + rangeMs ~/ 2),
+                );
+                _select(e.timestampMs, OverviewChart.cpu);
+                showChart(OverviewChart.cpu);
               },
             ),
-          ),
-          ...details(_Chart.network),
-        ],
-        if (controller.latestGpus?.isNotEmpty ?? true) ...[
-          if (controller.latestGpus?.any((g) => g.engines.isNotEmpty) ??
-              true) ...[
+            if (devices.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              if (columns == 1)
+                for (final (i, d) in devices.indexed) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  d,
+                ]
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: devices[0]),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: devices.length > 1 ? devices[1] : const SizedBox(),
+                    ),
+                  ],
+                ),
+            ],
             const SizedBox(height: 16),
-            _ChartCard(
-              title: l10n.gpuUsageTitle,
-              tooltip: l10n.gpuUsageHint,
-              legend: legend,
-              color: colors.gpu,
-              child: chart(
-                _Chart.gpu,
-                controller.gpuChart,
-                colors.gpu,
-                history: window?.gpu ?? (stored ? StoredSeries.empty : null),
-                tooltipValue: (p) {
-                  final percent = formatPercent(p.value, locale);
-                  final gpu = controller.gpuAt(p.timestampMs)?.busiest;
-                  final engine = gpu == null ? null : busiestEngine(gpu);
-                  return gpu == null || engine == null
-                      ? '$percent · ${l10n.gpusIdle}'
-                      : l10n.gpuTooltip(
-                          percent,
-                          gpu.name,
-                          gpuEngineLabel(l10n, engine.engine),
-                        );
-                },
+            KeyedSubtree(
+              key: _coresKey,
+              child: _CoreGrid(
+                perCore: controller.smoothedCores,
+                color: colors.cpu,
               ),
             ),
-            ...details(_Chart.gpu),
           ],
-          if (controller.latestGpus case final gpus?) ...[
-            const SizedBox(height: 8),
-            _GpusCard(gpus: gpus, color: colors.gpu),
-          ],
-        ],
-        const SizedBox(height: 16),
-        _CoreGrid(perCore: controller.smoothedCores, color: colors.cpu),
-      ],
+        );
+      },
     );
   }
 }
 
-enum _Chart { cpu, memory, paging, diskActive, disk, network, gpu }
+/// The charts of the overview, e.g. for [DashboardPageState.showChart].
+enum OverviewChart { cpu, memory, paging, diskActive, disk, network, gpu }
+
+/// Content width from which the overview shows two charts side by side.
+const twoColumnWidth = 1000.0;
+
+/// The stat tiles in as many equal columns as fit (at least two).
+class _TileGrid extends StatelessWidget {
+  const _TileGrid({required this.tiles});
+
+  final List<Widget> tiles;
+
+  static const _spacing = 12.0;
+  static const _minWidth = 160.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final columns =
+          ((constraints.maxWidth + _spacing) / (_minWidth + _spacing))
+              .floor()
+              .clamp(2, tiles.length);
+      final width = (constraints.maxWidth - _spacing * (columns - 1)) / columns;
+      return Wrap(
+        spacing: _spacing,
+        runSpacing: _spacing,
+        children: [for (final t in tiles) SizedBox(width: width, child: t)],
+      );
+    },
+  );
+}
 
 /// The value of the point at [timestampMs] in [points] (sorted by time).
 double? _valueAt(List<ChartPoint> points, int timestampMs) {
@@ -1143,6 +1300,7 @@ class _StatTile extends StatelessWidget {
     this.valueIcon,
     this.compact = false,
     this.tooltip,
+    this.onTap,
   });
 
   final String label;
@@ -1161,53 +1319,60 @@ class _StatTile extends StatelessWidget {
   /// Plain-language explanation, shown on hover or long press.
   final String? tooltip;
 
+  /// Leads to the details, e.g. the tile's chart.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final valueStyle = compact ? text.titleLarge : text.headlineMedium;
     final tile = ConstrainedBox(
-      constraints: const BoxConstraints.tightFor(width: 200)
-          .copyWith(minHeight: 110, maxHeight: double.infinity),
+      constraints: const BoxConstraints(minHeight: 110),
       child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  if (color != null) ...[
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(2),
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (color != null) ...[
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: text.labelMedium,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 6),
                   ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: text.labelMedium,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  if (valueIcon != null) ...[
-                    valueIcon!,
-                    const SizedBox(width: 6),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    if (valueIcon != null) ...[
+                      valueIcon!,
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(child: Text(value, style: valueStyle)),
                   ],
-                  Flexible(child: Text(value, style: valueStyle)),
-                ],
-              ),
-              if (detail != null) Text(detail!, style: text.bodySmall),
-            ],
+                ),
+                if (detail != null) Text(detail!, style: text.bodySmall),
+              ],
+            ),
           ),
         ),
       ),

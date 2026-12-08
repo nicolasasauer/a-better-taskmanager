@@ -416,5 +416,9 @@
   "agentRemoveBody": "Er wird beendet, und der Verlauf, den er aufgezeichnet hat, wird gelöscht. Der Verlauf, den die App aufzeichnet, während sie offen ist, bleibt.",
   "zoomedTo": "{from} – {to}",
   "zoomedStatus": "Vergrößert: {span}",
-  "zoomReset": "Ganzer Zeitraum"
+  "zoomReset": "Ganzer Zeitraum",
+  "disk": "Datenträger",
+  "livePanelTitle": "Live",
+  "livePanelHide": "Live-Leiste ausblenden",
+  "livePanelShow": "Live-Leiste einblenden"
 }

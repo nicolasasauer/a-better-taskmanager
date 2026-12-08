@@ -1474,5 +1474,15 @@
   "zoomReset": "Whole span",
   "@zoomReset": {
     "description": "Button that leaves the zoom and shows the whole chosen time span."
+  },
+  "disk": "Disk",
+  "@disk": {
+    "description": "Stat tile: active time of the busiest drive."
+  },
+  "livePanelTitle": "Live",
+  "livePanelHide": "Hide the live panel",
+  "livePanelShow": "Show the live panel",
+  "@livePanelTitle": {
+    "description": "Heading of the narrow panel with small live charts beside the pages."
   }
 }

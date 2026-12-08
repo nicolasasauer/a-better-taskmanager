@@ -2596,6 +2596,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Whole span'**
   String get zoomReset;
+
+  /// Stat tile: active time of the busiest drive.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk'**
+  String get disk;
+
+  /// Heading of the narrow panel with small live charts beside the pages.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get livePanelTitle;
+
+  /// No description provided for @livePanelHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the live panel'**
+  String get livePanelHide;
+
+  /// No description provided for @livePanelShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the live panel'**
+  String get livePanelShow;
 }
 
 class _AppLocalizationsDelegate

@@ -339,12 +339,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String swapUsage(String used, String total) {
-    return 'Swap: $used of $total';
+    return 'Swap: $used / $total';
   }
 
   @override
   String pageFileUsage(String used, String total) {
-    return 'Page file: $used of $total';
+    return 'Page file: $used / $total';
   }
 
   @override
@@ -355,7 +355,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String commitUsage(String used, String limit) {
-    return 'Committed: $used of $limit';
+    return 'Committed: $used / $limit';
   }
 
   @override

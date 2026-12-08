@@ -1722,4 +1722,50 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get themeToLight => 'Zum hellen Design wechseln';
+
+  @override
+  String get swapChartTitle => 'Belegter Swap';
+
+  @override
+  String get pageFileChartTitle => 'Belegte Auslagerungsdatei';
+
+  @override
+  String get swapChartHint =>
+      'Wie viel Speicher auf den Swap-Bereich der Festplatte ausgelagert ist, im Zeitverlauf. Klicke auf einen Zeitpunkt, um zu sehen, wessen Speicher es ist.';
+
+  @override
+  String get pageFileChartHint =>
+      'Wie viel der Auslagerungsdatei belegt ist, im Zeitverlauf. Klicke auf einen Zeitpunkt, um zu sehen, welche Programme Speicher außerhalb des RAM haben.';
+
+  @override
+  String swapTooltip(String used, String total) {
+    return '$used von $total';
+  }
+
+  @override
+  String get columnSwap => 'Swap';
+
+  @override
+  String get columnNotInRam => 'Nicht im RAM';
+
+  @override
+  String get swapColumnHint =>
+      'Speicher des Prozesses, der im Swap-Bereich auf der Festplatte liegt.';
+
+  @override
+  String get notInRamHint =>
+      'Privater Speicher des Programms, der nicht im RAM liegt: ausgelagert, komprimiert oder reserviert, aber nie benutzt. Windows sagt nicht, wie viel davon in der Auslagerungsdatei liegt – das ist also der Höchstwert.';
+
+  @override
+  String get noSwappedProcesses => 'Nichts ausgelagert';
+
+  @override
+  String eventSwapGrew(String amount) {
+    return 'Swap um $amount gewachsen';
+  }
+
+  @override
+  String eventSwapGrewBy(String amount, String process, String processAmount) {
+    return 'Swap um $amount gewachsen – am meisten von $process (+$processAmount)';
+  }
 }

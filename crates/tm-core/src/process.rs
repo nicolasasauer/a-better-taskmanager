@@ -21,6 +21,9 @@ pub struct ProcessSnapshot {
     pub gpu_percent: Option<f32>,
     /// Start time in seconds since the Unix epoch.
     pub start_time_s: u64,
+    /// Memory of the process that is not in RAM, in bytes; `None` if
+    /// unknown (see [`swapped_bytes`]).
+    pub swap_bytes: Option<u64>,
 }
 
 impl ProcessSnapshot {
@@ -46,7 +49,74 @@ impl ProcessSnapshot {
             disk_write_bytes_per_sec: per_sec(disk.written_bytes),
             gpu_percent: p.gpu_usage(),
             start_time_s: p.start_time(),
+            swap_bytes: swapped_bytes(p.pid().as_u32()),
         }
+    }
+}
+
+/// Memory of process `pid` that is not in RAM.
+///
+/// Linux: the bytes in swap (`VmSwap`). Windows has no per-process page
+/// file figure; this is the private memory outside the working set – paged
+/// out, compressed in RAM, or reserved but never touched – so it is an upper
+/// bound of what the process has in the page file.
+pub fn swapped_bytes(pid: u32) -> Option<u64> {
+    imp::swapped_bytes(pid)
+}
+
+/// The `VmSwap` line of a `/proc/<pid>/status` file, in bytes.
+#[allow(dead_code)] // only used on Linux
+fn parse_vm_swap(status: &str) -> Option<u64> {
+    let line = status.lines().find(|l| l.starts_with("VmSwap:"))?;
+    let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kib * 1024)
+}
+
+#[cfg(target_os = "linux")]
+mod imp {
+    pub fn swapped_bytes(pid: u32) -> Option<u64> {
+        // Kernel threads have no VmSwap line: they have no memory of their own.
+        let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+        super::parse_vm_swap(&status)
+    }
+}
+
+#[cfg(windows)]
+mod imp {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::ProcessStatus::{
+        K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX2,
+    };
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+
+    pub fn swapped_bytes(pid: u32) -> Option<u64> {
+        // SAFETY: plain FFI calls; the handle is closed below.
+        unsafe {
+            let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if handle.is_null() {
+                return None;
+            }
+            let mut counters: PROCESS_MEMORY_COUNTERS_EX2 = std::mem::zeroed();
+            let size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32;
+            counters.cb = size;
+            let ok = K32GetProcessMemoryInfo(
+                handle,
+                (&mut counters as *mut PROCESS_MEMORY_COUNTERS_EX2)
+                    .cast::<PROCESS_MEMORY_COUNTERS>(),
+                size,
+            ) != 0;
+            CloseHandle(handle);
+            ok.then(|| {
+                (counters.PrivateUsage as u64).saturating_sub(counters.PrivateWorkingSetSize as u64)
+            })
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+mod imp {
+    pub fn swapped_bytes(_pid: u32) -> Option<u64> {
+        None
     }
 }
 
@@ -73,5 +143,19 @@ mod tests {
         assert_eq!(normalise_cpu(50.0, 1), 50.0);
         assert_eq!(normalise_cpu(900.0, 8), 100.0);
         assert_eq!(normalise_cpu(10.0, 0), 0.0);
+    }
+
+    #[test]
+    fn reads_the_swapped_size_from_proc_status() {
+        let status = "Name:\tbash\nVmRSS:\t   4096 kB\nVmSwap:\t    12 kB\nThreads:\t1\n";
+        assert_eq!(parse_vm_swap(status), Some(12 * 1024));
+        assert_eq!(parse_vm_swap("Name:\tkthreadd\n"), None);
+    }
+
+    #[test]
+    fn knows_how_much_of_this_process_is_swapped() {
+        if cfg!(any(target_os = "linux", windows)) {
+            assert!(swapped_bytes(std::process::id()).is_some());
+        }
     }
 }

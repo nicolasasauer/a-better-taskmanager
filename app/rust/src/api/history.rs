@@ -186,6 +186,8 @@ pub struct HistoryPointSample {
     pub memory_used_avg: i64,
     pub memory_used_max: i64,
     pub memory_total: i64,
+    /// Most swap / page file in use during the span.
+    pub swap_used_max: i64,
     pub page_out_avg: Option<i64>,
     pub page_out_max: Option<i64>,
     pub disk_active_avg: Option<f32>,
@@ -209,6 +211,8 @@ pub struct HistoryProcess {
     /// Read + write bytes per second.
     pub disk: i64,
     pub gpu: Option<f32>,
+    /// Bytes not in RAM; `None` where unknown.
+    pub swap: Option<i64>,
 }
 
 /// System totals between `from_ms` and `to_ms` in at most `max_points` spans.
@@ -247,6 +251,7 @@ pub fn history_points(
             memory_used_avg: i64_of(p.memory_used_avg),
             memory_used_max: i64_of(p.memory_used_max),
             memory_total: i64_of(p.memory_total),
+            swap_used_max: i64_of(p.swap_used_max),
             page_out_avg: opt(p.page_out_avg),
             page_out_max: opt(p.page_out_max),
             disk_active_avg: p.disk_active_avg,
@@ -288,6 +293,7 @@ pub fn history_processes_at(
             memory: i64_of(p.memory),
             disk: i64_of(p.disk),
             gpu: p.gpu,
+            swap: p.swap.map(i64_of),
         })
         .collect())
 }

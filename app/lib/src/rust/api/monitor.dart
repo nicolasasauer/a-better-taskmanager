@@ -231,6 +231,10 @@ class ProcessSample {
   /// Seconds since the Unix epoch.
   final PlatformInt64 startTimeS;
 
+  /// Memory not in RAM, in bytes: in swap (Linux); outside the working set
+  /// (Windows – paged out or compressed). `None` where unknown.
+  final PlatformInt64? swapBytes;
+
   const ProcessSample({
     required this.pid,
     this.parentPid,
@@ -242,6 +246,7 @@ class ProcessSample {
     required this.diskWriteBytesPerSec,
     this.gpuPercent,
     required this.startTimeS,
+    this.swapBytes,
   });
 
   @override
@@ -255,7 +260,8 @@ class ProcessSample {
       diskReadBytesPerSec.hashCode ^
       diskWriteBytesPerSec.hashCode ^
       gpuPercent.hashCode ^
-      startTimeS.hashCode;
+      startTimeS.hashCode ^
+      swapBytes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -271,7 +277,8 @@ class ProcessSample {
           diskReadBytesPerSec == other.diskReadBytesPerSec &&
           diskWriteBytesPerSec == other.diskWriteBytesPerSec &&
           gpuPercent == other.gpuPercent &&
-          startTimeS == other.startTimeS;
+          startTimeS == other.startTimeS &&
+          swapBytes == other.swapBytes;
 }
 
 /// One sample of system-wide metrics, as sent to Dart.

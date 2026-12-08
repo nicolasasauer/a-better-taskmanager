@@ -25,6 +25,8 @@ pub struct Collector {
     process_interval: Duration,
     last_process_refresh: Option<Instant>,
     paging: PagingReader,
+    /// Page file usage from the last paging reading (Windows), 0–100.
+    page_file_usage: Option<f32>,
     drives: DriveReader,
     networks: NetworkReader,
     gpus: GpuReader,
@@ -44,6 +46,7 @@ impl Collector {
             process_interval: crate::DEFAULT_PROCESS_INTERVAL,
             last_process_refresh: None,
             paging: PagingReader::new(),
+            page_file_usage: None,
             drives: DriveReader::new(),
             networks: NetworkReader::new(),
             gpus: GpuReader::new(),
@@ -79,6 +82,9 @@ impl Collector {
         // Paging rates are averages, so reading them as often as the process
         // list is enough and keeps the 100 ms tick cheap.
         let paging = processes_due.then(|| self.paging.read());
+        if let Some(p) = &paging {
+            self.page_file_usage = p.page_file_usage_percent;
+        }
         let drives = processes_due.then(|| self.drives.read());
         let networks = processes_due.then(|| self.networks.read());
         let cpu = CpuSnapshot {
@@ -88,7 +94,14 @@ impl Collector {
         let memory = MemorySnapshot {
             used: self.system.used_memory(),
             total: self.system.total_memory(),
-            swap_used: self.system.used_swap(),
+            swap_used: match self.page_file_usage {
+                // sysinfo's Windows value is commit charge beyond RAM, not
+                // what is in the page file.
+                Some(percent) => {
+                    (self.system.total_swap() as f64 * f64::from(percent) / 100.0) as u64
+                }
+                None => self.system.used_swap(),
+            },
             swap_total: self.system.total_swap(),
         };
 

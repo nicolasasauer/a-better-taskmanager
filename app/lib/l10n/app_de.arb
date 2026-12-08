@@ -422,5 +422,17 @@
   "livePanelHide": "Live-Leiste ausblenden",
   "livePanelShow": "Live-Leiste einblenden",
   "themeToDark": "Zum dunklen Design wechseln",
-  "themeToLight": "Zum hellen Design wechseln"
+  "themeToLight": "Zum hellen Design wechseln",
+  "swapChartTitle": "Belegter Swap",
+  "pageFileChartTitle": "Belegte Auslagerungsdatei",
+  "swapChartHint": "Wie viel Speicher auf den Swap-Bereich der Festplatte ausgelagert ist, im Zeitverlauf. Klicke auf einen Zeitpunkt, um zu sehen, wessen Speicher es ist.",
+  "pageFileChartHint": "Wie viel der Auslagerungsdatei belegt ist, im Zeitverlauf. Klicke auf einen Zeitpunkt, um zu sehen, welche Programme Speicher außerhalb des RAM haben.",
+  "swapTooltip": "{used} von {total}",
+  "columnSwap": "Swap",
+  "columnNotInRam": "Nicht im RAM",
+  "swapColumnHint": "Speicher des Prozesses, der im Swap-Bereich auf der Festplatte liegt.",
+  "notInRamHint": "Privater Speicher des Programms, der nicht im RAM liegt: ausgelagert, komprimiert oder reserviert, aber nie benutzt. Windows sagt nicht, wie viel davon in der Auslagerungsdatei liegt – das ist also der Höchstwert.",
+  "noSwappedProcesses": "Nichts ausgelagert",
+  "eventSwapGrew": "Swap um {amount} gewachsen",
+  "eventSwapGrewBy": "Swap um {amount} gewachsen – am meisten von {process} (+{processAmount})"
 }

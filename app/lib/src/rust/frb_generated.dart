@@ -1769,8 +1769,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   HistoryPointSample dco_decode_history_point_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 16)
-      throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
+    if (arr.length != 17)
+      throw Exception('unexpected arr length: expect 17 but see ${arr.length}');
     return HistoryPointSample(
       timestampMs: dco_decode_i_64(arr[0]),
       cpuAvg: dco_decode_f_32(arr[1]),
@@ -1778,16 +1778,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       memoryUsedAvg: dco_decode_i_64(arr[3]),
       memoryUsedMax: dco_decode_i_64(arr[4]),
       memoryTotal: dco_decode_i_64(arr[5]),
-      pageOutAvg: dco_decode_opt_box_autoadd_i_64(arr[6]),
-      pageOutMax: dco_decode_opt_box_autoadd_i_64(arr[7]),
-      diskActiveAvg: dco_decode_opt_box_autoadd_f_32(arr[8]),
-      diskActiveMax: dco_decode_opt_box_autoadd_f_32(arr[9]),
-      diskAvg: dco_decode_opt_box_autoadd_i_64(arr[10]),
-      diskMax: dco_decode_opt_box_autoadd_i_64(arr[11]),
-      netAvg: dco_decode_opt_box_autoadd_i_64(arr[12]),
-      netMax: dco_decode_opt_box_autoadd_i_64(arr[13]),
-      gpuAvg: dco_decode_opt_box_autoadd_f_32(arr[14]),
-      gpuMax: dco_decode_opt_box_autoadd_f_32(arr[15]),
+      swapUsedMax: dco_decode_i_64(arr[6]),
+      pageOutAvg: dco_decode_opt_box_autoadd_i_64(arr[7]),
+      pageOutMax: dco_decode_opt_box_autoadd_i_64(arr[8]),
+      diskActiveAvg: dco_decode_opt_box_autoadd_f_32(arr[9]),
+      diskActiveMax: dco_decode_opt_box_autoadd_f_32(arr[10]),
+      diskAvg: dco_decode_opt_box_autoadd_i_64(arr[11]),
+      diskMax: dco_decode_opt_box_autoadd_i_64(arr[12]),
+      netAvg: dco_decode_opt_box_autoadd_i_64(arr[13]),
+      netMax: dco_decode_opt_box_autoadd_i_64(arr[14]),
+      gpuAvg: dco_decode_opt_box_autoadd_f_32(arr[15]),
+      gpuMax: dco_decode_opt_box_autoadd_f_32(arr[16]),
     );
   }
 
@@ -1795,8 +1796,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   HistoryProcess dco_decode_history_process(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return HistoryProcess(
       pid: dco_decode_u_32(arr[0]),
       name: dco_decode_String(arr[1]),
@@ -1804,6 +1805,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       memory: dco_decode_i_64(arr[3]),
       disk: dco_decode_i_64(arr[4]),
       gpu: dco_decode_opt_box_autoadd_f_32(arr[5]),
+      swap: dco_decode_opt_box_autoadd_i_64(arr[6]),
     );
   }
 
@@ -2084,8 +2086,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ProcessSample dco_decode_process_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return ProcessSample(
       pid: dco_decode_u_32(arr[0]),
       parentPid: dco_decode_opt_box_autoadd_u_32(arr[1]),
@@ -2097,6 +2099,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       diskWriteBytesPerSec: dco_decode_i_64(arr[7]),
       gpuPercent: dco_decode_opt_box_autoadd_f_32(arr[8]),
       startTimeS: dco_decode_i_64(arr[9]),
+      swapBytes: dco_decode_opt_box_autoadd_i_64(arr[10]),
     );
   }
 
@@ -2711,6 +2714,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_memoryUsedAvg = sse_decode_i_64(deserializer);
     var var_memoryUsedMax = sse_decode_i_64(deserializer);
     var var_memoryTotal = sse_decode_i_64(deserializer);
+    var var_swapUsedMax = sse_decode_i_64(deserializer);
     var var_pageOutAvg = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_pageOutMax = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_diskActiveAvg = sse_decode_opt_box_autoadd_f_32(deserializer);
@@ -2728,6 +2732,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       memoryUsedAvg: var_memoryUsedAvg,
       memoryUsedMax: var_memoryUsedMax,
       memoryTotal: var_memoryTotal,
+      swapUsedMax: var_swapUsedMax,
       pageOutAvg: var_pageOutAvg,
       pageOutMax: var_pageOutMax,
       diskActiveAvg: var_diskActiveAvg,
@@ -2750,6 +2755,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_memory = sse_decode_i_64(deserializer);
     var var_disk = sse_decode_i_64(deserializer);
     var var_gpu = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_swap = sse_decode_opt_box_autoadd_i_64(deserializer);
     return HistoryProcess(
       pid: var_pid,
       name: var_name,
@@ -2757,6 +2763,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       memory: var_memory,
       disk: var_disk,
       gpu: var_gpu,
+      swap: var_swap,
     );
   }
 
@@ -3268,6 +3275,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_diskWriteBytesPerSec = sse_decode_i_64(deserializer);
     var var_gpuPercent = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_startTimeS = sse_decode_i_64(deserializer);
+    var var_swapBytes = sse_decode_opt_box_autoadd_i_64(deserializer);
     return ProcessSample(
       pid: var_pid,
       parentPid: var_parentPid,
@@ -3279,6 +3287,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       diskWriteBytesPerSec: var_diskWriteBytesPerSec,
       gpuPercent: var_gpuPercent,
       startTimeS: var_startTimeS,
+      swapBytes: var_swapBytes,
     );
   }
 
@@ -3874,6 +3883,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.memoryUsedAvg, serializer);
     sse_encode_i_64(self.memoryUsedMax, serializer);
     sse_encode_i_64(self.memoryTotal, serializer);
+    sse_encode_i_64(self.swapUsedMax, serializer);
     sse_encode_opt_box_autoadd_i_64(self.pageOutAvg, serializer);
     sse_encode_opt_box_autoadd_i_64(self.pageOutMax, serializer);
     sse_encode_opt_box_autoadd_f_32(self.diskActiveAvg, serializer);
@@ -3898,6 +3908,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.memory, serializer);
     sse_encode_i_64(self.disk, serializer);
     sse_encode_opt_box_autoadd_f_32(self.gpu, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.swap, serializer);
   }
 
   @protected
@@ -4379,6 +4390,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.diskWriteBytesPerSec, serializer);
     sse_encode_opt_box_autoadd_f_32(self.gpuPercent, serializer);
     sse_encode_i_64(self.startTimeS, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.swapBytes, serializer);
   }
 
   @protected

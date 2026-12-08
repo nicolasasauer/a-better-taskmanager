@@ -15,6 +15,9 @@ enum EventKind {
   /// Memory ran short and the system started swapping.
   swapping,
 
+  /// The swap / page file in use grew notably (see [MonitorEvent.bytes]).
+  swapGrew,
+
   /// A program that uses a notable amount of CPU or memory started or ended.
   processStarted,
   processEnded,
@@ -40,6 +43,8 @@ class MonitorEvent {
     this.pid,
     this.percent,
     this.drive,
+    this.bytes,
+    this.processBytes,
   });
 
   final int timestampMs;
@@ -52,6 +57,11 @@ class MonitorEvent {
   /// CPU usage for spikes, active time for busy drives.
   final double? percent;
   final DriveSample? drive;
+
+  /// For [EventKind.swapGrew]: how much the swap in use grew, and how much
+  /// of that was [process]'s.
+  final int? bytes;
+  final int? processBytes;
 
   @override
   String toString() => 'MonitorEvent($timestampMs, $kind, $process)';
@@ -146,6 +156,11 @@ class EventDetector {
   static const notableCpuPercent = 10.0;
   static const notableMemoryBytes = 500 << 20;
 
+  /// Growth of the swap in use that is an event, and how long it must have
+  /// stopped growing before the event is reported with its full amount.
+  static const swapGrowthBytes = 256 << 20;
+  static const swapSettle = Duration(seconds: 10);
+
   /// A started process is reported if it becomes notable this soon.
   static const startWindow = Duration(seconds: 60);
 
@@ -168,6 +183,8 @@ class EventDetector {
   bool _diskArmed = true;
 
   MemoryPressure _pressure = MemoryPressure.relaxed;
+  _SwapState? _swapStart;
+  _SwapState? _swapPeak;
   final _backgroundLastBusyMs = <EventKind, int>{};
   final _crashPids = <int>{};
 
@@ -179,8 +196,12 @@ class EventDetector {
     required double cpuPercent,
     DrivePoint? drive,
     MemoryPressure pressure = MemoryPressure.relaxed,
+    int? swapUsedBytes,
   }) {
     final events = <MonitorEvent>[];
+    if (swapUsedBytes != null) {
+      _swap(events, timestampMs, swapUsedBytes, processes);
+    }
     _cpu(events, timestampMs, processes, cpuPercent);
     if (drive != null) _disk(events, timestampMs, drive);
     if (pressure == MemoryPressure.swapping &&
@@ -225,6 +246,56 @@ class EventDetector {
       _cpuHighSinceMs = null;
       if (cpu < cpuRearmPercent) _cpuArmed = true;
     }
+  }
+
+  /// A growth episode runs from the lowest swap use to its peak, and ends
+  /// once the swap hasn't grown for [swapSettle].
+  void _swap(
+    List<MonitorEvent> events,
+    int ts,
+    int used,
+    List<ProcessSample> processes,
+  ) {
+    _SwapState now() => _SwapState(ts, used, {
+      for (final p in processes)
+        if ((p.swapBytes ?? 0) > 0) p.pid: (p.name, p.swapBytes!),
+    });
+    final start = _swapStart;
+    final peak = _swapPeak;
+    if (start == null || peak == null || used < start.bytes) {
+      _swapStart = _swapPeak = now();
+      return;
+    }
+    if (used > peak.bytes) {
+      _swapPeak = now();
+      return;
+    }
+    if (ts - peak.timestampMs < swapSettle.inMilliseconds) return;
+    final grown = peak.bytes - start.bytes;
+    if (grown >= swapGrowthBytes) {
+      // The process whose swap grew the most over the episode.
+      (int, String, int)? top;
+      for (final MapEntry(key: pid, value: (name, bytes))
+          in peak.byPid.entries) {
+        final delta = bytes - (start.byPid[pid]?.$2 ?? 0);
+        if (delta > 0 && (top == null || delta > top.$3)) {
+          top = (pid, name, delta);
+        }
+      }
+      // Dated at the peak, so the processes of that moment show whose
+      // memory went out.
+      events.add(
+        MonitorEvent(
+          peak.timestampMs,
+          EventKind.swapGrew,
+          process: top?.$2,
+          pid: top?.$1,
+          bytes: grown,
+          processBytes: top?.$3,
+        ),
+      );
+    }
+    _swapStart = _swapPeak = now();
   }
 
   void _disk(List<MonitorEvent> events, int ts, DrivePoint drive) {
@@ -334,4 +405,13 @@ class EventDetector {
     }
     return top;
   }
+}
+
+/// Swap use at a moment, and each process's share of it.
+class _SwapState {
+  _SwapState(this.timestampMs, this.bytes, this.byPid);
+
+  final int timestampMs;
+  final int bytes;
+  final Map<int, (String, int)> byPid;
 }

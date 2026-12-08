@@ -81,6 +81,8 @@ pub struct ProcessRecord {
     /// Read + write bytes per second.
     pub disk: u64,
     pub gpu: Option<f32>,
+    /// Bytes not in RAM (see [`ProcessSnapshot::swap_bytes`]).
+    pub swap: Option<u64>,
 }
 
 impl Record {
@@ -149,6 +151,7 @@ fn busiest(list: &[ProcessSnapshot]) -> Vec<ProcessRecord> {
         &|p| f64::from(p.gpu_percent.unwrap_or(0.0)),
         TOP_GPU_PER_LIST,
     );
+    add_top(&|p| p.swap_bytes.unwrap_or(0) as f64, TOP_PER_LIST);
     chosen
         .into_iter()
         .map(|p| ProcessRecord {
@@ -158,6 +161,7 @@ fn busiest(list: &[ProcessSnapshot]) -> Vec<ProcessRecord> {
             memory: p.memory_bytes,
             disk: disk(p),
             gpu: p.gpu_percent,
+            swap: p.swap_bytes,
         })
         .collect()
 }
@@ -202,7 +206,7 @@ pub struct HistoryPoint {
 }
 
 /// A process at a moment (full resolution) or over a minute (average CPU,
-/// disk; maximum memory, GPU).
+/// disk; maximum memory, GPU, swap).
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoredProcess {
     pub pid: u32,
@@ -211,6 +215,8 @@ pub struct StoredProcess {
     pub memory: u64,
     pub disk: u64,
     pub gpu: Option<f32>,
+    /// `None` where unknown, also in history written before it was stored.
+    pub swap: Option<u64>,
 }
 
 /// The database could not be opened or written.
@@ -251,7 +257,8 @@ CREATE TABLE IF NOT EXISTS samples (
 );
 CREATE TABLE IF NOT EXISTS processes (
     ts INTEGER NOT NULL, pid INTEGER NOT NULL, name TEXT NOT NULL,
-    cpu REAL NOT NULL, mem INTEGER NOT NULL, disk INTEGER NOT NULL, gpu REAL
+    cpu REAL NOT NULL, mem INTEGER NOT NULL, disk INTEGER NOT NULL, gpu REAL,
+    swap INTEGER
 );
 CREATE INDEX IF NOT EXISTS processes_ts ON processes (ts);
 CREATE TABLE IF NOT EXISTS samples_min (
@@ -267,7 +274,8 @@ CREATE TABLE IF NOT EXISTS samples_min (
 );
 CREATE TABLE IF NOT EXISTS processes_min (
     ts INTEGER NOT NULL, pid INTEGER NOT NULL, name TEXT NOT NULL,
-    cpu REAL NOT NULL, mem INTEGER NOT NULL, disk INTEGER NOT NULL, gpu REAL
+    cpu REAL NOT NULL, mem INTEGER NOT NULL, disk INTEGER NOT NULL, gpu REAL,
+    swap INTEGER
 );
 CREATE INDEX IF NOT EXISTS processes_min_ts ON processes_min (ts);
 CREATE TABLE IF NOT EXISTS events (
@@ -294,11 +302,29 @@ const BUCKET_POINTS: &str = "
            AVG(gpu_avg), MAX(gpu_max)
     FROM samples_min WHERE ts >= ?2 AND ts < ?3 GROUP BY 1 ORDER BY 1";
 
+/// Tables that gained the `swap` column after the first release.
+const SWAP_TABLES: [&str; 2] = ["processes", "processes_min"];
+
+/// Whether `table` has a column named `column`.
+fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let names = stmt.query_map([], |r| r.get::<_, String>(1))?;
+    for name in names {
+        if name? == column {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// The history database.
 pub struct HistoryStore {
     conn: Connection,
     path: Option<PathBuf>,
     retention: Retention,
+    /// The process tables have the `swap` column. A read-only database
+    /// written by an older version may not.
+    has_swap: bool,
 }
 
 fn i64_of(v: u64) -> i64 {
@@ -349,10 +375,12 @@ impl HistoryStore {
             }
             Err(e) => return Err(e),
         };
+        let has_swap = has_column(&conn, "processes", "swap")?;
         Ok(Self {
             conn,
             path: Some(path),
             retention: Retention::default(),
+            has_swap,
         })
     }
 
@@ -373,10 +401,16 @@ impl HistoryStore {
         // Keep the write-ahead log from staying large after a burst.
         conn.execute_batch("PRAGMA synchronous = NORMAL; PRAGMA journal_size_limit = 4194304;")?;
         conn.execute_batch(SCHEMA)?;
+        for table in SWAP_TABLES {
+            if !has_column(&conn, table, "swap")? {
+                conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN swap INTEGER"))?;
+            }
+        }
         Ok(Self {
             conn,
             path,
             retention,
+            has_swap: true,
         })
     }
 
@@ -396,8 +430,10 @@ impl HistoryStore {
             let mut sample = tx.prepare_cached(
                 "INSERT OR REPLACE INTO samples VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             )?;
-            let mut process =
-                tx.prepare_cached("INSERT INTO processes VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")?;
+            let mut process = tx.prepare_cached(
+                "INSERT INTO processes (ts, pid, name, cpu, mem, disk, gpu, swap)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            )?;
             for r in records {
                 let d = r.devices.clone().unwrap_or_default();
                 let opt = |v: Option<u64>| v.map(i64_of);
@@ -425,6 +461,7 @@ impl HistoryStore {
                         i64_of(p.memory),
                         i64_of(p.disk),
                         p.gpu,
+                        p.swap.map(i64_of),
                     ])?;
                 }
             }
@@ -627,8 +664,10 @@ impl HistoryStore {
                 ("processes_min", ts / bucket * bucket)
             }
         };
+        let swap = if self.has_swap { "swap" } else { "NULL" };
         let mut stmt = self.conn.prepare_cached(&format!(
-            "SELECT pid, name, cpu, mem, disk, gpu FROM {table} WHERE ts = ?1 ORDER BY cpu DESC"
+            "SELECT pid, name, cpu, mem, disk, gpu, {swap} FROM {table}
+             WHERE ts = ?1 ORDER BY cpu DESC"
         ))?;
         let rows = stmt.query_map([at], |r| {
             Ok(StoredProcess {
@@ -638,6 +677,7 @@ impl HistoryStore {
                 memory: u64_of(r.get(3)?),
                 disk: u64_of(r.get(4)?),
                 gpu: r.get::<_, Option<f64>>(5)?.map(|v| v as f32),
+                swap: r.get::<_, Option<i64>>(6)?.map(u64_of),
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -696,12 +736,13 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
         disk: f64,
         mem: i64,
         gpu: Option<f64>,
+        swap: Option<i64>,
     }
     let mut lists: HashMap<i64, std::collections::HashSet<i64>> = HashMap::new();
     let mut by_bucket: HashMap<i64, HashMap<i64, Agg>> = HashMap::new();
     {
         let mut stmt = tx.prepare(
-            "SELECT ts, pid, name, cpu, mem, disk, gpu FROM processes
+            "SELECT ts, pid, name, cpu, mem, disk, gpu, swap FROM processes
              WHERE ts >= ?1 AND ts < ?2",
         )?;
         let mut rows = stmt.query([from, to])?;
@@ -719,6 +760,7 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
                     disk: 0.0,
                     mem: 0,
                     gpu: None,
+                    swap: None,
                 });
             a.name = r.get(2)?;
             a.cpu += r.get::<_, f64>(3)?;
@@ -727,9 +769,15 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
             if let Some(g) = r.get::<_, Option<f64>>(6)? {
                 a.gpu = Some(a.gpu.unwrap_or(0.0).max(g));
             }
+            if let Some(v) = r.get::<_, Option<i64>>(7)? {
+                a.swap = Some(a.swap.unwrap_or(0).max(v));
+            }
         }
     }
-    let mut insert = tx.prepare("INSERT INTO processes_min VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")?;
+    let mut insert = tx.prepare(
+        "INSERT INTO processes_min (ts, pid, name, cpu, mem, disk, gpu, swap)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+    )?;
     for (b, procs) in by_bucket {
         let n = lists.get(&b).map_or(1, |l| l.len().max(1)) as f64;
         let mut all: Vec<(i64, Agg)> = procs.into_iter().collect();
@@ -745,6 +793,7 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
         top(&|a| a.cpu);
         top(&|a| a.mem as f64);
         top(&|a| a.disk);
+        top(&|a| a.swap.unwrap_or(0) as f64);
         for (pid, a) in all.iter().filter(|(pid, _)| keep.contains(pid)) {
             insert.execute(params![
                 b,
@@ -754,6 +803,7 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
                 a.mem,
                 (a.disk / n).round() as i64,
                 a.gpu,
+                a.swap,
             ])?;
         }
     }
@@ -955,6 +1005,7 @@ mod tests {
             memory: u64::from(pid) << 20,
             disk: 100,
             gpu: None,
+            swap: None,
         }
     }
 
@@ -972,6 +1023,7 @@ mod tests {
                 disk_write_bytes_per_sec: 0,
                 gpu_percent: None,
                 start_time_s: 0,
+                swap_bytes: Some(if i == 5 { 1 << 30 } else { 0 }),
             })
             .collect();
         let kept = busiest(&list);
@@ -979,10 +1031,83 @@ mod tests {
         assert_eq!(pids[0], 7, "busiest CPU first");
         assert!(pids.contains(&99) && pids.contains(&90), "top memory");
         assert!(pids.contains(&3), "top disk");
-        assert!(kept.len() <= 3 * TOP_PER_LIST);
+        assert!(pids.contains(&5), "top swap");
+        assert_eq!(
+            kept.iter().find(|p| p.pid == 5).unwrap().swap,
+            Some(1 << 30)
+        );
+        assert!(kept.len() <= 4 * TOP_PER_LIST);
         let mut unique = pids.clone();
         unique.dedup();
         assert_eq!(unique.len(), pids.len(), "each process once");
+    }
+
+    #[test]
+    fn stores_swap_per_process_and_keeps_the_most_per_minute() {
+        let mut store = HistoryStore::open_in_memory(Retention::default()).unwrap();
+        let swapped = |ts: u64, swap: u64| {
+            let mut p = proc(4, "browser", 0.0);
+            p.swap = Some(swap);
+            record(ts, 5.0, vec![p, proc(1, "idle", 1.0)])
+        };
+        store
+            .record(&[
+                swapped(10 * MIN, 100 << 20),
+                swapped(10 * MIN + 1000, 300 << 20),
+            ])
+            .unwrap();
+        let at = store
+            .processes_at(10 * MIN + 1000, Duration::from_millis(100))
+            .unwrap();
+        let browser = at.iter().find(|p| p.pid == 4).unwrap();
+        assert_eq!(browser.swap, Some(300 << 20));
+        assert_eq!(at.iter().find(|p| p.pid == 1).unwrap().swap, None);
+
+        store.maintain(12 * MIN).unwrap();
+        store.conn.execute("DELETE FROM processes", []).unwrap();
+        let minute = store
+            .processes_at(10 * MIN + 30_000, Duration::from_millis(100))
+            .unwrap();
+        assert_eq!(
+            minute.iter().find(|p| p.pid == 4).unwrap().swap,
+            Some(300 << 20),
+            "the most of the minute"
+        );
+    }
+
+    #[test]
+    fn adds_the_swap_column_to_an_older_database() {
+        let dir = std::env::temp_dir().join(format!("tm-history-old-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        {
+            let conn = Connection::open(dir.join(DATABASE_FILE)).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+                 CREATE TABLE processes (
+                     ts INTEGER NOT NULL, pid INTEGER NOT NULL, name TEXT NOT NULL,
+                     cpu REAL NOT NULL, mem INTEGER NOT NULL, disk INTEGER NOT NULL, gpu REAL);
+                 INSERT INTO processes VALUES (1000, 7, 'old', 5.0, 1, 0, NULL);",
+            )
+            .unwrap();
+        }
+        // An older version's database read as is: no swap, but no error.
+        let reader = HistoryStore::open_read_only(&dir).unwrap();
+        let old = reader.processes_at(1000, Duration::ZERO).unwrap();
+        assert_eq!((old[0].name.as_str(), old[0].swap), ("old", None));
+        drop(reader);
+
+        let mut store = HistoryStore::open(&dir, Retention::default()).unwrap();
+        let mut p = proc(8, "new", 1.0);
+        p.swap = Some(42);
+        store.record(&[record(2000, 1.0, vec![p])]).unwrap();
+        let new = store.processes_at(2000, Duration::ZERO).unwrap();
+        assert_eq!(new[0].swap, Some(42));
+        assert_eq!(
+            store.processes_at(1000, Duration::ZERO).unwrap()[0].swap,
+            None
+        );
+        drop(store);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -1187,6 +1312,7 @@ mod tests {
                                 memory: u64::from(p) << 24,
                                 disk: (u64::from(p * 7) + n) % 40 * 1000,
                                 gpu: None,
+                                swap: Some(u64::from(p) << 20),
                             })
                             .collect()
                     } else {

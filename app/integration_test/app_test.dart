@@ -65,6 +65,8 @@ void main() {
     expect(self.name, isNotEmpty);
     expect(self.memoryBytes, greaterThan(0));
     expect(self.cpuPercent, inInclusiveRange(0, 100));
+    // How much of it is out of RAM is known on Linux and Windows.
+    expect(self.swapBytes, isNotNull);
     expect(list.length, greaterThan(5));
   });
 

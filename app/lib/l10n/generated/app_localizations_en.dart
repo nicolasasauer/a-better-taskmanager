@@ -1708,4 +1708,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeToLight => 'Switch to light mode';
+
+  @override
+  String get swapChartTitle => 'Swap in use';
+
+  @override
+  String get pageFileChartTitle => 'Page file in use';
+
+  @override
+  String get swapChartHint =>
+      'How much memory is moved out to the swap space on disk, over time. Click a moment to see whose memory it is.';
+
+  @override
+  String get pageFileChartHint =>
+      'How much of the page file on disk is in use, over time. Click a moment to see which programs have memory outside RAM.';
+
+  @override
+  String swapTooltip(String used, String total) {
+    return '$used of $total';
+  }
+
+  @override
+  String get columnSwap => 'Swap';
+
+  @override
+  String get columnNotInRam => 'Not in RAM';
+
+  @override
+  String get swapColumnHint =>
+      'Memory of the process that is in the swap space on disk.';
+
+  @override
+  String get notInRamHint =>
+      'Private memory of the program that is not in RAM: moved to the page file, compressed, or reserved but never used. Windows doesn\'t say how much of it is in the page file, so this is the most it can be.';
+
+  @override
+  String get noSwappedProcesses => 'Nothing swapped out';
+
+  @override
+  String eventSwapGrew(String amount) {
+    return 'Swap grew by $amount';
+  }
+
+  @override
+  String eventSwapGrewBy(String amount, String process, String processAmount) {
+    return 'Swap grew by $amount – most from $process (+$processAmount)';
+  }
 }

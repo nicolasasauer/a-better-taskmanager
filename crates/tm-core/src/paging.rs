@@ -20,6 +20,9 @@ pub struct PagingSnapshot {
     pub commit_used: Option<u64>,
     /// Maximum committable memory in bytes (RAM + page file).
     pub commit_limit: Option<u64>,
+    /// Share of the page files in use, 0–100 (Windows). `None` where the
+    /// swap usage of the system totals is exact already (Linux).
+    pub page_file_usage_percent: Option<f32>,
 }
 
 /// Reads [`PagingSnapshot`]s. Rates are averages since the previous reading
@@ -104,6 +107,7 @@ mod imp {
                 ),
                 commit_used: None,
                 commit_limit: None,
+                page_file_usage_percent: None,
             }
         }
     }
@@ -133,8 +137,9 @@ mod imp {
     };
 
     pub struct Reader {
-        /// Paging rate counters; PDH computes the rates between collections.
-        query: Option<(Query, Counter, Counter)>,
+        /// Paging rate counters (PDH computes the rates between
+        /// collections) and the page file usage.
+        query: Option<(Query, Counter, Counter, Option<Counter>)>,
     }
 
     impl Reader {
@@ -142,9 +147,10 @@ mod imp {
             let query = Query::open().and_then(|q| {
                 let pages_in = q.add("\\Memory\\Pages Input/sec")?;
                 let pages_out = q.add("\\Memory\\Pages Output/sec")?;
+                let usage = q.add("\\Paging File(_Total)\\% Usage");
                 // Baseline, so the first reading already has rates.
                 q.collect();
-                Some((q, pages_in, pages_out))
+                Some((q, pages_in, pages_out, usage))
             });
             Self { query }
         }
@@ -162,11 +168,13 @@ mod imp {
             };
             let pages = |v: usize| ok.then_some(v as u64 * page_size);
 
-            let (page_in, page_out) = match &self.query {
-                Some((q, pages_in, pages_out)) if q.collect() => {
-                    (q.value(*pages_in), q.value(*pages_out))
-                }
-                _ => (None, None),
+            let (page_in, page_out, usage) = match &self.query {
+                Some((q, pages_in, pages_out, usage)) if q.collect() => (
+                    q.value(*pages_in),
+                    q.value(*pages_out),
+                    usage.and_then(|u| q.value(u)),
+                ),
+                _ => (None, None, None),
             };
             let bytes = |pages_per_sec: Option<f64>| {
                 pages_per_sec.map(|p| (p.max(0.0) * page_size as f64).round() as u64)
@@ -176,6 +184,7 @@ mod imp {
                 page_out_bytes_per_sec: bytes(page_out),
                 commit_used: pages(info.CommitTotal),
                 commit_limit: pages(info.CommitLimit),
+                page_file_usage_percent: usage.map(|u| u.clamp(0.0, 100.0) as f32),
             }
         }
     }

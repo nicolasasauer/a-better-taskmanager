@@ -232,6 +232,57 @@ void main() {
     );
   });
 
+  testWidgets('a swap growth leads to the swap chart and whose memory it is', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    const gb = 1 << 30;
+    for (var t = 0; t <= 30000; t += 1000) {
+      final grown = t >= 5000;
+      stream.add(
+        sample(
+          t: t,
+          swapUsed: grown ? 3 * gb : gb,
+          swapTotal: 8 * gb,
+          processes: [
+            process(1, 'idle', memory: 1 << 20, swap: 0),
+            process(2, 'browser', memory: 2 << 20, swap: grown ? 2 * gb : 0),
+            process(3, 'editor', swap: 100 << 20),
+          ],
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    final swapChart = find.byKey(const Key('chart-swap'), skipOffstage: false);
+    expect(swapChart, findsOneWidget);
+    expect(find.text('Swap in use', skipOffstage: false), findsOneWidget);
+
+    const text = 'Swap grew by 2.0 GB – most from browser (+2.0 GB)';
+    final event = find.descendant(
+      of: find.byKey(const Key('events')),
+      matching: find.text(text),
+    );
+    await tester.ensureVisible(event);
+    await tester.pumpAndSettle();
+    await tester.tap(event);
+    await tester.pumpAndSettle();
+    // The swap chart in view (it is the last one, so it may not reach
+    // the top), with the processes of that moment.
+    final rect = tester.getRect(swapChart);
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.bottom, lessThanOrEqualTo(1600));
+    final top = find.byKey(const Key('top-processes'));
+    expect(
+      find.descendant(of: top, matching: find.text('Swap')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: top, matching: find.text('editor')),
+      findsOneWidget,
+      reason: 'listed by swap only',
+    );
+  });
+
   testWidgets('events card keeps its height; German', (tester) async {
     await tester.pumpWidget(shell(locale: const Locale('de')));
     stream.add(sample(t: 0, processes: [process(1, 'idle')]));
@@ -440,6 +491,7 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.text('Belegter Swap', skipOffstage: false), findsNothing);
   });
 
   testWidgets('hides the paging chart where the platform has no rates', (

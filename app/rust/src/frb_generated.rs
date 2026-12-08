@@ -1889,6 +1889,7 @@ impl SseDecode for crate::api::history::HistoryPointSample {
         let mut var_memoryUsedAvg = <i64>::sse_decode(deserializer);
         let mut var_memoryUsedMax = <i64>::sse_decode(deserializer);
         let mut var_memoryTotal = <i64>::sse_decode(deserializer);
+        let mut var_swapUsedMax = <i64>::sse_decode(deserializer);
         let mut var_pageOutAvg = <Option<i64>>::sse_decode(deserializer);
         let mut var_pageOutMax = <Option<i64>>::sse_decode(deserializer);
         let mut var_diskActiveAvg = <Option<f32>>::sse_decode(deserializer);
@@ -1906,6 +1907,7 @@ impl SseDecode for crate::api::history::HistoryPointSample {
             memory_used_avg: var_memoryUsedAvg,
             memory_used_max: var_memoryUsedMax,
             memory_total: var_memoryTotal,
+            swap_used_max: var_swapUsedMax,
             page_out_avg: var_pageOutAvg,
             page_out_max: var_pageOutMax,
             disk_active_avg: var_diskActiveAvg,
@@ -1929,6 +1931,7 @@ impl SseDecode for crate::api::history::HistoryProcess {
         let mut var_memory = <i64>::sse_decode(deserializer);
         let mut var_disk = <i64>::sse_decode(deserializer);
         let mut var_gpu = <Option<f32>>::sse_decode(deserializer);
+        let mut var_swap = <Option<i64>>::sse_decode(deserializer);
         return crate::api::history::HistoryProcess {
             pid: var_pid,
             name: var_name,
@@ -1936,6 +1939,7 @@ impl SseDecode for crate::api::history::HistoryProcess {
             memory: var_memory,
             disk: var_disk,
             gpu: var_gpu,
+            swap: var_swap,
         };
     }
 }
@@ -2492,6 +2496,7 @@ impl SseDecode for crate::api::monitor::ProcessSample {
         let mut var_diskWriteBytesPerSec = <i64>::sse_decode(deserializer);
         let mut var_gpuPercent = <Option<f32>>::sse_decode(deserializer);
         let mut var_startTimeS = <i64>::sse_decode(deserializer);
+        let mut var_swapBytes = <Option<i64>>::sse_decode(deserializer);
         return crate::api::monitor::ProcessSample {
             pid: var_pid,
             parent_pid: var_parentPid,
@@ -2503,6 +2508,7 @@ impl SseDecode for crate::api::monitor::ProcessSample {
             disk_write_bytes_per_sec: var_diskWriteBytesPerSec,
             gpu_percent: var_gpuPercent,
             start_time_s: var_startTimeS,
+            swap_bytes: var_swapBytes,
         };
     }
 }
@@ -3508,6 +3514,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::history::HistoryPointSample {
             self.memory_used_avg.into_into_dart().into_dart(),
             self.memory_used_max.into_into_dart().into_dart(),
             self.memory_total.into_into_dart().into_dart(),
+            self.swap_used_max.into_into_dart().into_dart(),
             self.page_out_avg.into_into_dart().into_dart(),
             self.page_out_max.into_into_dart().into_dart(),
             self.disk_active_avg.into_into_dart().into_dart(),
@@ -3543,6 +3550,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::history::HistoryProcess {
             self.memory.into_into_dart().into_dart(),
             self.disk.into_into_dart().into_dart(),
             self.gpu.into_into_dart().into_dart(),
+            self.swap.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3714,6 +3722,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::monitor::ProcessSample {
             self.disk_write_bytes_per_sec.into_into_dart().into_dart(),
             self.gpu_percent.into_into_dart().into_dart(),
             self.start_time_s.into_into_dart().into_dart(),
+            self.swap_bytes.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4472,6 +4481,7 @@ impl SseEncode for crate::api::history::HistoryPointSample {
         <i64>::sse_encode(self.memory_used_avg, serializer);
         <i64>::sse_encode(self.memory_used_max, serializer);
         <i64>::sse_encode(self.memory_total, serializer);
+        <i64>::sse_encode(self.swap_used_max, serializer);
         <Option<i64>>::sse_encode(self.page_out_avg, serializer);
         <Option<i64>>::sse_encode(self.page_out_max, serializer);
         <Option<f32>>::sse_encode(self.disk_active_avg, serializer);
@@ -4494,6 +4504,7 @@ impl SseEncode for crate::api::history::HistoryProcess {
         <i64>::sse_encode(self.memory, serializer);
         <i64>::sse_encode(self.disk, serializer);
         <Option<f32>>::sse_encode(self.gpu, serializer);
+        <Option<i64>>::sse_encode(self.swap, serializer);
     }
 }
 
@@ -4952,6 +4963,7 @@ impl SseEncode for crate::api::monitor::ProcessSample {
         <i64>::sse_encode(self.disk_write_bytes_per_sec, serializer);
         <Option<f32>>::sse_encode(self.gpu_percent, serializer);
         <i64>::sse_encode(self.start_time_s, serializer);
+        <Option<i64>>::sse_encode(self.swap_bytes, serializer);
     }
 }
 

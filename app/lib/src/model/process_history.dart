@@ -124,6 +124,20 @@ class ProcessHistory {
     );
   }
 
+  /// [metric] of process [pid] in every stored list, oldest first; lists
+  /// without the process are left out.
+  List<(int timestampMs, double value)> seriesOf(
+    int pid,
+    ProcessMetric metric,
+  ) {
+    final series = <(int, double)>[];
+    for (final f in _frames) {
+      final i = f.pids.indexOf(pid);
+      if (i >= 0) series.add((f.timestampMs, f.valueAt(metric, i)));
+    }
+    return series;
+  }
+
   /// The list that covers [timestampMs]: per-process values are averages
   /// over the interval before each list, so that is the first list taken at
   /// or after the timestamp (or the newest one).

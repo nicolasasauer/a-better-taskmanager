@@ -2704,6 +2704,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Swap grew by {amount} – most from {process} (+{processAmount})'**
   String eventSwapGrewBy(String amount, String process, String processAmount);
+
+  /// Process menu
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get actionDetails;
+
+  /// Process menu: search the web for the program name
+  ///
+  /// In en, this message translates to:
+  /// **'Search the web'**
+  String get actionLookUp;
+
+  /// Process details: header
+  ///
+  /// In en, this message translates to:
+  /// **'PID {pid}'**
+  String detailsPid(String pid);
+
+  /// Process details: state
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get stateRunning;
+
+  /// Process details: state
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get stateSuspended;
+
+  /// Process details: state (Linux zombie)
+  ///
+  /// In en, this message translates to:
+  /// **'Ended, not yet cleaned up'**
+  String get stateZombie;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'This process has ended.'**
+  String get detailsEnded;
+
+  /// Process details: value still loading
+  ///
+  /// In en, this message translates to:
+  /// **'Reading …'**
+  String get detailsLoading;
+
+  /// Process details: value the system doesn't reveal
+  ///
+  /// In en, this message translates to:
+  /// **'Not readable'**
+  String get detailsNotReadable;
+
+  /// Process details: tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'The system only shows this for your own processes, or with administrator rights.'**
+  String get detailsNotReadableHint;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'Program file'**
+  String get detailsPath;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'Command line'**
+  String get detailsCommandLine;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'Working folder'**
+  String get detailsWorkingDir;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get detailsUser;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'Started'**
+  String get detailsStarted;
+
+  /// Process details: parent process
+  ///
+  /// In en, this message translates to:
+  /// **'Started by'**
+  String get detailsParent;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (PID {pid})'**
+  String detailsParentValue(String name, String pid);
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'Threads'**
+  String get detailsThreads;
+
+  /// Process details (Windows)
+  ///
+  /// In en, this message translates to:
+  /// **'Handles'**
+  String get detailsHandles;
+
+  /// Process details (Linux)
+  ///
+  /// In en, this message translates to:
+  /// **'Open files'**
+  String get detailsOpenFiles;
+
+  /// Process details (Windows)
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get detailsDescription;
+
+  /// Process details (Windows)
+  ///
+  /// In en, this message translates to:
+  /// **'Company'**
+  String get detailsCompany;
+
+  /// Process details (Windows)
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get detailsVersion;
+
+  /// Process details (Windows)
+  ///
+  /// In en, this message translates to:
+  /// **'Signature'**
+  String get detailsSignature;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'Signed by {signer}'**
+  String signatureValid(String signer);
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'Signed'**
+  String get signatureValidNoName;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'Not signed'**
+  String get signatureUnsigned;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'Signature not valid'**
+  String get signatureInvalid;
+
+  /// Process details: tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Checked by Windows, without going online. A valid signature says who published the program and that the file hasn\'t been changed since. Many harmless programs are not signed.'**
+  String get signatureHint;
+
+  /// Process details: history charts
+  ///
+  /// In en, this message translates to:
+  /// **'Last {minutes} min'**
+  String detailsHistory(String minutes);
+
+  /// Process details: current value
+  ///
+  /// In en, this message translates to:
+  /// **'Now: {value}'**
+  String detailsNow(String value);
+
+  /// Process details: snack bar
+  ///
+  /// In en, this message translates to:
+  /// **'Copied.'**
+  String get detailsCopied;
+
+  /// Tooltip of copy buttons
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend'**
+  String get actionSuspend;
+
+  /// Process details
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get actionResume;
+
+  /// Process details: tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Pauses the program: it keeps its memory and open files and continues where it stopped when resumed. While paused it doesn\'t respond.'**
+  String get suspendHint;
+
+  /// Snack bar
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is suspended.'**
+  String resultSuspended(String name);
+
+  /// Snack bar
+  ///
+  /// In en, this message translates to:
+  /// **'{name} runs again.'**
+  String resultResumed(String name);
+
+  /// Process details: affinity
+  ///
+  /// In en, this message translates to:
+  /// **'CPU cores …'**
+  String get actionAffinity;
+
+  /// Affinity dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Cores {name} may use'**
+  String affinityTitle(String name);
+
+  /// Affinity dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer cores for this program leave more for others. Windows and Linux forget this when the program restarts.'**
+  String get affinityHint;
+
+  /// Affinity dialog
+  ///
+  /// In en, this message translates to:
+  /// **'All cores'**
+  String get affinityAll;
+
+  /// Affinity dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Core {n}'**
+  String affinityCore(String n);
+
+  /// Affinity dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one core.'**
+  String get affinityNone;
+
+  /// Snack bar
+  ///
+  /// In en, this message translates to:
+  /// **'The cores of {name} can\'t be read.'**
+  String affinityUnreadable(String name);
+
+  /// Snack bar
+  ///
+  /// In en, this message translates to:
+  /// **'{name} now uses {count} of {total} cores.'**
+  String resultAffinitySet(String name, String count, String total);
+
+  /// Dialog button
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get apply;
 }
 
 class _AppLocalizationsDelegate

@@ -67,6 +67,80 @@ pub(super) fn set_priority(pid: u32, priority: Priority) -> Result<(), ActionErr
     }
 }
 
+fn signal(pid: u32, signal: libc::c_int) -> Result<(), ActionError> {
+    // SAFETY: kill() has no memory-safety preconditions.
+    if unsafe { libc::kill(to_pid(pid)?, signal) } == 0 {
+        Ok(())
+    } else {
+        Err(last_error())
+    }
+}
+
+pub(super) fn suspend(pid: u32) -> Result<(), ActionError> {
+    signal(pid, libc::SIGSTOP)
+}
+
+pub(super) fn resume(pid: u32) -> Result<(), ActionError> {
+    signal(pid, libc::SIGCONT)
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn affinity(pid: u32) -> Result<Vec<usize>, ActionError> {
+    // SAFETY: an all-zero cpu_set_t is the empty set; the size is passed.
+    unsafe {
+        let mut set: libc::cpu_set_t = std::mem::zeroed();
+        if libc::sched_getaffinity(
+            to_pid(pid)?,
+            std::mem::size_of::<libc::cpu_set_t>(),
+            &mut set,
+        ) != 0
+        {
+            return Err(last_error());
+        }
+        Ok((0..libc::CPU_SETSIZE as usize)
+            .filter(|&cpu| libc::CPU_ISSET(cpu, &set))
+            .collect())
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn set_affinity(pid: u32, cpus: &[usize]) -> Result<(), ActionError> {
+    // SAFETY: as above; CPU_SET ignores nothing out of range since we check.
+    unsafe {
+        let mut set: libc::cpu_set_t = std::mem::zeroed();
+        for &cpu in cpus {
+            if cpu >= libc::CPU_SETSIZE as usize {
+                return Err(ActionError::Other(format!("no CPU {cpu}")));
+            }
+            libc::CPU_SET(cpu, &mut set);
+        }
+        if libc::sched_setaffinity(to_pid(pid)?, std::mem::size_of::<libc::cpu_set_t>(), &set) == 0
+        {
+            Ok(())
+        } else {
+            Err(last_error())
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(super) fn affinity(_pid: u32) -> Result<Vec<usize>, ActionError> {
+    Err(ActionError::Unsupported)
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(super) fn set_affinity(_pid: u32, _cpus: &[usize]) -> Result<(), ActionError> {
+    Err(ActionError::Unsupported)
+}
+
+pub(super) fn open_url(url: &str) -> Result<(), ActionError> {
+    Command::new("xdg-open")
+        .arg(url)
+        .spawn()
+        .map(drop)
+        .map_err(|e| ActionError::Other(e.to_string()))
+}
+
 pub(super) fn reveal(path: &Path) -> Result<(), ActionError> {
     let folder = if path.is_dir() {
         path

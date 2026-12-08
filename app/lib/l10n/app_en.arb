@@ -1558,5 +1558,257 @@
         "type": "String"
       }
     }
+  },
+  "actionDetails": "Details",
+  "@actionDetails": {
+    "description": "Process menu"
+  },
+  "actionLookUp": "Search the web",
+  "@actionLookUp": {
+    "description": "Process menu: search the web for the program name"
+  },
+  "detailsPid": "PID {pid}",
+  "@detailsPid": {
+    "description": "Process details: header",
+    "placeholders": {
+      "pid": {
+        "type": "String"
+      }
+    }
+  },
+  "stateRunning": "Running",
+  "@stateRunning": {
+    "description": "Process details: state"
+  },
+  "stateSuspended": "Suspended",
+  "@stateSuspended": {
+    "description": "Process details: state"
+  },
+  "stateZombie": "Ended, not yet cleaned up",
+  "@stateZombie": {
+    "description": "Process details: state (Linux zombie)"
+  },
+  "detailsEnded": "This process has ended.",
+  "@detailsEnded": {
+    "description": "Process details"
+  },
+  "detailsLoading": "Reading …",
+  "@detailsLoading": {
+    "description": "Process details: value still loading"
+  },
+  "detailsNotReadable": "Not readable",
+  "@detailsNotReadable": {
+    "description": "Process details: value the system doesn't reveal"
+  },
+  "detailsNotReadableHint": "The system only shows this for your own processes, or with administrator rights.",
+  "@detailsNotReadableHint": {
+    "description": "Process details: tooltip"
+  },
+  "detailsPath": "Program file",
+  "@detailsPath": {
+    "description": "Process details"
+  },
+  "detailsCommandLine": "Command line",
+  "@detailsCommandLine": {
+    "description": "Process details"
+  },
+  "detailsWorkingDir": "Working folder",
+  "@detailsWorkingDir": {
+    "description": "Process details"
+  },
+  "detailsUser": "User",
+  "@detailsUser": {
+    "description": "Process details"
+  },
+  "detailsStarted": "Started",
+  "@detailsStarted": {
+    "description": "Process details"
+  },
+  "detailsParent": "Started by",
+  "@detailsParent": {
+    "description": "Process details: parent process"
+  },
+  "detailsParentValue": "{name} (PID {pid})",
+  "@detailsParentValue": {
+    "description": "Process details",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "pid": {
+        "type": "String"
+      }
+    }
+  },
+  "detailsThreads": "Threads",
+  "@detailsThreads": {
+    "description": "Process details"
+  },
+  "detailsHandles": "Handles",
+  "@detailsHandles": {
+    "description": "Process details (Windows)"
+  },
+  "detailsOpenFiles": "Open files",
+  "@detailsOpenFiles": {
+    "description": "Process details (Linux)"
+  },
+  "detailsDescription": "Description",
+  "@detailsDescription": {
+    "description": "Process details (Windows)"
+  },
+  "detailsCompany": "Company",
+  "@detailsCompany": {
+    "description": "Process details (Windows)"
+  },
+  "detailsVersion": "Version",
+  "@detailsVersion": {
+    "description": "Process details (Windows)"
+  },
+  "detailsSignature": "Signature",
+  "@detailsSignature": {
+    "description": "Process details (Windows)"
+  },
+  "signatureValid": "Signed by {signer}",
+  "@signatureValid": {
+    "description": "Process details",
+    "placeholders": {
+      "signer": {
+        "type": "String"
+      }
+    }
+  },
+  "signatureValidNoName": "Signed",
+  "@signatureValidNoName": {
+    "description": "Process details"
+  },
+  "signatureUnsigned": "Not signed",
+  "@signatureUnsigned": {
+    "description": "Process details"
+  },
+  "signatureInvalid": "Signature not valid",
+  "@signatureInvalid": {
+    "description": "Process details"
+  },
+  "signatureHint": "Checked by Windows, without going online. A valid signature says who published the program and that the file hasn't been changed since. Many harmless programs are not signed.",
+  "@signatureHint": {
+    "description": "Process details: tooltip"
+  },
+  "detailsHistory": "Last {minutes} min",
+  "@detailsHistory": {
+    "description": "Process details: history charts",
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "detailsNow": "Now: {value}",
+  "@detailsNow": {
+    "description": "Process details: current value",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "detailsCopied": "Copied.",
+  "@detailsCopied": {
+    "description": "Process details: snack bar"
+  },
+  "copy": "Copy",
+  "@copy": {
+    "description": "Tooltip of copy buttons"
+  },
+  "actionSuspend": "Suspend",
+  "@actionSuspend": {
+    "description": "Process details"
+  },
+  "actionResume": "Resume",
+  "@actionResume": {
+    "description": "Process details"
+  },
+  "suspendHint": "Pauses the program: it keeps its memory and open files and continues where it stopped when resumed. While paused it doesn't respond.",
+  "@suspendHint": {
+    "description": "Process details: tooltip"
+  },
+  "resultSuspended": "{name} is suspended.",
+  "@resultSuspended": {
+    "description": "Snack bar",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resultResumed": "{name} runs again.",
+  "@resultResumed": {
+    "description": "Snack bar",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "actionAffinity": "CPU cores …",
+  "@actionAffinity": {
+    "description": "Process details: affinity"
+  },
+  "affinityTitle": "Cores {name} may use",
+  "@affinityTitle": {
+    "description": "Affinity dialog",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "affinityHint": "Fewer cores for this program leave more for others. Windows and Linux forget this when the program restarts.",
+  "@affinityHint": {
+    "description": "Affinity dialog"
+  },
+  "affinityAll": "All cores",
+  "@affinityAll": {
+    "description": "Affinity dialog"
+  },
+  "affinityCore": "Core {n}",
+  "@affinityCore": {
+    "description": "Affinity dialog",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "affinityNone": "Choose at least one core.",
+  "@affinityNone": {
+    "description": "Affinity dialog"
+  },
+  "affinityUnreadable": "The cores of {name} can't be read.",
+  "@affinityUnreadable": {
+    "description": "Snack bar",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resultAffinitySet": "{name} now uses {count} of {total} cores.",
+  "@resultAffinitySet": {
+    "description": "Snack bar",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "apply": "Apply",
+  "@apply": {
+    "description": "Dialog button"
   }
 }

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -9,6 +12,7 @@ import '../model/process_arrangement.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'process_details_sheet.dart';
 import 'process_icon.dart';
 import 'process_menu.dart';
 
@@ -20,6 +24,7 @@ import 'process_menu.dart';
 ///
 /// Actions on a process are offered on right-click, long-press, the "more"
 /// button at the end of each row, and the Delete key for the selected row.
+/// A double-click or Enter opens the details of a process.
 class ProcessesPage extends StatefulWidget {
   const ProcessesPage({
     super.key,
@@ -65,6 +70,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
   void dispose() {
     _search.dispose();
     _listFocus.dispose();
+    _doubleClickTimer?.cancel();
     super.dispose();
   }
 
@@ -103,9 +109,44 @@ class _ProcessesPageState extends State<ProcessesPage> {
     });
   }
 
+  /// The row clicked last, while a second click would still count as a
+  /// double-click.
+  String? _doubleClickKey;
+  Timer? _doubleClickTimer;
+
+  /// Selects [row]; a second click on the same row within the double-click
+  /// time opens its details. (Not an `onDoubleTap`, which would delay every
+  /// single click.)
   void _select(ProcessRow row) {
+    final again = row.key == _doubleClickKey;
+    _doubleClickTimer?.cancel();
+    _doubleClickKey = again ? null : row.key;
+    if (!again) {
+      _doubleClickTimer = Timer(
+        kDoubleTapTimeout,
+        () => _doubleClickKey = null,
+      );
+    }
     setState(() => _selectedKey = row.key);
     _listFocus.requestFocus();
+    if (again) _showDetails(row.process);
+  }
+
+  void _showDetails(ProcessSample? process) {
+    if (process == null) return;
+    showProcessDetails(
+      context,
+      process: process,
+      controller: widget.controller,
+      actions: widget.actions,
+      onShowConnections: widget.onShowConnections,
+    );
+  }
+
+  /// Enter: details of the selected process.
+  void _detailsOfSelected() {
+    final row = _lastShown.where((r) => r.key == _selectedKey).firstOrNull;
+    _showDetails(row?.process);
   }
 
   Future<void> _openMenu(ProcessRow row, Offset position) async {
@@ -117,6 +158,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
       all: widget.controller.processes.value ?? const [],
       actions: widget.actions,
       onShowConnections: widget.onShowConnections,
+      onShowDetails: _showDetails,
     );
   }
 
@@ -284,6 +326,8 @@ class _ProcessesPageState extends State<ProcessesPage> {
                         bindings: {
                           const SingleActivator(LogicalKeyboardKey.delete):
                               _endSelected,
+                          const SingleActivator(LogicalKeyboardKey.enter):
+                              _detailsOfSelected,
                         },
                         child: Focus(
                           focusNode: _listFocus,

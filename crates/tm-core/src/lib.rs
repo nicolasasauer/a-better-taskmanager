@@ -10,6 +10,7 @@ pub mod cleanup;
 mod collector;
 mod connections;
 mod drives;
+pub mod file_info;
 mod file_locks;
 mod gpu;
 mod history;
@@ -20,6 +21,7 @@ mod paging;
 #[cfg(windows)]
 mod pdh;
 mod process;
+pub mod process_details;
 mod services;
 mod snapshot;
 mod startup;

@@ -7,6 +7,7 @@ import 'package:a_better_taskmanager/src/rust/api/file_locks.dart';
 import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/icons.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/rust/api/process_details.dart';
 import 'package:a_better_taskmanager/src/rust/api/services.dart';
 import 'package:a_better_taskmanager/src/rust/api/agent.dart';
 import 'package:a_better_taskmanager/src/rust/api/capabilities.dart';
@@ -118,6 +119,65 @@ void main() {
       tree: false,
     );
     expect(outcome.status, ActionStatus.done);
+    await child.exitCode.timeout(const Duration(seconds: 10));
+  });
+
+  test('describes, suspends and pins a real process', () async {
+    final child = Platform.isWindows
+        ? await Process.start('powershell', [
+            '-NoProfile',
+            '-Command',
+            'Start-Sleep -Seconds 60',
+          ])
+        : await Process.start('sleep', ['60']);
+    final list = await watchSystem()
+        .map((s) => s.processes)
+        .where((p) => p != null && p.any((q) => q.pid == child.pid))
+        .first
+        .timeout(const Duration(seconds: 10));
+    final target = list!.singleWhere((p) => p.pid == child.pid);
+    final start = target.startTimeS;
+
+    final result = await processInfo(pid: target.pid, startTimeS: start);
+    expect(result.status, ActionStatus.done);
+    final info = result.info!;
+    expect(info.commandLine, isNotEmpty);
+    expect(info.threads, greaterThanOrEqualTo(1));
+    expect(info.user, isNotEmpty);
+    expect(info.parentPid, pid);
+    if (Platform.isWindows) {
+      expect(info.signature, FileSignature.valid);
+      expect(info.company, contains('Microsoft'));
+    }
+
+    final suspended = await suspendProcess(
+      pid: target.pid,
+      startTimeS: start,
+      suspend: true,
+    );
+    expect(suspended.status, ActionStatus.done);
+    final paused = await processInfo(pid: target.pid, startTimeS: start);
+    expect(paused.info!.state, ProcessRunState.suspended);
+    final resumed = await suspendProcess(
+      pid: target.pid,
+      startTimeS: start,
+      suspend: false,
+    );
+    expect(resumed.status, ActionStatus.done);
+
+    final cores = await processAffinity(pid: target.pid, startTimeS: start);
+    expect(cores, isNotEmpty);
+    final pinned = await setProcessAffinity(
+      pid: target.pid,
+      startTimeS: start,
+      cpus: [cores!.first],
+    );
+    expect(pinned.status, ActionStatus.done);
+    expect(await processAffinity(pid: target.pid, startTimeS: start), [
+      cores.first,
+    ]);
+
+    await endProcess(pid: target.pid, startTimeS: start, tree: false);
     await child.exitCode.timeout(const Duration(seconds: 10));
   });
 

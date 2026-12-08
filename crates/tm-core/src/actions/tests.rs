@@ -94,3 +94,47 @@ fn reveal_rejects_missing_paths() {
         Err(ActionError::NotFound)
     );
 }
+
+#[test]
+fn suspends_and_resumes_a_process() {
+    let mut child = spawn_sleeper();
+    let process = reference(child.id());
+    assert!(!is_suspended(process));
+    suspend(process).unwrap();
+    assert!(is_suspended(process));
+    #[cfg(target_os = "linux")]
+    {
+        // The kernel shows it as stopped.
+        std::thread::sleep(Duration::from_millis(100));
+        let stat = std::fs::read_to_string(format!("/proc/{}/stat", child.id())).unwrap();
+        let state = stat.rsplit(") ").next().unwrap().chars().next().unwrap();
+        assert_eq!(state, 'T');
+    }
+    resume(process).unwrap();
+    assert!(!is_suspended(process));
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
+#[test]
+fn restricts_a_process_to_some_cpus() {
+    let mut child = spawn_sleeper();
+    let process = reference(child.id());
+    if cfg!(any(target_os = "linux", windows)) {
+        let all = affinity(process).unwrap();
+        assert!(!all.is_empty());
+        set_affinity(process, &all[..1]).unwrap();
+        assert_eq!(affinity(process).unwrap(), all[..1].to_vec());
+        set_affinity(process, &all).unwrap();
+        assert_eq!(affinity(process).unwrap(), all);
+    }
+    assert!(set_affinity(process, &[]).is_err(), "at least one CPU");
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
+#[test]
+fn opens_only_https_addresses() {
+    assert!(open_in_browser("file:///etc/passwd").is_err());
+    assert!(open_in_browser("https://example.com/a b").is_err());
+}

@@ -7,6 +7,7 @@ pub mod file_locks;
 pub mod history;
 pub mod icons;
 pub mod monitor;
+pub mod process_details;
 pub mod services;
 pub mod startup;
 pub mod storage;

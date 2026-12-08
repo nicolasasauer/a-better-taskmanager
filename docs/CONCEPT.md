@@ -324,7 +324,9 @@ Done:
   busy drive, swapping, swap growth, notable process start/end, antivirus scan, system update, indexing,
   maintenance, crash reporter); SQLite history (1 h full, 7 days downsampled, adjustable); "who is
   locking this file?"; startup items; services; storage analyser (directory walk) with cleanup suggestions;
-  swap/page file per process.
+  swap/page file per process; process details (command line, working folder, user, parent, threads,
+  handles/open files, publisher and signature checked offline on Windows, resource history) with suspend/
+  resume, CPU cores (affinity), open folder, look up online and connections.
 - **Background service, stage 1:** `tm-agent` installs from the app and records the history while the app is
   closed; the app reads it.
 - **Comfort:** dark/light toggle, explorable charts (zoom, event hover), live panel, program icons, settings
@@ -333,8 +335,6 @@ Done:
 Open, **without admin rights** (next):
 - "What's going on?" summary sentence + traffic light (phase 4 in the roadmap, but it needs no rights).
 - Stacked area charts per app; consistent colour per app across charts.
-- Process details: command line, signature/publisher, threads, handles, start time, resource history,
-  connections; actions suspend/resume, affinity, open folder, look up online.
 - RAM breakdown (treemap: apps, cache, compressed, standby) and memory compression.
 - CPU breakdown: user vs. kernel time per process, system-wide DPC/ISR time.
 - Temperatures, clock speeds, fans, battery (where readable without a driver).

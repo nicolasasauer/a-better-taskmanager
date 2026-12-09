@@ -295,6 +295,7 @@ class _HomeShellState extends State<HomeShell> {
               source: widget.storageSource,
               actions: widget.processActions,
               settings: _settings,
+              history: widget.history,
             ),
           ].indexed)
             TickerMode(enabled: i == _page, child: page),

@@ -2669,4 +2669,41 @@ class AppLocalizationsDe extends AppLocalizations {
   String diskFlowWrites1(String rate) {
     return 'schreibt $rate';
   }
+
+  @override
+  String get ownDataTitle => 'Daten von Afterlag';
+
+  @override
+  String get ownDataHistory =>
+      'Nutzungsverlauf (CPU, Arbeitsspeicher, Programme, Ereignisse)';
+
+  @override
+  String get ownDataStorageHistory =>
+      'Speicherverlauf (Füllstände, Analysen, neue Dateien)';
+
+  @override
+  String get ownDataOther => 'Einstellungen und Sonstiges';
+
+  @override
+  String get ownDataNote =>
+      'Nur auf diesem Computer gespeichert, nie gesendet. Wie lange der Nutzungsverlauf aufbewahrt wird, legst du in den Einstellungen fest.';
+
+  @override
+  String get ownDataOpen => 'Ordner öffnen';
+
+  @override
+  String get ownDataClear => 'Verlauf löschen …';
+
+  @override
+  String get ownDataClearTitle => 'Gespeicherten Verlauf löschen?';
+
+  @override
+  String get ownDataClearBody =>
+      'Nutzungsverlauf und Speicherverlauf (gespeicherte Analysen, Füllstände, bemerkte Dateien) werden gelöscht. Die Einstellungen bleiben. Die Aufzeichnung beginnt gleich wieder.';
+
+  @override
+  String get ownDataClearConfirm => 'Löschen';
+
+  @override
+  String get ownDataCleared => 'Verlauf gelöscht.';
 }

@@ -2617,5 +2617,84 @@
         "type": "int"
       }
     }
+  },
+  "diskFlowTitle": "Disk flow now",
+  "@diskFlowTitle": {
+    "description": "Card title: disk traffic as flows between drives and programs."
+  },
+  "diskFlowHint": "Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. The width of a band is its data rate. Click a program for its details.",
+  "@diskFlowHint": {
+    "description": "Explains the disk flow card."
+  },
+  "diskFlowTotals": "read {read} · written {write}",
+  "@diskFlowTotals": {
+    "description": "Totals of all drives.",
+    "placeholders": {
+      "read": {
+        "type": "String"
+      },
+      "write": {
+        "type": "String"
+      }
+    }
+  },
+  "diskFlowIdle": "The drives are idle.",
+  "@diskFlowIdle": {
+    "description": "Shown when no drive reads or writes."
+  },
+  "diskFlowOthers": "Other programs",
+  "@diskFlowOthers": {
+    "description": "Node for the remaining programs."
+  },
+  "diskFlowReadWrite": "reads {read} · writes {write}",
+  "@diskFlowReadWrite": {
+    "description": "What a program reads and writes.",
+    "placeholders": {
+      "read": {
+        "type": "String"
+      },
+      "write": {
+        "type": "String"
+      }
+    }
+  },
+  "diskFlowBusy": "{percent} busy",
+  "@diskFlowBusy": {
+    "description": "How busy a drive is.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "diskFlowReads": "Read from",
+  "@diskFlowReads": {
+    "description": "Heading of the left column (drives read from)."
+  },
+  "diskFlowWrites": "Written to",
+  "@diskFlowWrites": {
+    "description": "Heading of the right column (drives written to)."
+  },
+  "diskFlowEstimated": "Several drives are busy. Windows and Linux don't say which drive a program uses, so its bands are split in proportion to each drive's traffic.",
+  "@diskFlowEstimated": {
+    "description": "Note when the split between drives is estimated."
+  },
+  "diskFlowReads1": "reads {rate}",
+  "@diskFlowReads1": {
+    "description": "What a program only reads or only writes.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "diskFlowWrites1": "writes {rate}",
+  "@diskFlowWrites1": {
+    "description": "What a program only reads or only writes.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
   }
 }

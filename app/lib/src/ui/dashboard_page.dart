@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
 import '../model/devices.dart';
+import '../model/disk_flow.dart';
 import '../model/event_track.dart';
 import '../model/events.dart';
 import '../model/history.dart';
@@ -18,6 +19,7 @@ import '../rust/api/history.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'disk_flow_card.dart';
 import 'app_theme.dart';
 import 'event_track.dart';
 import 'live_area_chart.dart';
@@ -1312,6 +1314,18 @@ class DashboardPageState extends State<DashboardPage> {
               time: clock,
               onShow: showEvent,
             ),
+            if ((drives, controller.processes.value)
+                case (final drives?, final processes?)
+                when drives.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              DiskFlowCard(
+                flow: diskFlow(drives: drives, processes: processes),
+                onOpenProcess: (pid) {
+                  final p = processes.where((p) => p.pid == pid).firstOrNull;
+                  if (p != null) widget.onOpenProcess?.call(p);
+                },
+              ),
+            ],
             if (devices.isNotEmpty) ...[
               const SizedBox(height: 16),
               if (columns == 1)

@@ -4096,6 +4096,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Average over the last {minutes, plural, =1{minute} other{{minutes} minutes}}; CPU as a share of the whole computer. The app works hardest while its window is shown: when it is minimised, it only keeps recording.'**
   String footprintNote(int minutes);
+
+  /// Card title: disk traffic as flows between drives and programs.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk flow now'**
+  String get diskFlowTitle;
+
+  /// Explains the disk flow card.
+  ///
+  /// In en, this message translates to:
+  /// **'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. The width of a band is its data rate. Click a program for its details.'**
+  String get diskFlowHint;
+
+  /// Totals of all drives.
+  ///
+  /// In en, this message translates to:
+  /// **'read {read} · written {write}'**
+  String diskFlowTotals(String read, String write);
+
+  /// Shown when no drive reads or writes.
+  ///
+  /// In en, this message translates to:
+  /// **'The drives are idle.'**
+  String get diskFlowIdle;
+
+  /// Node for the remaining programs.
+  ///
+  /// In en, this message translates to:
+  /// **'Other programs'**
+  String get diskFlowOthers;
+
+  /// What a program reads and writes.
+  ///
+  /// In en, this message translates to:
+  /// **'reads {read} · writes {write}'**
+  String diskFlowReadWrite(String read, String write);
+
+  /// How busy a drive is.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} busy'**
+  String diskFlowBusy(String percent);
+
+  /// Heading of the left column (drives read from).
+  ///
+  /// In en, this message translates to:
+  /// **'Read from'**
+  String get diskFlowReads;
+
+  /// Heading of the right column (drives written to).
+  ///
+  /// In en, this message translates to:
+  /// **'Written to'**
+  String get diskFlowWrites;
+
+  /// Note when the split between drives is estimated.
+  ///
+  /// In en, this message translates to:
+  /// **'Several drives are busy. Windows and Linux don\'t say which drive a program uses, so its bands are split in proportion to each drive\'s traffic.'**
+  String get diskFlowEstimated;
+
+  /// What a program only reads or only writes.
+  ///
+  /// In en, this message translates to:
+  /// **'reads {rate}'**
+  String diskFlowReads1(String rate);
+
+  /// What a program only reads or only writes.
+  ///
+  /// In en, this message translates to:
+  /// **'writes {rate}'**
+  String diskFlowWrites1(String rate);
 }
 
 class _AppLocalizationsDelegate

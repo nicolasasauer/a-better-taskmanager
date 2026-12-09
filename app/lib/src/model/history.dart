@@ -61,6 +61,10 @@ abstract interface class HistoryService {
   /// Why the history is unavailable, if it is.
   String? get error;
 
+  /// The folder Afterlag keeps its data in (the history among it), if
+  /// known.
+  String? get directory;
+
   /// System totals between [fromMs] and [toMs] in at most [maxPoints] spans.
   Future<List<rust.HistoryPointSample>> points(
     int fromMs,
@@ -150,11 +154,15 @@ class RustHistoryService implements HistoryService {
   @override
   String? error;
 
+  @override
+  String? directory;
+
   /// Opens the history; on failure the app runs without it.
   static Future<RustHistoryService> open(HistoryRetention retention) async {
     final service = RustHistoryService._();
     try {
       final dir = await getApplicationSupportDirectory();
+      service.directory = dir.path;
       await rust.openHistory(
         directory: dir.path,
         fullSeconds: retention.full.inSeconds,

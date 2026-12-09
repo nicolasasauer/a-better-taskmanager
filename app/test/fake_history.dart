@@ -26,6 +26,9 @@ class FakeHistory implements HistoryService {
   String? error;
 
   @override
+  String? directory;
+
+  @override
   int estimateBytes(HistoryRetention r) =>
       (r.full.inMinutes * (6 << 20) / 60 + r.downsampled.inDays * (2 << 20))
           .round();

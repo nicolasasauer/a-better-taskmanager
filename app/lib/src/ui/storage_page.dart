@@ -9,11 +9,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
 import '../model/process_actions.dart';
+import '../model/history.dart';
 import '../model/storage.dart';
 import '../util/format.dart';
 import 'cleanup_view.dart';
 import 'drive_history_view.dart';
 import 'file_locks_page.dart' show PathPicker;
+import 'own_data_card.dart';
 import 'space_chart.dart';
 import 'storage_changes_view.dart';
 
@@ -29,6 +31,7 @@ class StoragePage extends StatefulWidget {
     this.pickFolder = _pickFolder,
     this.now = _now,
     this.settings,
+    this.history,
   });
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -42,6 +45,9 @@ class StoragePage extends StatefulWidget {
 
   /// Where the daily analysis is switched on; kept in memory without.
   final AppSettings? settings;
+
+  /// The history on disk: Afterlag's own data is shown first.
+  final HistoryService? history;
 
   @override
   State<StoragePage> createState() => _StoragePageState();
@@ -295,7 +301,17 @@ class _StoragePageState extends State<StoragePage> {
   List<Widget> _chooser(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final volumes = _volumes ?? const <VolumeInfo>[];
+    final history = widget.history;
     return [
+      // First what Afterlag itself keeps, with a way to delete it.
+      if (history != null && history.directory != null) ...[
+        OwnDataCard(
+          history: history,
+          onReveal: (path) => unawaited(_reveal(path)),
+          onCleared: _readVolumes,
+        ),
+        const SizedBox(height: 12),
+      ],
       if (_volumes != null && volumes.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),

@@ -2656,4 +2656,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String diskFlowWrites1(String rate) {
     return 'writes $rate';
   }
+
+  @override
+  String get ownDataTitle => 'Afterlag\'s own data';
+
+  @override
+  String get ownDataHistory => 'Usage history (CPU, memory, programs, events)';
+
+  @override
+  String get ownDataStorageHistory =>
+      'Storage history (fill levels, analyses, new files)';
+
+  @override
+  String get ownDataOther => 'Settings and other';
+
+  @override
+  String get ownDataNote =>
+      'Stored only on this computer, never sent anywhere. How long the usage history is kept is set in the settings.';
+
+  @override
+  String get ownDataOpen => 'Open folder';
+
+  @override
+  String get ownDataClear => 'Delete history…';
+
+  @override
+  String get ownDataClearTitle => 'Delete the stored history?';
+
+  @override
+  String get ownDataClearBody =>
+      'The usage history and the storage history (stored analyses, fill levels, noticed files) are deleted. The settings stay. Recording starts again right away.';
+
+  @override
+  String get ownDataClearConfirm => 'Delete';
+
+  @override
+  String get ownDataCleared => 'History deleted.';
 }

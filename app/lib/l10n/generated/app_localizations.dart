@@ -4168,6 +4168,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'writes {rate}'**
   String diskFlowWrites1(String rate);
+
+  /// Card on the storage page: what Afterlag stores itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Afterlag\'s own data'**
+  String get ownDataTitle;
+
+  /// Row: size of the usage history.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage history (CPU, memory, programs, events)'**
+  String get ownDataHistory;
+
+  /// Row: size of the storage history.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage history (fill levels, analyses, new files)'**
+  String get ownDataStorageHistory;
+
+  /// Row: everything else in the data folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings and other'**
+  String get ownDataOther;
+
+  /// Explains the own data card.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored only on this computer, never sent anywhere. How long the usage history is kept is set in the settings.'**
+  String get ownDataNote;
+
+  /// Button: show the data folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder'**
+  String get ownDataOpen;
+
+  /// Button: delete the stored history.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete history…'**
+  String get ownDataClear;
+
+  /// Confirmation dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the stored history?'**
+  String get ownDataClearTitle;
+
+  /// Confirmation dialog text.
+  ///
+  /// In en, this message translates to:
+  /// **'The usage history and the storage history (stored analyses, fill levels, noticed files) are deleted. The settings stay. Recording starts again right away.'**
+  String get ownDataClearBody;
+
+  /// Confirm button.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get ownDataClearConfirm;
+
+  /// Shown after deleting.
+  ///
+  /// In en, this message translates to:
+  /// **'History deleted.'**
+  String get ownDataCleared;
 }
 
 class _AppLocalizationsDelegate

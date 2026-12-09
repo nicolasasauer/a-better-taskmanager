@@ -678,5 +678,16 @@
   "diskFlowWrites": "Geschrieben auf",
   "diskFlowEstimated": "Mehrere Laufwerke sind aktiv. Windows und Linux sagen nicht, welches Laufwerk ein Programm nutzt, daher sind seine Bänder im Verhältnis des Datenverkehrs der Laufwerke aufgeteilt.",
   "diskFlowReads1": "liest {rate}",
-  "diskFlowWrites1": "schreibt {rate}"
+  "diskFlowWrites1": "schreibt {rate}",
+  "ownDataTitle": "Daten von Afterlag",
+  "ownDataHistory": "Nutzungsverlauf (CPU, Arbeitsspeicher, Programme, Ereignisse)",
+  "ownDataStorageHistory": "Speicherverlauf (Füllstände, Analysen, neue Dateien)",
+  "ownDataOther": "Einstellungen und Sonstiges",
+  "ownDataNote": "Nur auf diesem Computer gespeichert, nie gesendet. Wie lange der Nutzungsverlauf aufbewahrt wird, legst du in den Einstellungen fest.",
+  "ownDataOpen": "Ordner öffnen",
+  "ownDataClear": "Verlauf löschen …",
+  "ownDataClearTitle": "Gespeicherten Verlauf löschen?",
+  "ownDataClearBody": "Nutzungsverlauf und Speicherverlauf (gespeicherte Analysen, Füllstände, bemerkte Dateien) werden gelöscht. Die Einstellungen bleiben. Die Aufzeichnung beginnt gleich wieder.",
+  "ownDataClearConfirm": "Löschen",
+  "ownDataCleared": "Verlauf gelöscht."
 }

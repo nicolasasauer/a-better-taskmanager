@@ -2696,5 +2696,49 @@
         "type": "String"
       }
     }
+  },
+  "ownDataTitle": "Afterlag's own data",
+  "@ownDataTitle": {
+    "description": "Card on the storage page: what Afterlag stores itself."
+  },
+  "ownDataHistory": "Usage history (CPU, memory, programs, events)",
+  "@ownDataHistory": {
+    "description": "Row: size of the usage history."
+  },
+  "ownDataStorageHistory": "Storage history (fill levels, analyses, new files)",
+  "@ownDataStorageHistory": {
+    "description": "Row: size of the storage history."
+  },
+  "ownDataOther": "Settings and other",
+  "@ownDataOther": {
+    "description": "Row: everything else in the data folder."
+  },
+  "ownDataNote": "Stored only on this computer, never sent anywhere. How long the usage history is kept is set in the settings.",
+  "@ownDataNote": {
+    "description": "Explains the own data card."
+  },
+  "ownDataOpen": "Open folder",
+  "@ownDataOpen": {
+    "description": "Button: show the data folder."
+  },
+  "ownDataClear": "Delete history…",
+  "@ownDataClear": {
+    "description": "Button: delete the stored history."
+  },
+  "ownDataClearTitle": "Delete the stored history?",
+  "@ownDataClearTitle": {
+    "description": "Confirmation dialog title."
+  },
+  "ownDataClearBody": "The usage history and the storage history (stored analyses, fill levels, noticed files) are deleted. The settings stay. Recording starts again right away.",
+  "@ownDataClearBody": {
+    "description": "Confirmation dialog text."
+  },
+  "ownDataClearConfirm": "Delete",
+  "@ownDataClearConfirm": {
+    "description": "Confirm button."
+  },
+  "ownDataCleared": "History deleted.",
+  "@ownDataCleared": {
+    "description": "Shown after deleting."
   }
 }

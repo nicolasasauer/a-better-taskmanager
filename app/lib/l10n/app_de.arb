@@ -666,5 +666,17 @@
   "footprintStored": "Verlauf auf der Festplatte",
   "footprintMeasuring": "Wird gemessen …",
   "footprintLine": "CPU {cpu} · Arbeitsspeicher {memory} · Datenträger {disk}/s",
-  "footprintNote": "Durchschnitt der {minutes, plural, =1{letzten Minute} other{letzten {minutes} Minuten}}; CPU als Anteil am ganzen Computer. Am meisten arbeitet die App, solange ihr Fenster zu sehen ist: minimiert zeichnet sie nur noch auf."
+  "footprintNote": "Durchschnitt der {minutes, plural, =1{letzten Minute} other{letzten {minutes} Minuten}}; CPU als Anteil am ganzen Computer. Am meisten arbeitet die App, solange ihr Fenster zu sehen ist: minimiert zeichnet sie nur noch auf.",
+  "diskFlowTitle": "Datenträgerfluss jetzt",
+  "diskFlowHint": "Welche Laufwerke welchen Programmen Daten liefern (links) und welche Programme auf welche Laufwerke schreiben (rechts), gerade jetzt. Die Breite eines Bands ist seine Datenrate. Klick auf ein Programm zeigt seine Details.",
+  "diskFlowTotals": "gelesen {read} · geschrieben {write}",
+  "diskFlowIdle": "Die Laufwerke sind im Leerlauf.",
+  "diskFlowOthers": "Andere Programme",
+  "diskFlowReadWrite": "liest {read} · schreibt {write}",
+  "diskFlowBusy": "{percent} ausgelastet",
+  "diskFlowReads": "Gelesen von",
+  "diskFlowWrites": "Geschrieben auf",
+  "diskFlowEstimated": "Mehrere Laufwerke sind aktiv. Windows und Linux sagen nicht, welches Laufwerk ein Programm nutzt, daher sind seine Bänder im Verhältnis des Datenverkehrs der Laufwerke aufgeteilt.",
+  "diskFlowReads1": "liest {rate}",
+  "diskFlowWrites1": "schreibt {rate}"
 }

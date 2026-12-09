@@ -2608,4 +2608,52 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return 'Average over the last $_temp0; CPU as a share of the whole computer. The app works hardest while its window is shown: when it is minimised, it only keeps recording.';
   }
+
+  @override
+  String get diskFlowTitle => 'Disk flow now';
+
+  @override
+  String get diskFlowHint =>
+      'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. The width of a band is its data rate. Click a program for its details.';
+
+  @override
+  String diskFlowTotals(String read, String write) {
+    return 'read $read · written $write';
+  }
+
+  @override
+  String get diskFlowIdle => 'The drives are idle.';
+
+  @override
+  String get diskFlowOthers => 'Other programs';
+
+  @override
+  String diskFlowReadWrite(String read, String write) {
+    return 'reads $read · writes $write';
+  }
+
+  @override
+  String diskFlowBusy(String percent) {
+    return '$percent busy';
+  }
+
+  @override
+  String get diskFlowReads => 'Read from';
+
+  @override
+  String get diskFlowWrites => 'Written to';
+
+  @override
+  String get diskFlowEstimated =>
+      'Several drives are busy. Windows and Linux don\'t say which drive a program uses, so its bands are split in proportion to each drive\'s traffic.';
+
+  @override
+  String diskFlowReads1(String rate) {
+    return 'reads $rate';
+  }
+
+  @override
+  String diskFlowWrites1(String rate) {
+    return 'writes $rate';
+  }
 }

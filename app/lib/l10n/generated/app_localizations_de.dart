@@ -2621,4 +2621,52 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return 'Durchschnitt der $_temp0; CPU als Anteil am ganzen Computer. Am meisten arbeitet die App, solange ihr Fenster zu sehen ist: minimiert zeichnet sie nur noch auf.';
   }
+
+  @override
+  String get diskFlowTitle => 'Datenträgerfluss jetzt';
+
+  @override
+  String get diskFlowHint =>
+      'Welche Laufwerke welchen Programmen Daten liefern (links) und welche Programme auf welche Laufwerke schreiben (rechts), gerade jetzt. Die Breite eines Bands ist seine Datenrate. Klick auf ein Programm zeigt seine Details.';
+
+  @override
+  String diskFlowTotals(String read, String write) {
+    return 'gelesen $read · geschrieben $write';
+  }
+
+  @override
+  String get diskFlowIdle => 'Die Laufwerke sind im Leerlauf.';
+
+  @override
+  String get diskFlowOthers => 'Andere Programme';
+
+  @override
+  String diskFlowReadWrite(String read, String write) {
+    return 'liest $read · schreibt $write';
+  }
+
+  @override
+  String diskFlowBusy(String percent) {
+    return '$percent ausgelastet';
+  }
+
+  @override
+  String get diskFlowReads => 'Gelesen von';
+
+  @override
+  String get diskFlowWrites => 'Geschrieben auf';
+
+  @override
+  String get diskFlowEstimated =>
+      'Mehrere Laufwerke sind aktiv. Windows und Linux sagen nicht, welches Laufwerk ein Programm nutzt, daher sind seine Bänder im Verhältnis des Datenverkehrs der Laufwerke aufgeteilt.';
+
+  @override
+  String diskFlowReads1(String rate) {
+    return 'liest $rate';
+  }
+
+  @override
+  String diskFlowWrites1(String rate) {
+    return 'schreibt $rate';
+  }
 }

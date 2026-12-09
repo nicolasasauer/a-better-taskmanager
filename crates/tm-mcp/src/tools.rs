@@ -88,7 +88,8 @@ pub fn definitions() -> Vec<Value> {
             "System overview",
             "What the computer is doing right now: CPU (total and per core), memory and swap, \
              paging, each drive's activity, network traffic, GPU usage and video memory, the \
-             number of processes and the five busiest.",
+             number of processes and the five busiest (this app's own marked self). \
+             cpu.unattributed_percent is the CPU no process explains.",
             none.clone(),
         ),
         (
@@ -96,7 +97,13 @@ pub fn definitions() -> Vec<Value> {
             "List processes",
             "The running processes with CPU (share of the whole machine, 0–100), memory, disk \
              and GPU use, sorted by what is asked. Optionally filtered by name or grouped by \
-             program (one entry for all browser processes, for example).",
+             program (one entry for all browser processes, for example). \
+             cpu_unattributed_percent is the CPU no listed process explains (the kernel, \
+             processes that came and went between readings). This app's own processes are \
+             marked self. GPU use is a process's busiest engine (3D, compute, copy, video). \
+             On Windows, not_in_ram_mib is private memory outside RAM – paged out, compressed \
+             or reserved but never touched – an upper bound, not page-file use; on Linux, \
+             swapped_mib is the memory in swap.",
             json!({"type": "object", "properties": {
                 "sort_by": {"type": "string", "enum": ["cpu", "memory", "disk", "gpu"], "default": "cpu"},
                 "name": {"type": "string", "description": "Only processes whose name contains this (any case)."},
@@ -118,7 +125,8 @@ pub fn definitions() -> Vec<Value> {
             "network_connections",
             "Network connections",
             "TCP and UDP connections and listening ports, with the owning process. \
-             Optionally for one process or one state.",
+             Optionally for one process or one state; matching_total counts all that match, \
+             even beyond limit.",
             json!({"type": "object", "properties": {
                 "pid": {"type": "integer", "minimum": 0},
                 "state": {"type": "string", "enum": ["listen", "established", "other"]},
@@ -153,10 +161,20 @@ pub fn definitions() -> Vec<Value> {
             "Notable events",
             "Notable moments the app recorded: CPU spikes, busy drives, swapping, programs \
              that started or ended or crashed, and background work such as virus scans, \
-             updates and indexing – each with the process involved where known.",
+             updates and indexing – each with the process involved where known. A CPU spike \
+             names a program only when it explains a real share of it; otherwise it says \
+             the cause is not visible. Busy drives and new files carry the process that \
+             was writing the most then (busiest_disk_process – the likely, not a proven, \
+             cause). Duplicates are removed.",
             json!({"type": "object", "properties": {
                 "minutes": minutes(60, "to look"),
                 "limit": limit(50, 500),
+                "kinds": {"type": "array", "items": {"type": "string"},
+                          "description": "Only these kinds, e.g. [\"cpu_spike\", \"crash_report\", \"big_file\"]."},
+                "min_size_mib": {"type": "number", "minimum": 0,
+                                 "description": "Leave out file events smaller than this."},
+                "group": {"type": "boolean", "default": true,
+                          "description": "Fold runs of file events in one folder into one entry (big_files, caches_grew)."},
             }}),
         ),
         (
@@ -179,9 +197,12 @@ pub fn definitions() -> Vec<Value> {
             "services",
             "Services",
             "System services (Windows services, systemd units) with their state and start \
-             mode. Optionally filtered by state or name.",
+             mode. Optionally filtered by state or name. failed: units that failed (Linux), \
+             or services set to start automatically that are stopped (Windows). \
+             Descriptions only with details, or when one service matches.",
             json!({"type": "object", "properties": {
                 "state": {"type": "string", "enum": ["running", "stopped", "failed", "other"]},
+                "details": {"type": "boolean", "description": "Include each service's description."},
                 "name": {"type": "string", "description": "Only services whose name contains this (any case)."},
                 "limit": limit(50, 1000),
             }}),
@@ -247,11 +268,19 @@ fn system_overview(ctx: &mut Context) -> Result<Value, String> {
             "swap_total_mib": mib(s.memory.swap_total),
         },
         "process_count": s.process_count,
-        "busiest_processes": busiest.iter().take(5).map(|p| json!({
-            "pid": p.pid, "name": p.name, "cpu_percent": r1(p.cpu_percent),
-            "memory_mib": mib(p.memory_bytes),
-        })).collect::<Vec<_>>(),
+        "busiest_processes": busiest.iter().filter(|p| p.cpu_percent >= 0.1).take(5).map(|p| {
+            let mut m = Map::new();
+            m.insert("pid".into(), json!(p.pid));
+            m.insert("name".into(), json!(p.name));
+            m.insert("cpu_percent".into(), json!(r1(p.cpu_percent)));
+            m.insert("memory_mib".into(), json!(mib(p.memory_bytes)));
+            mark_own(&mut m, &p.name);
+            Value::Object(m)
+        }).collect::<Vec<_>>(),
     });
+    if s.processes.is_some() {
+        out["cpu"]["unattributed_percent"] = json!(r1(unattributed_cpu(s.cpu.total, &busiest)));
+    }
     let o = out.as_object_mut().expect("object");
     if let Some(p) = &s.paging {
         let mut paging = Map::new();
@@ -390,8 +419,10 @@ fn list_processes(args: &Value, ctx: &mut Context) -> Result<Value, String> {
                 m.insert("memory_mib".into(), json!(mib(g.mem)));
                 m.insert("disk_kib_per_s".into(), json!(kib(g.disk)));
                 put(&mut m, "gpu_percent", g.gpu.map(r1));
+                mark_own(&mut m, &g.name);
                 Value::Object(m)
             }).collect::<Vec<_>>(),
+            "cpu_unattributed_percent": filter.is_none().then(|| r1(unattributed_cpu(s.cpu.total, &list))),
         }));
     }
 
@@ -410,7 +441,7 @@ fn list_processes(args: &Value, ctx: &mut Context) -> Result<Value, String> {
         ))
     });
     let total = list.len();
-    Ok(json!({
+    let mut out = json!({
         "time": iso(s.timestamp_ms),
         "processes_total": total,
         "processes": list.iter().take(limit).map(|p| {
@@ -422,13 +453,18 @@ fn list_processes(args: &Value, ctx: &mut Context) -> Result<Value, String> {
             m.insert("disk_read_kib_per_s".into(), json!(kib(p.disk_read_bytes_per_sec)));
             m.insert("disk_write_kib_per_s".into(), json!(kib(p.disk_write_bytes_per_sec)));
             put(&mut m, "gpu_percent", p.gpu_percent.map(r1));
-            put(&mut m, "swapped_mib", p.swap_bytes.map(mib));
+            put(&mut m, NOT_IN_RAM, p.swap_bytes.map(mib));
             put(&mut m, "parent_pid", p.parent_pid);
             put(&mut m, "program", p.exe_path.clone());
-            m.insert("started".into(), json!(iso(p.start_time_s * 1000)));
+            put(&mut m, "started", started(p.start_time_s));
+            mark_own(&mut m, &p.name);
             Value::Object(m)
         }).collect::<Vec<_>>(),
-    }))
+    });
+    if filter.is_none() {
+        out["cpu_unattributed_percent"] = json!(r1(unattributed_cpu(s.cpu.total, &list)));
+    }
+    Ok(out)
 }
 
 fn process_details(args: &Value, ctx: &mut Context) -> Result<Value, String> {
@@ -459,7 +495,13 @@ fn process_details(args: &Value, ctx: &mut Context) -> Result<Value, String> {
     }
     put(&mut m, "working_folder", d.working_dir);
     put(&mut m, "user", d.user);
-    m.insert("started".into(), json!(iso(d.start_time_s * 1000)));
+    let start = if d.start_time_s > 0 {
+        d.start_time_s
+    } else {
+        p.start_time_s
+    };
+    put(&mut m, "started", started(start));
+    mark_own(&mut m, &d.name);
     m.insert("state".into(), json!(snake(&format!("{:?}", d.state))));
     put(&mut m, "threads", d.threads);
     put(&mut m, "handles", d.handles);
@@ -516,7 +558,7 @@ fn network_connections(args: &Value, ctx: &mut Context) -> Result<Value, String>
         .collect();
     let total = list.len();
     Ok(json!({
-        "connections_total": total,
+        "matching_total": total,
         "connections": list.into_iter().take(limit).map(|c| {
             let mut m = Map::new();
             m.insert("protocol".into(), json!(snake(&format!("{:?}", c.protocol))));
@@ -544,14 +586,21 @@ fn history(args: &Value, ctx: &Context, settings: &McpSettings) -> Result<Value,
         if list.is_empty() {
             continue;
         }
+        let span = ((to - from) / u64::from(points.max(1))).max(1);
         return Ok(json!({
             "source": source,
             "from": iso(from),
             "to": iso(to),
-            "interval_seconds": ((to - from) / u64::from(points.max(1)) / 1000).max(1),
-            "points": list.iter().map(|p| {
+            "interval_seconds": (span / 1000).max(1),
+            "points": list.iter().enumerate().map(|(i, p)| {
                 let mut m = Map::new();
-                m.insert("time".into(), json!(iso(p.timestamp_ms)));
+                // Each point is one interval, named by its start.
+                let (start, partial) = interval_of(p.timestamp_ms, from, span);
+                m.insert("time".into(), json!(iso(start)));
+                if i == 0 && partial {
+                    // The history begins inside it.
+                    m.insert("partial".into(), json!(true));
+                }
                 m.insert("cpu_avg_percent".into(), json!(r1(p.cpu_avg)));
                 m.insert("cpu_max_percent".into(), json!(r1(p.cpu_max)));
                 m.insert("memory_used_avg_mib".into(), json!(mib(p.memory_used_avg)));
@@ -611,7 +660,8 @@ fn processes_at(args: &Value, ctx: &Context, settings: &McpSettings) -> Result<V
                 m.insert("memory_mib".into(), json!(mib(p.memory)));
                 m.insert("disk_kib_per_s".into(), json!(kib(p.disk)));
                 put(&mut m, "gpu_percent", p.gpu.map(r1));
-                put(&mut m, "swapped_mib", p.swap.map(mib));
+                put(&mut m, NOT_IN_RAM, p.swap.map(mib));
+                mark_own(&mut m, &p.name);
                 Value::Object(m)
             }).collect::<Vec<_>>(),
         }));
@@ -637,23 +687,34 @@ fn events(args: &Value, ctx: &Context, settings: &McpSettings) -> Result<Value, 
     for (_, store) in &stores {
         list.extend(store.events(from, to).map_err(|e| e.to_string())?);
     }
-    list.sort_by_key(|e| std::cmp::Reverse(e.timestamp_ms));
-    let total = list.len();
+    let options = crate::events::Options {
+        kinds: match args.get("kinds") {
+            Some(Value::Array(a)) => a
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect(),
+            Some(Value::String(s)) => s.split(',').map(|k| k.trim().to_owned()).collect(),
+            _ => Vec::new(),
+        },
+        min_size_bytes: (num_arg(args, "min_size_mib", 0.0).max(0.0) * 1_048_576.0) as u64,
+        group: args.get("group").and_then(Value::as_bool).unwrap_or(true),
+    };
+    // The process writing the most at a moment, from the stored lists.
+    let busiest_disk = |at: u64| {
+        stores.iter().find_map(|(_, store)| {
+            let list = store.processes_at(at, Duration::from_secs(5)).ok()?;
+            let top = list.into_iter().max_by_key(|p| p.disk)?;
+            (top.disk >= 1 << 20).then_some((top.pid, top.name, top.disk))
+        })
+    };
+    let shaped = crate::events::shape(list, &options, to, &iso, &busiest_disk);
+    let total = shaped.len();
     Ok(json!({
         "from": iso(from),
         "to": iso(to),
         "events_total": total,
-        "events": list.into_iter().take(limit).map(|e| {
-            let mut m = Map::new();
-            m.insert("time".into(), json!(iso(e.timestamp_ms)));
-            m.insert("seconds_ago".into(), json!(to.saturating_sub(e.timestamp_ms) / 1000));
-            m.insert("kind".into(), json!(snake(&e.kind)));
-            put(&mut m, "process", e.process);
-            put(&mut m, "pid", e.pid);
-            put(&mut m, "percent", e.percent.map(r1));
-            put(&mut m, "detail", e.detail);
-            Value::Object(m)
-        }).collect::<Vec<_>>(),
+        "events": shaped.into_iter().take(limit).collect::<Vec<_>>(),
     }))
 }
 
@@ -718,7 +779,18 @@ fn services(args: &Value) -> Result<Value, String> {
         .filter(|s| match state {
             Some("running") => s.state == S::Running,
             Some("stopped") => s.state == S::Stopped,
-            Some("failed") => s.state == S::Failed,
+            // Windows has no failed state: a service that should run
+            // with the computer but is stopped is the case that matters.
+            Some("failed") => {
+                s.state == S::Failed
+                    || (cfg!(windows)
+                        && s.state == S::Stopped
+                        && matches!(
+                            s.start_mode,
+                            tm_core::ServiceStartMode::Automatic
+                                | tm_core::ServiceStartMode::AutomaticDelayed
+                        ))
+            }
             Some("other") => !matches!(s.state, S::Running | S::Stopped | S::Failed),
             _ => true,
         })
@@ -729,6 +801,10 @@ fn services(args: &Value) -> Result<Value, String> {
         })
         .collect();
     let total = list.len();
+    let details = args
+        .get("details")
+        .and_then(Value::as_bool)
+        .unwrap_or(total == 1);
     Ok(json!({
         "services_total": total,
         "services": list.into_iter().take(limit).map(|s| {
@@ -743,7 +819,9 @@ fn services(args: &Value) -> Result<Value, String> {
             if s.user_service {
                 m.insert("user_service".into(), json!(true));
             }
-            put(&mut m, "description", s.description);
+            if details {
+                put(&mut m, "description", s.description);
+            }
             Value::Object(m)
         }).collect::<Vec<_>>(),
     }))
@@ -772,6 +850,52 @@ fn oldest_note(stores: &[(&str, HistoryStore)]) -> String {
 fn program_key(name: &str) -> String {
     let lower = name.to_lowercase();
     lower.strip_suffix(".exe").unwrap_or(&lower).to_string()
+}
+
+/// The start of the interval of `span` ms (counted from `from`) that holds
+/// a point whose earliest sample is at `first_ms`, and whether that sample
+/// is well after the start – the data begins inside the interval.
+fn interval_of(first_ms: u64, from: u64, span: u64) -> (u64, bool) {
+    let start = from + first_ms.saturating_sub(from) / span * span;
+    let late = first_ms - start;
+    (start, late > (span / 4).max(61_000))
+}
+
+/// This app's own programs (window, background service, MCP server), so
+/// they can be told apart from the programs being looked at.
+fn is_own(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    let n = n.strip_suffix(".exe").unwrap_or(&n);
+    matches!(
+        n,
+        "afterlag" | "a_better_taskmanager" | "tm-agent" | "tm-mcp"
+    )
+}
+
+/// Marks this app's own processes.
+fn mark_own(m: &mut Map<String, Value>, name: &str) {
+    if is_own(name) {
+        m.insert("self".into(), json!(true));
+    }
+}
+
+/// A start time, or nothing where the system doesn't say (never 1970).
+fn started(start_time_s: u64) -> Option<String> {
+    (start_time_s > 0).then(|| iso(start_time_s * 1000))
+}
+
+/// The key of a process's memory outside RAM: real swap on Linux; on
+/// Windows only an upper bound (see the tool descriptions).
+const NOT_IN_RAM: &str = if cfg!(windows) {
+    "not_in_ram_mib"
+} else {
+    "swapped_mib"
+};
+
+/// CPU the visible processes don't explain (protected or short-lived
+/// processes, the kernel), in percent of the machine.
+fn unattributed_cpu(total: f32, processes: &[tm_core::ProcessSnapshot]) -> f32 {
+    (total - processes.iter().map(|p| p.cpu_percent).sum::<f32>()).max(0.0)
 }
 
 fn put<T: Into<Value>>(m: &mut Map<String, Value>, key: &str, value: Option<T>) {
@@ -817,20 +941,7 @@ fn kib(bytes: u64) -> f64 {
 }
 
 /// `CpuSpike` and `cpuSpike` → `cpu_spike`.
-fn snake(name: &str) -> String {
-    let mut out = String::new();
-    for (i, c) in name.chars().enumerate() {
-        if c.is_ascii_uppercase() {
-            if i > 0 {
-                out.push('_');
-            }
-            out.push(c.to_ascii_lowercase());
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
+use crate::events::snake;
 
 fn now_ms() -> u64 {
     SystemTime::now()
@@ -864,6 +975,43 @@ fn iso(ms: u64) -> String {
 mod tests {
     use super::*;
     use tm_core::history_store::{Retention, StoredEvent};
+
+    #[test]
+    fn history_points_are_named_by_their_interval() {
+        const MIN: u64 = 60_000;
+        // Five-minute intervals from 0; data from 7:52 on.
+        assert_eq!(interval_of(7 * MIN + 52_000, 0, 5 * MIN), (5 * MIN, true));
+        assert_eq!(interval_of(10 * MIN + 1000, 0, 5 * MIN), (10 * MIN, false));
+    }
+
+    #[test]
+    fn own_processes_and_unknown_start_times() {
+        assert!(is_own("a_better_taskmanager.exe"));
+        assert!(is_own("Afterlag.exe"));
+        assert!(is_own("tm-mcp"));
+        assert!(!is_own("tm-mcpx.exe"));
+        assert_eq!(started(0), None);
+        assert!(started(1_700_000_000).is_some());
+    }
+
+    #[test]
+    fn unattributed_cpu_is_what_no_process_explains() {
+        let p = |cpu: f32| tm_core::ProcessSnapshot {
+            pid: 1,
+            parent_pid: None,
+            name: "x".into(),
+            exe_path: None,
+            cpu_percent: cpu,
+            memory_bytes: 0,
+            disk_read_bytes_per_sec: 0,
+            disk_write_bytes_per_sec: 0,
+            gpu_percent: None,
+            start_time_s: 0,
+            swap_bytes: None,
+        };
+        assert!((unattributed_cpu(62.9, &[p(0.2), p(0.1)]) - 62.6).abs() < 1e-3);
+        assert_eq!(unattributed_cpu(5.0, &[p(4.0), p(3.0)]), 0.0);
+    }
 
     #[test]
     fn formats_times_as_utc() {

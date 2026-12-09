@@ -2777,5 +2777,15 @@
         "type": "String"
       }
     }
-  }
+  },
+  "eventCpuSpikeSpread": "CPU at {percent} – no single visible program; likely protected system processes (such as Windows Update or the virus scanner) or many small ones",
+  "@eventCpuSpikeSpread": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "unattributedCpu": "Not explained by a visible process",
+  "unattributedCpuHint": "CPU time the processes listed here don't account for: protected system processes this app may not look into (on Windows, for example, Windows Update, the virus scanner or system services), processes that started and ended between two readings, and the kernel itself."
 }

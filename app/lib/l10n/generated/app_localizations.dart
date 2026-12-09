@@ -4282,6 +4282,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Since {time}: {change}'**
   String storageGrowthOverall(String time, String change);
+
+  /// No description provided for @eventCpuSpikeSpread.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU at {percent} – no single visible program; likely protected system processes (such as Windows Update or the virus scanner) or many small ones'**
+  String eventCpuSpikeSpread(String percent);
+
+  /// No description provided for @unattributedCpu.
+  ///
+  /// In en, this message translates to:
+  /// **'Not explained by a visible process'**
+  String get unattributedCpu;
+
+  /// No description provided for @unattributedCpuHint.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU time the processes listed here don\'t account for: protected system processes this app may not look into (on Windows, for example, Windows Update, the virus scanner or system services), processes that started and ended between two readings, and the kernel itself.'**
+  String get unattributedCpuHint;
 }
 
 class _AppLocalizationsDelegate

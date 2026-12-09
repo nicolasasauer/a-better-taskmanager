@@ -2724,4 +2724,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String storageGrowthOverall(String time, String change) {
     return 'Since $time: $change';
   }
+
+  @override
+  String eventCpuSpikeSpread(String percent) {
+    return 'CPU at $percent – no single visible program; likely protected system processes (such as Windows Update or the virus scanner) or many small ones';
+  }
+
+  @override
+  String get unattributedCpu => 'Not explained by a visible process';
+
+  @override
+  String get unattributedCpuHint =>
+      'CPU time the processes listed here don\'t account for: protected system processes this app may not look into (on Windows, for example, Windows Update, the virus scanner or system services), processes that started and ended between two readings, and the kernel itself.';
 }

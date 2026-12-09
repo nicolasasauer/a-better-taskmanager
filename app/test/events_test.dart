@@ -43,6 +43,33 @@ void main() {
     expect(kinds(d.add(13000, busy, cpuPercent: 95)), [EventKind.cpuSpike]);
   });
 
+  test('a spike names a program only when it explains it', () {
+    // The visible processes barely move; the load is in protected ones.
+    final quiet = [
+      process(1, 'init'),
+      process(5, 'afterlag.exe', cpu: 2.3),
+      process(6, 'code.exe', cpu: 1),
+    ];
+    final d = EventDetector()..add(0, quiet, cpuPercent: 5);
+    d.add(1000, quiet, cpuPercent: 100);
+    final events = d.add(3000, quiet, cpuPercent: 100);
+    expect(kinds(events), [EventKind.cpuSpike]);
+    expect(events.single.process, isNull);
+    expect(events.single.pid, isNull);
+
+    // Many processes of one program together are its cause.
+    final build = [
+      process(1, 'init'),
+      for (var i = 0; i < 8; i++) process(10 + i, 'cl.exe', cpu: 5 + i / 1),
+      process(30, 'code.exe', cpu: 3),
+    ];
+    final e = EventDetector()..add(0, build, cpuPercent: 5);
+    e.add(1000, build, cpuPercent: 95);
+    final spike = e.add(3000, build, cpuPercent: 95).single;
+    expect(spike.process, 'cl.exe');
+    expect(spike.pid, 17, reason: 'its busiest process');
+  });
+
   test('a fully busy drive and the start of swapping are reported', () {
     final d = EventDetector()..add(0, idle, cpuPercent: 0);
     final ssd = drive('nvme0n1', active: 100);

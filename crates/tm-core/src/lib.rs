@@ -21,6 +21,7 @@ pub mod history_store;
 pub mod icons;
 pub mod mcp;
 mod network;
+pub mod nt_process;
 mod paging;
 #[cfg(windows)]
 mod pdh;

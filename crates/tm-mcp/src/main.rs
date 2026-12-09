@@ -5,6 +5,7 @@
 //! – live through `tm-core`, earlier from the local history – and changes
 //! nothing. Which tools it offers is chosen in the app's settings.
 
+mod events;
 mod server;
 mod tools;
 

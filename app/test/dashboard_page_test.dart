@@ -382,7 +382,9 @@ void main() {
     await mouse.down(Offset(rect.right - 40, rect.center.dy));
     await mouse.up();
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('top-unattributed')), findsOneWidget);
+    expect(find.byKey(const Key('top-unattributed-disk')), findsOneWidget);
+    // The CPU at 42 % is only half explained by the processes (21 %).
+    expect(find.byKey(const Key('top-unattributed-cpu')), findsOneWidget);
   });
 
   testWidgets('lists events and jumps to one', (tester) async {

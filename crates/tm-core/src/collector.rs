@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sysinfo::{
@@ -5,6 +6,7 @@ use sysinfo::{
     UpdateKind,
 };
 
+use crate::nt_process::NtProcess;
 use crate::process::is_listed;
 use crate::{
     CpuSnapshot, DriveReader, GpuReader, MemorySnapshot, NetworkReader, PagingReader,
@@ -30,6 +32,8 @@ pub struct Collector {
     drives: DriveReader,
     networks: NetworkReader,
     gpus: GpuReader,
+    /// Windows' own process counters at the last process refresh.
+    nt_before: HashMap<u32, NtProcess>,
 }
 
 impl Collector {
@@ -50,6 +54,7 @@ impl Collector {
             drives: DriveReader::new(),
             networks: NetworkReader::new(),
             gpus: GpuReader::new(),
+            nt_before: HashMap::new(),
         })
     }
 
@@ -72,9 +77,10 @@ impl Collector {
         let mut processes = processes_due.then(|| self.refresh_processes());
         let gpu = processes_due.then(|| self.gpus.read());
         if let (Some(list), Some(gpu)) = (&mut processes, &gpu) {
-            // Where the process list has no GPU value (Linux), use ours.
-            for p in list.iter_mut().filter(|p| p.gpu_percent.is_none()) {
-                if !gpu.gpus.is_empty() {
+            // Our reading per process (busiest engine, all engine types)
+            // where we have one; the process list's own value otherwise.
+            if !gpu.gpus.is_empty() {
+                for p in list.iter_mut() {
                     p.gpu_percent = Some(gpu.per_process.get(&p.pid).copied().unwrap_or(0.0));
                 }
             }
@@ -139,12 +145,28 @@ impl Collector {
         self.last_process_refresh = Some(now);
 
         let cpu_count = self.system.cpus().len();
-        self.system
+        let nt = crate::nt_process::read();
+        let mut list: Vec<ProcessSnapshot> = self
+            .system
             .processes()
             .values()
             .filter(|p| is_listed(p))
-            .map(|p| ProcessSnapshot::from_sysinfo(p, cpu_count, elapsed))
-            .collect()
+            .map(|p| {
+                let mut s = ProcessSnapshot::from_sysinfo(p, cpu_count, elapsed);
+                if let Some(n) = nt.get(&s.pid) {
+                    // Windows: private memory outside the working set, from
+                    // the counters read for all processes at once.
+                    s.swap_bytes = Some(n.private_bytes.saturating_sub(n.private_working_set));
+                } else if !cfg!(windows) {
+                    s.swap_bytes = crate::process::swapped_bytes(s.pid);
+                }
+                s
+            })
+            .collect();
+        // Protected processes (Windows) read as 0 through the regular calls.
+        crate::nt_process::fill_unreadable(&mut list, &nt, &self.nt_before, elapsed, cpu_count);
+        self.nt_before = nt;
+        list
     }
 }
 

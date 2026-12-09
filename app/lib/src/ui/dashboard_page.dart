@@ -169,6 +169,21 @@ class DashboardPageState extends State<DashboardPage> {
     return rest >= 1 << 20 && rest >= total / 5 ? rest : null;
   }
 
+  /// CPU load at [ms] that the visible processes don't explain – protected
+  /// system processes (Windows Update, the virus scanner) and short-lived
+  /// ones – if it is worth showing: at least 5 points and a fifth of it.
+  double? _unattributedCpu(
+    int ms,
+    List<ProcessContribution>? top, {
+    required List<ChartPoint>? stored,
+  }) {
+    if (top == null) return null;
+    final total = _valueAt(stored ?? controller.cpu, ms);
+    if (total == null) return null;
+    final rest = total - top.fold(0.0, (sum, c) => sum + c.value);
+    return rest >= 5 && rest >= total / 5 ? rest : null;
+  }
+
   List<HistoryProcess>? _storedTopAt(int ms) {
     final key = (ms, math.max(1000, _span.inMilliseconds ~/ maxStoredPoints));
     final known = _hoverTops[key];
@@ -646,14 +661,23 @@ class DashboardPageState extends State<DashboardPage> {
                 return _HoverProcesses(
                   top: top,
                   format: (v) => processValue(metric, v),
-                  unattributed: metric == ProcessMetric.disk
-                      ? _unattributedDisk(
-                          ms,
-                          top,
-                          stored: stored,
-                          drives: window?.disk.average,
-                        )
-                      : null,
+                  unattributed: switch (metric) {
+                    ProcessMetric.disk => _unattributedDisk(
+                      ms,
+                      top,
+                      stored: stored,
+                      drives: window?.disk.average,
+                    ),
+                    ProcessMetric.cpu => _unattributedCpu(
+                      ms,
+                      top,
+                      stored: stored ? window?.cpu.average : null,
+                    ),
+                    _ => null,
+                  },
+                  unattributedLabel: metric == ProcessMetric.cpu
+                      ? l10n.unattributedCpu
+                      : l10n.unattributedDisk,
                 );
               },
         onZoom: _zoomTo,
@@ -697,6 +721,25 @@ class DashboardPageState extends State<DashboardPage> {
             ? _topOf(storedTop ?? const [], metric)
             : controller.processHistory.topAt(selected, metric)?.$2 ?? const [],
         showSwap: latest.swapTotalBytes > 0,
+        unattributedCpu: stored && storedTop == null
+            ? null
+            : _unattributedCpu(
+                selected,
+                stored
+                    ? _topOf(
+                        storedTop ?? const [],
+                        ProcessMetric.cpu,
+                        count: _HoverProcesses.all,
+                      )
+                    : controller.processHistory
+                          .topAt(
+                            selected,
+                            ProcessMetric.cpu,
+                            count: _HoverProcesses.all,
+                          )
+                          ?.$2,
+                stored: stored ? window?.cpu.average : null,
+              ),
         unattributedDisk: stored && storedTop == null
             ? null
             : _unattributedDisk(
@@ -1651,13 +1694,17 @@ class _HoverProcesses extends StatelessWidget {
     required this.top,
     required this.format,
     this.unattributed,
+    this.unattributedLabel,
   });
 
   final List<ProcessContribution>? top;
   final String Function(double) format;
 
-  /// Disk traffic no process accounts for, ranked among the processes.
+  /// The load no process accounts for, ranked among the processes.
   final double? unattributed;
+
+  /// What to call it (disk traffic by default).
+  final String? unattributedLabel;
 
   /// As many rows as the click details list, so the tooltip keeps its size
   /// while loading.
@@ -1720,7 +1767,7 @@ class _HoverProcesses extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      l10n.unattributedDisk,
+                      unattributedLabel ?? l10n.unattributedDisk,
                       style: muted?.copyWith(fontStyle: FontStyle.italic),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1783,6 +1830,7 @@ class _TopProcessesCard extends StatelessWidget {
     this.loading = false,
     this.showSwap = false,
     this.unattributedDisk,
+    this.unattributedCpu,
     this.running = const {},
     this.onOpen,
   });
@@ -1804,6 +1852,9 @@ class _TopProcessesCard extends StatelessWidget {
 
   /// Disk traffic at that moment that no process accounts for.
   final double? unattributedDisk;
+
+  /// CPU load at that moment that the visible processes don't explain.
+  final double? unattributedCpu;
 
   /// Also list the processes with the most memory swapped out.
   final bool showSwap;
@@ -1918,15 +1969,19 @@ class _TopProcessesCard extends StatelessWidget {
             for (final c in top) row(c, format),
             if (unattributed != null && !loading)
               Tooltip(
-                message: l10n.unattributedDiskHint,
+                message: metric == ProcessMetric.cpu
+                    ? l10n.unattributedCpuHint
+                    : l10n.unattributedDiskHint,
                 child: Padding(
-                  key: const Key('top-unattributed'),
+                  key: Key('top-unattributed-${metric.name}'),
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
-                          l10n.unattributedDisk,
+                          metric == ProcessMetric.cpu
+                              ? l10n.unattributedCpu
+                              : l10n.unattributedDisk,
                           overflow: TextOverflow.ellipsis,
                           style: text.bodyMedium?.copyWith(
                             color: muted,
@@ -1981,6 +2036,7 @@ class _TopProcessesCard extends StatelessWidget {
                   colors.cpu,
                   ProcessMetric.cpu,
                   (v) => formatPercentPrecise(v, locale),
+                  unattributed: unattributedCpu,
                 ),
                 column(
                   l10n.memory,
@@ -2782,10 +2838,10 @@ IconData eventIcon(EventKind kind) => switch (kind) {
 String eventText(AppLocalizations l10n, String locale, MonitorEvent e) {
   final process = e.process ?? '?';
   return switch (e.kind) {
-    EventKind.cpuSpike => l10n.eventCpuSpike(
-      formatPercent(e.percent ?? 0, locale),
-      process,
-    ),
+    EventKind.cpuSpike =>
+      e.process == null
+          ? l10n.eventCpuSpikeSpread(formatPercent(e.percent ?? 0, locale))
+          : l10n.eventCpuSpike(formatPercent(e.percent ?? 0, locale), process),
     EventKind.diskBusy => l10n.eventDiskBusy(
       e.drive == null ? '?' : driveLabel(l10n, e.drive!),
     ),

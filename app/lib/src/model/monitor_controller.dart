@@ -97,6 +97,8 @@ class MonitorController extends ChangeNotifier {
   List<ChartPoint> _cpu = const [];
   List<ChartPoint> _memory = const [];
   List<ChartPoint> _disk = const [];
+  List<ChartPoint> _processDisk = const [];
+  List<ChartPoint> _driveDisk = const [];
   List<ChartPoint> _swap = const [];
   List<PagingPoint> _paging = const [];
   List<ChartPoint> _pagingChart = const [];
@@ -123,9 +125,38 @@ class MonitorController extends ChangeNotifier {
   List<ChartPoint> get cpu => _cpu;
   List<ChartPoint> get memory => _memory;
 
-  /// Combined disk read + write rate of all processes in bytes per second,
-  /// one point per process list.
+  /// Combined disk read + write rate in bytes per second: of all drives
+  /// where the platform reports drives, otherwise of all processes (one
+  /// point per process list). The drives also count what no process is
+  /// charged for, such as files read through memory mapping (an AI model
+  /// being loaded) or the system's own writes.
   List<ChartPoint> get disk => _disk;
+
+  /// Disk traffic around [timestampMs] that no process accounts for: the
+  /// drives' total minus the sum over all processes, averaged over the
+  /// interval of the process list that covers the moment. `null` without
+  /// drive readings or process lists for that moment.
+  int? unattributedDiskAt(int timestampMs) {
+    final procs = processHistory.diskTotalAt(timestampMs);
+    if (procs == null || _latestDrives?.isNotEmpty != true) return null;
+    var sum = 0;
+    var n = 0;
+    for (final p in _drive) {
+      if (p.timestampMs > procs.fromMs && p.timestampMs <= procs.toMs) {
+        sum += p.bytesPerSec;
+        n++;
+      }
+    }
+    if (n == 0) {
+      final near = driveAt(procs.toMs);
+      if (near == null || (near.timestampMs - procs.toMs).abs() > 2000) {
+        return null;
+      }
+      sum = near.bytesPerSec;
+      n = 1;
+    }
+    return math.max(0, sum ~/ n - procs.bytesPerSec);
+  }
 
   /// Memory moved between RAM and the disk, one point per process list.
   /// Empty where the platform doesn't report it.
@@ -302,10 +333,11 @@ class MonitorController extends ChangeNotifier {
     final list = sample.processes;
     if (list != null) {
       processHistory.add(sample.timestampMs, list);
-      _disk = [
+      _processDisk = [
         for (final (t, bytes) in processHistory.diskTotals())
           ChartPoint(t, bytes.toDouble()),
       ];
+      if (_latestDrives?.isNotEmpty != true) _disk = _processDisk;
       processes.value = list;
       if (sample.swapTotalBytes > 0) {
         _swapPoints.add(
@@ -348,6 +380,11 @@ class MonitorController extends ChangeNotifier {
       _driveChart = [
         for (final p in _drive) ChartPoint(p.timestampMs, p.activePercent),
       ];
+      _driveDisk = [
+        for (final p in _drive)
+          ChartPoint(p.timestampMs, p.bytesPerSec.toDouble()),
+      ];
+      _disk = drives.isEmpty ? _processDisk : _driveDisk;
     }
     final gpus = sample.gpus;
     if (gpus != null) {

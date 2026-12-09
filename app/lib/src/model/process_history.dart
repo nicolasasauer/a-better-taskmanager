@@ -142,22 +142,44 @@ class ProcessHistory {
     return series;
   }
 
+  /// The disk rate of all processes in the list that covers [timestampMs],
+  /// with the interval it is an average over: from the list before it (or
+  /// one second earlier for the first) to its own time. `null` if there is
+  /// no history.
+  ({int fromMs, int toMs, int bytesPerSec})? diskTotalAt(int timestampMs) {
+    final i = _coveringIndex(timestampMs);
+    if (i == null) return null;
+    final frame = _frames.elementAt(i);
+    final fromMs = i > 0
+        ? _frames.elementAt(i - 1).timestampMs
+        : frame.timestampMs - 1000;
+    return (
+      fromMs: fromMs,
+      toMs: frame.timestampMs,
+      bytesPerSec: frame.totalDisk,
+    );
+  }
+
   /// The list that covers [timestampMs]: per-process values are averages
   /// over the interval before each list, so that is the first list taken at
   /// or after the timestamp (or the newest one).
   _Frame? _covering(int timestampMs) {
+    final i = _coveringIndex(timestampMs);
+    return i == null ? null : _frames.elementAt(i);
+  }
+
+  int? _coveringIndex(int timestampMs) {
     if (_frames.isEmpty) return null;
-    final frames = _frames.toList(growable: false);
     var lo = 0;
-    var hi = frames.length;
+    var hi = _frames.length;
     while (lo < hi) {
       final mid = (lo + hi) >> 1;
-      if (frames[mid].timestampMs < timestampMs) {
+      if (_frames.elementAt(mid).timestampMs < timestampMs) {
         lo = mid + 1;
       } else {
         hi = mid;
       }
     }
-    return lo == frames.length ? frames.last : frames[lo];
+    return lo == _frames.length ? lo - 1 : lo;
   }
 }

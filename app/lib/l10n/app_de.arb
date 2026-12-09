@@ -689,5 +689,13 @@
   "ownDataClearTitle": "Gespeicherten Verlauf löschen?",
   "ownDataClearBody": "Nutzungsverlauf und Speicherverlauf (gespeicherte Analysen, Füllstände, bemerkte Dateien) werden gelöscht. Die Einstellungen bleiben. Die Aufzeichnung beginnt gleich wieder.",
   "ownDataClearConfirm": "Löschen",
-  "ownDataCleared": "Verlauf gelöscht."
+  "ownDataCleared": "Verlauf gelöscht.",
+  "storageTreemapLabel": "Karte des Ordners: jedes Rechteck ist ein Unterordner, so groß wie der Platz, den er belegt.",
+  "storageTreemapHint": "Jedes Rechteck ist ein Ordner, so groß wie der Platz, den er belegt. Zeig darauf für die Größe, klick zum Öffnen.",
+  "storageGrowthTitle": "Wachstum zwischen den Analysen",
+  "storageGrowthHint": "Jeder Balken ist die Änderung von einer Analyse zur nächsten, aufgeteilt nach den Ordnern, die sich am stärksten verändert haben. Zeige auf einen Balken oder tippe ihn an, um diesen Schritt zu sehen.",
+  "storageGrowthStep": "{from} → {to}: {change}",
+  "storageGrowthRest": "Anderswo und kleinere Ordner",
+  "storageGrowthLabel": "Diagramm, wie das Laufwerk zwischen den Analysen gewachsen ist",
+  "storageGrowthOverall": "Seit {time}: {change}"
 }

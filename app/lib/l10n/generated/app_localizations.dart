@@ -4234,6 +4234,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'History deleted.'**
   String get ownDataCleared;
+
+  /// Semantics label of the folder treemap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map of the folder: each rectangle is a sub-folder, as large as the space it takes.'**
+  String get storageTreemapLabel;
+
+  /// Caption above the treemap while nothing is pointed at.
+  ///
+  /// In en, this message translates to:
+  /// **'Each rectangle is a folder, as large as the space it takes. Point at one for its size; click to open it.'**
+  String get storageTreemapHint;
+
+  /// No description provided for @storageGrowthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Growth between analyses'**
+  String get storageGrowthTitle;
+
+  /// No description provided for @storageGrowthHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each bar is the change from one analysis to the next, split by the folders that changed the most. Point at a bar or tap it for that step.'**
+  String get storageGrowthHint;
+
+  /// No description provided for @storageGrowthStep.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} → {to}: {change}'**
+  String storageGrowthStep(String from, String to, String change);
+
+  /// No description provided for @storageGrowthRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Elsewhere and smaller folders'**
+  String get storageGrowthRest;
+
+  /// No description provided for @storageGrowthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Chart of how the drive grew between analyses'**
+  String get storageGrowthLabel;
+
+  /// No description provided for @storageGrowthOverall.
+  ///
+  /// In en, this message translates to:
+  /// **'Since {time}: {change}'**
+  String storageGrowthOverall(String time, String change);
 }
 
 class _AppLocalizationsDelegate

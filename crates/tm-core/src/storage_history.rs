@@ -673,6 +673,134 @@ fn is_inside(child: &str, parent: &str) -> bool {
         && (parent.ends_with(['/', '\\']) || child[parent.len()..].starts_with(['/', '\\']))
 }
 
+/// How much a drive (or folder) changed between two consecutive analyses,
+/// and where.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GrowthStep {
+    pub before: ScanSummary,
+    pub after: ScanSummary,
+    /// The change in each of [`Growth::groups`], in that order, and last
+    /// what none of them explains.
+    pub by_group: Vec<i64>,
+}
+
+/// The growth of a drive over its stored analyses.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Growth {
+    /// The folders that changed the most, the largest change first.
+    pub groups: Vec<String>,
+    /// Oldest first.
+    pub steps: Vec<GrowthStep>,
+}
+
+/// `path` cut to at most `depth` folders below `root`.
+fn group_of(root: &str, path: &str, depth: usize) -> String {
+    let Some(rest) = path.get(root.len()..) else {
+        return path.to_owned();
+    };
+    let mut seen = 0;
+    let mut in_name = false;
+    for (i, c) in rest.char_indices() {
+        if c == '/' || c == '\\' {
+            if in_name && seen == depth {
+                return path[..root.len() + i].to_owned();
+            }
+            in_name = false;
+        } else if !in_name {
+            in_name = true;
+            seen += 1;
+        }
+    }
+    path.to_owned()
+}
+
+/// Each change less what its listed sub-folders explain, so the parts
+/// don't overlap and add up to the outermost change.
+fn own_deltas(parts: &[FolderChange]) -> Vec<(String, i64)> {
+    let keys: Vec<String> = parts.iter().map(|p| key(&p.path)).collect();
+    parts
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let inner: i64 = (0..parts.len())
+                .filter(|&j| is_inside(&keys[j], &keys[i]))
+                .filter(|&j| {
+                    !(0..parts.len())
+                        .any(|o| is_inside(&keys[j], &keys[o]) && is_inside(&keys[o], &keys[i]))
+                })
+                .map(|j| parts[j].delta())
+                .sum();
+            (p.path.clone(), p.delta() - inner)
+        })
+        .collect()
+}
+
+impl StorageHistory {
+    /// How `root` changed from one stored analysis to the next, over the
+    /// newest `max_steps` steps: per step, the change in each of the `top`
+    /// folders (cut to `depth` levels below `root`) that changed the most
+    /// over all steps, and the rest. Changes below `min_change` count as
+    /// the rest.
+    pub fn growth(
+        &self,
+        root: &str,
+        depth: usize,
+        top: usize,
+        max_steps: usize,
+        min_change: u64,
+    ) -> rusqlite::Result<Growth> {
+        use std::collections::HashMap;
+        let mut scans = self.scans(root)?;
+        scans.truncate(max_steps + 1);
+        scans.reverse();
+        let mut steps: Vec<(ScanSummary, ScanSummary, HashMap<String, i64>)> = Vec::new();
+        let mut weight: HashMap<String, (String, u64)> = HashMap::new();
+        let mut old = match scans.first() {
+            Some(s) => self.folders(s.id)?,
+            None => return Ok(Growth::default()),
+        };
+        for pair in scans.windows(2) {
+            let new = self.folders(pair[1].id)?;
+            let parts = compare(&old, &new, min_change, usize::MAX);
+            let mut groups: HashMap<String, i64> = HashMap::new();
+            for (path, delta) in own_deltas(&parts) {
+                if key(&path) == key(root) || delta == 0 {
+                    continue;
+                }
+                let group = group_of(root, &path, depth);
+                *groups.entry(key(&group)).or_default() += delta;
+                let w = weight.entry(key(&group)).or_insert((group, 0));
+                w.1 += delta.unsigned_abs();
+            }
+            steps.push((pair[0].clone(), pair[1].clone(), groups));
+            old = new;
+        }
+        let mut ranked: Vec<(String, (String, u64))> = weight.into_iter().collect();
+        ranked.sort_by(|a, b| b.1 .1.cmp(&a.1 .1).then_with(|| a.0.cmp(&b.0)));
+        ranked.truncate(top);
+        let steps = steps
+            .into_iter()
+            .map(|(before, after, groups)| {
+                let mut by_group: Vec<i64> = ranked
+                    .iter()
+                    .map(|(k, _)| groups.get(k).copied().unwrap_or(0))
+                    .collect();
+                let total = i64_of(after.total_bytes) - i64_of(before.total_bytes);
+                by_group.push(total - by_group.iter().sum::<i64>());
+                GrowthStep {
+                    before,
+                    after,
+                    by_group,
+                }
+            })
+            .collect();
+        Ok(Growth {
+            groups: ranked.into_iter().map(|(_, (path, _))| path).collect(),
+            steps,
+        })
+    }
+}
+
 /// The folders that explain the difference between two summaries.
 pub fn compare(
     old: &[(String, u64)],
@@ -771,6 +899,51 @@ mod tests {
 
     fn vol(free: u64) -> Vec<(String, u64, u64)> {
         vec![("C:".to_owned(), 100 * GB, free)]
+    }
+
+    #[test]
+    fn groups_are_cut_below_the_root() {
+        assert_eq!(group_of("/d", "/d/a/b/c/e", 3), "/d/a/b/c");
+        assert_eq!(group_of("/d", "/d/a", 3), "/d/a");
+        assert_eq!(
+            group_of("C:\\", "C:\\Users\\n\\Downloads\\x", 3),
+            "C:\\Users\\n\\Downloads"
+        );
+    }
+
+    #[test]
+    fn growth_says_when_and_where() {
+        let root = format!("{}d", sep());
+        let tree = |a: u64, x: u64, b: u64| {
+            scan(
+                &root,
+                vec![
+                    node("", None, a + b, vec![1, 2]),
+                    node("a", Some(0), a, vec![3]),
+                    node("b", Some(0), b, vec![]),
+                    node("x", Some(1), x, vec![]),
+                ],
+            )
+        };
+        let mut h = StorageHistory::open_in_memory().unwrap();
+        h.save(&tree(200 * MB, 100 * MB, 100 * MB), 1000).unwrap();
+        // x grew by 200 MB.
+        h.save(&tree(400 * MB, 300 * MB, 100 * MB), 2000).unwrap();
+        // b was emptied.
+        h.save(&tree(400 * MB, 300 * MB, 0), 3000).unwrap();
+        let g = h.growth(&root, 1, 5, 10, 16 * MB).unwrap();
+        let a = format!("{root}{}a", sep());
+        let b = format!("{root}{}b", sep());
+        assert_eq!(g.groups, vec![a, b]);
+        let m = MB as i64;
+        let by: Vec<Vec<i64>> = g.steps.iter().map(|s| s.by_group.clone()).collect();
+        assert_eq!(by, vec![vec![200 * m, 0, 0], vec![0, -100 * m, 0]]);
+        assert_eq!(g.steps[0].before.at_ms, 1000);
+        assert_eq!(g.steps[1].after.at_ms, 3000);
+        // Only the newest step, and one group: the rest is the rest.
+        let g = h.growth(&root, 1, 1, 1, 16 * MB).unwrap();
+        assert_eq!(g.steps.len(), 1);
+        assert_eq!(g.steps[0].by_group, vec![-100 * m, 0]);
     }
 
     #[test]

@@ -6,6 +6,7 @@ import '../rust/api/storage.dart'
         FolderInfo,
         LargeFileInfo,
         AnalysisInfo,
+        GrowthInfo,
         FolderSizeAt,
         RecentFileInfo,
         ScanUpdate,
@@ -16,6 +17,8 @@ import '../rust/api/storage.dart'
 export '../rust/api/storage.dart'
     show
         AnalysisInfo,
+        GrowthInfo,
+        GrowthStepInfo,
         CleanOutcome,
         CleanStatus,
         FolderSizeAt,
@@ -86,6 +89,10 @@ abstract interface class StorageSource {
 
   /// The size of [path] in each analysis of [root], oldest first.
   Future<List<FolderSizeAt>> folderHistory(String root, String path);
+
+  /// When [root] grew, by how much and where: one step per pair of
+  /// consecutive analyses.
+  Future<GrowthInfo> growth(String root);
 
   /// The most recently added or changed larger files the analyses of
   /// [root] found, the newest first.
@@ -169,6 +176,10 @@ class RustStorageSource implements StorageSource {
   @override
   Future<List<FolderSizeAt>> folderHistory(String root, String path) =>
       rust.folderHistory(root: root, path: path);
+
+  @override
+  Future<GrowthInfo> growth(String root) =>
+      rust.driveGrowth(root: root, top: 5, maxSteps: 30);
 
   @override
   Future<List<RecentFileInfo>> recentFiles(String root) =>

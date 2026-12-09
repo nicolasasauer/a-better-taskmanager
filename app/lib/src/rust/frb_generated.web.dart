@@ -173,6 +173,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GpuSample dco_decode_gpu_sample(dynamic raw);
 
   @protected
+  GrowthInfo dco_decode_growth_info(dynamic raw);
+
+  @protected
+  GrowthStepInfo dco_decode_growth_step_info(dynamic raw);
+
+  @protected
   HistoryDeviceSeries dco_decode_history_device_series(dynamic raw);
 
   @protected
@@ -231,6 +237,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GpuSample> dco_decode_list_gpu_sample(dynamic raw);
+
+  @protected
+  List<GrowthStepInfo> dco_decode_list_growth_step_info(dynamic raw);
 
   @protected
   List<HistoryDeviceSeries> dco_decode_list_history_device_series(dynamic raw);
@@ -597,6 +606,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GpuSample sse_decode_gpu_sample(SseDeserializer deserializer);
 
   @protected
+  GrowthInfo sse_decode_growth_info(SseDeserializer deserializer);
+
+  @protected
+  GrowthStepInfo sse_decode_growth_step_info(SseDeserializer deserializer);
+
+  @protected
   HistoryDeviceSeries sse_decode_history_device_series(
     SseDeserializer deserializer,
   );
@@ -673,6 +688,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GpuSample> sse_decode_list_gpu_sample(SseDeserializer deserializer);
+
+  @protected
+  List<GrowthStepInfo> sse_decode_list_growth_step_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<HistoryDeviceSeries> sse_decode_list_history_device_series(
@@ -1147,6 +1167,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_gpu_sample(GpuSample self, SseSerializer serializer);
 
   @protected
+  void sse_encode_growth_info(GrowthInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_growth_step_info(
+    GrowthStepInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_history_device_series(
     HistoryDeviceSeries self,
     SseSerializer serializer,
@@ -1248,6 +1277,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_gpu_sample(
     List<GpuSample> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_growth_step_info(
+    List<GrowthStepInfo> self,
     SseSerializer serializer,
   );
 

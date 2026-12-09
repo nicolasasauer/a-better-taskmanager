@@ -2706,4 +2706,36 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get ownDataCleared => 'Verlauf gelöscht.';
+
+  @override
+  String get storageTreemapLabel =>
+      'Karte des Ordners: jedes Rechteck ist ein Unterordner, so groß wie der Platz, den er belegt.';
+
+  @override
+  String get storageTreemapHint =>
+      'Jedes Rechteck ist ein Ordner, so groß wie der Platz, den er belegt. Zeig darauf für die Größe, klick zum Öffnen.';
+
+  @override
+  String get storageGrowthTitle => 'Wachstum zwischen den Analysen';
+
+  @override
+  String get storageGrowthHint =>
+      'Jeder Balken ist die Änderung von einer Analyse zur nächsten, aufgeteilt nach den Ordnern, die sich am stärksten verändert haben. Zeige auf einen Balken oder tippe ihn an, um diesen Schritt zu sehen.';
+
+  @override
+  String storageGrowthStep(String from, String to, String change) {
+    return '$from → $to: $change';
+  }
+
+  @override
+  String get storageGrowthRest => 'Anderswo und kleinere Ordner';
+
+  @override
+  String get storageGrowthLabel =>
+      'Diagramm, wie das Laufwerk zwischen den Analysen gewachsen ist';
+
+  @override
+  String storageGrowthOverall(String time, String change) {
+    return 'Seit $time: $change';
+  }
 }

@@ -1116,11 +1116,12 @@ pub struct HistoryRecorder {
 /// rewrites the touched pages (and an index page) in the write-ahead log, so
 /// writing every second cost about three times the disk writes of writing
 /// every 30 seconds (measured: ~85 vs ~27 MiB an hour for the service on
-/// Linux). The newest half minute is in memory only until then (a crash
-/// loses it); the app asks for it to be written before it reads
-/// ([`HistoryRecorder::flush`]).
-const FLUSH_INTERVAL: Duration = Duration::from_secs(30);
-const MAINTAIN_INTERVAL: Duration = Duration::from_secs(60);
+/// Linux); every minute, with the upkeep every five minutes, writes about
+/// 30 % less again (13 vs 9 MiB an hour of the service's own writes). The
+/// newest minute is in memory only until then (a crash loses it); the app
+/// asks for it to be written before it reads ([`HistoryRecorder::flush`]).
+const FLUSH_INTERVAL: Duration = Duration::from_secs(60);
+const MAINTAIN_INTERVAL: Duration = Duration::from_secs(300);
 /// Commands that may wait for the writer; beyond that, records are dropped.
 const QUEUE: usize = 256;
 
@@ -1222,22 +1223,14 @@ fn writer(mut store: HistoryStore, rx: Receiver<Command>) {
                 let _ = reply.send(store.size_bytes());
             }
             Some(Command::Flush(done)) => {
-                if !buffer.is_empty() {
-                    let _ = store.record(&buffer);
-                    buffer.clear();
-                }
+                write(&mut store, &mut buffer);
                 let _ = done.send(());
             }
             Some(Command::Stop) => break,
             None => {}
         }
         if last_flush.elapsed() >= FLUSH_INTERVAL {
-            if !buffer.is_empty() {
-                // A failed write (e.g. disk full) loses these records but
-                // never stops the task manager.
-                let _ = store.record(&buffer);
-                buffer.clear();
-            }
+            write(&mut store, &mut buffer);
             last_flush = Instant::now();
             if last_maintain.is_none_or(|t| t.elapsed() >= MAINTAIN_INTERVAL) {
                 let _ = store.maintain(now_ms());
@@ -1245,7 +1238,56 @@ fn writer(mut store: HistoryStore, rx: Receiver<Command>) {
             }
         }
     }
-    let _ = store.record(&buffer);
+    write(&mut store, &mut buffer);
+}
+
+/// Stores and empties `buffer`. A failed write (e.g. disk full) loses these
+/// records but never stops the task manager.
+fn write(store: &mut HistoryStore, buffer: &mut Vec<Record>) {
+    if buffer.is_empty() {
+        return;
+    }
+    thin_processes(buffer, PROCESS_STEP);
+    let _ = store.record(buffer);
+    buffer.clear();
+}
+
+/// How far apart the stored process lists are: the most written part of the
+/// history, so kept coarser than the system values (each second).
+pub const PROCESS_STEP: Duration = Duration::from_secs(3);
+
+/// Keeps one process list per `step`: on the first record of each step, with
+/// each process's highest values in that step, so a short peak still shows.
+fn thin_processes(records: &mut [Record], step: Duration) {
+    let step = step.as_millis().max(1) as u64;
+    let mut i = 0;
+    while i < records.len() {
+        let window = records[i].timestamp_ms / step;
+        let mut end = i + 1;
+        while end < records.len() && records[end].timestamp_ms / step == window {
+            end += 1;
+        }
+        let (head, rest) = records[i..end].split_at_mut(1);
+        let kept = &mut head[0].processes;
+        for r in rest {
+            for p in std::mem::take(&mut r.processes) {
+                match kept.iter_mut().find(|k| k.pid == p.pid) {
+                    Some(k) => {
+                        k.cpu = k.cpu.max(p.cpu);
+                        k.memory = k.memory.max(p.memory);
+                        k.disk = k.disk.max(p.disk);
+                        k.gpu = match (k.gpu, p.gpu) {
+                            (Some(a), Some(b)) => Some(a.max(b)),
+                            (a, b) => a.or(b),
+                        };
+                        k.swap = k.swap.max(p.swap);
+                    }
+                    None => kept.push(p),
+                }
+            }
+        }
+        i = end;
+    }
 }
 
 #[cfg(test)]
@@ -1340,6 +1382,29 @@ mod tests {
             gpu: None,
             swap: None,
         }
+    }
+
+    #[test]
+    fn keeps_one_process_list_per_step_with_the_peaks() {
+        let mut records = vec![
+            record(3_000, 10.0, vec![proc(1, "a", 5.0)]),
+            record(4_000, 10.0, vec![proc(1, "a", 80.0), proc(2, "b", 1.0)]),
+            record(5_000, 10.0, vec![proc(1, "a", 7.0)]),
+            record(6_000, 10.0, vec![proc(1, "a", 3.0)]),
+        ];
+        records[2].processes[0].gpu = Some(40.0);
+        thin_processes(&mut records, Duration::from_secs(3));
+        let kept: Vec<(u64, usize)> = records
+            .iter()
+            .map(|r| (r.timestamp_ms, r.processes.len()))
+            .collect();
+        assert_eq!(kept, [(3_000, 2), (4_000, 0), (5_000, 0), (6_000, 1)]);
+        let a = &records[0].processes[0];
+        // The short peak in the middle of the step is kept.
+        assert_eq!(a.cpu, 80.0);
+        assert_eq!(a.gpu, Some(40.0));
+        assert_eq!(records[0].processes[1].name, "b");
+        assert_eq!(records[3].processes[0].cpu, 3.0);
     }
 
     #[test]

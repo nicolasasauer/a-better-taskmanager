@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 
 import '../rust/api/monitor.dart';
+import 'monitor_controller.dart' show ChartPoint;
 
 /// What a process contributed to, for "who caused this?" lookups.
 enum ProcessMetric { cpu, memory, disk, swap, gpu }
@@ -61,6 +62,7 @@ class ProcessHistory {
   final ListQueue<_Frame> _frames = ListQueue();
   final Map<int, String> _names = {};
   final Map<int, int> _lastSeenMs = {};
+  final Map<(String, ProcessMetric), _AppSeries> _apps = {};
 
   int get length => _frames.length;
   bool get isEmpty => _frames.isEmpty;
@@ -142,6 +144,51 @@ class ProcessHistory {
     return series;
   }
 
+  /// [metric] summed over all processes of the app [name] (its program
+  /// name, case-insensitive) in every stored list, oldest first; 0 where
+  /// none of them ran.
+  ///
+  /// Kept up to date incrementally, so asking again on every redraw only
+  /// looks at lists that arrived since; the same list object is returned
+  /// while nothing changed.
+  List<ChartPoint> seriesOfApp(String name, ProcessMetric metric) {
+    final key = (name.toLowerCase(), metric);
+    // Only the few apps asked for lately are kept.
+    if (!_apps.containsKey(key) && _apps.length >= 8) _apps.clear();
+    final series = _apps[key] ??= _AppSeries();
+    if (_frames.isEmpty) {
+      series.lastMs = -1;
+      return series.points = const [];
+    }
+    final oldest = _frames.first.timestampMs;
+    var points = series.points;
+    var changed = false;
+    if (points.isNotEmpty && points.first.timestampMs < oldest) {
+      points = [
+        for (final p in points)
+          if (p.timestampMs >= oldest) p,
+      ];
+      changed = true;
+    }
+    final added = <ChartPoint>[];
+    for (final f in _frames) {
+      if (f.timestampMs <= series.lastMs) continue;
+      var sum = 0.0;
+      for (var i = 0; i < f.pids.length; i++) {
+        final n = _names[f.pids[i]];
+        if (n != null && n.toLowerCase() == key.$1) sum += f.valueAt(metric, i);
+      }
+      added.add(ChartPoint(f.timestampMs, sum));
+    }
+    if (added.isNotEmpty) {
+      series.lastMs = added.last.timestampMs;
+      points = [...points, ...added];
+      changed = true;
+    }
+    if (changed) series.points = List.unmodifiable(points);
+    return series.points;
+  }
+
   /// The disk rate of all processes in the list that covers [timestampMs],
   /// with the interval it is an average over: from the list before it (or
   /// one second earlier for the first) to its own time. `null` if there is
@@ -182,4 +229,10 @@ class ProcessHistory {
     }
     return lo == _frames.length ? lo - 1 : lo;
   }
+}
+
+/// The running sum of one app's metric, see [ProcessHistory.seriesOfApp].
+class _AppSeries {
+  List<ChartPoint> points = const [];
+  int lastMs = -1;
 }

@@ -14,6 +14,7 @@ import '../model/process_history.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'process_colors.dart';
 import 'process_icon.dart';
 import 'process_menu.dart';
 
@@ -346,11 +347,19 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _process.name,
-                  style: theme.textTheme.titleLarge,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    ProcessSwatch(name: _process.name, size: 10),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        _process.name,
+                        style: theme.textTheme.titleLarge,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
                 Text(
                   [l10n.detailsPid('${_process.pid}'), ?stateText].join(' · '),
@@ -363,6 +372,23 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
                 ),
               ],
             ),
+          ),
+          ValueListenableBuilder<String?>(
+            valueListenable: widget.controller.focusedApp,
+            builder: (context, focused, _) {
+              final on = focused != null && sameApp(focused, _process.name);
+              return IconButton(
+                key: const Key('details-focus'),
+                tooltip: on ? l10n.focusClear : l10n.focusInCharts,
+                isSelected: on,
+                icon: const Icon(Icons.filter_center_focus),
+                selectedIcon: Icon(
+                  Icons.filter_center_focus,
+                  color: ProcessColors.of(context, _process.name),
+                ),
+                onPressed: () => widget.controller.toggleFocus(_process.name),
+              );
+            },
           ),
           IconButton(
             key: const Key('details-close'),

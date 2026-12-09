@@ -72,4 +72,37 @@ void main() {
       isNull,
     );
   });
+
+  test('sums an app over its processes, 0 where none ran', () {
+    final h = ProcessHistory(retention: const Duration(seconds: 10))
+      ..add(1000, [
+        process(1, 'compiler', cpu: 30),
+        process(2, 'Compiler', cpu: 10),
+        process(3, 'shell', cpu: 1),
+      ])
+      ..add(2000, [process(3, 'shell', cpu: 2)]);
+    final series = h.seriesOfApp('COMPILER', ProcessMetric.cpu);
+    expect(
+      [for (final p in series) (p.timestampMs, p.value)],
+      [(1000, 40.0), (2000, 0.0)],
+    );
+    // Asked again without a new list: the same list, so charts needn't
+    // redraw.
+    expect(
+      identical(h.seriesOfApp('compiler', ProcessMetric.cpu), series),
+      isTrue,
+    );
+  });
+
+  test('keeps an app series up to date and within the retention', () {
+    final h = ProcessHistory(retention: const Duration(seconds: 2))
+      ..add(1000, [process(1, 'app', memory: 100)]);
+    expect(h.seriesOfApp('app', ProcessMetric.memory).length, 1);
+    h
+      ..add(2000, [process(1, 'app', memory: 200)])
+      ..add(4000, [process(1, 'app', memory: 300)]);
+    final series = h.seriesOfApp('app', ProcessMetric.memory);
+    expect([for (final p in series) p.timestampMs], [2000, 4000]);
+    expect(series.last.value, 300);
+  });
 }

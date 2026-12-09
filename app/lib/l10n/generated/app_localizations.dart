@@ -4330,6 +4330,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'CPU usage of each of the {count} logical processors'**
   String perCoreChartsLabel(int count);
+
+  /// Menu item and button that highlights an app (all its processes) in every chart and list.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight in all charts'**
+  String get focusInCharts;
+
+  /// Ends the highlight of an app.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop highlighting'**
+  String get focusClear;
+
+  /// Chip under the timeline while an app is highlighted; clicking it ends the highlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlighted: {app}'**
+  String focusChipLabel(String app);
+
+  /// Tooltip of the highlight chip in live spans.
+  ///
+  /// In en, this message translates to:
+  /// **'The app\'s share is drawn as a wide line in the CPU, memory and disk charts, and its rows stand out in the lists. Click to stop highlighting.'**
+  String get focusChipHint;
+
+  /// Tooltip of the highlight chip in stored (longer) spans.
+  ///
+  /// In en, this message translates to:
+  /// **'Longer spans show averages from the history, so the app\'s line is drawn for the live spans only; its rows still stand out in the lists. Click to stop highlighting.'**
+  String get focusChipStoredHint;
 }
 
 class _AppLocalizationsDelegate

@@ -24,6 +24,7 @@ import 'disk_flow_card.dart';
 import 'app_theme.dart';
 import 'event_track.dart';
 import 'live_area_chart.dart';
+import 'process_colors.dart';
 import 'sparkline.dart';
 import 'update_gate.dart';
 
@@ -343,7 +344,9 @@ class DashboardPageState extends State<DashboardPage> {
       ..visible = TickerMode.valuesOf(context).enabled;
     return ListenableBuilder(
       // The settings too: the line style applies at once.
-      listenable: Listenable.merge([_gate, _settings]),
+      // The settings too: the line style applies at once; and the
+      // highlighted app.
+      listenable: Listenable.merge([_gate, _settings, controller.focusedApp]),
       builder: (context, _) => _buildBody(context),
     );
   }
@@ -628,8 +631,36 @@ class DashboardPageState extends State<DashboardPage> {
         OverviewChart.paging || OverviewChart.swap => ProcessMetric.swap,
         OverviewChart.network => null,
       };
+      // The highlighted app's share, from the process lists kept in memory
+      // (live spans only: stored spans are averages over minutes).
+      final focused = controller.focusedApp.value;
+      final focusMetric = stored || focused == null
+          ? null
+          : switch (which) {
+              OverviewChart.cpu => ProcessMetric.cpu,
+              OverviewChart.memory => ProcessMetric.memory,
+              OverviewChart.disk => ProcessMetric.disk,
+              _ => null,
+            };
+      ChartLine? focus;
+      if (focusMetric != null) {
+        var series = controller.processHistory.seriesOfApp(
+          focused!,
+          focusMetric,
+        );
+        if (focusMetric == ProcessMetric.memory) {
+          // The memory chart is in percent of the RAM.
+          final total = latest.memoryTotalBytes;
+          series = [
+            for (final p in series)
+              ChartPoint(p.timestampMs, total <= 0 ? 0 : p.value / total * 100),
+          ];
+        }
+        focus = ChartLine(series, ProcessColors.of(context, focused));
+      }
       return LiveAreaChart(
         lines: lines,
+        focus: focus,
         points: history?.average ?? points,
         peaks: history?.peak ?? const [],
         window: span,
@@ -670,6 +701,7 @@ class DashboardPageState extends State<DashboardPage> {
                 }
                 return _HoverProcesses(
                   top: top,
+                  focused: controller.focusedApp.value,
                   format: (v) => processValue(metric, v),
                   unattributed: switch (metric) {
                     ProcessMetric.disk => _unattributedDisk(
@@ -771,6 +803,8 @@ class DashboardPageState extends State<DashboardPage> {
                 drives: window?.disk.average,
               ),
         running: running,
+        focused: controller.focusedApp.value,
+        onFocus: controller.toggleFocus,
         onOpen: widget.onOpenProcess,
         onClose: () => setState(() => _selectedMs = null),
       );
@@ -1341,6 +1375,9 @@ class DashboardPageState extends State<DashboardPage> {
                   : l10n.zoomedTo(clock(endMs - rangeMs), clock(endMs)),
               onResetZoom: _resetZoom,
               onTogglePause: togglePause,
+              focusedApp: controller.focusedApp.value,
+              focusInCharts: !stored,
+              onClearFocus: () => controller.toggleFocus(null),
               // Always shown, so pausing doesn't shift the layout; dragging
               // it pauses and scrolls back through the stored history.
               slider: Slider(
@@ -1553,7 +1590,18 @@ class _TimelineBar extends StatelessWidget {
     required this.slider,
     this.zoomedTo,
     this.onResetZoom,
+    this.focusedApp,
+    this.focusInCharts = true,
+    this.onClearFocus,
   });
+
+  /// The app highlighted in the charts, shown as a chip that ends it.
+  final String? focusedApp;
+
+  /// Whether the charts can show the highlighted app's line (live spans);
+  /// stored spans only highlight it in the lists.
+  final bool focusInCharts;
+  final VoidCallback? onClearFocus;
 
   final List<Duration> ranges;
   final Duration range;
@@ -1628,7 +1676,7 @@ class _TimelineBar extends StatelessWidget {
     // charts below.
     // A fixed height for up to two lines (a phone wraps the hint), so
     // the zoom button appearing doesn't move anything.
-    final status = SizedBox(
+    Widget status(bool narrow) => SizedBox(
       height: 36,
       child: Row(
         children: [
@@ -1679,6 +1727,40 @@ class _TimelineBar extends StatelessWidget {
               icon: const Icon(Icons.zoom_out, size: 18),
               label: Text(l10n.zoomReset),
             ),
+          if (focusedApp case final app?) ...[
+            const SizedBox(width: 8),
+            Tooltip(
+              message:
+                  '${l10n.focusChipLabel(app)}\n\n'
+                  '${focusInCharts ? l10n.focusChipHint : l10n.focusChipStoredHint}',
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: InputChip(
+                key: const Key('focus-chip'),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                // Narrow windows keep room for the status text: the icon
+                // in the app's colour says "highlighted", the name which.
+                avatar: narrow
+                    ? Icon(
+                        Icons.filter_center_focus,
+                        size: 16,
+                        color: ProcessColors.of(context, app),
+                      )
+                    : ProcessSwatch(name: app, size: 10),
+                label: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: narrow ? 110 : 220),
+                  child: Text(
+                    narrow ? app : l10n.focusChipLabel(app),
+                    semanticsLabel: l10n.focusChipLabel(app),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                deleteButtonTooltipMessage: l10n.focusClear,
+                onDeleted: onClearFocus,
+                onPressed: onClearFocus,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1707,7 +1789,7 @@ class _TimelineBar extends StatelessWidget {
               slider,
             ],
             const SizedBox(height: 4),
-            status,
+            status(constraints.maxWidth < 600),
           ],
         );
       },
@@ -1724,7 +1806,11 @@ class _HoverProcesses extends StatelessWidget {
     required this.format,
     this.unattributed,
     this.unattributedLabel,
+    this.focused,
   });
+
+  /// The highlighted app, emphasised in the list.
+  final String? focused;
 
   final List<ProcessContribution>? top;
   final String Function(double) format;
@@ -1817,12 +1903,16 @@ class _HoverProcesses extends StatelessWidget {
                   Expanded(
                     child: Row(
                       children: [
+                        ProcessSwatch(name: name),
+                        const SizedBox(width: 6),
                         Flexible(
                           child: Text(
                             isOwnProcess(name)
                                 ? l10n.ownProcessName(name)
                                 : name,
-                            style: small,
+                            style: focused != null && sameApp(name, focused!)
+                                ? small?.copyWith(fontWeight: FontWeight.w700)
+                                : small,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1862,7 +1952,15 @@ class _TopProcessesCard extends StatelessWidget {
     this.unattributedCpu,
     this.running = const {},
     this.onOpen,
+    this.focused,
+    this.onFocus,
   });
+
+  /// The highlighted app, emphasised in the lists.
+  final String? focused;
+
+  /// Highlights an app in all charts, or ends its highlight.
+  final ValueChanged<String>? onFocus;
 
   /// The processes running now, by pid.
   final Map<int, ProcessSample> running;
@@ -1907,17 +2005,24 @@ class _TopProcessesCard extends StatelessWidget {
       };
       final open = onOpen;
       final ended = process == null;
+      final isFocused = focused != null && sameApp(c.name, focused!);
+      final focus = onFocus;
       final content = Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
         child: Row(
           children: [
+            ProcessSwatch(name: c.name),
+            const SizedBox(width: 6),
             Expanded(
               child: Text(
                 isOwnProcess(c.name, processId: c.pid)
                     ? l10n.ownProcessName(c.name)
                     : c.name,
                 overflow: TextOverflow.ellipsis,
-                style: text.bodyMedium?.copyWith(color: ended ? muted : null),
+                style: text.bodyMedium?.copyWith(
+                  color: ended ? muted : null,
+                  fontWeight: isFocused ? FontWeight.w700 : null,
+                ),
               ),
             ),
             if (ended) ...[
@@ -1936,16 +2041,40 @@ class _TopProcessesCard extends StatelessWidget {
           ],
         ),
       );
-      if (open == null || ended) return content;
-      return Tooltip(
-        message: l10n.showProcessDetails,
-        waitDuration: const Duration(milliseconds: 600),
-        child: InkWell(
-          key: Key('top-process-${c.pid}'),
-          borderRadius: BorderRadius.circular(4),
-          onTap: () => open(process),
-          child: content,
-        ),
+      final row = open == null || ended
+          ? content
+          : Tooltip(
+              message: l10n.showProcessDetails,
+              waitDuration: const Duration(milliseconds: 600),
+              child: InkWell(
+                key: Key('top-process-${c.pid}'),
+                borderRadius: BorderRadius.circular(4),
+                onTap: () => open(process),
+                child: content,
+              ),
+            );
+      if (focus == null) return row;
+      // Highlighting sits beside the row, so a click on the row still
+      // opens the details.
+      return Row(
+        children: [
+          Expanded(child: row),
+          IconButton(
+            key: Key('focus-${c.pid}'),
+            iconSize: 16,
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+            tooltip: isFocused ? l10n.focusClear : l10n.focusInCharts,
+            isSelected: isFocused,
+            icon: Icon(Icons.filter_center_focus, color: muted),
+            selectedIcon: Icon(
+              Icons.filter_center_focus,
+              color: ProcessColors.of(context, c.name),
+            ),
+            onPressed: () => focus(c.name),
+          ),
+        ],
       );
     }
 

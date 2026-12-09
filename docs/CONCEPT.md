@@ -225,7 +225,7 @@ hard transitions:
 
 | # | Step | Status |
 |---|---|---|
-| 1 | Fixed app colours and focus highlighting | 🚧 |
+| 1 | Fixed app colours and focus highlighting | ✅ (colours kept across restarts; highlight from the process menu, the details or the busiest processes of a moment) |
 | 2 | Overview as small multiples + focus chart, with density switch | open (the live panel and the per-core charts are first pieces) |
 | 3 | Synchronised hover line across all charts; "paused" hint and "back to live" | hint and button ✅, synchronised line open |
 | 4 | Stacked areas with top 5 + "Other" | open |
@@ -435,7 +435,7 @@ Done:
 
 Open, **without admin rights** (next):
 - "What's going on?" summary sentence + traffic light (phase 4 in the roadmap, but it needs no rights).
-- Stacked area charts per app; consistent colour per app across charts (the visualisation concept, section 2.6).
+- Stacked area charts per app (the visualisation concept, section 2.6; fixed app colours and highlighting are done).
 - RAM breakdown (treemap: apps, cache, compressed, standby) and memory compression.
 - CPU breakdown: user vs. kernel time per process, system-wide DPC/ISR time.
 - Temperatures, clock speeds, fans, battery (where readable without a driver).

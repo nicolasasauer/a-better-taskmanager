@@ -5,9 +5,11 @@ import '../../l10n/generated/app_localizations.dart';
 import '../model/process_actions.dart';
 import '../model/process_arrangement.dart';
 import '../rust/api/monitor.dart';
+import 'process_colors.dart';
 
 enum _MenuAction {
   details,
+  focus,
   end,
   endTree,
   connections,
@@ -29,6 +31,8 @@ Future<void> showProcessMenu(
   required ProcessActions actions,
   ValueChanged<int>? onShowConnections,
   ValueChanged<ProcessSample>? onShowDetails,
+  String? focusedApp,
+  ValueChanged<String>? onFocus,
 }) async {
   final l10n = AppLocalizations.of(context);
   final members = processesOf(row, all);
@@ -55,6 +59,21 @@ Future<void> showProcessMenu(
           child: ListTile(
             leading: const Icon(Icons.info_outline),
             title: Text(l10n.actionDetails),
+          ),
+        ),
+        if (onFocus == null) const PopupMenuDivider(),
+      ],
+      if (onFocus != null) ...[
+        PopupMenuItem(
+          key: const Key('action-focus'),
+          value: _MenuAction.focus,
+          child: ListTile(
+            leading: const Icon(Icons.filter_center_focus),
+            title: Text(
+              focusedApp != null && sameApp(focusedApp, members.first.name)
+                  ? l10n.focusClear
+                  : l10n.focusInCharts,
+            ),
           ),
         ),
         const PopupMenuDivider(),
@@ -149,6 +168,8 @@ Future<void> showProcessMenu(
   switch (choice) {
     case _MenuAction.details:
       onShowDetails?.call(single!);
+    case _MenuAction.focus:
+      onFocus?.call(name);
     case _MenuAction.lookUp:
       final outcome = await actions.openUrl(lookUpUrl(name));
       if (outcome.status != ActionStatus.done) {

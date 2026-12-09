@@ -271,6 +271,53 @@ void main() {
     expect(cpuChart().endMs, 35000);
   });
 
+  testWidgets(
+    'an app highlighted from the process menu stands out everywhere',
+    (tester) async {
+      await tester.pumpWidget(shell());
+      for (var t = 0; t <= 30000; t += 1000) {
+        stream.add(
+          sample(
+            t: t,
+            cpu: 50,
+            processes: [
+              process(1, 'idle', cpu: 1, memory: 1 << 20),
+              process(2, 'compiler', cpu: 30, memory: 2 << 20),
+              process(3, 'compiler', cpu: 10, memory: 2 << 20),
+            ],
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      LiveAreaChart cpuChart() =>
+          tester.widget<LiveAreaChart>(find.byType(LiveAreaChart).first);
+      expect(cpuChart().focus, isNull);
+      expect(find.byKey(const Key('focus-chip')), findsNothing);
+
+      await tester.tap(find.byTooltip('Processes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('row-menu-a:compiler')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Highlight in all charts'));
+      await tester.pumpAndSettle();
+      expect(controller.focusedApp.value, 'compiler');
+
+      await tester.tap(find.byTooltip('Overview'));
+      await tester.pumpAndSettle();
+      // Both compiler processes add up to the line in the CPU chart.
+      final focus = cpuChart().focus!;
+      expect(focus.points.last.value, 40);
+      expect(find.text('Highlighted: compiler'), findsOneWidget);
+
+      // The chip ends the highlight.
+      await tester.tap(find.byKey(const Key('focus-chip')));
+      await tester.pumpAndSettle();
+      expect(controller.focusedApp.value, isNull);
+      expect(cpuChart().focus, isNull);
+      expect(find.byKey(const Key('focus-chip')), findsNothing);
+    },
+  );
+
   testWidgets('hovering a chart lists the busiest processes of that moment', (
     tester,
   ) async {

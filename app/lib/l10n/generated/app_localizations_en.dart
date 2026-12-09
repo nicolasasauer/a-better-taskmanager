@@ -2755,4 +2755,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String perCoreChartsLabel(int count) {
     return 'CPU usage of each of the $count logical processors';
   }
+
+  @override
+  String get focusInCharts => 'Highlight in all charts';
+
+  @override
+  String get focusClear => 'Stop highlighting';
+
+  @override
+  String focusChipLabel(String app) {
+    return 'Highlighted: $app';
+  }
+
+  @override
+  String get focusChipHint =>
+      'The app\'s share is drawn as a wide line in the CPU, memory and disk charts, and its rows stand out in the lists. Click to stop highlighting.';
+
+  @override
+  String get focusChipStoredHint =>
+      'Longer spans show averages from the history, so the app\'s line is drawn for the live spans only; its rows still stand out in the lists. Click to stop highlighting.';
 }

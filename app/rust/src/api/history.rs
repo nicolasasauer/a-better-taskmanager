@@ -140,6 +140,10 @@ pub fn close_history() {
 static READER: Mutex<Option<HistoryStore>> = Mutex::new(None);
 
 fn with_reader<T>(f: impl FnOnce(&HistoryStore) -> anyhow::Result<T>) -> anyhow::Result<T> {
+    // The writer keeps the newest records for a while; read them too.
+    if let Some(r) = recorder() {
+        r.flush();
+    }
     let reader = READER
         .lock()
         .map_err(|_| anyhow::anyhow!("history reader unavailable"))?;

@@ -253,7 +253,10 @@ app grouping, charts, connections, GPU per app). The service additionally answer
     the app with its window minimised ~2 % at 100 ms sampling (Flutter draws nothing then). Drawing is what costs:
     charts redraw only as often as they visibly move (every sample over 1 min, about once a second over 15 min), so
     over 15 min the visible app went from ~108 % to ~17 % of one core under software rendering (a GPU makes each frame
-    far cheaper). The history is written every 30 s instead of every second (disk writes about a third). The About
+    far cheaper). The history is written every minute instead of every second (disk writes about a quarter), with process
+    lists kept every 3 s (each process's peak in those 3 s) and the upkeep every 5 min: the service writes about
+    9 MiB an hour (2.6 KiB/s). `tools/measure-footprint.ps1` measures the same on Windows, including handles and
+    threads over a long run. The About
     dialog shows what Afterlag itself uses. Still open: the app's ~330 MB RAM (mostly the Flutter engine).
 
 ### Sampling rates

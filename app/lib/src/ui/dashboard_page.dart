@@ -58,6 +58,10 @@ const minZoomSpan = Duration(seconds: 10);
 /// Points per chart read from the history: about one per pixel column.
 const maxStoredPoints = 720;
 
+/// How far apart the history keeps process lists (`PROCESS_STEP` in the
+/// core): a stored moment's processes are looked for at least this far.
+const storedProcessStepMs = 3000;
+
 /// Label of a time span, e.g. "5 min", "1 h", "7 days".
 String chartRangeLabel(AppLocalizations l10n, Duration r) => r.inDays >= 2
     ? l10n.timeRangeDays(r.inDays)
@@ -186,7 +190,10 @@ class DashboardPageState extends State<DashboardPage> {
   }
 
   List<HistoryProcess>? _storedTopAt(int ms) {
-    final key = (ms, math.max(1000, _span.inMilliseconds ~/ maxStoredPoints));
+    final key = (
+      ms,
+      math.max(storedProcessStepMs, _span.inMilliseconds ~/ maxStoredPoints),
+    );
     final known = _hoverTops[key];
     if (known != null) return known;
     _hoverWanted = key;
@@ -307,7 +314,10 @@ class DashboardPageState extends State<DashboardPage> {
     });
     final history = _history;
     if (!_stored || history == null) return;
-    final span = math.max(1000, _span.inMilliseconds ~/ maxStoredPoints);
+    final span = math.max(
+      storedProcessStepMs,
+      _span.inMilliseconds ~/ maxStoredPoints,
+    );
     unawaited(
       history
           .processesAt(ms, Duration(milliseconds: span))

@@ -77,6 +77,7 @@ Windows and Linux, no admin rights needed:
 | `app/rust/` | Bridge crate `tm_bridge`: exposes `tm-core` to Dart via `flutter_rust_bridge` |
 | `app/lib/src/rust/` | Generated Dart bindings (do not edit by hand) |
 | `tools/make_icon.py` | Draws the app icon in every size the platforms need (needs Pillow) |
+| `tools/measure-footprint.ps1` | Measures Afterlag's own CPU, memory, handles, threads and disk writes on Windows over a while (leak check) |
 
 ## Development
 

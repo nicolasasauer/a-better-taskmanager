@@ -313,8 +313,8 @@ jobs:
           {
             echo "## Downloads"
             echo
-            echo "- **Windows:** \`…-windows-x64.zip\` – unpack and start \`a_better_taskmanager.exe\`; \`…-windows-x64.msix\` – app package."
-            echo "- **Linux:** \`…-linux-x64.tar.gz\` – unpack and start \`a_better_taskmanager\`."
+            echo "- **Windows:** \`…-windows-x64.zip\` – unpack and start \`afterlag.exe\`; \`…-windows-x64.msix\` – app package."
+            echo "- **Linux:** \`…-linux-x64.tar.gz\` – unpack and start \`afterlag\`."
             echo "- **macOS:** \`…-macos-universal.zip\` – unpack, move to Applications, right-click → Open the first time."
             echo "- **Android:** \`…-android-arm64-v8a.apk\` for most phones."
             echo

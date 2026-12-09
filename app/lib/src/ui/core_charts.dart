@@ -187,13 +187,9 @@ class _CorePainter extends CustomPainter {
     var first = true;
     double? startX;
     double lastX = 0;
-    // At most one point per pixel column keeps long spans cheap.
-    final step = math.max(1, samples.length ~/ math.max(1, size.width.round()));
-    for (var i = 0; i < samples.length; i += step) {
-      final s = samples[i];
-      if (core >= s.cpuPerCore.length) continue;
-      final px = x(s.timestampMs).clamp(0.0, size.width);
-      final py = y(s.cpuPerCore[core]);
+    void point(int ms, double value) {
+      final px = x(ms).clamp(0.0, size.width);
+      final py = y(value);
       if (first) {
         line.moveTo(px, py);
         startX = px;
@@ -203,12 +199,23 @@ class _CorePainter extends CustomPainter {
       }
       lastX = px;
     }
-    if (startX == null) return;
+
+    // At most one point per pixel column keeps long spans cheap.
+    for (final (ms, value) in columnPeaks(
+      samples,
+      core,
+      windowMs: windowMs,
+      columns: size.width.round(),
+    )) {
+      point(ms, value);
+    }
+    final start = startX;
+    if (start == null) return;
     canvas.save();
     canvas.clipRRect(frame);
     final area = Path.from(line)
       ..lineTo(lastX, size.height)
-      ..lineTo(startX, size.height)
+      ..lineTo(start, size.height)
       ..close();
     canvas.drawPath(area, Paint()..color = color.withValues(alpha: 0.18));
     canvas.drawPath(
@@ -239,4 +246,38 @@ class _CorePainter extends CustomPainter {
       old.fromMs != fromMs ||
       old.hoverMs != hoverMs ||
       old.color != color;
+}
+
+/// The usage of [core] in [samples], one point per column of a chart
+/// [columns] wide that spans [windowMs]: the highest value of each column's
+/// time, at its middle, so no spike is lost.
+///
+/// The columns are fixed in time rather than counted from the oldest
+/// sample, so a column keeps its value as the chart moves on; picking every
+/// n-th sample instead changes which samples are drawn with each new one,
+/// and the lines flicker.
+List<(int, double)> columnPeaks(
+  List<SystemSample> samples,
+  int core, {
+  required int windowMs,
+  required int columns,
+}) {
+  final bucketMs = math.max(1, windowMs ~/ math.max(1, columns));
+  final points = <(int, double)>[];
+  int? bucket;
+  var peak = 0.0;
+  for (final s in samples) {
+    if (core >= s.cpuPerCore.length) continue;
+    final b = s.timestampMs ~/ bucketMs;
+    final v = s.cpuPerCore[core];
+    if (b == bucket) {
+      peak = math.max(peak, v);
+      continue;
+    }
+    if (bucket != null) points.add((bucket * bucketMs + bucketMs ~/ 2, peak));
+    bucket = b;
+    peak = v;
+  }
+  if (bucket != null) points.add((bucket * bucketMs + bucketMs ~/ 2, peak));
+  return points;
 }

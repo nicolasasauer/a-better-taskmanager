@@ -233,14 +233,15 @@ class EventDetector {
     double cpu,
   ) {
     if (cpu >= cpuSpikePercent) {
-      final top = _busiest(processes);
+      final top = _busiest(processes, cpu);
       if (_cpuHighSinceMs == null) {
         _cpuHighSinceMs = ts;
         _cpuTop = top;
         _cpuPeak = cpu;
       } else if (cpu > _cpuPeak) {
+        // The cause at the peak – none, if nothing visible explains it.
         _cpuPeak = cpu;
-        _cpuTop = top ?? _cpuTop;
+        _cpuTop = top;
       }
       if (_cpuArmed && ts - _cpuHighSinceMs! >= sustain.inMilliseconds) {
         _cpuArmed = false;
@@ -410,12 +411,29 @@ class EventDetector {
     }
   }
 
-  static ProcessSample? _busiest(List<ProcessSample> processes) {
-    ProcessSample? top;
+  /// The share of a spike a program must explain to be named as its
+  /// cause; below it, the spike comes from processes this app can't see
+  /// into (protected system processes) or from many small ones.
+  static const culpritShare = 0.3;
+
+  /// The program (all its processes together) behind a CPU load of [cpu]
+  /// percent – its busiest process stands for it – or `null` when no
+  /// program explains at least [culpritShare] of it.
+  static ProcessSample? _busiest(List<ProcessSample> processes, double cpu) {
+    final byName = <String, (double, ProcessSample)>{};
     for (final p in processes) {
-      if (top == null || p.cpuPercent > top.cpuPercent) top = p;
+      final (sum, top) = byName[p.name] ?? (0.0, p);
+      byName[p.name] = (
+        sum + p.cpuPercent,
+        p.cpuPercent > top.cpuPercent ? p : top,
+      );
     }
-    return top;
+    (double, ProcessSample)? best;
+    for (final entry in byName.values) {
+      if (best == null || entry.$1 > best.$1) best = entry;
+    }
+    if (best == null || best.$1 < cpu * culpritShare) return null;
+    return best.$2;
   }
 }
 

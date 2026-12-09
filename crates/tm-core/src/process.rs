@@ -49,7 +49,8 @@ impl ProcessSnapshot {
             disk_write_bytes_per_sec: per_sec(disk.written_bytes),
             gpu_percent: p.gpu_usage(),
             start_time_s: p.start_time(),
-            swap_bytes: swapped_bytes(p.pid().as_u32()),
+            // Filled in by the collector.
+            swap_bytes: None,
         }
     }
 }

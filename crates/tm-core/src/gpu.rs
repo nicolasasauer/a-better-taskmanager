@@ -169,6 +169,12 @@ fn parse_engine_instance(name: &str) -> Option<(String, String, String)> {
     ))
 }
 
+/// The process of a Windows `GPU Engine` instance (`pid_1234_luid_…`).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn engine_pid(name: &str) -> Option<u32> {
+    name.strip_prefix("pid_")?.split('_').next()?.parse().ok()
+}
+
 /// The adapter LUID of a Windows `GPU Adapter Memory` instance such as
 /// `luid_0x00000000_0x0000C3B7_phys_0`.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -485,10 +491,12 @@ mod imp {
 
 #[cfg(windows)]
 mod imp {
-    use super::{by_kind, parse_adapter_instance, parse_engine_instance, GpuEngineKind};
+    use super::{
+        by_kind, engine_pid, parse_adapter_instance, parse_engine_instance, GpuEngineKind,
+    };
     use super::{GpuReading, GpuSnapshot};
     use crate::pdh::{Counter, Query};
-    use std::collections::{BTreeMap, BTreeSet, HashMap};
+    use std::collections::{BTreeSet, HashMap};
 
     struct Adapter {
         luid: String,
@@ -527,13 +535,28 @@ mod imp {
             }
             // Each engine's usage is reported per process: add them up.
             let mut per_engine: HashMap<(String, String), (GpuEngineKind, f64)> = HashMap::new();
+            // Per process and engine: a process's usage is its busiest
+            // engine (3D, compute, copy, video …), as the Windows Task
+            // Manager shows it – compute-only work such as an AI model
+            // counts too.
+            let mut process_engine: HashMap<(u32, String, String), f64> = HashMap::new();
             for (instance, v) in q.array(*engines) {
                 if let Some((luid, engine, engtype)) = parse_engine_instance(&instance) {
+                    if let Some(pid) = engine_pid(&instance) {
+                        *process_engine
+                            .entry((pid, luid.clone(), engine.clone()))
+                            .or_default() += v;
+                    }
                     let e = per_engine
                         .entry((luid, engine))
                         .or_insert((GpuEngineKind::from_windows(&engtype), 0.0));
                     e.1 += v;
                 }
+            }
+            let mut per_process: HashMap<u32, f32> = HashMap::new();
+            for ((pid, _, _), v) in process_engine {
+                let p = per_process.entry(pid).or_default();
+                *p = p.max(v.clamp(0.0, 100.0) as f32);
             }
             let memory = |counter: Counter| -> HashMap<String, u64> {
                 let mut by_luid = HashMap::new();
@@ -547,22 +570,10 @@ mod imp {
             let dedicated = memory(*dedicated);
             let shared = memory(*shared);
 
-            // Adapters the kernel didn't list (shouldn't happen) still show.
-            let mut luids: BTreeMap<&str, ()> = BTreeMap::new();
-            for (luid, _) in per_engine.keys() {
-                luids.insert(luid, ());
-            }
-            for luid in luids.keys() {
-                if !self.adapters.iter().any(|a| a.luid == *luid) {
-                    self.adapters.push(Adapter {
-                        luid: (*luid).to_owned(),
-                        name: format!("GPU {}", self.adapters.len()),
-                        dedicated_total: None,
-                        shared_total: None,
-                        kinds: BTreeSet::new(),
-                    });
-                }
-            }
+            // Counters of adapters the kernel doesn't list as hardware
+            // (software renderers, remote display adapters) are left out:
+            // they have no name or memory to show. Their processes still
+            // count above.
 
             let gpus = self
                 .adapters
@@ -585,10 +596,7 @@ mod imp {
                     }
                 })
                 .collect();
-            GpuReading {
-                gpus,
-                per_process: HashMap::new(),
-            }
+            GpuReading { gpus, per_process }
         }
     }
 
@@ -789,6 +797,11 @@ mod tests {
             Some("0x00000000_0x0000c3b7".into())
         );
         assert_eq!(parse_engine_instance("_Total"), None);
+        assert_eq!(
+            engine_pid("pid_1234_luid_0x00000000_0x0000C3B7_phys_0_eng_3_engtype_3D"),
+            Some(1234)
+        );
+        assert_eq!(engine_pid("_Total"), None);
     }
 
     #[test]

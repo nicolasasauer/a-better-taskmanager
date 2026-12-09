@@ -133,7 +133,8 @@ the configuration to copy, for example:
 
 or for Claude Code: `claude mcp add afterlag -- /path/to/tm-mcp`. What a command reads goes to the AI
 service the assistant uses; turn off what it shouldn't see. The history is read from where the app keeps it, so it
-is there once the app has run.
+is there once the app has run. With the Store app, give `tm-mcp` itself as the command – no `cmd /c` around it.
+Several assistants may run it at the same time: it only reads.
 
 ## macOS
 

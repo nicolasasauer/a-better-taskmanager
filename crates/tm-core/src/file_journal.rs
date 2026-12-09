@@ -29,6 +29,7 @@ use crate::storage::RecentFile;
 /// At most this many folders' paths are kept, so a change needs no lookup
 /// of its folder (about 200 bytes each, 4 MB); beyond, they are forgotten
 /// and looked up again as changes come.
+#[cfg(any(target_os = "linux", windows))]
 const FOLDER_PATHS: usize = 20_000;
 
 /// What happened to a file.

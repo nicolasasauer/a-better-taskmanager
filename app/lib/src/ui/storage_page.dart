@@ -16,6 +16,7 @@ import 'cleanup_view.dart';
 import 'drive_history_view.dart';
 import 'file_locks_page.dart' show PathPicker;
 import 'folder_treemap.dart';
+import 'motion.dart';
 import 'own_data_card.dart';
 import 'space_chart.dart';
 import 'storage_changes_view.dart';
@@ -81,6 +82,13 @@ class _StoragePageState extends State<StoragePage> {
 
   /// 0: folders, 1: largest files, 2: cleanup suggestions.
   int _tab = 0;
+
+  /// The page's scroll position: a new view (another folder, phase or
+  /// analysis) starts at its top instead of mid-page.
+  final _scroll = ScrollController();
+
+  /// What the page shows, to notice when that changes.
+  Object? _view;
 
   SpaceRange _range = SpaceRange.week;
 
@@ -166,6 +174,7 @@ class _StoragePageState extends State<StoragePage> {
 
   @override
   void dispose() {
+    _scroll.dispose();
     _visible?.removeListener(_onVisibility);
     // Leaving the app mid-scan stops the walk.
     if (_phase == _Phase.scanning) widget.source.cancel();
@@ -267,21 +276,42 @@ class _StoragePageState extends State<StoragePage> {
       color: theme.colorScheme.onSurfaceVariant,
     );
 
+    // Another folder, phase or analysis: back to the top, so its
+    // breadcrumbs and summary are seen, and the new content fades in.
+    final view = (_phase, _folder?.id, _shownId, _resultRoot);
+    if (_view != null && _view != view) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients && _scroll.offset > 0) {
+          _scroll.animateTo(
+            0,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      });
+    }
+    _view = view;
+    final content = switch (_phase) {
+      _Phase.choose => _chooser(context),
+      _Phase.scanning => [_scanning(context)],
+      _Phase.result => _result(context),
+      _Phase.error => _failure(context),
+      _Phase.history => _driveHistory(context),
+    };
     final children = <Widget>[
       Text(l10n.storageTitle, style: theme.textTheme.headlineSmall),
       const SizedBox(height: 4),
       Text(l10n.storageIntro, style: secondary),
       const SizedBox(height: 16),
-      ...switch (_phase) {
-        _Phase.choose => _chooser(context),
-        _Phase.scanning => [_scanning(context)],
-        _Phase.result => _result(context),
-        _Phase.error => _failure(context),
-        _Phase.history => _driveHistory(context),
-      },
+      for (final (i, c) in content.indexed)
+        // Scanning updates often: no fade for its progress.
+        _phase == _Phase.scanning
+            ? c
+            : FadeIn(key: ValueKey((view, i)), child: c),
     ];
 
     return ListView(
+      controller: _scroll,
       padding: const EdgeInsets.all(16),
       children: [
         for (final child in children)

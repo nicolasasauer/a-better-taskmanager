@@ -634,8 +634,12 @@ void main() {
     await tester.tap(
       find.byKey(const Key('storage-history-row-/home/me/Downloads')),
     );
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('storage-folder-timeline')), findsOneWidget);
+    final timeline = find.byKey(const Key('storage-folder-timeline'));
+    expect(timeline, findsOneWidget);
+    // It grows open and scrolls itself into view.
+    expect(tester.getRect(timeline).bottom, lessThanOrEqualTo(900));
     expect(
       find.text('Grew most (+7.0 GB) between Dec 7 12:00 and Dec 8 11:00'),
       findsOneWidget,
@@ -841,6 +845,39 @@ void main() {
     expect(find.byKey(const Key('storage-folder-music')), findsOneWidget);
     final up = tester.widget<IconButton>(find.byKey(const Key('storage-up')));
     expect(up.onPressed, isNull, reason: 'already at the top');
+  });
+
+  testWidgets('a folder opened far down the page starts at its top', (
+    tester,
+  ) async {
+    // A short window, so the folder rows are below the summary and map.
+    await pumpPage(tester, size: const Size(1200, 500));
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await finish(tester);
+
+    final row = find.byKey(const Key('storage-folder-projects'));
+    await tester.scrollUntilVisible(
+      row,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    double offset() => tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    expect(offset(), greaterThan(100), reason: 'scrolled down');
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    // Back at the top: the breadcrumbs show where one is now.
+    expect(offset(), 0);
+    final trail = find.byKey(const Key('storage-trail'));
+    expect(tester.getRect(trail).top, greaterThanOrEqualTo(0));
+    expect(
+      find.descendant(of: trail, matching: find.text('projects')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a map of the folder opens what is clicked', (tester) async {

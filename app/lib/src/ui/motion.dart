@@ -279,3 +279,74 @@ class _AppearInState extends State<AppearIn>
     );
   }
 }
+
+/// Fades [child] in and lets it settle into place from slightly below the
+/// first time it is built: give it a new key when the content it shows
+/// changes (another folder, another tab), so the change is seen instead of
+/// swapped silently. Only a fade with "reduce motion".
+class FadeIn extends StatefulWidget {
+  const FadeIn({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<FadeIn> createState() => _FadeInState();
+}
+
+class _FadeInState extends State<FadeIn> with SingleTickerProviderStateMixin {
+  late final _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  )..forward();
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final curve = CurvedAnimation(
+      parent: _animation,
+      curve: Curves.easeOutCubic,
+    );
+    final faded = FadeTransition(opacity: curve, child: widget.child);
+    if (MediaQuery.disableAnimationsOf(context)) return faded;
+    return SlideTransition(
+      position: Tween(
+        begin: const Offset(0, 0.02),
+        end: Offset.zero,
+      ).animate(curve),
+      child: faded,
+    );
+  }
+}
+
+/// Scrolls the enclosing scroll view so the widget of [key] comes into view
+/// once it has been laid out, but only if most of it is hidden below or
+/// above: content that is already visible stays put. Its top lands near
+/// the top of the view, so a long result is read from its start.
+void revealWhenBuilt(GlobalKey key, {Duration delay = Duration.zero}) {
+  Future<void>.delayed(delay, () {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = key.currentContext;
+      if (context == null || !context.mounted) return;
+      final box = context.findRenderObject();
+      final scrollable = Scrollable.maybeOf(context);
+      if (box is! RenderBox || !box.hasSize || scrollable == null) return;
+      final viewport = scrollable.context.findRenderObject();
+      if (viewport is! RenderBox) return;
+      final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
+      final height = viewport.size.height;
+      // Enough of its start is visible: leave the page where it is.
+      if (top >= 0 && top < height - math.min(160, box.size.height)) return;
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.1,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  });
+}

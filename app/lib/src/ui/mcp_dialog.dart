@@ -272,34 +272,52 @@ class _McpDialogState extends State<McpDialog> {
             const SizedBox(height: 20),
             Text(l10n.mcpConnect, style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
-            if (!on)
-              Text(
-                l10n.mcpConnectAfter,
-                key: const Key('mcp-connect-after'),
-                style: theme.textTheme.bodyMedium,
-              )
-            else if (server == null)
-              Text(
-                l10n.mcpNoServer,
-                key: const Key('mcp-no-server'),
-                style: theme.textTheme.bodyMedium,
-              )
-            else ...[
-              Text(l10n.mcpConnectDesktop, style: theme.textTheme.bodyMedium),
-              const SizedBox(height: 6),
-              snippet(
-                'desktop',
-                const JsonEncoder.withIndent('  ').convert({
-                  'mcpServers': {
-                    'afterlag': {'command': server},
-                  },
-                }),
+            // Turning access on grows the instructions open below; the
+            // dialog doesn't scroll away from the control just used.
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!on)
+                    Text(
+                      l10n.mcpConnectAfter,
+                      key: const Key('mcp-connect-after'),
+                      style: theme.textTheme.bodyMedium,
+                    )
+                  else if (server == null)
+                    Text(
+                      l10n.mcpNoServer,
+                      key: const Key('mcp-no-server'),
+                      style: theme.textTheme.bodyMedium,
+                    )
+                  else ...[
+                    Text(
+                      l10n.mcpConnectDesktop,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 6),
+                    snippet(
+                      'desktop',
+                      const JsonEncoder.withIndent('  ').convert({
+                        'mcpServers': {
+                          'afterlag': {'command': server},
+                        },
+                      }),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.mcpConnectCode,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 6),
+                    snippet('code', 'claude mcp add afterlag -- "$server"'),
+                  ],
+                ],
               ),
-              const SizedBox(height: 12),
-              Text(l10n.mcpConnectCode, style: theme.textTheme.bodyMedium),
-              const SizedBox(height: 6),
-              snippet('code', 'claude mcp add afterlag -- "$server"'),
-            ],
+            ),
           ],
         ),
       ),

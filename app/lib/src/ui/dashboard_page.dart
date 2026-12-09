@@ -24,7 +24,7 @@ import 'disk_flow_card.dart';
 import 'app_theme.dart';
 import 'event_track.dart';
 import 'live_area_chart.dart';
-import 'moment_popover.dart';
+import 'motion.dart';
 import 'process_colors.dart';
 import 'sparkline.dart';
 import 'update_gate.dart';

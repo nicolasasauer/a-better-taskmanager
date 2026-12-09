@@ -146,8 +146,12 @@ drill-down of section 2.2.1.
 ### 2.5 Usability principles
 Usability is a feature, not polish. Every change is checked against these rules:
 
-1. **Nothing moves under the pointer.** Lists freeze their order while hovered; details open next to
-   or below what was clicked, never above it; showing or hiding hints must not shift the layout.
+1. **Nothing moves under the pointer, and nothing opens out of sight.** Lists freeze their order while
+   hovered; details open where the eye already is – in a popover at the clicked point (wide windows),
+   in a side panel, or right below what was clicked and scrolled into view (narrow windows) – never
+   above it and never somewhere one has to scroll to find; showing or hiding hints must not shift the
+   layout. Popovers grow out of the clicked point, close with Escape, their close button or a click
+   beside them, and leave the page usable.
 2. **State is always visible.** Paused, frozen order, filtered list, missing admin rights – the UI says
    so in words, with an icon, so the app never looks broken or frozen.
 3. **Explain, don't just show numbers.** Units everywhere, plain-language tooltips for technical
@@ -218,6 +222,9 @@ hard transitions:
 - **Fixed app colours:** every app has the same colour everywhere, in every chart and list.
 - **Contrast through focus:** the chosen app stands out, everything else steps back.
 - **Smooth transitions** on hover, zoom and view changes, without jumps (respecting "reduce motion").
+- **Details float in place:** a click on a chart opens the busiest processes of that moment as a popover
+  that grows out of the clicked point; process details slide in from the side. Both leave the page
+  usable, so one can keep exploring without scrolling to find what opened.
 - **Automatic explanations** right on the timeline ("Lag at 14:32: Chrome filled the VRAM").
 - **A calm, modern UI:** few frames and lines, the data in front.
 
@@ -225,7 +232,7 @@ hard transitions:
 
 | # | Step | Status |
 |---|---|---|
-| 1 | Fixed app colours and focus highlighting | 🚧 |
+| 1 | Fixed app colours and focus highlighting | ✅ (colours kept across restarts; highlight from the process menu, the details or the busiest processes of a moment) |
 | 2 | Overview as small multiples + focus chart, with density switch | open (the live panel and the per-core charts are first pieces) |
 | 3 | Synchronised hover line across all charts; "paused" hint and "back to live" | hint and button ✅, synchronised line open |
 | 4 | Stacked areas with top 5 + "Other" | open |
@@ -435,7 +442,7 @@ Done:
 
 Open, **without admin rights** (next):
 - "What's going on?" summary sentence + traffic light (phase 4 in the roadmap, but it needs no rights).
-- Stacked area charts per app; consistent colour per app across charts (the visualisation concept, section 2.6).
+- Stacked area charts per app (the visualisation concept, section 2.6; fixed app colours and highlighting are done).
 - RAM breakdown (treemap: apps, cache, compressed, standby) and memory compression.
 - CPU breakdown: user vs. kernel time per process, system-wide DPC/ISR time.
 - Temperatures, clock speeds, fans, battery (where readable without a driver).

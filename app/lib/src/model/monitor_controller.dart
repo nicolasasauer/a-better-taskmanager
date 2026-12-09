@@ -93,6 +93,22 @@ class MonitorController extends ChangeNotifier {
   /// Latest process list, or `null` until the first one arrives.
   final ValueNotifier<List<ProcessSample>?> processes = ValueNotifier(null);
 
+  /// The app highlighted in all charts and lists (its program name), or
+  /// `null`. Chosen from a process's menu or details; not remembered
+  /// across restarts.
+  final ValueNotifier<String?> focusedApp = ValueNotifier(null);
+
+  /// Highlights the app [name] everywhere, or ends the highlight when it is
+  /// already the highlighted one (or [name] is `null`).
+  void toggleFocus(String? name) {
+    final current = focusedApp.value;
+    focusedApp.value =
+        name == null ||
+            (current != null && current.toLowerCase() == name.toLowerCase())
+        ? null
+        : name;
+  }
+
   List<SystemSample> _samples = const [];
   List<ChartPoint> _cpu = const [];
   List<ChartPoint> _memory = const [];
@@ -490,6 +506,7 @@ class MonitorController extends ChangeNotifier {
   void dispose() {
     _subscription.cancel();
     processes.dispose();
+    focusedApp.dispose();
     super.dispose();
   }
 }

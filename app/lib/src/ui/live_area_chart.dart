@@ -54,6 +54,7 @@ class LiveAreaChart extends StatefulWidget {
     this.onMouseInside,
     this.lineStyle = ChartLineStyle.smooth,
     this.lines = const [],
+    this.focus,
   });
 
   /// Points ordered from oldest to newest.
@@ -136,6 +137,10 @@ class LiveAreaChart extends StatefulWidget {
   /// hover, selection and the tooltip); empty draws [points] as an area.
   final List<ChartLine> lines;
 
+  /// The highlighted app's share, drawn wide on top while everything else
+  /// steps back (muted towards grey); `null` for no highlight.
+  final ChartLine? focus;
+
   @override
   State<LiveAreaChart> createState() => _LiveAreaChartState();
 }
@@ -182,6 +187,13 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
           dash: l.dash,
         ),
     ];
+    final focus = switch (widget.focus) {
+      final f? => ChartLine(
+        visibleRange(f.points, endMs - widget.window.inMilliseconds, endMs),
+        f.color,
+      ),
+      null => null,
+    };
     final valueLabel =
         widget.valueLabel ?? (double v) => formatPercent(v, locale);
     final maxValue = widget.autoScale
@@ -190,6 +202,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
               ...points,
               ...peaks,
               for (final l in lines) ...l.points,
+              ...?focus?.points,
             ].fold(0.0, (m, p) => math.max(m, p.value)),
           )
         : 100.0;
@@ -337,6 +350,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                         points: points,
                         peaks: peaks,
                         lines: lines,
+                        focus: focus,
                         geometry: geometry,
                         lineStyle: widget.lineStyle,
                         color: widget.color,
@@ -499,6 +513,7 @@ class _AreaChartPainter extends CustomPainter {
     required this.points,
     required this.peaks,
     required this.lines,
+    required this.focus,
     required this.geometry,
     required this.lineStyle,
     required this.color,
@@ -518,6 +533,7 @@ class _AreaChartPainter extends CustomPainter {
   final List<ChartPoint> points;
   final List<ChartPoint> peaks;
   final List<ChartLine> lines;
+  final ChartLine? focus;
   final _ChartGeometry geometry;
   final ChartLineStyle lineStyle;
   final Color color;
@@ -652,9 +668,12 @@ class _AreaChartPainter extends CustomPainter {
 
     if (lines.isNotEmpty) {
       _paintLines(canvas);
+      _paintFocus(canvas);
       return;
     }
     if (points.isEmpty) return;
+    // With an app highlighted, the total steps back.
+    final color = _muted(this.color);
 
     final n = points.length;
     final line = _lineThrough(points, plot.width);
@@ -722,6 +741,52 @@ class _AreaChartPainter extends CustomPainter {
     // Marker with a surface ring so it separates from the line.
     canvas.drawCircle(p, 6, Paint()..color = colors.surface);
     canvas.drawCircle(p, 4, Paint()..color = color);
+    _paintFocus(canvas);
+  }
+
+  /// [c] as it shows behind a highlighted app: towards grey and lighter.
+  Color _muted(Color c) => focus == null
+      ? c
+      : Color.lerp(c, colors.textSecondary, 0.65)!.withValues(alpha: 0.7);
+
+  /// The highlighted app's line, wide and with a ring of the surface around
+  /// it so it stays visible on the area below; a dot at the hovered moment
+  /// (or the newest point).
+  void _paintFocus(Canvas canvas) {
+    final focus = this.focus;
+    if (focus == null || focus.points.isEmpty) return;
+    final plot = geometry.plot;
+    final path = _lineThrough(focus.points, plot.width);
+    canvas.save();
+    canvas.clipRect(plot.inflate(3));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = colors.surface
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = focus.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.restore();
+    final at = hoverIndex == null
+        ? geometry.newestMs
+        : points[hoverIndex!].timestampMs;
+    final p = nearest(focus.points, at, (p) => p.timestampMs);
+    if (p == null || (p.timestampMs - at).abs() > 5000) return;
+    final o = geometry.pointFor(p);
+    if (o.dx < plot.left - 0.5 || o.dx > plot.right + 0.5) return;
+    canvas.drawCircle(o, 5, Paint()..color = colors.surface);
+    canvas.drawCircle(o, 3.5, Paint()..color = focus.color);
   }
 
   /// One line per device; at the hovered moment (or the newest), a dot on
@@ -733,7 +798,7 @@ class _AreaChartPainter extends CustomPainter {
     for (final l in lines) {
       if (l.points.isEmpty) continue;
       final paint = Paint()
-        ..color = l.color
+        ..color = _muted(l.color)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..strokeJoin = StrokeJoin.round
@@ -765,7 +830,7 @@ class _AreaChartPainter extends CustomPainter {
       final o = geometry.pointFor(p);
       if (o.dx < plot.left - 0.5 || o.dx > plot.right + 0.5) continue;
       canvas.drawCircle(o, 5, Paint()..color = colors.surface);
-      canvas.drawCircle(o, 3.5, Paint()..color = l.color);
+      canvas.drawCircle(o, 3.5, Paint()..color = _muted(l.color));
     }
   }
 
@@ -795,6 +860,7 @@ class _AreaChartPainter extends CustomPainter {
       !identical(old.points, points) ||
       !identical(old.peaks, peaks) ||
       !listEquals(old.lines, lines) ||
+      old.focus != focus ||
       old.hoverIndex != hoverIndex ||
       old.hoverMarkerX != hoverMarkerX ||
       old.dragSpan != dragSpan ||

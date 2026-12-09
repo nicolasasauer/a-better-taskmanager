@@ -9,6 +9,7 @@ import '../util/format.dart';
 import 'chart_colors.dart';
 import 'growth_chart.dart';
 import 'recent_files_view.dart';
+import 'motion.dart';
 import 'storage_changes_view.dart';
 
 /// What changed on a drive: the larger files that were added or changed,
@@ -51,6 +52,24 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
   /// The folder whose history is open, and that history.
   String? _open;
   List<FolderSizeAt>? _history;
+
+  /// The open history, to scroll it into view.
+  final _openKey = GlobalKey();
+
+  /// Once the open history has grown to its size, scrolls so all of it
+  /// shows.
+  void _keepOpenInView() {
+    Future.delayed(const Duration(milliseconds: 240), () {
+      final target = _openKey.currentContext;
+      if (!mounted || target == null || !target.mounted) return;
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
 
   @override
   void initState() {
@@ -100,8 +119,12 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
       _open = path;
       _history = null;
     });
+    _keepOpenInView();
     final history = await widget.source.folderHistory(widget.root, path);
-    if (mounted && _open == path) setState(() => _history = history);
+    if (mounted && _open == path) {
+      setState(() => _history = history);
+      _keepOpenInView();
+    }
   }
 
   @override
@@ -137,14 +160,18 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
           ),
         ),
         const SizedBox(height: 16),
-        switch (_tab) {
-          DriveHistoryTab.files => RecentFilesView(
-            files: _files,
-            onReveal: widget.onReveal,
-            nowMs: widget.nowMs,
-          ),
-          DriveHistoryTab.folders => _folders(context),
-        },
+        // The other tab fades in, so the switch is seen.
+        FadeIn(
+          key: ValueKey(_tab),
+          child: switch (_tab) {
+            DriveHistoryTab.files => RecentFilesView(
+              files: _files,
+              onReveal: widget.onReveal,
+              nowMs: widget.nowMs,
+            ),
+            DriveHistoryTab.folders => _folders(context),
+          },
+        ),
       ],
     );
   }
@@ -241,32 +268,53 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
               style: secondary,
             ),
           if (list.isNotEmpty)
-            RowGroup(
-              indent: 0,
-              children: [
-                for (final c in list)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      StorageChangeRow(
-                        key: Key('storage-history-row-${c.path}'),
-                        change: c,
-                        deltaText: signed(c.delta),
-                        share: c.delta.abs() / largest,
-                        onReveal: c.after == null
-                            ? null
-                            : () => widget.onReveal(c.path),
-                        onTap: () => unawaited(_toggle(c.path)),
-                        expanded: _open == c.path,
-                      ),
-                      if (_open == c.path)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(40, 0, 48, 12),
-                          child: FolderTimeline(history: _history),
+            // Another comparison fades in.
+            FadeIn(
+              key: ValueKey(identityHashCode(changes)),
+              child: RowGroup(
+                indent: 0,
+                children: [
+                  for (final c in list)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        StorageChangeRow(
+                          key: Key('storage-history-row-${c.path}'),
+                          change: c,
+                          deltaText: signed(c.delta),
+                          share: c.delta.abs() / largest,
+                          onReveal: c.after == null
+                              ? null
+                              : () => widget.onReveal(c.path),
+                          onTap: () => unawaited(_toggle(c.path)),
+                          expanded: _open == c.path,
                         ),
-                    ],
-                  ),
-              ],
+                        // Opening and closing grow and shrink, so rows
+                        // below glide instead of jumping; an opened history
+                        // scrolls itself into view.
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: _open == c.path
+                              ? FadeIn(
+                                  key: _openKey,
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      40,
+                                      0,
+                                      48,
+                                      12,
+                                    ),
+                                    child: FolderTimeline(history: _history),
+                                  ),
+                                )
+                              : const SizedBox(width: double.infinity),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ),
         ],
       ],

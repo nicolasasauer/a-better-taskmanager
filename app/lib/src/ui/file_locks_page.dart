@@ -9,6 +9,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../model/file_locks.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
+import 'motion.dart';
 import 'process_menu.dart';
 
 /// Asks for a path; `null` when the dialog was cancelled.
@@ -81,7 +82,12 @@ class _FileLocksPageState extends State<FileLocksPage> {
       _result = result;
       _error = error;
     });
+    // In a short window the answer may start below the fold.
+    revealWhenBuilt(_resultKey);
   }
+
+  /// The answer, to bring it into view.
+  final _resultKey = GlobalKey();
 
   Future<void> _pick(PathPicker pick) async {
     final path = await pick();
@@ -198,6 +204,7 @@ class _FileLocksPageState extends State<FileLocksPage> {
         ),
         const SizedBox(height: 12),
         AnimatedOpacity(
+          key: _resultKey,
           opacity: _checking ? 0.5 : 1,
           duration: const Duration(milliseconds: 150),
           child: _ResultView(

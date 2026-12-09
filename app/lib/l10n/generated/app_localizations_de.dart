@@ -2771,6 +2771,25 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get focusInCharts => 'In allen Diagrammen hervorheben';
+
+  @override
+  String get focusClear => 'Hervorhebung beenden';
+
+  @override
+  String focusChipLabel(String app) {
+    return 'Hervorgehoben: $app';
+  }
+
+  @override
+  String get focusChipHint =>
+      'Der Anteil der App erscheint als breite Linie in den Diagrammen für CPU, Arbeitsspeicher und Datenträger, ihre Zeilen heben sich in den Listen ab. Klicken beendet die Hervorhebung.';
+
+  @override
+  String get focusChipStoredHint =>
+      'Längere Zeiträume zeigen Mittelwerte aus dem Verlauf, daher erscheint die Linie der App nur in den Live-Zeiträumen; ihre Zeilen heben sich in den Listen weiter ab. Klicken beendet die Hervorhebung.';
+
+  @override
   String get overviewSummary => 'Überblick';
 
   @override

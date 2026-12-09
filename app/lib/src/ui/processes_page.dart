@@ -12,6 +12,7 @@ import '../model/process_arrangement.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'process_colors.dart';
 import 'process_details_sheet.dart';
 import 'process_icon.dart';
 import 'process_menu.dart';
@@ -159,6 +160,8 @@ class _ProcessesPageState extends State<ProcessesPage> {
       actions: widget.actions,
       onShowConnections: widget.onShowConnections,
       onShowDetails: _showDetails,
+      focusedApp: widget.controller.focusedApp.value,
+      onFocus: widget.controller.toggleFocus,
     );
   }
 
@@ -331,20 +334,27 @@ class _ProcessesPageState extends State<ProcessesPage> {
                         },
                         child: Focus(
                           focusNode: _listFocus,
-                          child: ListView.builder(
-                            key: const Key('process-list'),
-                            itemCount: shown.length,
-                            itemExtent: 36,
-                            itemBuilder: (context, i) => _ProcessRow(
-                              row: shown[i],
-                              memoryTotal: memoryTotal,
-                              showGpu: showGpu && !narrow,
-                              showSwap: showSwap,
-                              showDetails: !narrow,
-                              selected: shown[i].key == _selectedKey,
-                              onToggle: _toggle,
-                              onSelect: _select,
-                              onMenu: _openMenu,
+                          child: ValueListenableBuilder<String?>(
+                            // The highlighted app's rows stand out.
+                            valueListenable: widget.controller.focusedApp,
+                            builder: (context, focused, _) => ListView.builder(
+                              key: const Key('process-list'),
+                              itemCount: shown.length,
+                              itemExtent: 36,
+                              itemBuilder: (context, i) => _ProcessRow(
+                                row: shown[i],
+                                memoryTotal: memoryTotal,
+                                showGpu: showGpu && !narrow,
+                                showSwap: showSwap,
+                                showDetails: !narrow,
+                                selected: shown[i].key == _selectedKey,
+                                focused:
+                                    focused != null &&
+                                    sameApp(shown[i].iconName, focused),
+                                onToggle: _toggle,
+                                onSelect: _select,
+                                onMenu: _openMenu,
+                              ),
                             ),
                           ),
                         ),
@@ -374,6 +384,9 @@ class _Cols {
 
   /// The program icon and its gap to the name.
   static const icon = 26.0;
+
+  /// The app's colour dot and its gap to the name.
+  static const swatch = 14.0;
   static const menu = 36.0;
   static const padding = EdgeInsets.symmetric(horizontal: 16);
 }
@@ -451,7 +464,7 @@ class _HeaderRow extends StatelessWidget {
       padding: _Cols.padding,
       child: Row(
         children: [
-          const SizedBox(width: _Cols.toggle + _Cols.icon),
+          const SizedBox(width: _Cols.toggle + _Cols.icon + _Cols.swatch),
           cell(l10n.columnName, ProcessSortKey.name),
           if (frozen)
             Tooltip(
@@ -501,10 +514,14 @@ class _ProcessRow extends StatelessWidget {
     required this.showSwap,
     required this.showDetails,
     required this.selected,
+    this.focused = false,
     required this.onToggle,
     required this.onSelect,
     required this.onMenu,
   });
+
+  /// The row belongs to the app highlighted in all charts.
+  final bool focused;
 
   final ProcessRow row;
   final int memoryTotal;
@@ -535,7 +552,11 @@ class _ProcessRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       key: Key('row-${r.key}'),
-      color: selected ? scheme.secondaryContainer : Colors.transparent,
+      color: selected
+          ? scheme.secondaryContainer
+          : focused
+          ? ProcessColors.of(context, r.iconName).withValues(alpha: 0.14)
+          : Colors.transparent,
       child: InkWell(
         onTap: () => onSelect(r),
         onSecondaryTapUp: (d) => onMenu(r, d.globalPosition),
@@ -571,11 +592,15 @@ class _ProcessRow extends StatelessWidget {
                 ),
                 ProcessIcon(name: r.iconName, exePath: r.iconExePath),
                 const SizedBox(width: _Cols.icon - 18),
+                ProcessSwatch(name: r.iconName),
+                const SizedBox(width: _Cols.swatch - 8),
                 Expanded(
                   child: Text(
                     name,
                     overflow: TextOverflow.ellipsis,
-                    style: r.isGroup
+                    style: focused
+                        ? text?.copyWith(fontWeight: FontWeight.w700)
+                        : r.isGroup
                         ? text?.copyWith(fontWeight: FontWeight.w500)
                         : text,
                   ),

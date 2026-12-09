@@ -198,13 +198,24 @@ void main() {
     final plotWidth = chart.width - left - right;
     final x =
         chart.left + left + plotWidth * (30000 - (120000 - 300000)) / 300000;
+    // What lies below the charts, to see that nothing moves.
+    final events = find.byKey(const Key('events'), skipOffstage: false);
+    final below = tester.getRect(events);
+    final memory = tester.getRect(find.byType(LiveAreaChart).at(1));
     await tester.tapAt(Offset(x, chart.center.dy));
     await tester.pumpAndSettle();
     final top = find.byKey(const Key('top-processes'));
     expect(top, findsOneWidget);
-    // The details open below the clicked chart, which stays in place.
+    // The details float in a popover beside the click, on screen; nothing
+    // on the page moves.
+    expect(find.byKey(const Key('moment-popover')), findsOneWidget);
     expect(tester.getRect(find.byType(LiveAreaChart).first), chart);
-    expect(tester.getTopLeft(top).dy, greaterThan(chart.bottom));
+    expect(tester.getRect(find.byType(LiveAreaChart).at(1)), memory);
+    expect(tester.getRect(events), below);
+    final popover = tester.getRect(find.byKey(const Key('moment-popover')));
+    expect(popover.left, closeTo(x + 12, 1));
+    expect(popover.top, closeTo(chart.center.dy + 12, 1));
+    expect(popover.bottom, lessThanOrEqualTo(1600));
     expect(
       find.descendant(of: top, matching: find.text('spike')),
       findsWidgets,
@@ -227,9 +238,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(top, findsNothing);
 
+    // Escape and a click beside it close it too.
+    await tester.tapAt(Offset(x, chart.center.dy));
+    await tester.pumpAndSettle();
+    expect(top, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(top, findsNothing);
+    await tester.tapAt(Offset(x, chart.center.dy));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(600, 5));
+    await tester.pumpAndSettle();
+    expect(top, findsNothing);
+
     await tester.tap(find.byKey(const Key('pause-toggle')));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.pause), findsOneWidget);
+  });
+
+  testWidgets('narrow windows open the moment below its chart, in view', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(700, 900);
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 60000; t += 1000) {
+      stream.add(
+        sample(t: t, cpu: 40, processes: [process(1, 'busy', cpu: 40)]),
+      );
+    }
+    await tester.pumpAndSettle();
+    final chart = find.byType(LiveAreaChart).first;
+    await tester.ensureVisible(chart);
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(chart);
+    await tester.tapAt(Offset(rect.right - 30, rect.center.dy));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('moment-popover')), findsNothing);
+    final top = tester.getRect(find.byKey(const Key('top-processes')));
+    expect(top.top, greaterThan(tester.getRect(chart).bottom));
+    // Scrolled so all of it shows, without having to look for it.
+    expect(top.bottom, lessThanOrEqualTo(900));
   });
 
   testWidgets('holds the charts still while the mouse is on one', (
@@ -280,6 +328,53 @@ void main() {
     expect(find.byKey(const Key('paused-banner')), findsOneWidget);
     expect(cpuChart().endMs, 35000);
   });
+
+  testWidgets(
+    'an app highlighted from the process menu stands out everywhere',
+    (tester) async {
+      await tester.pumpWidget(shell());
+      for (var t = 0; t <= 30000; t += 1000) {
+        stream.add(
+          sample(
+            t: t,
+            cpu: 50,
+            processes: [
+              process(1, 'idle', cpu: 1, memory: 1 << 20),
+              process(2, 'compiler', cpu: 30, memory: 2 << 20),
+              process(3, 'compiler', cpu: 10, memory: 2 << 20),
+            ],
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      LiveAreaChart cpuChart() =>
+          tester.widget<LiveAreaChart>(find.byType(LiveAreaChart).first);
+      expect(cpuChart().focus, isNull);
+      expect(find.byKey(const Key('focus-chip')), findsNothing);
+
+      await tester.tap(find.byTooltip('Processes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('row-menu-a:compiler')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Highlight in all charts'));
+      await tester.pumpAndSettle();
+      expect(controller.focusedApp.value, 'compiler');
+
+      await tester.tap(find.byTooltip('Overview'));
+      await tester.pumpAndSettle();
+      // Both compiler processes add up to the line in the CPU chart.
+      final focus = cpuChart().focus!;
+      expect(focus.points.last.value, 40);
+      expect(find.text('Highlighted: compiler'), findsOneWidget);
+
+      // The chip ends the highlight.
+      await tester.tap(find.byKey(const Key('focus-chip')));
+      await tester.pumpAndSettle();
+      expect(controller.focusedApp.value, isNull);
+      expect(cpuChart().focus, isNull);
+      expect(find.byKey(const Key('focus-chip')), findsNothing);
+    },
+  );
 
   testWidgets('hovering a chart lists the busiest processes of that moment', (
     tester,
@@ -466,13 +561,14 @@ void main() {
       find.byKey(const Key('paused-banner'), skipOffstage: false),
       findsOneWidget,
     );
-    // The CPU chart in view, with the busiest processes below it.
-    final cpu = find.byType(LiveAreaChart).first;
-    expect(tester.getRect(cpu).top, greaterThanOrEqualTo(0));
-    expect(tester.getRect(cpu).bottom, lessThanOrEqualTo(1600));
+    // The CPU chart in view, with the busiest processes floating over it.
+    final cpu = tester.getRect(find.byType(LiveAreaChart).first);
+    expect(cpu.top, greaterThanOrEqualTo(0));
+    expect(cpu.bottom, lessThanOrEqualTo(1600));
     final top = find.byKey(const Key('top-processes'));
     expect(top, findsOneWidget);
-    expect(tester.getTopLeft(top).dy, greaterThan(tester.getRect(cpu).bottom));
+    final popover = tester.getRect(find.byKey(const Key('moment-popover')));
+    expect(popover.top, inInclusiveRange(cpu.top - 100, cpu.bottom));
     expect(
       find.descendant(of: top, matching: find.text('compiler')),
       findsWidgets,

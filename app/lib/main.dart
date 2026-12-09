@@ -12,11 +12,13 @@ import 'src/model/events.dart';
 import 'src/rust/frb_generated.dart';
 import 'src/model/app_settings.dart';
 import 'src/model/history.dart';
+import 'src/model/app_color_slots.dart';
 import 'src/model/mcp.dart';
 import 'src/model/monitor_controller.dart';
 import 'src/ui/app_theme.dart';
 import 'src/ui/dashboard_page.dart';
 import 'src/ui/home_shell.dart';
+import 'src/ui/process_colors.dart';
 import 'src/ui/theme_reveal.dart';
 
 Future<void> main() async {
@@ -24,6 +26,12 @@ Future<void> main() async {
   _registerFontLicenses();
   await RustLib.init();
   final settings = await AppSettings.load();
+  // Apps keep their colours across restarts.
+  ProcessColors.slots = AppColorSlots(
+    slotCount: ProcessColors.light.length,
+    stored: settings.appColors,
+    onChanged: (encoded) => settings.appColors = encoded,
+  );
   final stored = settings.sampleInterval;
   final initial = Duration(
     milliseconds: setSampleInterval(

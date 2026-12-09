@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "io.github.abettertaskmanager" "\0"
-            VALUE "FileDescription", "A Better Taskmanager" "\0"
+            VALUE "FileDescription", "Afterlag" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "a_better_taskmanager" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 io.github.abettertaskmanager. All rights reserved." "\0"
+            VALUE "LegalCopyright", "(C) 2026 Afterlag contributors. MIT OR Apache-2.0." "\0"
             VALUE "OriginalFilename", "a_better_taskmanager.exe" "\0"
-            VALUE "ProductName", "A Better Taskmanager" "\0"
+            VALUE "ProductName", "Afterlag" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

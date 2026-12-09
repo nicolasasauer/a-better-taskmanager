@@ -11,4 +11,4 @@ PRODUCT_NAME = a_better_taskmanager
 PRODUCT_BUNDLE_IDENTIFIER = io.github.abettertaskmanager.aBetterTaskmanager
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = © 2026 a-better-taskmanager contributors. MIT OR Apache-2.0.
+PRODUCT_COPYRIGHT = © 2026 Afterlag contributors. MIT OR Apache-2.0.

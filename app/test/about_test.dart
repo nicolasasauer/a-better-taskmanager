@@ -41,7 +41,7 @@ void main() {
     stream.add(sample(t: 0, processes: [process(1, 'init')]));
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('About A Better Taskmanager'), findsOne);
+    expect(find.byTooltip('About Afterlag'), findsOne);
     await tester.tap(find.byKey(const Key('about')));
     await tester.pumpAndSettle();
     expect(find.text('Version 1.4.2 (build 57)'), findsOne);

@@ -1,7 +1,7 @@
 [package]
 name = "tm-agent"
 version = "0.1.0"
-description = "Optional background service of a-better-taskmanager: records the history while the app is closed"
+description = "Optional background service of Afterlag: records the history while the app is closed"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

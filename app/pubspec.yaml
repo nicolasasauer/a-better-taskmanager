@@ -130,7 +130,7 @@ flutter:
 # Windows app package (MSIX). The release workflow passes the version and,
 # where the repository has them, the Store identity or a signing certificate.
 msix_config:
-  display_name: A Better Taskmanager
+  display_name: Afterlag
   publisher_display_name: a-better-taskmanager contributors
   identity_name: io.github.abettertaskmanager.ABetterTaskmanager
   logo_path: assets/icon/app_icon.png

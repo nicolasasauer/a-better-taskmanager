@@ -27,7 +27,7 @@ The Store shows the first two or three lines of the description and the first sc
 
 ### Product name
 
-A Better Taskmanager
+Afterlag
 
 ### Short description
 
@@ -35,8 +35,8 @@ Your PC was slow a minute ago – find out why. A free task manager with history
 
 ### Description
 
-Your PC was slow a minute ago, and by the time you open the Task Manager, everything looks fine again? A Better
-Taskmanager keeps a history. Click the spike, and see which app caused it.
+Your PC was slow a minute ago, and by the time you open the Task Manager, everything looks fine again? Afterlag
+keeps a history. Click the spike, and see which app caused it.
 
 Free, no ads, no account, no telemetry – and open source.
 
@@ -113,7 +113,7 @@ https://github.com/nicolasasauer/a-better-taskmanager#license
 
 ### Produktname
 
-A Better Taskmanager
+Afterlag
 
 ### Kurzbeschreibung
 
@@ -122,7 +122,7 @@ Dein PC war vor einer Minute langsam – finde heraus, warum. Ein kostenloser Ta
 ### Beschreibung
 
 Dein PC war vor einer Minute langsam, und sobald der Task-Manager offen ist, sieht alles wieder normal aus?
-A Better Taskmanager zeichnet einen Verlauf auf. Klick auf die Spitze und sieh, welche App es war.
+Afterlag zeichnet einen Verlauf auf. Klick auf die Spitze und sieh, welche App es war.
 
 Kostenlos, ohne Werbung, ohne Konto, ohne Telemetrie – und Open Source.
 

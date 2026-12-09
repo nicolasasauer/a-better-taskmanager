@@ -1,4 +1,6 @@
-# a-better-taskmanager – Concept
+# Afterlag – Concept
+
+*Formerly "a-better-taskmanager" (see the decision of 2026-12-09).*
 
 > Goal: a task manager that doesn't just show numbers but **explains what is happening on your computer right now** –
 > with better charts, history instead of a snapshot, and clear answers to questions like
@@ -422,6 +424,7 @@ sends licence keys (e.g. Lemon Squeezy or Paddle), and as an in-app purchase in 
 | 2026-12-08 | Order of work | Everything that works without admin rights first; the features that need the elevated background service afterwards. |
 | 2026-12-07 | Sampling rate | **Tiered, faster than the Windows Task Manager:** system totals every 100 ms (10 Hz), process list every 0.5–1 s, adjustable by the user; high-resolution mode via the service in phase 2 (see "Sampling rates" in section 4). |
 | 2026-12-09 | Business model | **Free core, one-time Pro purchase, no subscription** (section 6.2). Free solves the problem; Pro adds comfort and reach (remote view, unlimited history, rules, several computers). The user's data stays theirs and exportable; no account, no telemetry; the code stays open source. |
+| 2026-12-09 | Name | **Afterlag** (was the working title "a-better-taskmanager"; "Better Task Manager" is another product). It says when you open the app – after the lag – and what sets it apart: looking back. In the Store, the short description carries the question "why was my PC slow?". Only names change: the Store package identity, the Android application ID, the Dart package name, the background service's name and the folders where data is kept stay as they were, so updates and existing histories keep working. Website: `afterlag.nicolas-iot.eu`, the old `taskmanager.` subdomain redirects there. |
 
 ## 8. Open questions
 
@@ -430,11 +433,6 @@ sends licence keys (e.g. Lemon Squeezy or Paddle), and as an in-app purchase in 
 - **Android distribution:** Play Store, F-Droid, or APK only?
 
 **Before the public release**
-- **Name and branding** (currently a working title). Needs a new name: "Better Task Manager"
-  (bettertaskmanager.com, a cross-platform process manager with a paid Pro tier) is already taken and too
-  close to ours. The new name should be trademarkable (an invented word rather than a description) and say
-  what sets us apart: looking back at what happened. The website stays a subdomain of the author's domain
-  for now; the current `taskmanager.` subdomain then redirects to the new one.
 - **Code signing on Windows** (certificate vs. distribution via winget/Microsoft Store).
 - **Telemetry:** recommendation: none.
 

@@ -1,4 +1,4 @@
-//! `tm-core` – the platform-independent heart of a-better-taskmanager.
+//! `tm-core` – the platform-independent heart of Afterlag.
 //!
 //! It collects system metrics, keeps a short in-memory history and exposes
 //! plain data types that any frontend (Flutter, CLI, remote agent) can use.

@@ -146,14 +146,14 @@ jobs:
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: a-better-taskmanager-windows-x64
+          name: afterlag-windows-x64
           path: app/build/windows/x64/runner/Release/
           retention-days: 14
       - name: Upload Linux build
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: a-better-taskmanager-linux-x64
+          name: afterlag-linux-x64
           path: app/build/linux/x64/release/bundle/
           retention-days: 14
       - name: Integration test (real Rust backend)
@@ -187,7 +187,7 @@ jobs:
         run: flutter test integration_test -d macos
       - uses: actions/upload-artifact@v4
         with:
-          name: a-better-taskmanager-macos
+          name: afterlag-macos
           path: app/build/macos/Build/Products/Release/a_better_taskmanager.app
           retention-days: 14
 

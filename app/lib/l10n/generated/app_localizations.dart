@@ -98,7 +98,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'A Better Taskmanager'**
+  /// **'Afterlag'**
   String get appTitle;
 
   /// No description provided for @cpu.
@@ -518,7 +518,7 @@ abstract class AppLocalizations {
   /// No description provided for @ownProcessWarning.
   ///
   /// In en, this message translates to:
-  /// **'This is A Better Taskmanager itself – the app will close.'**
+  /// **'This is Afterlag itself – the app will close.'**
   String get ownProcessWarning;
 
   /// No description provided for @cancel.
@@ -3158,7 +3158,7 @@ abstract class AppLocalizations {
   /// Tooltip of the app icon and title
   ///
   /// In en, this message translates to:
-  /// **'About A Better Taskmanager'**
+  /// **'About Afterlag'**
   String get aboutTooltip;
 
   /// About dialog

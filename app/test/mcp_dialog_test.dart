@@ -181,7 +181,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('mcp-copy-code')));
     await tester.pump();
-    expect(copied.last, 'claude mcp add a-better-taskmanager -- "$path"');
+    expect(copied.last, 'claude mcp add afterlag -- "$path"');
     await tester.pump(const Duration(seconds: 3));
   });
 

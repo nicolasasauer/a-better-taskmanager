@@ -4300,6 +4300,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'CPU time the processes listed here don\'t account for: protected system processes this app may not look into (on Windows, for example, Windows Update, the virus scanner or system services), processes that started and ended between two readings, and the kernel itself.'**
   String get unattributedCpuHint;
+
+  /// No description provided for @perCoreShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Per core'**
+  String get perCoreShow;
+
+  /// No description provided for @perCoreTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get perCoreTotal;
+
+  /// No description provided for @perCoreSwitchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch between the total and one chart per logical processor'**
+  String get perCoreSwitchHint;
+
+  /// No description provided for @perCoreLiveOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Per core is shown for the live span only, not for the stored history'**
+  String get perCoreLiveOnly;
+
+  /// No description provided for @perCoreChartsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU usage of each of the {count} logical processors'**
+  String perCoreChartsLabel(int count);
 }
 
 class _AppLocalizationsDelegate

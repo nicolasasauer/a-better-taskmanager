@@ -63,6 +63,7 @@ class AppSettings extends ChangeNotifier {
   static const _eventsShownKey = 'eventsShown';
   static const _dailyScanKey = 'dailyStorageScan';
   static const _watchFilesKey = 'watchFiles';
+  static const _cpuPerCoreKey = 'cpuPerCore';
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) {
     final stored = _store.read(key);
@@ -117,6 +118,10 @@ class AppSettings extends ChangeNotifier {
   ChartLineStyle get chartLineStyle =>
       _enum(_lineStyleKey, ChartLineStyle.values, ChartLineStyle.smooth);
   set chartLineStyle(ChartLineStyle value) => _set(_lineStyleKey, value.name);
+
+  /// Whether the CPU chart shows one small chart per logical processor.
+  bool get cpuPerCore => _store.read(_cpuPerCoreKey) == 'true';
+  set cpuPerCore(bool value) => _set(_cpuPerCoreKey, '$value');
 
   /// Which events the event track and the charts' markers show.
   EventsShown get eventsShown =>

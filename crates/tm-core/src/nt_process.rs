@@ -53,6 +53,11 @@ pub(crate) fn fill_unreadable(
 ) {
     let secs = elapsed.map(|e| e.as_secs_f64()).filter(|s| *s > 0.0);
     for p in list.iter_mut() {
+        // Pid 0 is the idle process: its "CPU time" is the time the
+        // processors had nothing to do.
+        if p.pid == 0 {
+            continue;
+        }
         let Some(n) = now.get(&p.pid) else { continue };
         if p.start_time_s == 0 {
             p.start_time_s = n.start_time_s;
@@ -314,6 +319,23 @@ mod tests {
             4,
         );
         assert_eq!(list[0].memory_bytes, 1 << 20);
+        assert_eq!(list[0].cpu_percent, 0.0);
+    }
+
+    #[test]
+    fn the_idle_process_gets_no_load() {
+        let idle = |cpu_s: u64| NtProcess {
+            cpu_time: cpu_s * 10_000_000,
+            ..Default::default()
+        };
+        let mut list = vec![snap(0, 0)];
+        fill_unreadable(
+            &mut list,
+            &HashMap::from([(0, idle(16))]),
+            &HashMap::from([(0, idle(0))]),
+            Some(Duration::from_secs(2)),
+            8,
+        );
         assert_eq!(list[0].cpu_percent, 0.0);
     }
 }

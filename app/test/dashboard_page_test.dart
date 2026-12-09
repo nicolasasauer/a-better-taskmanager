@@ -824,23 +824,54 @@ void main() {
       scrollable: _page,
     );
     await _open(tester, 'stat-network');
-    expect(find.text('Network (per adapter)'), findsOneWidget);
-    expect(legendOf('chart-network', 'Ethernet'), findsOneWidget);
+    // One adapter busy: download and upload as two lines.
+    expect(find.text('Network (per adapter)'), findsNothing);
+    expect(legendOf('chart-network', 'Received'), findsOneWidget);
+    expect(legendOf('chart-network', 'Sent'), findsOneWidget);
+    expect(legendOf('chart-network', '512.0 KB/s'), findsOneWidget);
 
-    // Pointing at the chart: the time, then one row per busy adapter.
     final net = tester.getRect(find.byKey(const Key('chart-network')));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(Offset(net.right - 30, net.center.dy));
-    await tester.pumpAndSettle();
+    Future<void> point() async {
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      await mouse.moveTo(Offset(net.right - 30, net.center.dy));
+      await tester.pumpAndSettle();
+    }
+
     final rows = find.byKey(const Key('chart-tooltip-rows'));
     Finder inRows(String text) =>
         find.descendant(of: rows, matching: find.text(text));
+    await point();
+    expect(inRows('Received'), findsOneWidget);
+    expect(inRows('2.0 MB/s'), findsOneWidget);
+    expect(inRows('Sent'), findsOneWidget);
+    expect(inRows('512.0 KB/s'), findsOneWidget);
+
+    // Several busy: a line per adapter, each row with both directions,
+    // the idle ones summed up.
+    stream.add(
+      sample(
+        t: 2000,
+        networks: [
+          adapter('Ethernet', down: 2 << 20, up: 512 << 10),
+          adapter('WLAN', down: 1 << 20),
+          adapter('Bluetooth'),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Network (per adapter)'), findsOneWidget);
+    expect(legendOf('chart-network', 'Ethernet'), findsOneWidget);
+    await point();
     expect(inRows('Ethernet'), findsOneWidget);
-    expect(inRows('2.5 MB/s'), findsOneWidget);
+    expect(inRows('↓ 2.0 MB/s'), findsOneWidget);
+    expect(inRows('↑ 512.0 KB/s'), findsOneWidget);
+    expect(inRows('↓ 1.0 MB/s'), findsOneWidget);
     expect(inRows('1 more'), findsOneWidget, reason: 'the idle adapter');
-    expect(inRows('WLAN'), findsNothing);
+    expect(inRows('Bluetooth'), findsNothing);
     expect(find.byKey(const Key('drives')), findsNothing, reason: 'disk only');
   });
 

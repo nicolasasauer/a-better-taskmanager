@@ -4438,6 +4438,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} more'**
   String devicesMore(int count);
+
+  /// No description provided for @networkReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get networkReceived;
+
+  /// No description provided for @networkSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get networkSent;
 }
 
 class _AppLocalizationsDelegate

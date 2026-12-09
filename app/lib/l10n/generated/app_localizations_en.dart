@@ -2827,4 +2827,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String devicesMore(int count) {
     return '$count more';
   }
+
+  @override
+  String get networkReceived => 'Received';
+
+  @override
+  String get networkSent => 'Sent';
 }

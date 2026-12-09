@@ -2838,5 +2838,7 @@
   "devicesMore": "{count} more",
   "@devicesMore": {
     "placeholders": { "count": {"type": "int"} }
-  }
+  },
+  "networkReceived": "Received",
+  "networkSent": "Sent"
 }

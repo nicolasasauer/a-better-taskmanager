@@ -838,7 +838,15 @@ class _Tooltip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = math.min(wide ? 240.0 : 140.0, bounds.width);
+    // Two values a row (down and up) need more room.
+    final width = math.min(
+      rows.any((r) => r.values.length > 1)
+          ? 320.0
+          : wide
+          ? 240.0
+          : 140.0,
+      bounds.width,
+    );
     final detail = this.detail;
     return Positioned.fill(
       child: IgnorePointer(
@@ -868,11 +876,7 @@ class _Tooltip extends StatelessWidget {
                   if (rows.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Column(
-                        key: const Key('chart-tooltip-rows'),
-                        spacing: 2,
-                        children: [for (final r in rows) _row(context, r)],
-                      ),
+                      child: _table(context, rows),
                     ),
                   if (detail != null) ...[
                     Divider(height: 10, thickness: 1, color: colors.grid),
@@ -888,47 +892,67 @@ class _Tooltip extends StatelessWidget {
   }
 }
 
-Widget _row(BuildContext context, ChartTooltipRow row) {
+/// The rows as a table: a sample of each line, its name, and its values in
+/// right-aligned columns.
+Widget _table(BuildContext context, List<ChartTooltipRow> rows) {
   final style = Theme.of(context).textTheme.bodySmall;
   final muted = ChartColors.of(context).textSecondary;
-  return Row(
+  final columns = rows.fold(0, (n, r) => math.max(n, r.values.length));
+  return Table(
+    key: const Key('chart-tooltip-rows'),
+    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+    columnWidths: {
+      0: const FixedColumnWidth(22),
+      1: const FlexColumnWidth(),
+      for (var c = 0; c < columns; c++) c + 2: const IntrinsicColumnWidth(),
+    },
     children: [
-      SizedBox(
-        width: 16,
-        child: row.line == null
-            ? null
-            : CustomPaint(
-                size: const Size(16, 10),
-                painter: ChartLineSample(row.line!),
+      for (final r in rows)
+        TableRow(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 6, top: 1, bottom: 1),
+              child: r.line == null
+                  ? const SizedBox(height: 10)
+                  : CustomPaint(
+                      size: const Size(16, 10),
+                      painter: ChartLineSample(r.line!),
+                    ),
+            ),
+            Text(
+              r.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: r.line == null ? style?.copyWith(color: muted) : style,
+            ),
+            for (var c = 0; c < columns; c++)
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: Text(
+                  c < r.values.length ? r.values[c] : '',
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  style: style?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: r.line == null ? muted : null,
+                  ),
+                ),
               ),
-      ),
-      const SizedBox(width: 6),
-      Expanded(
-        child: Text(
-          row.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: row.line == null ? style?.copyWith(color: muted) : style,
+          ],
         ),
-      ),
-      const SizedBox(width: 8),
-      Text(
-        row.value,
-        style: style?.copyWith(
-          fontFeatures: const [FontFeature.tabularFigures()],
-          color: row.line == null ? muted : null,
-        ),
-      ),
     ],
   );
 }
 
 /// One line of a chart at a moment, for the tooltip's table.
 class ChartTooltipRow {
-  const ChartTooltipRow(this.label, this.value, {this.line});
+  ChartTooltipRow(this.label, String value, {this.line, String? second})
+    : values = [value, ?second];
 
   final String label;
-  final String value;
+
+  /// One value, or two in their own columns (such as down and up).
+  final List<String> values;
 
   /// The line it belongs to, drawn as a sample; `null` for a note such as
   /// "2 more at 0".

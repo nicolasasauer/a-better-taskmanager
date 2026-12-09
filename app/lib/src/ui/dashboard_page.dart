@@ -1168,12 +1168,81 @@ class DashboardPageState extends State<DashboardPage> {
       percent,
       tooltip: (key) => modelOf(key) ?? '',
     );
-    final (networkLines, networkEntries, networkTooltip) = devicesOf(
+    var (networkLines, networkEntries, networkTooltip) = devicesOf(
       adapterSeries,
       colors.network,
       (key) => key == otherDevicesKey ? l10n.otherAdapters : key,
       rate,
     );
+    // Live, with at most one adapter busy (the usual case: one connection),
+    // download and upload are two lines. With several busy, a line per
+    // adapter, and each one's download and upload in the tooltip.
+    final busyAdapters = adapterSeries
+        .where((s) => s.points.any((p) => p.value > 0))
+        .length;
+    final directions = !stored && busyAdapters <= 1;
+    if (directions && controller.network.isNotEmpty) {
+      final net = controller.network;
+      final down = ChartLine([
+        for (final p in net)
+          ChartPoint(p.timestampMs, p.receivedBytesPerSec.toDouble()),
+      ], colors.network);
+      final up = deviceLine(
+        [
+          for (final p in net)
+            ChartPoint(p.timestampMs, p.sentBytesPerSec.toDouble()),
+        ],
+        colors.network,
+        1,
+        other: colors.textSecondary,
+        dark: Theme.of(context).brightness == Brightness.dark,
+      );
+      networkLines = [down, up];
+      networkEntries = [
+        _DeviceEntry(
+          l10n.networkReceived,
+          down,
+          current(down.points, null, rate),
+        ),
+        _DeviceEntry(l10n.networkSent, up, current(up.points, null, rate)),
+      ];
+      networkTooltip = (ms) => switch (controller.networkAt(ms)) {
+        final n? => [
+          ChartTooltipRow(
+            l10n.networkReceived,
+            rate(n.receivedBytesPerSec.toDouble()),
+            line: down,
+          ),
+          ChartTooltipRow(
+            l10n.networkSent,
+            rate(n.sentBytesPerSec.toDouble()),
+            line: up,
+          ),
+        ],
+        null => <ChartTooltipRow>[],
+      };
+    } else if (!stored && networkTooltip != null) {
+      // A line per adapter: its row says download and upload apart.
+      final perAdapter = networkTooltip;
+      networkTooltip = (ms) {
+        final adapters = {
+          for (final a in controller.networkAt(ms)?.adapters ?? const [])
+            a.name: a,
+        };
+        return [
+          for (final r in perAdapter(ms))
+            switch (adapters[r.label]) {
+              final a? => ChartTooltipRow(
+                r.label,
+                '↓ ${rate(a.receivedBytesPerSec.toDouble())}',
+                second: '↑ ${rate(a.sentBytesPerSec.toDouble())}',
+                line: r.line,
+              ),
+              null => r,
+            },
+        ];
+      };
+    }
     final gpuIds = {for (final s in engineSeries) s.key.split('\u0000').first}
       ..remove('');
     final (
@@ -1195,7 +1264,7 @@ class DashboardPageState extends State<DashboardPage> {
     // The titles say what is drawn: one line per device, or (history
     // written before devices were stored) the busiest or the sum.
     final perDrive = driveEntries.isNotEmpty;
-    final perAdapter = networkEntries.isNotEmpty;
+    final perAdapter = networkEntries.isNotEmpty && !directions;
     final perEngine = gpuEntries.isNotEmpty;
 
     Widget chartCard(

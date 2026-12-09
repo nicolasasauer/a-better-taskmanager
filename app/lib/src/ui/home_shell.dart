@@ -245,12 +245,8 @@ class _HomeShellState extends State<HomeShell> {
         l10n.navStorage,
       ),
     ];
-    final body = ListenableBuilder(
-      listenable: widget.controller,
-      builder: (context, child) {
-        final error = widget.controller.error;
-        return error != null ? ErrorView(error: error) : child!;
-      },
+    final body = _ErrorOr(
+      controller: widget.controller,
       child: IndexedStack(
         key: _pagesKey,
         index: _page,
@@ -363,6 +359,8 @@ class _HomeShellState extends State<HomeShell> {
         onTap: () => showAbout(
           context,
           actions: widget.processActions,
+          controller: widget.controller,
+          history: widget.history,
           packageInfo: widget.packageInfo,
         ),
         child: Padding(
@@ -768,5 +766,55 @@ class _PageFadeState extends State<_PageFade>
         child: widget.child,
       ),
     );
+  }
+}
+
+/// [child], or the controller's error instead once there is one. Rebuilds
+/// only when the error changes, not on every sample: each rebuild here would
+/// cost a whole frame.
+class _ErrorOr extends StatefulWidget {
+  const _ErrorOr({required this.controller, required this.child});
+
+  final MonitorController controller;
+  final Widget child;
+
+  @override
+  State<_ErrorOr> createState() => _ErrorOrState();
+}
+
+class _ErrorOrState extends State<_ErrorOr> {
+  late Object? _error = widget.controller.error;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_check);
+  }
+
+  @override
+  void didUpdateWidget(_ErrorOr old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(_check);
+      widget.controller.addListener(_check);
+      _error = widget.controller.error;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_check);
+    super.dispose();
+  }
+
+  void _check() {
+    final error = widget.controller.error;
+    if (!identical(error, _error)) setState(() => _error = error);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final error = _error;
+    return error != null ? ErrorView(error: error) : widget.child;
   }
 }

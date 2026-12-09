@@ -1111,8 +1111,13 @@ pub struct HistoryRecorder {
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
-/// Records buffered before they are written in one transaction.
-const FLUSH_INTERVAL: Duration = Duration::from_secs(1);
+/// Records buffered before they are written in one transaction. Each write
+/// rewrites the touched pages (and an index page) in the write-ahead log, so
+/// writing every second cost about three times the disk writes of writing
+/// every 30 seconds (measured: ~85 vs ~27 MiB an hour for the service on
+/// Linux). The newest half minute is in memory only: a reader of the file
+/// sees it later, and a crash loses it.
+const FLUSH_INTERVAL: Duration = Duration::from_secs(30);
 const MAINTAIN_INTERVAL: Duration = Duration::from_secs(60);
 /// Commands that may wait for the writer; beyond that, records are dropped.
 const QUEUE: usize = 256;

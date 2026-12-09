@@ -249,6 +249,12 @@ app grouping, charts, connections, GPU per app). The service additionally answer
   spikes survive), stored locally in SQLite and never sent anywhere. Both durations are adjustable in the
   settings, which show how much disk space the chosen setting needs.
 - **Keep our own footprint minimal**: target < 1 % CPU, < 100 MB RAM – a task manager that causes load itself isn't credible. Adaptive sampling rate (window minimised → less often).
+  - *Measured (Linux, 4 cores, software rendering, December 2026):* background service ~0.6 % of one core, 5 MiB RAM;
+    the app with its window minimised ~2 % at 100 ms sampling (Flutter draws nothing then). Drawing is what costs:
+    charts redraw only as often as they visibly move (every sample over 1 min, about once a second over 15 min), so
+    over 15 min the visible app went from ~108 % to ~17 % of one core under software rendering (a GPU makes each frame
+    far cheaper). The history is written every 30 s instead of every second (disk writes about a third). The About
+    dialog shows what Afterlag itself uses. Still open: the app's ~330 MB RAM (mostly the Flutter engine).
 
 ### Sampling rates
 

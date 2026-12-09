@@ -1,8 +1,14 @@
+import 'dart:io' show pid;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../model/history.dart';
+import '../model/monitor_controller.dart';
+import '../model/own_process.dart';
 import '../model/process_actions.dart';
+import '../util/format.dart';
 
 /// Where the source code lives.
 const repositoryUrl = 'https://github.com/nicolasasauer/a-better-taskmanager';
@@ -12,6 +18,8 @@ const repositoryUrl = 'https://github.com/nicolasasauer/a-better-taskmanager';
 Future<void> showAbout(
   BuildContext context, {
   required ProcessActions actions,
+  MonitorController? controller,
+  HistoryService? history,
   Future<PackageInfo> Function() packageInfo = PackageInfo.fromPlatform,
 }) async {
   final info = await packageInfo();
@@ -44,6 +52,115 @@ Future<void> showAbout(
           onPressed: () => actions.openUrl(repositoryUrl),
         ),
       ),
+      if (controller != null) ...[
+        const SizedBox(height: 16),
+        FootprintSection(controller: controller, history: history),
+      ],
     ],
   );
+}
+
+/// What Afterlag itself costs on this computer: the app and, if it runs,
+/// the background service, averaged over the process history, plus the
+/// history it keeps on disk.
+class FootprintSection extends StatefulWidget {
+  const FootprintSection({super.key, required this.controller, this.history});
+
+  final MonitorController controller;
+  final HistoryService? history;
+
+  @override
+  State<FootprintSection> createState() => _FootprintSectionState();
+}
+
+class _FootprintSectionState extends State<FootprintSection> {
+  int? _stored;
+
+  @override
+  void initState() {
+    super.initState();
+    final history = widget.history;
+    if (history != null && history.error == null) {
+      history.sizeBytes().then((size) {
+        if (mounted) setState(() => _stored = size);
+      }, onError: (Object _) {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return ValueListenableBuilder(
+      valueListenable: widget.controller.processes,
+      builder: (context, processes, _) {
+        final history = widget.controller.processHistory;
+        final app = footprintOf(history, pid);
+        final agentPid = processes
+            ?.where((p) => agentProgramNames.contains(p.name))
+            .firstOrNull
+            ?.pid;
+        final agent = agentPid == null ? null : footprintOf(history, agentPid);
+        String line(Footprint f) => l10n.footprintLine(
+          formatPercentPrecise(f.cpuPercent, locale),
+          formatBytes(f.memoryBytes, locale),
+          formatBytes(f.diskBytesPerSec.round(), locale),
+        );
+        final span = app?.span ?? agent?.span;
+        final stored = _stored;
+        return Column(
+          key: const Key('about-footprint'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.footprintTitle, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 6),
+            _row(
+              context,
+              l10n.footprintApp,
+              app == null ? l10n.footprintMeasuring : line(app),
+              const Key('footprint-app'),
+            ),
+            if (agent != null)
+              _row(
+                context,
+                l10n.footprintAgent,
+                line(agent),
+                const Key('footprint-agent'),
+              ),
+            if (stored != null)
+              _row(
+                context,
+                l10n.footprintStored,
+                formatBytes(stored, locale),
+                const Key('footprint-stored'),
+              ),
+            if (span != null && span.inSeconds > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.footprintNote((span.inSeconds / 60).ceil()),
+                style: muted,
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _row(BuildContext context, String label, String value, Key key) =>
+      Padding(
+        key: key,
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 150, child: Text(label)),
+            Expanded(child: Text(value)),
+          ],
+        ),
+      );
 }

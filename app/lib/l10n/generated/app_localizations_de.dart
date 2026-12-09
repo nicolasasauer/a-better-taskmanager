@@ -2590,4 +2590,35 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get storageSmallerHere => 'Dateien und kleinere Ordner';
+
+  @override
+  String get footprintTitle => 'Afterlag auf diesem Computer';
+
+  @override
+  String get footprintApp => 'Diese App';
+
+  @override
+  String get footprintAgent => 'Hintergrunddienst';
+
+  @override
+  String get footprintStored => 'Verlauf auf der Festplatte';
+
+  @override
+  String get footprintMeasuring => 'Wird gemessen …';
+
+  @override
+  String footprintLine(String cpu, String memory, String disk) {
+    return 'CPU $cpu · Arbeitsspeicher $memory · Datenträger $disk/s';
+  }
+
+  @override
+  String footprintNote(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'letzten $minutes Minuten',
+      one: 'letzten Minute',
+    );
+    return 'Durchschnitt der $_temp0; CPU als Anteil am ganzen Computer. Am meisten arbeitet die App, solange ihr Fenster zu sehen ist: minimiert zeichnet sie nur noch auf.';
+  }
 }

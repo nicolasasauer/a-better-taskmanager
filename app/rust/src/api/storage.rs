@@ -711,6 +711,54 @@ pub fn drive_changes_from(root: String, before_id: i64, limit: u32) -> Option<St
     changes_info(history, &root, Some(before_id), total, limit as usize)
 }
 
+/// How a drive changed from one stored analysis to the next.
+pub struct GrowthStepInfo {
+    /// The earlier analysis, to compare with in detail.
+    pub before_id: i64,
+    pub before_ms: i64,
+    pub after_ms: i64,
+    pub before_total: i64,
+    pub after_total: i64,
+    /// The change in each of [`GrowthInfo::groups`], then the rest.
+    pub by_group: Vec<i64>,
+}
+
+/// When a drive grew, by how much and where.
+pub struct GrowthInfo {
+    /// The folders that changed the most, the largest change first.
+    pub groups: Vec<String>,
+    /// Oldest first.
+    pub steps: Vec<GrowthStepInfo>,
+}
+
+/// How `root` changed over its stored analyses: the newest `max_steps`
+/// steps, each split by the `top` folders that changed the most.
+pub fn drive_growth(root: String, top: u32, max_steps: u32) -> GrowthInfo {
+    let guard = HISTORY.lock().unwrap();
+    let growth = guard
+        .as_ref()
+        .and_then(|h| {
+            h.growth(&root, 3, top as usize, max_steps as usize, MIN_CHANGE)
+                .ok()
+        })
+        .unwrap_or_default();
+    GrowthInfo {
+        groups: growth.groups,
+        steps: growth
+            .steps
+            .into_iter()
+            .map(|s| GrowthStepInfo {
+                before_id: s.before.id,
+                before_ms: i(s.before.at_ms),
+                after_ms: i(s.after.at_ms),
+                before_total: i(s.before.total_bytes),
+                after_total: i(s.after.total_bytes),
+                by_group: s.by_group,
+            })
+            .collect(),
+    }
+}
+
 /// A folder's size in one analysis; `None` when it was too small to be
 /// kept then (or didn't exist).
 pub struct FolderSizeAt {

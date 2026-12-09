@@ -2740,5 +2740,42 @@
   "ownDataCleared": "History deleted.",
   "@ownDataCleared": {
     "description": "Shown after deleting."
+  },
+  "storageTreemapLabel": "Map of the folder: each rectangle is a sub-folder, as large as the space it takes.",
+  "@storageTreemapLabel": {
+    "description": "Semantics label of the folder treemap."
+  },
+  "storageTreemapHint": "Each rectangle is a folder, as large as the space it takes. Point at one for its size; click to open it.",
+  "@storageTreemapHint": {
+    "description": "Caption above the treemap while nothing is pointed at."
+  },
+  "storageGrowthTitle": "Growth between analyses",
+  "storageGrowthHint": "Each bar is the change from one analysis to the next, split by the folders that changed the most. Point at a bar or tap it for that step.",
+  "storageGrowthStep": "{from} → {to}: {change}",
+  "@storageGrowthStep": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "change": {
+        "type": "String"
+      }
+    }
+  },
+  "storageGrowthRest": "Elsewhere and smaller folders",
+  "storageGrowthLabel": "Chart of how the drive grew between analyses",
+  "storageGrowthOverall": "Since {time}: {change}",
+  "@storageGrowthOverall": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "change": {
+        "type": "String"
+      }
+    }
   }
 }

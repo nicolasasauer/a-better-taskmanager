@@ -2692,4 +2692,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ownDataCleared => 'History deleted.';
+
+  @override
+  String get storageTreemapLabel =>
+      'Map of the folder: each rectangle is a sub-folder, as large as the space it takes.';
+
+  @override
+  String get storageTreemapHint =>
+      'Each rectangle is a folder, as large as the space it takes. Point at one for its size; click to open it.';
+
+  @override
+  String get storageGrowthTitle => 'Growth between analyses';
+
+  @override
+  String get storageGrowthHint =>
+      'Each bar is the change from one analysis to the next, split by the folders that changed the most. Point at a bar or tap it for that step.';
+
+  @override
+  String storageGrowthStep(String from, String to, String change) {
+    return '$from → $to: $change';
+  }
+
+  @override
+  String get storageGrowthRest => 'Elsewhere and smaller folders';
+
+  @override
+  String get storageGrowthLabel =>
+      'Chart of how the drive grew between analyses';
+
+  @override
+  String storageGrowthOverall(String time, String change) {
+    return 'Since $time: $change';
+  }
 }

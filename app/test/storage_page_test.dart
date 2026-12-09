@@ -7,6 +7,8 @@ import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/recent_files_view.dart';
 import 'package:a_better_taskmanager/src/ui/storage_page.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show Int64List;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -122,6 +124,7 @@ class FakeStorage implements StorageSource {
   Map<int, StorageChangesInfo> changesFromOf = {};
   Map<String, List<FolderSizeAt>> folderHistoryOf = {};
   Map<String, List<RecentFileInfo>> recentFilesOf = {};
+  Map<String, GrowthInfo> growthOf = {};
   final changesFromAsked = <int>[];
 
   @override
@@ -137,6 +140,10 @@ class FakeStorage implements StorageSource {
   @override
   Future<List<FolderSizeAt>> folderHistory(String root, String path) =>
       Future.value(folderHistoryOf[path] ?? const []);
+
+  @override
+  Future<GrowthInfo> growth(String root) =>
+      Future.value(growthOf[root] ?? const GrowthInfo(groups: [], steps: []));
 
   @override
   Future<List<RecentFileInfo>> recentFiles(String root) =>
@@ -522,6 +529,21 @@ void main() {
   testWidgets('compares any two analyses and tells when a folder grew', (
     tester,
   ) async {
+    GrowthStepInfo growthStep(
+      int beforeId,
+      int fromHoursAgo,
+      int toHoursAgo,
+      int beforeGb,
+      int afterGb,
+      List<int> byGroupGb,
+    ) => GrowthStepInfo(
+      beforeId: beforeId,
+      beforeMs: nowMs - fromHoursAgo * hourMs,
+      afterMs: nowMs - toHoursAgo * hourMs,
+      beforeTotal: beforeGb * gb,
+      afterTotal: afterGb * gb,
+      byGroup: Int64List.fromList([for (final g in byGroupGb) g * gb]),
+    );
     AnalysisInfo analysis(int id, int hoursAgo, int totalGb) => AnalysisInfo(
       id: id,
       atMs: nowMs - hoursAgo * hourMs,
@@ -551,6 +573,15 @@ void main() {
         '/': [analysis(3, 1, 312), analysis(2, 24, 305), analysis(1, 48, 300)],
       }
       ..changesFromOf = {2: changes(24, 305, 7), 1: changes(48, 300, 12)}
+      ..growthOf = {
+        '/': GrowthInfo(
+          groups: ['/home/me/Downloads', '/var/lib/docker'],
+          steps: [
+            growthStep(1, 48, 24, 300, 305, [5, 0, 0]),
+            growthStep(2, 24, 1, 305, 312, [7, -2, 2]),
+          ],
+        ),
+      }
       ..folderHistoryOf = {
         '/home/me/Downloads': [
           FolderSizeAt(atMs: nowMs - 48 * hourMs, bytes: 1 * gb),
@@ -569,6 +600,27 @@ void main() {
     // The previous analysis first.
     expect(source.changesFromAsked, [2]);
     expect(find.textContaining('+7.0 GB in total'), findsOneWidget);
+
+    // Above it, when and where the drive grew: over all steps first…
+    final caption = find.byKey(const Key('storage-growth-caption'));
+    String captionText() => tester.widget<Text>(caption).data!;
+    expect(captionText(), startsWith('Since '));
+    expect(captionText(), endsWith('+12.0 GB'));
+    Finder legend(int i, String text) => find.descendant(
+      of: find.byKey(Key('storage-growth-legend-$i')),
+      matching: find.text(text),
+    );
+    expect(legend(0, 'Downloads'), findsOneWidget);
+    expect(legend(0, '+12.0 GB'), findsOneWidget);
+    expect(legend(1, '−2.0 GB'), findsOneWidget);
+    // …then for the step tapped: the newest.
+    final chart = find.byKey(const Key('storage-growth-chart'));
+    await tester.ensureVisible(chart);
+    await tester.tapAt(tester.getRect(chart).centerRight - const Offset(8, 0));
+    await tester.pump();
+    expect(captionText(), endsWith('+7.0 GB'));
+    expect(legend(0, '+7.0 GB'), findsOneWidget);
+    expect(legend(2, '+2.0 GB'), findsOneWidget);
 
     // Any earlier one can be chosen.
     await tester.tap(find.byKey(const Key('storage-history-before')));
@@ -789,6 +841,29 @@ void main() {
     expect(find.byKey(const Key('storage-folder-music')), findsOneWidget);
     final up = tester.widget<IconButton>(find.byKey(const Key('storage-up')));
     expect(up.onPressed, isNull, reason: 'already at the top');
+  });
+
+  testWidgets('a map of the folder opens what is clicked', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyze').first);
+    await tester.pump();
+    await finish(tester);
+
+    final map = find.byKey(const Key('storage-treemap'));
+    expect(map, findsOneWidget);
+    expect(find.textContaining('Each rectangle is a folder'), findsOneWidget);
+    // The largest folder sits top left; its name runs along the top.
+    final corner = tester.getTopLeft(map) + const Offset(8, 6);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: corner);
+    await mouse.moveTo(corner + const Offset(1, 0));
+    await tester.pump();
+    expect(find.textContaining('/data/projects · '), findsOneWidget);
+
+    await tester.tapAt(corner);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('storage-folder-app')), findsOneWidget);
   });
 
   testWidgets('lists the largest files and opens their folder', (tester) async {

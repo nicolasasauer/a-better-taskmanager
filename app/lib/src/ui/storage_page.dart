@@ -15,6 +15,7 @@ import '../util/format.dart';
 import 'cleanup_view.dart';
 import 'drive_history_view.dart';
 import 'file_locks_page.dart' show PathPicker;
+import 'folder_treemap.dart';
 import 'own_data_card.dart';
 import 'space_chart.dart';
 import 'storage_changes_view.dart';
@@ -800,6 +801,16 @@ class _StoragePageState extends State<StoragePage> {
           text: l10n.storageUnreadable(folder.unreadable),
         ),
       const SizedBox(height: 8),
+      if (folder.children.isNotEmpty) ...[
+        FolderTreemap(
+          key: ValueKey(('treemap', done.generation)),
+          folder: folder,
+          lookup: (id) => widget.source.folder(done.generation, id),
+          onOpen: _open,
+          height: narrow ? 220 : 320,
+        ),
+        const SizedBox(height: 12),
+      ],
       if (folder.children.isEmpty &&
           folder.ownFiles == 0 &&
           folder.ownSize == 0)

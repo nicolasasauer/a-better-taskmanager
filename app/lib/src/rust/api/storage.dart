@@ -119,6 +119,18 @@ Future<StorageChangesInfo?> driveChangesFrom({
   limit: limit,
 );
 
+/// How `root` changed over its stored analyses: the newest `max_steps`
+/// steps, each split by the `top` folders that changed the most.
+Future<GrowthInfo> driveGrowth({
+  required String root,
+  required int top,
+  required int maxSteps,
+}) => RustLib.instance.api.crateApiStorageDriveGrowth(
+  root: root,
+  top: top,
+  maxSteps: maxSteps,
+);
+
 /// The size of `path` in every stored analysis of `root`, oldest first.
 Future<List<FolderSizeAt>> folderHistory({
   required String root,
@@ -430,6 +442,71 @@ class FolderSizeAt {
           runtimeType == other.runtimeType &&
           atMs == other.atMs &&
           bytes == other.bytes;
+}
+
+/// When a drive grew, by how much and where.
+class GrowthInfo {
+  /// The folders that changed the most, the largest change first.
+  final List<String> groups;
+
+  /// Oldest first.
+  final List<GrowthStepInfo> steps;
+
+  const GrowthInfo({required this.groups, required this.steps});
+
+  @override
+  int get hashCode => groups.hashCode ^ steps.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GrowthInfo &&
+          runtimeType == other.runtimeType &&
+          groups == other.groups &&
+          steps == other.steps;
+}
+
+/// How a drive changed from one stored analysis to the next.
+class GrowthStepInfo {
+  /// The earlier analysis, to compare with in detail.
+  final PlatformInt64 beforeId;
+  final PlatformInt64 beforeMs;
+  final PlatformInt64 afterMs;
+  final PlatformInt64 beforeTotal;
+  final PlatformInt64 afterTotal;
+
+  /// The change in each of [`GrowthInfo::groups`], then the rest.
+  final Int64List byGroup;
+
+  const GrowthStepInfo({
+    required this.beforeId,
+    required this.beforeMs,
+    required this.afterMs,
+    required this.beforeTotal,
+    required this.afterTotal,
+    required this.byGroup,
+  });
+
+  @override
+  int get hashCode =>
+      beforeId.hashCode ^
+      beforeMs.hashCode ^
+      afterMs.hashCode ^
+      beforeTotal.hashCode ^
+      afterTotal.hashCode ^
+      byGroup.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GrowthStepInfo &&
+          runtimeType == other.runtimeType &&
+          beforeId == other.beforeId &&
+          beforeMs == other.beforeMs &&
+          afterMs == other.afterMs &&
+          beforeTotal == other.beforeTotal &&
+          afterTotal == other.afterTotal &&
+          byGroup == other.byGroup;
 }
 
 class LargeFileInfo {

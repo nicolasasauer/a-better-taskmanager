@@ -7,6 +7,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../model/storage.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'growth_chart.dart';
 import 'recent_files_view.dart';
 import 'storage_changes_view.dart';
 
@@ -40,6 +41,7 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
   DriveHistoryTab _tab = DriveHistoryTab.files;
   List<RecentFileInfo>? _files;
   List<AnalysisInfo>? _analyses;
+  GrowthInfo? _growth;
 
   /// The analysis the newest one is compared with.
   int? _before;
@@ -59,10 +61,12 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
   Future<void> _load() async {
     final files = await widget.source.recentFiles(widget.root);
     final analyses = await widget.source.analyses(widget.root);
+    final growth = await widget.source.growth(widget.root);
     if (!mounted) return;
     setState(() {
       _files = files;
       _analyses = analyses;
+      _growth = growth;
       // The previous analysis to start with.
       _before = analyses.length > 1 ? analyses[1].id : null;
     });
@@ -174,9 +178,14 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
     final list = changes?.changes ?? const <StorageChangeInfo>[];
     final largest = list.fold<int>(1, (m, c) => math.max(m, c.delta.abs()));
 
+    final growth = _growth;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (growth != null && growth.steps.isNotEmpty) ...[
+          GrowthChart(growth: growth),
+          const SizedBox(height: 24),
+        ],
         Wrap(
           spacing: 12,
           runSpacing: 4,

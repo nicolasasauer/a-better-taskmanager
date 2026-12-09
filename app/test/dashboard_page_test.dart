@@ -188,13 +188,20 @@ void main() {
     final plotWidth = chart.width - left - right;
     final x =
         chart.left + left + plotWidth * (30000 - (120000 - 300000)) / 300000;
+    final below = tester.getRect(find.byType(LiveAreaChart).at(2));
     await tester.tapAt(Offset(x, chart.center.dy));
     await tester.pumpAndSettle();
     final top = find.byKey(const Key('top-processes'));
     expect(top, findsOneWidget);
-    // The details open below the clicked chart, which stays in place.
+    // The details float in a popover beside the click, on screen; nothing
+    // on the page moves.
+    expect(find.byKey(const Key('moment-popover')), findsOneWidget);
     expect(tester.getRect(find.byType(LiveAreaChart).first), chart);
-    expect(tester.getTopLeft(top).dy, greaterThan(chart.bottom));
+    expect(tester.getRect(find.byType(LiveAreaChart).at(2)), below);
+    final popover = tester.getRect(find.byKey(const Key('moment-popover')));
+    expect(popover.left, closeTo(x + 12, 1));
+    expect(popover.top, closeTo(chart.center.dy + 12, 1));
+    expect(popover.bottom, lessThanOrEqualTo(1600));
     expect(
       find.descendant(of: top, matching: find.text('spike')),
       findsWidgets,
@@ -217,9 +224,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(top, findsNothing);
 
+    // Escape and a click beside it close it too.
+    await tester.tapAt(Offset(x, chart.center.dy));
+    await tester.pumpAndSettle();
+    expect(top, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(top, findsNothing);
+    await tester.tapAt(Offset(x, chart.center.dy));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(600, 5));
+    await tester.pumpAndSettle();
+    expect(top, findsNothing);
+
     await tester.tap(find.byKey(const Key('pause-toggle')));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.pause), findsOneWidget);
+  });
+
+  testWidgets('narrow windows open the moment below its chart, in view', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(700, 900);
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 60000; t += 1000) {
+      stream.add(
+        sample(t: t, cpu: 40, processes: [process(1, 'busy', cpu: 40)]),
+      );
+    }
+    await tester.pumpAndSettle();
+    final chart = find.byType(LiveAreaChart).first;
+    await tester.ensureVisible(chart);
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(chart);
+    await tester.tapAt(Offset(rect.right - 30, rect.center.dy));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('moment-popover')), findsNothing);
+    final top = tester.getRect(find.byKey(const Key('top-processes')));
+    expect(top.top, greaterThan(tester.getRect(chart).bottom));
+    // Scrolled so all of it shows, without having to look for it.
+    expect(top.bottom, lessThanOrEqualTo(900));
   });
 
   testWidgets('holds the charts still while the mouse is on one', (
@@ -502,12 +546,14 @@ void main() {
       find.byKey(const Key('paused-banner'), skipOffstage: false),
       findsOneWidget,
     );
-    // Scrolled up to the CPU chart, with the busiest processes below it.
-    final cpu = find.byType(LiveAreaChart).first;
-    expect(tester.getRect(cpu).top, inInclusiveRange(0, 200));
+    // Scrolled up to the CPU chart, with the busiest processes floating
+    // over it.
+    final cpu = tester.getRect(find.byType(LiveAreaChart).first);
+    expect(cpu.top, inInclusiveRange(0, 300));
     final top = find.byKey(const Key('top-processes'));
     expect(top, findsOneWidget);
-    expect(tester.getTopLeft(top).dy, greaterThan(tester.getRect(cpu).bottom));
+    final popover = tester.getRect(find.byKey(const Key('moment-popover')));
+    expect(popover.top, inInclusiveRange(cpu.top - 100, cpu.bottom));
     expect(
       find.descendant(of: top, matching: find.text('compiler')),
       findsWidgets,

@@ -195,6 +195,12 @@ class _HomeShellState extends State<HomeShell> {
       _dashboard.currentState?.togglePause();
       return KeyEventResult.handled;
     }
+    // Escape closes the busiest processes of a moment on the overview.
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        _page == 0 &&
+        (_dashboard.currentState?.closeMoment() ?? false)) {
+      return KeyEventResult.handled;
+    }
     if (event.logicalKey == LogicalKeyboardKey.escape &&
         (focused == _searchFocus || focused == _connectionSearchFocus)) {
       _rootFocus.requestFocus();

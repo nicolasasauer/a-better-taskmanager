@@ -24,6 +24,7 @@ import 'disk_flow_card.dart';
 import 'app_theme.dart';
 import 'event_track.dart';
 import 'live_area_chart.dart';
+import 'moment_popover.dart';
 import 'process_colors.dart';
 import 'sparkline.dart';
 import 'update_gate.dart';
@@ -250,6 +251,20 @@ class DashboardPageState extends State<DashboardPage> {
   /// Which chart the moment was picked in; the details appear right below
   /// it, so the clicked chart doesn't move away from the pointer.
   OverviewChart? _selectedChart;
+
+  /// Each chart's position, for the popover of its selected moment.
+  final Map<OverviewChart, LayerLink> _links = {};
+
+  /// Where the last click on a chart was, to open the popover there.
+  PopoverAnchor? _anchor;
+
+  /// Closes the busiest processes of the selected moment. Returns whether
+  /// there was one to close (for Escape).
+  bool closeMoment() {
+    if (_selectedMs == null) return false;
+    setState(() => _selectedMs = null);
+    return true;
+  }
 
   MonitorController get controller => widget.controller;
 
@@ -752,11 +767,12 @@ class DashboardPageState extends State<DashboardPage> {
         p.pid: p,
     };
 
-    Widget? details(OverviewChart which) {
+    Widget? details(OverviewChart which, {bool floating = false}) {
       final selected = _selectedMs;
       if (selected == null || _selectedChart != which) return null;
       final storedTop = _storedTop;
       return _TopProcessesCard(
+        floating: floating,
         time: clock(selected),
         loading: stored && storedTop == null,
         top: (metric) => stored
@@ -829,9 +845,23 @@ class DashboardPageState extends State<DashboardPage> {
     // Pause with the event in the middle (or at the newest data), and show
     // the busiest processes of that moment.
     void showEvent(MonitorEvent e) {
-      setState(() => _endMs = math.min(newestMs, e.timestampMs + rangeMs ~/ 2));
-      _select(e.timestampMs, chartOf(e));
-      showChart(chartOf(e));
+      final chart = chartOf(e);
+      final end = math.min(newestMs, e.timestampMs + rangeMs ~/ 2);
+      // The popover opens at the event's place in its chart (the plot
+      // lies between the axis labels and a small right margin).
+      final box = _chartKeys[chart]?.currentContext?.findRenderObject();
+      final width = box is RenderBox && box.hasSize ? box.size.width : 600.0;
+      const plotLeft = 86.0, plotRight = 22.0;
+      final fraction = (e.timestampMs - (end - rangeMs)) / rangeMs;
+      final x = plotLeft + (width - plotLeft - plotRight) * fraction;
+      _anchor = PopoverAnchor(
+        link: _links[chart] ??= LayerLink(),
+        point: Offset(x, 60),
+        left: fraction > 0.55,
+      );
+      setState(() => _endMs = end);
+      _select(e.timestampMs, chart);
+      showChart(chart);
     }
 
     // The running process of a row, newest first: the same pid and name.
@@ -1059,18 +1089,29 @@ class DashboardPageState extends State<DashboardPage> {
       bool fit = false,
     }) => KeyedSubtree(
       key: _chartKeys[which],
-      child: _ChartCard(
-        key: Key('chart-${which.name}'),
-        action: action,
-        fit: fit,
-        title: title,
-        // With a line per device, the legend names each one's value.
-        value: devices.length > 1 ? null : value,
-        devices: devices,
-        tooltip: tooltip,
-        legend: legend,
-        color: color,
-        child: chart,
+      // Remembers where a click lands, so the moment's details open there.
+      child: CompositedTransformTarget(
+        link: _links[which] ??= LayerLink(),
+        child: Listener(
+          onPointerDown: (e) => _anchor = PopoverAnchor.at(
+            _links[which]!,
+            e,
+            MediaQuery.sizeOf(context),
+          ),
+          child: _ChartCard(
+            key: Key('chart-${which.name}'),
+            action: action,
+            fit: fit,
+            title: title,
+            // With a line per device, the legend names each one's value.
+            value: devices.length > 1 ? null : value,
+            devices: devices,
+            tooltip: tooltip,
+            legend: legend,
+            color: color,
+            child: chart,
+          ),
+        ),
       ),
     );
 
@@ -1340,16 +1381,19 @@ class DashboardPageState extends State<DashboardPage> {
                     ],
                   ),
           );
-          // Details below the row of the clicked chart, so it stays put.
+          // Narrow windows: details open below the row of the clicked
+          // chart, so it stays put, and scroll into view. Wide windows
+          // show them in a popover where the click was.
           for (final (which, _) in row) {
+            if (columns > 1) break;
             if (details(which) case final card?) {
               rows
                 ..add(const SizedBox(height: 8))
-                ..add(card);
+                ..add(AppearIn(key: ValueKey(_selectedMs), child: card));
             }
           }
         }
-        return ListView(
+        final page = ListView(
           padding: const EdgeInsets.all(16),
           // Builds every chart, so a tile can scroll to any of them.
           scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
@@ -1463,6 +1507,14 @@ class DashboardPageState extends State<DashboardPage> {
                 ),
             ],
           ],
+        );
+        if (columns == 1) return page;
+        final selected = _selectedChart;
+        return MomentPopover(
+          anchor: _selectedMs == null ? null : _anchor,
+          popover: selected == null ? null : details(selected, floating: true),
+          onDismiss: closeMoment,
+          child: page,
         );
       },
     );
@@ -1954,7 +2006,11 @@ class _TopProcessesCard extends StatelessWidget {
     this.onOpen,
     this.focused,
     this.onFocus,
+    this.floating = false,
   });
+
+  /// Shown in a popover, which draws the surface: no card of its own.
+  final bool floating;
 
   /// The highlighted app, emphasised in the lists.
   final String? focused;
@@ -2164,6 +2220,9 @@ class _TopProcessesCard extends StatelessWidget {
 
     return Card(
       key: const Key('top-processes'),
+      margin: floating ? EdgeInsets.zero : null,
+      elevation: floating ? 0 : null,
+      color: floating ? Colors.transparent : null,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(

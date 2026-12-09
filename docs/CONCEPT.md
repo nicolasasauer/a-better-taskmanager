@@ -146,8 +146,12 @@ drill-down of section 2.2.1.
 ### 2.5 Usability principles
 Usability is a feature, not polish. Every change is checked against these rules:
 
-1. **Nothing moves under the pointer.** Lists freeze their order while hovered; details open next to
-   or below what was clicked, never above it; showing or hiding hints must not shift the layout.
+1. **Nothing moves under the pointer, and nothing opens out of sight.** Lists freeze their order while
+   hovered; details open where the eye already is – in a popover at the clicked point (wide windows),
+   in a side panel, or right below what was clicked and scrolled into view (narrow windows) – never
+   above it and never somewhere one has to scroll to find; showing or hiding hints must not shift the
+   layout. Popovers grow out of the clicked point, close with Escape, their close button or a click
+   beside them, and leave the page usable.
 2. **State is always visible.** Paused, frozen order, filtered list, missing admin rights – the UI says
    so in words, with an icon, so the app never looks broken or frozen.
 3. **Explain, don't just show numbers.** Units everywhere, plain-language tooltips for technical
@@ -218,6 +222,9 @@ hard transitions:
 - **Fixed app colours:** every app has the same colour everywhere, in every chart and list.
 - **Contrast through focus:** the chosen app stands out, everything else steps back.
 - **Smooth transitions** on hover, zoom and view changes, without jumps (respecting "reduce motion").
+- **Details float in place:** a click on a chart opens the busiest processes of that moment as a popover
+  that grows out of the clicked point; process details slide in from the side. Both leave the page
+  usable, so one can keep exploring without scrolling to find what opened.
 - **Automatic explanations** right on the timeline ("Lag at 14:32: Chrome filled the VRAM").
 - **A calm, modern UI:** few frames and lines, the data in front.
 

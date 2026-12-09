@@ -72,6 +72,13 @@ Each release needs a higher version than the one in the Store, which a new relea
 that is still in certification blocks the next one; the job then fails and can be re-run later. The Store CLI
 updates free apps only (as this one is).
 
+**Don't edit the next submission by hand in Partner Center.** A submission created or changed there (even an
+"Update" left as a draft) can't be updated, deleted or committed through the API: the job then fails with
+*"Ingestion API can only update, delete, and commit submissions that are created through the API"*. While it
+is in certification, wait until it is published; a draft left over, delete it in Partner Center. Then re-run
+the job. Listing changes (texts, screenshots) are best made while no submission is pending, or in the same
+manual submission – and the next release creates its own submission again.
+
 ## Renaming (A Better Taskmanager → Afterlag)
 
 The app was renamed because "Better Task Manager" is another product's name. The package identity stays the

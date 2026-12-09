@@ -190,7 +190,10 @@ class DashboardPageState extends State<DashboardPage> {
   }
 
   List<HistoryProcess>? _storedTopAt(int ms) {
-    final key = (ms, math.max(storedProcessStepMs, _span.inMilliseconds ~/ maxStoredPoints));
+    final key = (
+      ms,
+      math.max(storedProcessStepMs, _span.inMilliseconds ~/ maxStoredPoints),
+    );
     final known = _hoverTops[key];
     if (known != null) return known;
     _hoverWanted = key;
@@ -311,7 +314,10 @@ class DashboardPageState extends State<DashboardPage> {
     });
     final history = _history;
     if (!_stored || history == null) return;
-    final span = math.max(storedProcessStepMs, _span.inMilliseconds ~/ maxStoredPoints);
+    final span = math.max(
+      storedProcessStepMs,
+      _span.inMilliseconds ~/ maxStoredPoints,
+    );
     unawaited(
       history
           .processesAt(ms, Duration(milliseconds: span))

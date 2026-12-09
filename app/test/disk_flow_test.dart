@@ -16,6 +16,27 @@ DriveSample drive(String name, {int read = 0, int write = 0}) => DriveSample(
 );
 
 void main() {
+  test("a program's processes are one node, with the busiest one's ID", () {
+    final flow = diskFlow(
+      drives: [drive('C:', read: 10 * mb, write: 4 * mb)],
+      processes: [
+        process(1, 'claude.exe', read: 1 * mb),
+        process(2, 'claude.exe', read: 5 * mb, write: 1 * mb),
+        process(3, 'claude.exe', write: 1 * mb),
+        process(4, 'backup', read: 2 * mb, write: 2 * mb),
+      ],
+    );
+    final claude = flow.processes.first;
+    expect(claude.label, 'claude.exe');
+    expect(claude.count, 3);
+    expect(claude.pid, 2);
+    expect(claude.readBytesPerSec, 6 * mb);
+    expect(claude.writeBytesPerSec, 2 * mb);
+    expect(flow.processes.where((p) => p.label == 'claude.exe'), hasLength(1));
+    expect(flow.processes[1].label, 'backup');
+    expect(flow.processes[1].count, 1);
+  });
+
   test('one drive: every band is exact; the rest is unattributed', () {
     final flow = diskFlow(
       drives: [drive('C:', read: 100 * mb, write: 10 * mb)],

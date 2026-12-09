@@ -16,9 +16,13 @@ class FlowNode {
     this.pid,
     this.activePercent,
     this.model,
+    this.count = 1,
   });
 
   final FlowNodeKind kind;
+
+  /// For a program: how many of its processes it stands for.
+  final int count;
 
   /// Drive or program name; empty for the groups (the UI names them).
   final String label;
@@ -120,18 +124,28 @@ DiskFlow diskFlow({
   final driveRead = readDrives.fold(0.0, (s, d) => s + d.readBytesPerSec);
   final driveWrite = writeDrives.fold(0.0, (s, d) => s + d.writeBytesPerSec);
 
-  final busy =
-      [
-        for (final p in processes)
-          if (p.diskReadBytesPerSec + p.diskWriteBytesPerSec >= minBytesPerSec)
-            p,
-      ]..sort(
-        (a, b) => (b.diskReadBytesPerSec + b.diskWriteBytesPerSec).compareTo(
-          a.diskReadBytesPerSec + a.diskWriteBytesPerSec,
-        ),
-      );
-  final procRead = busy.fold(0.0, (s, p) => s + p.diskReadBytesPerSec);
-  final procWrite = busy.fold(0.0, (s, p) => s + p.diskWriteBytesPerSec);
+  // A program's processes as one (a browser or an editor runs many), with
+  // the busiest one's ID, for its details.
+  final programs = <String, _Program>{};
+  for (final p in processes) {
+    final read = p.diskReadBytesPerSec.toDouble();
+    final write = p.diskWriteBytesPerSec.toDouble();
+    if (read + write <= 0) continue;
+    final g = programs.putIfAbsent(p.name, () => _Program(p.name, p.pid));
+    if (read + write > g.busiest) {
+      g.busiest = read + write;
+      g.pid = p.pid;
+    }
+    g.read += read;
+    g.write += write;
+    g.count++;
+  }
+  final busy = [
+    for (final g in programs.values)
+      if (g.read + g.write >= minBytesPerSec) g,
+  ]..sort((a, b) => (b.read + b.write).compareTo(a.read + a.write));
+  final procRead = busy.fold(0.0, (s, p) => s + p.read);
+  final procWrite = busy.fold(0.0, (s, p) => s + p.write);
   // Programs' traffic shown, at most what the drives moved.
   final readScale = procRead > driveRead && procRead > 0
       ? driveRead / procRead
@@ -144,17 +158,22 @@ DiskFlow diskFlow({
   final middle = <(FlowNode, double, double)>[];
   for (final p in busy.take(top)) {
     middle.add((
-      FlowNode(kind: FlowNodeKind.process, label: p.name, pid: p.pid),
-      p.diskReadBytesPerSec * readScale,
-      p.diskWriteBytesPerSec * writeScale,
+      FlowNode(
+        kind: FlowNodeKind.process,
+        label: p.name,
+        pid: p.pid,
+        count: p.count,
+      ),
+      p.read * readScale,
+      p.write * writeScale,
     ));
   }
   final rest = busy.skip(top);
   if (rest.isNotEmpty) {
     middle.add((
       const FlowNode(kind: FlowNodeKind.others, label: ''),
-      rest.fold(0.0, (s, p) => s + p.diskReadBytesPerSec) * readScale,
-      rest.fold(0.0, (s, p) => s + p.diskWriteBytesPerSec) * writeScale,
+      rest.fold(0.0, (s, p) => s + p.read) * readScale,
+      rest.fold(0.0, (s, p) => s + p.write) * writeScale,
     ));
   }
   final unRead = driveRead - procRead * readScale;
@@ -212,10 +231,25 @@ DiskFlow diskFlow({
           readBytesPerSec: read,
           writeBytesPerSec: write,
           pid: n.pid,
+          count: n.count,
         ),
     ],
     reads: reads,
     writes: writes,
     estimated: readDrives.length > 1 || writeDrives.length > 1,
   );
+}
+
+/// A program's processes added up, while building the flow.
+class _Program {
+  _Program(this.name, this.pid);
+
+  final String name;
+  int pid;
+  int count = 0;
+  double read = 0;
+  double write = 0;
+
+  /// The traffic of the busiest process, whose [pid] is kept.
+  double busiest = 0;
 }

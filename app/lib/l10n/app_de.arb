@@ -721,5 +721,7 @@
   "statusMostly": "Vor allem {process} ({value})",
   "statusOpenProcess": "Details zu {process} anzeigen",
   "liveStatus": "Live",
-  "momentHintHide": "Hinweis ausblenden"
+  "momentHintHide": "Hinweis ausblenden",
+  "valueWithPeak": "{value} (Spitze {peak})",
+  "devicesMore": "{count} weitere"
 }

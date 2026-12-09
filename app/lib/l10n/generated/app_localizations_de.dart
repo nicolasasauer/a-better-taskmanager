@@ -2830,4 +2830,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get momentHintHide => 'Hinweis ausblenden';
+
+  @override
+  String valueWithPeak(String value, String peak) {
+    return '$value (Spitze $peak)';
+  }
+
+  @override
+  String devicesMore(int count) {
+    return '$count weitere';
+  }
 }

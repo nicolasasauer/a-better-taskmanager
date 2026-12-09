@@ -39,6 +39,7 @@ class LiveAreaChart extends StatefulWidget {
     this.valueLabel,
     this.axisLabel,
     this.tooltipBuilder,
+    this.tooltipRows,
     this.hoverDetail,
     this.startLabel,
     this.endLabel,
@@ -81,6 +82,10 @@ class LiveAreaChart extends StatefulWidget {
 
   /// Text for the tooltip of [point]. Defaults to [valueLabel].
   final String Function(ChartPoint point)? tooltipBuilder;
+
+  /// One row per line at a moment (device, sample of its line and value),
+  /// shown as a table under the tooltip's text; `null` or empty for none.
+  final List<ChartTooltipRow>? Function(int timestampMs)? tooltipRows;
 
   /// More for the tooltip at a moment, under its text, e.g. the processes
   /// that were busiest then; `null` for none.
@@ -240,6 +245,9 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
         final detail = hoverIndex == null
             ? null
             : widget.hoverDetail?.call(points[hoverIndex].timestampMs);
+        final rows = hoverIndex == null
+            ? null
+            : widget.tooltipRows?.call(points[hoverIndex].timestampMs);
 
         final select = widget.onSelect;
         final zoom = widget.onZoom;
@@ -364,8 +372,10 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                       wide:
                           hoverMarker != null ||
                           lines.length > 1 ||
+                          (rows?.isNotEmpty ?? false) ||
                           detail != null,
                       text: tooltip!,
+                      rows: rows ?? const [],
                       detail: detail,
                     ),
                 ],
@@ -808,6 +818,7 @@ class _Tooltip extends StatelessWidget {
     required this.colors,
     required this.text,
     this.wide = false,
+    this.rows = const [],
     this.detail,
   });
 
@@ -815,6 +826,9 @@ class _Tooltip extends StatelessWidget {
   final Size bounds;
   final ChartColors colors;
   final String text;
+
+  /// Shown under [text] as a table.
+  final List<ChartTooltipRow> rows;
 
   /// Room for an event's description or a [detail].
   final bool wide;
@@ -851,6 +865,15 @@ class _Tooltip extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: colors.textPrimary),
                   ),
+                  if (rows.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Column(
+                        key: const Key('chart-tooltip-rows'),
+                        spacing: 2,
+                        children: [for (final r in rows) _row(context, r)],
+                      ),
+                    ),
                   if (detail != null) ...[
                     Divider(height: 10, thickness: 1, color: colors.grid),
                     detail,
@@ -863,6 +886,53 @@ class _Tooltip extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _row(BuildContext context, ChartTooltipRow row) {
+  final style = Theme.of(context).textTheme.bodySmall;
+  final muted = ChartColors.of(context).textSecondary;
+  return Row(
+    children: [
+      SizedBox(
+        width: 16,
+        child: row.line == null
+            ? null
+            : CustomPaint(
+                size: const Size(16, 10),
+                painter: ChartLineSample(row.line!),
+              ),
+      ),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text(
+          row.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: row.line == null ? style?.copyWith(color: muted) : style,
+        ),
+      ),
+      const SizedBox(width: 8),
+      Text(
+        row.value,
+        style: style?.copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+          color: row.line == null ? muted : null,
+        ),
+      ),
+    ],
+  );
+}
+
+/// One line of a chart at a moment, for the tooltip's table.
+class ChartTooltipRow {
+  const ChartTooltipRow(this.label, this.value, {this.line});
+
+  final String label;
+  final String value;
+
+  /// The line it belongs to, drawn as a sample; `null` for a note such as
+  /// "2 more at 0".
+  final ChartLine? line;
 }
 
 /// Places the tooltip beside the crosshair at [anchor] – left of it, or
@@ -1055,4 +1125,28 @@ Path dashed(Path path, List<double> pattern) {
     }
   }
   return out;
+}
+
+class ChartLineSample extends CustomPainter {
+  ChartLineSample(this.line);
+
+  final ChartLine line;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    final path = Path()
+      ..moveTo(0, y)
+      ..lineTo(size.width, y);
+    canvas.drawPath(
+      line.dash == null ? path : dashed(path, line.dash!),
+      Paint()
+        ..color = line.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(ChartLineSample old) => old.line != line;
 }

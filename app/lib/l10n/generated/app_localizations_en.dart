@@ -2817,4 +2817,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get momentHintHide => 'Hide this hint';
+
+  @override
+  String valueWithPeak(String value, String peak) {
+    return '$value (peak $peak)';
+  }
+
+  @override
+  String devicesMore(int count) {
+    return '$count more';
+  }
 }

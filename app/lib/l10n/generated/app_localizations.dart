@@ -4426,6 +4426,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide this hint'**
   String get momentHintHide;
+
+  /// No description provided for @valueWithPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} (peak {peak})'**
+  String valueWithPeak(String value, String peak);
+
+  /// No description provided for @devicesMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more'**
+  String devicesMore(int count);
 }
 
 class _AppLocalizationsDelegate

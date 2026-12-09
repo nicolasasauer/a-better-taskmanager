@@ -2830,5 +2830,13 @@
     "placeholders": { "process": {"type": "String"} }
   },
   "liveStatus": "Live",
-  "momentHintHide": "Hide this hint"
+  "momentHintHide": "Hide this hint",
+  "valueWithPeak": "{value} (peak {peak})",
+  "@valueWithPeak": {
+    "placeholders": { "value": {"type": "String"}, "peak": {"type": "String"} }
+  },
+  "devicesMore": "{count} more",
+  "@devicesMore": {
+    "placeholders": { "count": {"type": "int"} }
+  }
 }

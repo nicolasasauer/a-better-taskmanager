@@ -98,9 +98,12 @@ void main() {
       '90%',
     );
     expect(settings.cpuPerCore, isTrue);
+    // Both choices stay where they are, so switching back needs no move.
+    final total = tester.getRect(find.text('Total'));
     await tester.tap(find.text('Total'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('core-charts')), findsNothing);
+    expect(tester.getRect(find.text('Total')), total);
   });
 
   testWidgets('renders in German', (tester) async {
@@ -595,6 +598,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
     expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+
+    // Dragged back to the right end: live again.
+    await tester.drag(slider, const Offset(2000, 0));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.pause), findsOneWidget);
+    expect(find.byKey(const Key('paused-banner')), findsNothing);
   });
 
   testWidgets('Space pauses and resumes, but not on a focused button', (
@@ -768,7 +777,10 @@ void main() {
     stream.add(
       sample(
         t: 1000,
-        networks: [adapter('Ethernet', down: 2 << 20, up: 512 << 10)],
+        networks: [
+          adapter('Ethernet', down: 2 << 20, up: 512 << 10),
+          adapter('WLAN'),
+        ],
         drives: [
           drive('0 C:', active: 64, read: 3 << 20, write: 1 << 20),
           drive('nvme0n1', model: 'Fast SSD', active: 3),
@@ -814,6 +826,21 @@ void main() {
     await _open(tester, 'stat-network');
     expect(find.text('Network (per adapter)'), findsOneWidget);
     expect(legendOf('chart-network', 'Ethernet'), findsOneWidget);
+
+    // Pointing at the chart: the time, then one row per busy adapter.
+    final net = tester.getRect(find.byKey(const Key('chart-network')));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(Offset(net.right - 30, net.center.dy));
+    await tester.pumpAndSettle();
+    final rows = find.byKey(const Key('chart-tooltip-rows'));
+    Finder inRows(String text) =>
+        find.descendant(of: rows, matching: find.text(text));
+    expect(inRows('Ethernet'), findsOneWidget);
+    expect(inRows('2.5 MB/s'), findsOneWidget);
+    expect(inRows('1 more'), findsOneWidget, reason: 'the idle adapter');
+    expect(inRows('WLAN'), findsNothing);
     expect(find.byKey(const Key('drives')), findsNothing, reason: 'disk only');
   });
 

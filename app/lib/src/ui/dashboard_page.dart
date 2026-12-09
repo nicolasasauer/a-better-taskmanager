@@ -775,6 +775,7 @@ class DashboardPageState extends State<DashboardPage> {
       String Function(double)? valueLabel,
       String Function(double)? axisLabel,
       String Function(ChartPoint)? tooltipValue,
+      List<ChartTooltipRow> Function(int)? rows,
       List<ChartLine> lines = const [],
     }) {
       final format = valueLabel ?? (v) => formatPercent(v, locale);
@@ -854,8 +855,12 @@ class DashboardPageState extends State<DashboardPage> {
         onMouseInside: (inside) => setState(
           () => _heldMs = inside ? controller.latest?.timestampMs : null,
         ),
+        tooltipRows: rows,
+        // With a row per device, the table says the values: just the time.
         tooltipBuilder: (p) => [
-          if (history != null)
+          if (rows != null)
+            clock(p.timestampMs)
+          else if (history != null)
             l10n.tooltipAveragePeak(
               clock(p.timestampMs),
               format(p.value),
@@ -1044,7 +1049,8 @@ class DashboardPageState extends State<DashboardPage> {
     // One line per device: the lines, the legend and a tooltip listing
     // each. Stored spans show each device's average, with its peak in the
     // tooltip.
-    (List<ChartLine>, List<_DeviceEntry>, String Function(int)?) devicesOf(
+    (List<ChartLine>, List<_DeviceEntry>, List<ChartTooltipRow> Function(int)?)
+    devicesOf(
       List<DeviceSeries> series,
       Color base,
       String Function(String key) label,
@@ -1089,21 +1095,38 @@ class DashboardPageState extends State<DashboardPage> {
         );
       }
       if (series.length == 1) return (const [], entries, null);
-      String at(int ms) => [
-        for (final (i, s) in series.indexed)
-          if (nearest(s.points, ms, (p) => p.timestampMs) case final p?
-              when (p.timestampMs - ms).abs() <= goneAfter)
-            switch (s.peaks == null
-                ? null
-                : nearest(s.peaks!, ms, (p) => p.timestampMs)) {
-              final peak? => l10n.deviceAveragePeak(
-                entries[i].label,
-                format(p.value),
-                format(peak.value),
+      // A table for the tooltip: the busiest first, those at zero summed
+      // up in one row, so the values that matter stand out.
+      List<ChartTooltipRow> at(int ms) {
+        final values = <(int, double, double?)>[
+          for (final (i, s) in series.indexed)
+            if (nearest(s.points, ms, (p) => p.timestampMs) case final p?
+                when (p.timestampMs - ms).abs() <= goneAfter)
+              (
+                i,
+                p.value,
+                s.peaks == null
+                    ? null
+                    : nearest(s.peaks!, ms, (p) => p.timestampMs)?.value,
               ),
-              null => '${entries[i].label}: ${format(p.value)}',
-            },
-      ].join('\n');
+        ]..sort((a, b) => b.$2.compareTo(a.$2));
+        bool idle((int, double, double?) v) => v.$2 <= 0 && (v.$3 ?? 0) <= 0;
+        final busy = values.where((v) => !idle(v)).toList();
+        final shown = busy.isEmpty ? values : busy;
+        final rest = values.length - shown.length;
+        return [
+          for (final (i, value, peak) in shown)
+            ChartTooltipRow(
+              entries[i].label,
+              peak == null
+                  ? format(value)
+                  : l10n.valueWithPeak(format(value), format(peak)),
+              line: lines[i],
+            ),
+          if (rest > 0) ChartTooltipRow(l10n.devicesMore(rest), format(0)),
+        ];
+      }
+
       return (lines, entries, at);
     }
 
@@ -1276,17 +1299,16 @@ class DashboardPageState extends State<DashboardPage> {
               controller.driveChart,
               colors.disk,
               lines: driveLines,
+              rows: driveTooltip,
               history:
                   window?.diskActive ?? (stored ? StoredSeries.empty : null),
-              tooltipValue: (p) =>
-                  driveTooltip?.call(p.timestampMs) ??
-                  l10n.diskActiveTooltip(
-                    formatPercent(p.value, locale),
-                    switch (controller.driveAt(p.timestampMs)?.busiest) {
-                      final d? => driveLabel(l10n, d),
-                      null => l10n.drivesIdle,
-                    },
-                  ),
+              tooltipValue: (p) => l10n.diskActiveTooltip(
+                formatPercent(p.value, locale),
+                switch (controller.driveAt(p.timestampMs)?.busiest) {
+                  final d? => driveLabel(l10n, d),
+                  null => l10n.drivesIdle,
+                },
+              ),
             ),
           ),
         ),
@@ -1324,6 +1346,7 @@ class DashboardPageState extends State<DashboardPage> {
               controller.networkChart,
               colors.network,
               lines: networkLines,
+              rows: networkTooltip,
               history: window?.network ?? (stored ? StoredSeries.empty : null),
               autoScale: true,
               ceiling: niceBytesCeiling,
@@ -1331,7 +1354,6 @@ class DashboardPageState extends State<DashboardPage> {
               axisLabel: (v) =>
                   l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
               tooltipValue: (p) {
-                if (networkTooltip?.call(p.timestampMs) case final t?) return t;
                 final n = controller.networkAt(p.timestampMs);
                 return n == null
                     ? rate(p.value)
@@ -1357,9 +1379,9 @@ class DashboardPageState extends State<DashboardPage> {
               controller.gpuChart,
               colors.gpu,
               lines: gpuLines,
+              rows: gpuTooltip,
               history: window?.gpu ?? (stored ? StoredSeries.empty : null),
               tooltipValue: (p) {
-                if (gpuTooltip?.call(p.timestampMs) case final t?) return t;
                 final percent = formatPercent(p.value, locale);
                 final gpu = controller.gpuAt(p.timestampMs)?.busiest;
                 final engine = gpu == null ? null : busiestEngine(gpu);
@@ -1447,9 +1469,6 @@ class DashboardPageState extends State<DashboardPage> {
         // the drives fit on one screen.
         final columns = constraints.maxWidth >= twoColumnWidth ? 2 : 1;
         final rows = <Widget>[];
-        // The charts per core take the full width, at their own height.
-        bool wide(OverviewChart c) =>
-            c == OverviewChart.cpu && perCore && !stored;
         // The summary shows CPU and memory; a resource all its charts.
         final charts = [
           for (final c in allCharts)
@@ -1457,9 +1476,9 @@ class DashboardPageState extends State<DashboardPage> {
         ];
         final summary = _section == OverviewSection.summary;
         for (var i = 0; i < charts.length;) {
-          final n = columns == 1 || wide(charts[i].$1)
-              ? 1
-              : (i + 1 < charts.length && wide(charts[i + 1].$1) ? 1 : 2);
+          // The charts per core keep the width of the total, so the switch
+          // between them stays under the pointer.
+          final n = columns == 1 ? 1 : 2;
           final row = charts.sublist(i, math.min(i + n, charts.length));
           i += row.length;
           rows.add(const SizedBox(height: 16));
@@ -1534,7 +1553,15 @@ class DashboardPageState extends State<DashboardPage> {
                 semanticFormatterCallback: (v) => clock(v.round()),
                 onChanged: newestMs - oldestMs <= rangeMs
                     ? null
-                    : (v) => setState(() => _endMs = v.round()),
+                    : (v) => setState(() {
+                        // Dragged to the right end: back to live, as "now"
+                        // is what that end means.
+                        final live =
+                            v >=
+                            newestMs - (newestMs - oldestMs - rangeMs) / 100;
+                        _endMs = live ? null : v.round();
+                        if (live) _zoom = null;
+                      }),
               ),
             ),
             const SizedBox(height: 8),
@@ -2704,7 +2731,7 @@ class _DeviceLegend extends StatelessWidget {
                   children: [
                     CustomPaint(
                       size: const Size(16, 10),
-                      painter: _LineSample(e.line),
+                      painter: ChartLineSample(e.line),
                     ),
                     const SizedBox(width: 5),
                     ConstrainedBox(
@@ -2732,30 +2759,6 @@ class _DeviceLegend extends StatelessWidget {
       ),
     );
   }
-}
-
-class _LineSample extends CustomPainter {
-  _LineSample(this.line);
-
-  final ChartLine line;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final y = size.height / 2;
-    final path = Path()
-      ..moveTo(0, y)
-      ..lineTo(size.width, y);
-    canvas.drawPath(
-      line.dash == null ? path : dashed(path, line.dash!),
-      Paint()
-        ..color = line.color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_LineSample old) => old.line != line;
 }
 
 /// The look of the [index]th device line in a chart of [base] colour: a
@@ -2841,23 +2844,41 @@ class _PerCoreSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final narrow = MediaQuery.sizeOf(context).width < 640;
+    // Both choices side by side: the chosen one is marked, and nothing
+    // moves under the pointer when switching back and forth.
     return Tooltip(
       message: enabled ? l10n.perCoreSwitchHint : l10n.perCoreLiveOnly,
-      child: TextButton.icon(
+      waitDuration: const Duration(milliseconds: 800),
+      child: SegmentedButton<bool>(
         key: const Key('cpu-per-core'),
-        onPressed: enabled ? () => onChanged(!perCore) : null,
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, 24),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+        showSelectedIcon: false,
+        style: SegmentedButton.styleFrom(
+          visualDensity: const VisualDensity(horizontal: -3, vertical: -4),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          visualDensity: VisualDensity.compact,
           textStyle: Theme.of(context).textTheme.labelMedium,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
         ),
-        icon: Icon(
-          perCore && enabled ? Icons.show_chart : Icons.grid_view,
-          size: 16,
-        ),
-        label: Text(perCore && enabled ? l10n.perCoreTotal : l10n.perCoreShow),
+        // A phone has room for the icons only; their names are in the
+        // tooltips.
+        segments: [
+          ButtonSegment(
+            value: false,
+            icon: const Icon(Icons.show_chart, size: 16),
+            label: narrow ? null : Text(l10n.perCoreTotal),
+            tooltip: narrow ? l10n.perCoreTotal : null,
+            enabled: enabled,
+          ),
+          ButtonSegment(
+            value: true,
+            icon: const Icon(Icons.grid_view, size: 16),
+            label: narrow ? null : Text(l10n.perCoreShow),
+            tooltip: narrow ? l10n.perCoreShow : null,
+            enabled: enabled,
+          ),
+        ],
+        selected: {perCore && enabled},
+        onSelectionChanged: (v) => onChanged(v.single),
       ),
     );
   }

@@ -473,8 +473,9 @@ class _HomeShellState extends State<HomeShell> {
                       _Rail(
                         about: about(size: 28),
                         destinations: [
-                          for (final (icon, selected, label, _) in destinations)
-                            (icon, selected, label),
+                          for (final (icon, selected, label, short)
+                              in destinations)
+                            (icon, selected, label, short),
                         ],
                         selected: _page,
                         onSelected: _go,
@@ -566,8 +567,8 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 /// The narrow navigation on the left of wide windows: the app icon, one
-/// icon per page (named in its tooltip and for screen readers), and the
-/// app-wide buttons at the bottom.
+/// icon per page with its short name below (the full name in its tooltip
+/// and for screen readers), and the app-wide buttons at the bottom.
 class _Rail extends StatelessWidget {
   const _Rail({
     required this.about,
@@ -577,10 +578,12 @@ class _Rail extends StatelessWidget {
     required this.bottom,
   });
 
-  static const width = 64.0;
+  static const width = 80.0;
 
   final Widget about;
-  final List<(IconData, IconData, String)> destinations;
+
+  /// Icon, selected icon, full name and short name of each page.
+  final List<(IconData, IconData, String, String)> destinations;
   final int selected;
   final ValueChanged<int> onSelected;
   final List<Widget> bottom;
@@ -588,6 +591,7 @@ class _Rail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final text = Theme.of(context).textTheme;
     return SizedBox(
       width: width,
       child: Padding(
@@ -596,7 +600,8 @@ class _Rail extends StatelessWidget {
           children: [
             about,
             const SizedBox(height: 12),
-            for (final (i, (icon, selectedIcon, label)) in destinations.indexed)
+            for (final (i, (icon, selectedIcon, label, short))
+                in destinations.indexed)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Semantics(
@@ -617,25 +622,49 @@ class _Rail extends StatelessWidget {
                       child: InkWell(
                         onTap: () => onSelected(i),
                         child: SizedBox(
-                          width: 44,
-                          height: 44,
+                          width: 68,
+                          height: 52,
                           child: Stack(
-                            alignment: Alignment.center,
                             children: [
-                              Icon(
-                                i == selected ? selectedIcon : icon,
-                                size: 20,
-                                color: i == selected
-                                    ? tokens.text
-                                    : tokens.muted,
+                              Positioned.fill(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      i == selected ? selectedIcon : icon,
+                                      size: 20,
+                                      color: i == selected
+                                          ? tokens.text
+                                          : tokens.muted,
+                                    ),
+                                    const SizedBox(height: 3),
+                                    // The short name, so the icons don't
+                                    // have to be guessed.
+                                    Text(
+                                      short,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: text.labelSmall?.copyWith(
+                                        fontSize: 11,
+                                        color: i == selected
+                                            ? tokens.text
+                                            : tokens.muted,
+                                        fontWeight: i == selected
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                               // The accent bar marks where you are, not
                               // the fill alone.
                               if (i == selected)
                                 Positioned(
                                   left: 0,
-                                  top: 12,
-                                  bottom: 12,
+                                  top: 14,
+                                  bottom: 14,
                                   child: Container(
                                     width: 3,
                                     decoration: BoxDecoration(

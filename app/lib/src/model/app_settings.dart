@@ -64,6 +64,8 @@ class AppSettings extends ChangeNotifier {
   static const _dailyScanKey = 'dailyStorageScan';
   static const _watchFilesKey = 'watchFiles';
   static const _cpuPerCoreKey = 'cpuPerCore';
+  static const _overviewSectionKey = 'overviewSection';
+  static const _momentHintHiddenKey = 'momentHintHidden';
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) {
     final stored = _store.read(key);
@@ -122,6 +124,19 @@ class AppSettings extends ChangeNotifier {
   /// Whether the CPU chart shows one small chart per logical processor.
   bool get cpuPerCore => _store.read(_cpuPerCoreKey) == 'true';
   set cpuPerCore(bool value) => _set(_cpuPerCoreKey, '$value');
+
+  /// Which part of the overview is shown: the summary or one resource.
+  OverviewSection get overviewSection => _enum(
+    _overviewSectionKey,
+    OverviewSection.values,
+    OverviewSection.summary,
+  );
+  set overviewSection(OverviewSection value) =>
+      _set(_overviewSectionKey, value.name);
+
+  /// Whether the hint on how to use the charts was put away.
+  bool get momentHintHidden => _store.read(_momentHintHiddenKey) == 'true';
+  set momentHintHidden(bool value) => _set(_momentHintHiddenKey, '$value');
 
   /// Which events the event track and the charts' markers show.
   EventsShown get eventsShown =>
@@ -208,4 +223,17 @@ enum AutoScan {
 
   /// 0: never.
   final int hours;
+}
+
+/// What the overview shows below its key figures.
+enum OverviewSection {
+  /// The answer to "what is going on?": CPU and memory, and the events.
+  summary,
+
+  /// Each resource with all its charts and devices.
+  cpu,
+  memory,
+  disk,
+  network,
+  gpu,
 }

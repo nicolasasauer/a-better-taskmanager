@@ -45,6 +45,8 @@ class _DiskFlowCardState extends State<DiskFlowCard> {
       FlowNodeKind.unattributed => l10n.unattributedDisk,
       FlowNodeKind.process when isOwnProcess(n.label, processId: n.pid) =>
         l10n.ownProcessName(n.label),
+      // A program's processes as one, counted as in the process list.
+      _ when n.count > 1 => '${n.label} (${n.count})',
       _ => n.label,
     };
 
@@ -86,8 +88,10 @@ class _DiskFlowCardState extends State<DiskFlowCard> {
             else
               LayoutBuilder(
                 builder: (context, constraints) {
+                  // Wide windows would stretch the bands into long, flat
+                  // lines: at most this wide, centred.
                   final size = Size(
-                    constraints.maxWidth,
+                    math.min(constraints.maxWidth, maxWidth),
                     _height(flow.processes.length),
                   );
                   final layout = _Layout(
@@ -96,47 +100,51 @@ class _DiskFlowCardState extends State<DiskFlowCard> {
                     compact: constraints.maxWidth < 640,
                   );
                   _layout = layout;
-                  return MouseRegion(
-                    onHover: (e) => _hover(layout.processAt(e.localPosition)),
-                    onExit: (_) => _hover(null),
-                    cursor:
-                        _hovered != null &&
-                            flow.processes[_hovered!].pid != null &&
-                            widget.onOpenProcess != null
-                        ? SystemMouseCursors.click
-                        : MouseCursor.defer,
-                    child: GestureDetector(
-                      onTapUp: (e) {
-                        final i = _layout?.processAt(e.localPosition);
-                        final pid = i == null ? null : flow.processes[i].pid;
-                        if (pid != null) widget.onOpenProcess?.call(pid);
-                      },
-                      child: Semantics(
-                        label: l10n.diskFlowTitle,
-                        value: [
-                          for (final p in flow.processes)
-                            '${name(p)}: ${_readWrite(l10n, p, rate)}',
-                        ].join('; '),
-                        child: CustomPaint(
-                          size: size,
-                          painter: _FlowPainter(
-                            layout: layout,
-                            hovered: _hovered,
-                            colors: colors,
-                            outline: theme.colorScheme.outlineVariant,
-                            nodeFill: theme.colorScheme.surfaceContainerHighest,
-                            label: text.bodySmall!.copyWith(
-                              color: theme.colorScheme.onSurface,
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: MouseRegion(
+                      onHover: (e) => _hover(layout.processAt(e.localPosition)),
+                      onExit: (_) => _hover(null),
+                      cursor:
+                          _hovered != null &&
+                              flow.processes[_hovered!].pid != null &&
+                              widget.onOpenProcess != null
+                          ? SystemMouseCursors.click
+                          : MouseCursor.defer,
+                      child: GestureDetector(
+                        onTapUp: (e) {
+                          final i = _layout?.processAt(e.localPosition);
+                          final pid = i == null ? null : flow.processes[i].pid;
+                          if (pid != null) widget.onOpenProcess?.call(pid);
+                        },
+                        child: Semantics(
+                          label: l10n.diskFlowTitle,
+                          value: [
+                            for (final p in flow.processes)
+                              '${name(p)}: ${_readWrite(l10n, p, rate)}',
+                          ].join('; '),
+                          child: CustomPaint(
+                            size: size,
+                            painter: _FlowPainter(
+                              layout: layout,
+                              hovered: _hovered,
+                              colors: colors,
+                              outline: theme.colorScheme.outlineVariant,
+                              nodeFill:
+                                  theme.colorScheme.surfaceContainerHighest,
+                              label: text.bodySmall!.copyWith(
+                                color: theme.colorScheme.onSurface,
+                              ),
+                              muted: muted!,
+                              name: name,
+                              rate: rate,
+                              readWrite: (n) => _readWrite(l10n, n, rate),
+                              busy: (n) => l10n.diskFlowBusy(
+                                formatPercent(n.activePercent ?? 0, locale),
+                              ),
+                              readHeading: l10n.diskFlowReads,
+                              writeHeading: l10n.diskFlowWrites,
                             ),
-                            muted: muted!,
-                            name: name,
-                            rate: rate,
-                            readWrite: (n) => _readWrite(l10n, n, rate),
-                            busy: (n) => l10n.diskFlowBusy(
-                              formatPercent(n.activePercent ?? 0, locale),
-                            ),
-                            readHeading: l10n.diskFlowReads,
-                            writeHeading: l10n.diskFlowWrites,
                           ),
                         ),
                       ),
@@ -166,6 +174,9 @@ class _DiskFlowCardState extends State<DiskFlowCard> {
     if (n.readBytesPerSec < 1) return l10n.diskFlowWrites1(write);
     return l10n.diskFlowReadWrite(read, write);
   }
+
+  /// The widest the flow is drawn.
+  static const maxWidth = 1100.0;
 
   static double _height(int nodes) => math.max(160, 30.0 + nodes * 40);
 
@@ -215,18 +226,31 @@ class _Layout {
       y += h + gap;
     }
     void column(List<FlowNode> drives, double x, bool read, List<Rect> out) {
-      final total = drives.fold(
-        0.0,
-        (s, d) => s + (read ? d.readBytesPerSec : d.writeBytesPerSec),
-      );
-      final h = scale * total + gap * math.max(0, drives.length - 1);
+      // Each drive as tall as the bands that meet it, each band at least
+      // [minBand] thick.
+      final heights = [
+        for (final (j, d) in drives.indexed)
+          math.max(
+            math.max(
+              minBand,
+              scale * (read ? d.readBytesPerSec : d.writeBytesPerSec),
+            ),
+            [
+              for (final l in read ? flow.reads : flow.writes)
+                if ((read ? l.from : l.to) == j) thickness(l.bytesPerSec),
+            ].fold(0.0, (a, b) => a + b),
+          ),
+      ];
+      // Each drive's name and figures take two lines: at least that much
+      // room per drive, so thin ones don't write over each other.
+      double step(double v) => math.max(v + gap, minNode + gap);
+      final h =
+          heights.fold(0.0, (a, v) => a + step(v)) - (drives.isEmpty ? 0 : gap);
       // Centred against the programs.
       var y = top + math.max(0.0, (middleHeight - h) / 2);
-      for (final d in drives) {
-        final v = scale * (read ? d.readBytesPerSec : d.writeBytesPerSec);
-        final r = Rect.fromLTWH(x, y, barW, math.max(2, v));
-        out.add(r);
-        y += r.height + gap;
+      for (final v in heights) {
+        out.add(Rect.fromLTWH(x, y, barW, v));
+        y += step(v);
       }
     }
 
@@ -238,6 +262,14 @@ class _Layout {
   final Size size;
   final bool compact;
   late final double leftBar, rightBar, middleLeft, middleRight, scale;
+
+  /// The thinnest band drawn: reads and writes share one scale, so a
+  /// little traffic beside a lot would otherwise be a hairline.
+  static const minBand = 2.0;
+
+  /// How thick a band of [bytesPerSec] is drawn.
+  double thickness(double bytesPerSec) =>
+      math.max(minBand, scale * bytesPerSec);
   final left = <Rect>[];
   final right = <Rect>[];
   final middle = <Rect>[];
@@ -311,28 +343,28 @@ class _FlowPainter extends CustomPainter {
     final middleOut = [for (final r in layout.middle) r.top];
     final rightIn = [for (final r in layout.right) r.top];
     for (final l in flow.reads) {
-      final h = layout.scale * l.bytesPerSec;
+      final h = layout.thickness(l.bytesPerSec);
       final a = layout.left[l.from];
       final b = layout.middle[l.to];
       _band(
         canvas,
         Offset(a.right, leftOut[l.from]),
         Offset(b.left, middleIn[l.to]),
-        math.max(1, h),
+        h,
         _bandColor(flow.processes[l.to], l.to),
       );
       leftOut[l.from] += h;
       middleIn[l.to] += h;
     }
     for (final l in flow.writes) {
-      final h = layout.scale * l.bytesPerSec;
+      final h = layout.thickness(l.bytesPerSec);
       final a = layout.middle[l.from];
       final b = layout.right[l.to];
       _band(
         canvas,
         Offset(a.right, middleOut[l.from]),
         Offset(b.left, rightIn[l.to]),
-        math.max(1, h),
+        h,
         _bandColor(flow.processes[l.from], l.from),
       );
       middleOut[l.from] += h;

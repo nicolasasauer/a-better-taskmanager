@@ -116,6 +116,29 @@ class DashboardPageState extends State<DashboardPage> {
   }
 
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
+
+  /// The load the status line names now, for its hysteresis.
+  _Busy? _busy;
+
+  /// What is shown below the key figures: the summary or one resource.
+  late OverviewSection _section = _settings.overviewSection;
+
+  /// Shows [section] below the key figures, and remembers it.
+  void _setSection(OverviewSection section) {
+    setState(() {
+      _section = section;
+      _settings.overviewSection = section;
+      // A moment picked in a chart that is no longer shown.
+      if (_selectedChart case final c? when !_shows(section, c)) {
+        _selectedMs = null;
+      }
+    });
+  }
+
+  /// A tile's tap: its resource, or back to the summary when that is
+  /// already shown.
+  void _toggleSection(OverviewSection section) =>
+      _setSection(_section == section ? OverviewSection.summary : section);
   late Duration _range = _ranges.contains(_settings.chartRange)
       ? _settings.chartRange!
       : chartRanges.first;
@@ -272,6 +295,7 @@ class DashboardPageState extends State<DashboardPage> {
 
   /// Scrolls [chart] into view (for the tiles and the live panel).
   void showChart(OverviewChart chart) {
+    if (!_shows(_section, chart)) _setSection(sectionOf(chart));
     // The page may only just have become visible: wait for its layout.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _chartKeys[chart]?.currentContext;
@@ -414,11 +438,144 @@ class DashboardPageState extends State<DashboardPage> {
         if (hasCommit) l10n.commitUsage(bytes(commitUsed), bytes(commitLimit)),
       ].join('\n'),
       tooltip: hasCommit ? '$hint\n\n${l10n.commitHint}' : hint,
-      onTap: () => showChart(
-        controller.latestPaging?.pageOutBytesPerSec != null
-            ? OverviewChart.paging
-            : OverviewChart.memory,
-      ),
+      selected: _section == OverviewSection.memory,
+      onTap: () => _toggleSection(OverviewSection.memory),
+    );
+  }
+
+  /// The answer to "what is going on?" in one line, from the last few
+  /// seconds: what is at its limit and which program is behind it, or that
+  /// all is quiet.
+  Widget _statusHeadline(BuildContext context, SystemSample latest) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final newest = latest.timestampMs;
+    // Averaged over two seconds, so a single spike doesn't count, yet a
+    // load that stays shows at once.
+    double? recent(List<ChartPoint> points) {
+      var sum = 0.0;
+      var n = 0;
+      for (final p in points.reversed) {
+        if (p.timestampMs < newest - 2000) break;
+        sum += p.value;
+        n++;
+      }
+      return n == 0 ? null : sum / n;
+    }
+
+    final processes = controller.processes.value ?? const <ProcessSample>[];
+    // The program behind a resource: its processes added up by name, and
+    // its busiest process (for the details).
+    (ProcessSample, double)? busiest(double Function(ProcessSample) value) {
+      final sums = <String, double>{};
+      final top = <String, ProcessSample>{};
+      for (final p in processes) {
+        final v = value(p);
+        if (v <= 0) continue;
+        sums[p.name] = (sums[p.name] ?? 0) + v;
+        if (top[p.name] case final t? when value(t) >= v) continue;
+        top[p.name] = p;
+      }
+      if (sums.isEmpty) return null;
+      final name = sums.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+      return (top[name]!, sums[name]!);
+    }
+
+    String percent(double v) => formatPercent(v, locale);
+    String bytes(double v) => formatBytes(v.round(), locale);
+    String rate(double v) => l10n.perSecond(bytes(v));
+    double memory(ProcessSample p) => p.memoryBytes.toDouble();
+
+    final cpu = recent(controller.cpu);
+    final disk = recent(controller.driveChart);
+    final gpu = recent(controller.gpuChart);
+    final pressure = controller.memoryPressure;
+    // Once said, a load is said until it is clearly lower again, so the
+    // line doesn't flicker at the limit.
+    double limit(_Busy busy, double enter) =>
+        _busy == busy ? enter - 10 : enter;
+    final drive = switch (controller.latestDrives) {
+      final drives? => DrivePoint.of(0, drives).busiest,
+      null => null,
+    };
+
+    final (
+      Color,
+      IconData,
+      String,
+      (ProcessSample, double)?,
+      String Function(double),
+    )
+    status;
+    _Busy? busy;
+    if (pressure == MemoryPressure.swapping) {
+      status = (
+        StatusColors.critical,
+        Icons.error,
+        l10n.statusMemorySwapping,
+        busiest(memory),
+        bytes,
+      );
+    } else if (cpu != null && cpu >= limit(_Busy.cpu, 85)) {
+      busy = _Busy.cpu;
+      status = (
+        StatusColors.warning,
+        Icons.warning_rounded,
+        l10n.statusCpuBusy(percent(cpu)),
+        busiest((p) => p.cpuPercent),
+        (v) => formatPercentPrecise(v, locale),
+      );
+    } else if (disk != null && disk >= limit(_Busy.disk, 90) && drive != null) {
+      busy = _Busy.disk;
+      status = (
+        StatusColors.warning,
+        Icons.warning_rounded,
+        l10n.statusDiskBusy(driveLabel(l10n, drive), percent(disk)),
+        busiest(
+          (p) => (p.diskReadBytesPerSec + p.diskWriteBytesPerSec).toDouble(),
+        ),
+        rate,
+      );
+    } else if (pressure == MemoryPressure.tight) {
+      status = (
+        StatusColors.warning,
+        Icons.warning_rounded,
+        l10n.statusMemoryTight,
+        busiest(memory),
+        bytes,
+      );
+    } else if (gpu != null && gpu >= limit(_Busy.gpu, 90)) {
+      busy = _Busy.gpu;
+      status = (
+        StatusColors.warning,
+        Icons.warning_rounded,
+        l10n.statusGpuBusy(percent(gpu)),
+        busiest((p) => p.gpuPercent ?? 0),
+        percent,
+      );
+    } else {
+      status = (
+        StatusColors.good,
+        Icons.check_circle,
+        l10n.statusCalm,
+        null,
+        percent,
+      );
+    }
+    final (color, icon, title, culprit, format) = status;
+    _busy = busy;
+    return _StatusHeadline(
+      icon: Icon(icon, color: color, size: 28),
+      title: title,
+      detail: culprit == null
+          ? l10n.statusCalmDetail
+          : l10n.statusMostly(culprit.$1.name, format(culprit.$2)),
+      openTooltip: culprit == null
+          ? null
+          : l10n.statusOpenProcess(culprit.$1.name),
+      onOpen: culprit == null || widget.onOpenProcess == null
+          ? null
+          : () => widget.onOpenProcess!(culprit.$1),
     );
   }
 
@@ -443,7 +600,8 @@ class DashboardPageState extends State<DashboardPage> {
           '${l10n.networkDown(rate(total!.receivedBytesPerSec))}\n'
               '${l10n.networkUp(rate(total.sentBytesPerSec))}',
       },
-      onTap: () => showChart(OverviewChart.network),
+      selected: _section == OverviewSection.network,
+      onTap: () => _toggleSection(OverviewSection.network),
     );
   }
 
@@ -474,7 +632,8 @@ class DashboardPageState extends State<DashboardPage> {
           ? l10n.gpuNoEngineData
           : null,
       tooltip: l10n.gpuUsageHint,
-      onTap: () => showChart(OverviewChart.gpu),
+      selected: _section == OverviewSection.gpu,
+      onTap: () => _toggleSection(OverviewSection.gpu),
     );
   }
 
@@ -634,6 +793,7 @@ class DashboardPageState extends State<DashboardPage> {
       String Function(double)? valueLabel,
       String Function(double)? axisLabel,
       String Function(ChartPoint)? tooltipValue,
+      List<ChartTooltipRow> Function(int)? rows,
       List<ChartLine> lines = const [],
     }) {
       final format = valueLabel ?? (v) => formatPercent(v, locale);
@@ -742,8 +902,12 @@ class DashboardPageState extends State<DashboardPage> {
         onMouseInside: (inside) => setState(
           () => _heldMs = inside ? controller.latest?.timestampMs : null,
         ),
+        tooltipRows: rows,
+        // With a row per device, the table says the values: just the time.
         tooltipBuilder: (p) => [
-          if (history != null)
+          if (rows != null)
+            clock(p.timestampMs)
+          else if (history != null)
             l10n.tooltipAveragePeak(
               clock(p.timestampMs),
               format(p.value),
@@ -884,7 +1048,8 @@ class DashboardPageState extends State<DashboardPage> {
         color: colors.cpu,
         spark: controller.cpu,
         sparkMax: 100,
-        onTap: () => showChart(OverviewChart.cpu),
+        selected: _section == OverviewSection.cpu,
+        onTap: () => _toggleSection(OverviewSection.cpu),
       ),
       _StatTile(
         key: const Key('stat-memory'),
@@ -897,7 +1062,8 @@ class DashboardPageState extends State<DashboardPage> {
         color: colors.memory,
         spark: controller.memory,
         sparkMax: 100,
-        onTap: () => showChart(OverviewChart.memory),
+        selected: _section == OverviewSection.memory,
+        onTap: () => _toggleSection(OverviewSection.memory),
       ),
       _pressureTile(context, latest),
       if (drives?.isNotEmpty ?? true)
@@ -915,7 +1081,8 @@ class DashboardPageState extends State<DashboardPage> {
           spark: controller.driveChart,
           sparkMax: 100,
           tooltip: l10n.diskActiveHint,
-          onTap: () => showChart(OverviewChart.diskActive),
+          selected: _section == OverviewSection.disk,
+          onTap: () => _toggleSection(OverviewSection.disk),
         ),
       _networkTile(context),
       if (gpus?.isNotEmpty ?? true) _gpuTile(context, gpus),
@@ -946,7 +1113,8 @@ class DashboardPageState extends State<DashboardPage> {
     // One line per device: the lines, the legend and a tooltip listing
     // each. Stored spans show each device's average, with its peak in the
     // tooltip.
-    (List<ChartLine>, List<_DeviceEntry>, String Function(int)?) devicesOf(
+    (List<ChartLine>, List<_DeviceEntry>, List<ChartTooltipRow> Function(int)?)
+    devicesOf(
       List<DeviceSeries> series,
       Color base,
       String Function(String key) label,
@@ -991,21 +1159,38 @@ class DashboardPageState extends State<DashboardPage> {
         );
       }
       if (series.length == 1) return (const [], entries, null);
-      String at(int ms) => [
-        for (final (i, s) in series.indexed)
-          if (nearest(s.points, ms, (p) => p.timestampMs) case final p?
-              when (p.timestampMs - ms).abs() <= goneAfter)
-            switch (s.peaks == null
-                ? null
-                : nearest(s.peaks!, ms, (p) => p.timestampMs)) {
-              final peak? => l10n.deviceAveragePeak(
-                entries[i].label,
-                format(p.value),
-                format(peak.value),
+      // A table for the tooltip: the busiest first, those at zero summed
+      // up in one row, so the values that matter stand out.
+      List<ChartTooltipRow> at(int ms) {
+        final values = <(int, double, double?)>[
+          for (final (i, s) in series.indexed)
+            if (nearest(s.points, ms, (p) => p.timestampMs) case final p?
+                when (p.timestampMs - ms).abs() <= goneAfter)
+              (
+                i,
+                p.value,
+                s.peaks == null
+                    ? null
+                    : nearest(s.peaks!, ms, (p) => p.timestampMs)?.value,
               ),
-              null => '${entries[i].label}: ${format(p.value)}',
-            },
-      ].join('\n');
+        ]..sort((a, b) => b.$2.compareTo(a.$2));
+        bool idle((int, double, double?) v) => v.$2 <= 0 && (v.$3 ?? 0) <= 0;
+        final busy = values.where((v) => !idle(v)).toList();
+        final shown = busy.isEmpty ? values : busy;
+        final rest = values.length - shown.length;
+        return [
+          for (final (i, value, peak) in shown)
+            ChartTooltipRow(
+              entries[i].label,
+              peak == null
+                  ? format(value)
+                  : l10n.valueWithPeak(format(value), format(peak)),
+              line: lines[i],
+            ),
+          if (rest > 0) ChartTooltipRow(l10n.devicesMore(rest), format(0)),
+        ];
+      }
+
       return (lines, entries, at);
     }
 
@@ -1047,12 +1232,81 @@ class DashboardPageState extends State<DashboardPage> {
       percent,
       tooltip: (key) => modelOf(key) ?? '',
     );
-    final (networkLines, networkEntries, networkTooltip) = devicesOf(
+    var (networkLines, networkEntries, networkTooltip) = devicesOf(
       adapterSeries,
       colors.network,
       (key) => key == otherDevicesKey ? l10n.otherAdapters : key,
       rate,
     );
+    // Live, with at most one adapter busy (the usual case: one connection),
+    // download and upload are two lines. With several busy, a line per
+    // adapter, and each one's download and upload in the tooltip.
+    final busyAdapters = adapterSeries
+        .where((s) => s.points.any((p) => p.value > 0))
+        .length;
+    final directions = !stored && busyAdapters <= 1;
+    if (directions && controller.network.isNotEmpty) {
+      final net = controller.network;
+      final down = ChartLine([
+        for (final p in net)
+          ChartPoint(p.timestampMs, p.receivedBytesPerSec.toDouble()),
+      ], colors.network);
+      final up = deviceLine(
+        [
+          for (final p in net)
+            ChartPoint(p.timestampMs, p.sentBytesPerSec.toDouble()),
+        ],
+        colors.network,
+        1,
+        other: colors.textSecondary,
+        dark: Theme.of(context).brightness == Brightness.dark,
+      );
+      networkLines = [down, up];
+      networkEntries = [
+        _DeviceEntry(
+          l10n.networkReceived,
+          down,
+          current(down.points, null, rate),
+        ),
+        _DeviceEntry(l10n.networkSent, up, current(up.points, null, rate)),
+      ];
+      networkTooltip = (ms) => switch (controller.networkAt(ms)) {
+        final n? => [
+          ChartTooltipRow(
+            l10n.networkReceived,
+            rate(n.receivedBytesPerSec.toDouble()),
+            line: down,
+          ),
+          ChartTooltipRow(
+            l10n.networkSent,
+            rate(n.sentBytesPerSec.toDouble()),
+            line: up,
+          ),
+        ],
+        null => <ChartTooltipRow>[],
+      };
+    } else if (!stored && networkTooltip != null) {
+      // A line per adapter: its row says download and upload apart.
+      final perAdapter = networkTooltip;
+      networkTooltip = (ms) {
+        final adapters = {
+          for (final a in controller.networkAt(ms)?.adapters ?? const [])
+            a.name: a,
+        };
+        return [
+          for (final r in perAdapter(ms))
+            switch (adapters[r.label]) {
+              final a? => ChartTooltipRow(
+                r.label,
+                '↓ ${rate(a.receivedBytesPerSec.toDouble())}',
+                second: '↑ ${rate(a.sentBytesPerSec.toDouble())}',
+                line: r.line,
+              ),
+              null => r,
+            },
+        ];
+      };
+    }
     final gpuIds = {for (final s in engineSeries) s.key.split('\u0000').first}
       ..remove('');
     final (
@@ -1074,7 +1328,7 @@ class DashboardPageState extends State<DashboardPage> {
     // The titles say what is drawn: one line per device, or (history
     // written before devices were stored) the busiest or the sum.
     final perDrive = driveEntries.isNotEmpty;
-    final perAdapter = networkEntries.isNotEmpty;
+    final perAdapter = networkEntries.isNotEmpty && !directions;
     final perEngine = gpuEntries.isNotEmpty;
 
     Widget chartCard(
@@ -1119,7 +1373,7 @@ class DashboardPageState extends State<DashboardPage> {
 
     // The charts in the order they're shown; paging last, as the memory
     // pressure tile already sums it up.
-    final charts = <(OverviewChart, Widget)>[
+    final allCharts = <(OverviewChart, Widget)>[
       (
         OverviewChart.cpu,
         chartCard(
@@ -1189,17 +1443,16 @@ class DashboardPageState extends State<DashboardPage> {
               controller.driveChart,
               colors.disk,
               lines: driveLines,
+              rows: driveTooltip,
               history:
                   window?.diskActive ?? (stored ? StoredSeries.empty : null),
-              tooltipValue: (p) =>
-                  driveTooltip?.call(p.timestampMs) ??
-                  l10n.diskActiveTooltip(
-                    formatPercent(p.value, locale),
-                    switch (controller.driveAt(p.timestampMs)?.busiest) {
-                      final d? => driveLabel(l10n, d),
-                      null => l10n.drivesIdle,
-                    },
-                  ),
+              tooltipValue: (p) => l10n.diskActiveTooltip(
+                formatPercent(p.value, locale),
+                switch (controller.driveAt(p.timestampMs)?.busiest) {
+                  final d? => driveLabel(l10n, d),
+                  null => l10n.drivesIdle,
+                },
+              ),
             ),
           ),
         ),
@@ -1237,6 +1490,7 @@ class DashboardPageState extends State<DashboardPage> {
               controller.networkChart,
               colors.network,
               lines: networkLines,
+              rows: networkTooltip,
               history: window?.network ?? (stored ? StoredSeries.empty : null),
               autoScale: true,
               ceiling: niceBytesCeiling,
@@ -1244,7 +1498,6 @@ class DashboardPageState extends State<DashboardPage> {
               axisLabel: (v) =>
                   l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
               tooltipValue: (p) {
-                if (networkTooltip?.call(p.timestampMs) case final t?) return t;
                 final n = controller.networkAt(p.timestampMs);
                 return n == null
                     ? rate(p.value)
@@ -1270,9 +1523,9 @@ class DashboardPageState extends State<DashboardPage> {
               controller.gpuChart,
               colors.gpu,
               lines: gpuLines,
+              rows: gpuTooltip,
               history: window?.gpu ?? (stored ? StoredSeries.empty : null),
               tooltipValue: (p) {
-                if (gpuTooltip?.call(p.timestampMs) case final t?) return t;
                 final percent = formatPercent(p.value, locale);
                 final gpu = controller.gpuAt(p.timestampMs)?.busiest;
                 final engine = gpu == null ? null : busiestEngine(gpu);
@@ -1344,10 +1597,13 @@ class DashboardPageState extends State<DashboardPage> {
         ),
     ];
 
+    // The devices with their resource.
     final devices = <Widget>[
-      if (drives case final drives? when drives.isNotEmpty)
+      if (drives case final drives?
+          when drives.isNotEmpty && _section == OverviewSection.disk)
         _DrivesCard(drives: drives, color: colors.disk),
-      if (gpus case final gpus? when gpus.isNotEmpty)
+      if (gpus case final gpus?
+          when gpus.isNotEmpty && _section == OverviewSection.gpu)
         _GpusCard(gpus: gpus, color: colors.gpu),
     ];
 
@@ -1357,29 +1613,51 @@ class DashboardPageState extends State<DashboardPage> {
         // the drives fit on one screen.
         final columns = constraints.maxWidth >= twoColumnWidth ? 2 : 1;
         final rows = <Widget>[];
-        // The charts per core take the full width, at their own height.
-        bool wide(OverviewChart c) =>
-            c == OverviewChart.cpu && perCore && !stored;
+        // The summary shows CPU and memory; a resource all its charts.
+        final charts = [
+          for (final c in allCharts)
+            if (_shows(_section, c.$1)) c,
+        ];
+        final summary = _section == OverviewSection.summary;
+        // A resource whose charts are all there is to see (CPU, memory,
+        // network): they share the window's height instead of staying
+        // small. Disk and GPU keep room for their cards below.
+        final chartRows = (charts.length / columns).ceil();
+        final grow = switch (_section) {
+          OverviewSection.cpu ||
+          OverviewSection.memory ||
+          OverviewSection.network => constraints.maxHeight.isFinite,
+          _ => false,
+        };
+        final chartHeight = grow
+            ? ((constraints.maxHeight - _aboveCharts) / math.max(1, chartRows) -
+                      _cardChrome)
+                  .clamp(ChartHeight.normal, 560.0)
+            : ChartHeight.normal;
         for (var i = 0; i < charts.length;) {
-          final n = columns == 1 || wide(charts[i].$1)
-              ? 1
-              : (i + 1 < charts.length && wide(charts[i + 1].$1) ? 1 : 2);
+          // The charts per core keep the width of the total, so the switch
+          // between them stays under the pointer.
+          final n = columns == 1 ? 1 : 2;
           final row = charts.sublist(i, math.min(i + n, charts.length));
           i += row.length;
           rows.add(const SizedBox(height: 16));
           rows.add(
-            row.length == 1 && (columns == 1 || wide(row.single.$1))
-                ? row.single.$2
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: row[0].$2),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: row.length > 1 ? row[1].$2 : const SizedBox(),
-                      ),
-                    ],
-                  ),
+            ChartHeight(
+              height: chartHeight,
+              // A chart alone in its row takes the whole width.
+              child: row.length == 1
+                  ? row.single.$2
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: row[0].$2),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: row.length > 1 ? row[1].$2 : const SizedBox(),
+                        ),
+                      ],
+                    ),
+            ),
           );
           // Narrow windows: details open below the row of the clicked
           // chart, so it stays put, and scroll into view. Wide windows
@@ -1398,6 +1676,8 @@ class DashboardPageState extends State<DashboardPage> {
           // Builds every chart, so a tile can scroll to any of them.
           scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
           children: [
+            _statusHeadline(context, latest),
+            const SizedBox(height: 12),
             _TileGrid(tiles: tiles),
             const SizedBox(height: 16),
             _TimelineBar(
@@ -1422,6 +1702,9 @@ class DashboardPageState extends State<DashboardPage> {
               focusedApp: controller.focusedApp.value,
               focusInCharts: !stored,
               onClearFocus: () => controller.toggleFocus(null),
+              hintHidden: _settings.momentHintHidden,
+              onHideHint: () =>
+                  setState(() => _settings.momentHintHidden = true),
               // Always shown, so pausing doesn't shift the layout; dragging
               // it pauses and scrolls back through the stored history.
               slider: Slider(
@@ -1438,46 +1721,74 @@ class DashboardPageState extends State<DashboardPage> {
                 semanticFormatterCallback: (v) => clock(v.round()),
                 onChanged: newestMs - oldestMs <= rangeMs
                     ? null
-                    : (v) => setState(() => _endMs = v.round()),
+                    : (v) => setState(() {
+                        // Dragged to the right end: back to live, as "now"
+                        // is what that end means.
+                        final live =
+                            v >=
+                            newestMs - (newestMs - oldestMs - rangeMs) / 100;
+                        _endMs = live ? null : v.round();
+                        if (live) _zoom = null;
+                      }),
               ),
             ),
-            ...rows,
-            const SizedBox(height: 16),
-            EventTrack(
-              events: events,
-              fromMs: endMs - rangeMs,
-              toMs: endMs,
-              shown: shown,
-              onShownChanged: (v) => setState(() {
-                _trackRow = null;
-                _settings.eventsShown = v;
-              }),
-              icon: eventIcon,
-              onHover: (row) => setState(() => _trackRow = row),
-              canOpen: (row) => openable(row) != null,
-              onOpen: (row) {
-                if (openable(row) case final p?) {
-                  widget.onOpenProcess?.call(p);
-                } else {
-                  showEvent(row.latest);
-                }
+            const SizedBox(height: 8),
+            _SectionHeader(
+              title: switch (_section) {
+                OverviewSection.summary => l10n.overviewSummary,
+                OverviewSection.cpu => l10n.cpu,
+                OverviewSection.memory => l10n.memory,
+                OverviewSection.disk => l10n.disk,
+                OverviewSection.network => l10n.network,
+                OverviewSection.gpu => l10n.gpu,
               },
-              onShow: showEvent,
+              hint: summary
+                  ? l10n.overviewSummaryHint
+                  : l10n.overviewSectionHint,
+              onBack: summary
+                  ? null
+                  : () => _setSection(OverviewSection.summary),
             ),
-            const SizedBox(height: 16),
-            _EventsCard(
-              events: shown == EventsShown.important
-                  ? [
-                      for (final e in events)
-                        if (isImportantEvent(e.kind)) e,
-                    ]
-                  : events,
-              time: clock,
-              onShow: showEvent,
-            ),
+            ...rows,
+            // What happened: in the summary, where the question starts.
+            if (summary) ...[
+              const SizedBox(height: 16),
+              EventTrack(
+                events: events,
+                fromMs: endMs - rangeMs,
+                toMs: endMs,
+                shown: shown,
+                onShownChanged: (v) => setState(() {
+                  _trackRow = null;
+                  _settings.eventsShown = v;
+                }),
+                icon: eventIcon,
+                onHover: (row) => setState(() => _trackRow = row),
+                canOpen: (row) => openable(row) != null,
+                onOpen: (row) {
+                  if (openable(row) case final p?) {
+                    widget.onOpenProcess?.call(p);
+                  } else {
+                    showEvent(row.latest);
+                  }
+                },
+                onShow: showEvent,
+              ),
+              const SizedBox(height: 16),
+              _EventsCard(
+                events: shown == EventsShown.important
+                    ? [
+                        for (final e in events)
+                          if (isImportantEvent(e.kind)) e,
+                      ]
+                    : events,
+                time: clock,
+                onShow: showEvent,
+              ),
+            ],
             if ((drives, controller.processes.value)
                 case (final drives?, final processes?)
-                when drives.isNotEmpty) ...[
+                when drives.isNotEmpty && _section == OverviewSection.disk) ...[
               const SizedBox(height: 16),
               DiskFlowCard(
                 flow: diskFlow(drives: drives, processes: processes),
@@ -1487,25 +1798,8 @@ class DashboardPageState extends State<DashboardPage> {
                 },
               ),
             ],
-            if (devices.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              if (columns == 1)
-                for (final (i, d) in devices.indexed) ...[
-                  if (i > 0) const SizedBox(height: 8),
-                  d,
-                ]
-              else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: devices[0]),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: devices.length > 1 ? devices[1] : const SizedBox(),
-                    ),
-                  ],
-                ),
-            ],
+            // One resource's devices at a time: the whole width.
+            for (final d in devices) ...[const SizedBox(height: 16), d],
           ],
         );
         if (columns == 1) return page;
@@ -1523,6 +1817,31 @@ class DashboardPageState extends State<DashboardPage> {
 
 /// The charts of the overview, e.g. for [DashboardPageState.showChart].
 enum OverviewChart { cpu, memory, paging, swap, diskActive, disk, network, gpu }
+
+/// The resource [chart] belongs to.
+OverviewSection sectionOf(OverviewChart chart) => switch (chart) {
+  OverviewChart.cpu => OverviewSection.cpu,
+  OverviewChart.memory ||
+  OverviewChart.paging ||
+  OverviewChart.swap => OverviewSection.memory,
+  OverviewChart.diskActive || OverviewChart.disk => OverviewSection.disk,
+  OverviewChart.network => OverviewSection.network,
+  OverviewChart.gpu => OverviewSection.gpu,
+};
+
+/// Whether [section] shows [chart]: the summary CPU and memory, a
+/// resource all of its charts.
+bool _shows(OverviewSection section, OverviewChart chart) =>
+    section == OverviewSection.summary
+    ? chart == OverviewChart.cpu || chart == OverviewChart.memory
+    : sectionOf(chart) == section;
+
+/// Roughly the height above the first chart of a resource (status line,
+/// tiles, timeline, hint, section header), and what a chart's card adds
+/// to its chart (title, padding, gap): what is left of the window is the
+/// charts' share.
+const _aboveCharts = 380.0;
+const _cardChrome = 76.0;
 
 /// Content width from which the overview shows two charts side by side.
 const twoColumnWidth = 1000.0;
@@ -1645,6 +1964,8 @@ class _TimelineBar extends StatelessWidget {
     this.focusedApp,
     this.focusInCharts = true,
     this.onClearFocus,
+    this.hintHidden = false,
+    this.onHideHint,
   });
 
   /// The app highlighted in the charts, shown as a chip that ends it.
@@ -1654,6 +1975,11 @@ class _TimelineBar extends StatelessWidget {
   /// stored spans only highlight it in the lists.
   final bool focusInCharts;
   final VoidCallback? onClearFocus;
+
+  /// Whether the hint on how to use the charts was put away: the status
+  /// line then just says the charts are live.
+  final bool hintHidden;
+  final VoidCallback? onHideHint;
 
   final List<Duration> ranges;
   final Duration range;
@@ -1738,7 +2064,7 @@ class _TimelineBar extends StatelessWidget {
                 : held
                 ? Icons.mouse_outlined
                 : live
-                ? Icons.touch_app_outlined
+                ? (hintHidden ? Icons.sensors : Icons.touch_app_outlined)
                 : Icons.pause_circle_outline,
             size: 18,
           ),
@@ -1751,6 +2077,8 @@ class _TimelineBar extends StatelessWidget {
                   ? l10n.pausedAt(pausedAt!)
                   : held
                   ? l10n.heldStatus
+                  : hintHidden
+                  ? l10n.liveStatus
                   : l10n.selectMomentHint,
               key: zoomedTo != null
                   ? const Key('zoom-banner')
@@ -1767,6 +2095,15 @@ class _TimelineBar extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (live && !held && zoomedTo == null && !hintHidden)
+            IconButton(
+              key: const Key('hide-moment-hint'),
+              tooltip: l10n.momentHintHide,
+              onPressed: onHideHint,
+              visualDensity: VisualDensity.compact,
+              iconSize: 16,
+              icon: const Icon(Icons.close),
+            ),
           if (zoomedTo != null)
             TextButton.icon(
               key: const Key('zoom-reset'),
@@ -2353,11 +2690,16 @@ class _StatTile extends StatelessWidget {
     this.onTap,
     this.spark,
     this.sparkMax,
+    this.selected,
   });
 
   final String label;
   final String value;
   final String? detail;
+
+  /// Whether the tile's resource is shown below; `null` for a tile that
+  /// leads elsewhere.
+  final bool? selected;
 
   /// Identity marker linking the tile to its chart.
   final Color? color;
@@ -2391,65 +2733,91 @@ class _StatTile extends StatelessWidget {
         : numberStyle(text.headlineSmall)
               ?.copyWith(fontWeight: FontWeight.w500);
     final spark = this.spark;
+    final selected = this.selected ?? false;
     final tile = InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                if (color != null) ...[
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(2),
+      child: Container(
+        // The chosen resource is marked by a bar on top and a fill, not
+        // the colour alone.
+        decoration: BoxDecoration(
+          color: selected ? tokens.subtle : null,
+          border: Border(
+            top: BorderSide(
+              color: selected ? tokens.accent : Colors.transparent,
+              width: 3,
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 7, 14, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  if (color != null) ...[
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label.toUpperCase(),
+                      style: panelHeadingStyle(context),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 6),
                 ],
-                Flexible(
-                  child: Text(
-                    label.toUpperCase(),
-                    style: panelHeadingStyle(context),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                if (valueIcon != null) ...[
-                  valueIcon!,
-                  const SizedBox(width: 6),
-                ],
-                Flexible(child: Text(value, style: valueStyle)),
-              ],
-            ),
-            if (detail != null)
-              Text(
-                detail!,
-                style: text.bodySmall?.copyWith(color: tokens.muted),
               ),
-            const Spacer(),
-            if (spark != null && color != null) ...[
-              const SizedBox(height: 6),
-              Sparkline(points: spark, color: color!, max: sparkMax),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  if (valueIcon != null) ...[
+                    valueIcon!,
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(child: Text(value, style: valueStyle)),
+                ],
+              ),
+              if (detail != null)
+                Text(
+                  detail!,
+                  style: text.bodySmall?.copyWith(color: tokens.muted),
+                ),
+              const Spacer(),
+              if (spark != null && color != null) ...[
+                const SizedBox(height: 6),
+                Sparkline(points: spark, color: color!, max: sparkMax),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
-    return tooltip == null
+    final hint = this.selected == null
+        ? null
+        : AppLocalizations.of(context).overviewShowDetails;
+    final message = [?tooltip, ?hint].join('\n\n');
+    final semantic = this.selected == null
         ? tile
-        : Tooltip(
-            message: tooltip,
-            constraints: const BoxConstraints(maxWidth: 320),
+        : Semantics(
+            container: true,
+            selected: selected,
+            button: true,
             child: tile,
+          );
+    return message.isEmpty
+        ? semantic
+        : Tooltip(
+            message: message,
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: semantic,
           );
   }
 }
@@ -2585,7 +2953,9 @@ class _ChartCard extends StatelessWidget {
               child
             else
               SizedBox(
-                height: devices.isEmpty ? 180 : 180 - _DeviceLegend.height - 2,
+                height:
+                    ChartHeight.of(context) -
+                    (devices.isEmpty ? 0 : _DeviceLegend.height + 2),
                 child: child,
               ),
           ],
@@ -2645,7 +3015,7 @@ class _DeviceLegend extends StatelessWidget {
                   children: [
                     CustomPaint(
                       size: const Size(16, 10),
-                      painter: _LineSample(e.line),
+                      painter: ChartLineSample(e.line),
                     ),
                     const SizedBox(width: 5),
                     ConstrainedBox(
@@ -2673,30 +3043,6 @@ class _DeviceLegend extends StatelessWidget {
       ),
     );
   }
-}
-
-class _LineSample extends CustomPainter {
-  _LineSample(this.line);
-
-  final ChartLine line;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final y = size.height / 2;
-    final path = Path()
-      ..moveTo(0, y)
-      ..lineTo(size.width, y);
-    canvas.drawPath(
-      line.dash == null ? path : dashed(path, line.dash!),
-      Paint()
-        ..color = line.color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_LineSample old) => old.line != line;
 }
 
 /// The look of the [index]th device line in a chart of [base] colour: a
@@ -2782,23 +3128,41 @@ class _PerCoreSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final narrow = MediaQuery.sizeOf(context).width < 640;
+    // Both choices side by side: the chosen one is marked, and nothing
+    // moves under the pointer when switching back and forth.
     return Tooltip(
       message: enabled ? l10n.perCoreSwitchHint : l10n.perCoreLiveOnly,
-      child: TextButton.icon(
+      waitDuration: const Duration(milliseconds: 800),
+      child: SegmentedButton<bool>(
         key: const Key('cpu-per-core'),
-        onPressed: enabled ? () => onChanged(!perCore) : null,
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, 24),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+        showSelectedIcon: false,
+        style: SegmentedButton.styleFrom(
+          visualDensity: const VisualDensity(horizontal: -3, vertical: -4),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          visualDensity: VisualDensity.compact,
           textStyle: Theme.of(context).textTheme.labelMedium,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
         ),
-        icon: Icon(
-          perCore && enabled ? Icons.show_chart : Icons.grid_view,
-          size: 16,
-        ),
-        label: Text(perCore && enabled ? l10n.perCoreTotal : l10n.perCoreShow),
+        // A phone has room for the icons only; their names are in the
+        // tooltips.
+        segments: [
+          ButtonSegment(
+            value: false,
+            icon: const Icon(Icons.show_chart, size: 16),
+            label: narrow ? null : Text(l10n.perCoreTotal),
+            tooltip: narrow ? l10n.perCoreTotal : null,
+            enabled: enabled,
+          ),
+          ButtonSegment(
+            value: true,
+            icon: const Icon(Icons.grid_view, size: 16),
+            label: narrow ? null : Text(l10n.perCoreShow),
+            tooltip: narrow ? l10n.perCoreShow : null,
+            enabled: enabled,
+          ),
+        ],
+        selected: {perCore && enabled},
+        onSelectionChanged: (v) => onChanged(v.single),
       ),
     );
   }
@@ -3232,3 +3596,136 @@ class _EventsCardState extends State<_EventsCard> {
     );
   }
 }
+
+/// The overview's first line: what is going on, and the program behind it.
+class _StatusHeadline extends StatelessWidget {
+  const _StatusHeadline({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    this.openTooltip,
+    this.onOpen,
+  });
+
+  final Widget icon;
+  final String title;
+  final String detail;
+  final String? openTooltip;
+
+  /// Opens the details of the program named in [detail].
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final tokens = AppTokens.of(context);
+    Widget detailText = Text(
+      detail,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: text.bodyMedium?.copyWith(
+        color: onOpen == null ? tokens.muted : tokens.accent,
+      ),
+    );
+    if (onOpen != null) {
+      detailText = Tooltip(
+        message: openTooltip ?? '',
+        child: InkWell(
+          key: const Key('status-open-process'),
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(4),
+          child: detailText,
+        ),
+      );
+    }
+    // A fixed height, so a change of state doesn't move what is below.
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: SizedBox(
+        key: const Key('status-headline'),
+        height: 52,
+        child: Row(
+          children: [
+            const SizedBox(width: 4),
+            icon,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Flexible(child: detailText),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Names what is shown below the key figures, with a way back to the
+/// summary.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, required this.hint, this.onBack});
+
+  final String title;
+  final String hint;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final tokens = AppTokens.of(context);
+    // The same height with and without the button.
+    return SizedBox(
+      key: const Key('overview-section'),
+      height: 40,
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              hint,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodySmall?.copyWith(color: tokens.muted),
+            ),
+          ),
+          if (onBack != null)
+            // Narrow windows keep the room for the hint: just the arrow.
+            MediaQuery.sizeOf(context).width < 640
+                ? IconButton(
+                    key: const Key('overview-back'),
+                    tooltip: AppLocalizations.of(context).overviewBack,
+                    onPressed: onBack,
+                    icon: const Icon(Icons.arrow_back),
+                  )
+                : TextButton.icon(
+                    key: const Key('overview-back'),
+                    onPressed: onBack,
+                    icon: const Icon(Icons.arrow_back, size: 18),
+                    label: Text(AppLocalizations.of(context).overviewBack),
+                  ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A load the status line can name.
+enum _Busy { cpu, disk, gpu }

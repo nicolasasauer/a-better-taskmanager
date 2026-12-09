@@ -39,6 +39,7 @@ class LiveAreaChart extends StatefulWidget {
     this.valueLabel,
     this.axisLabel,
     this.tooltipBuilder,
+    this.tooltipRows,
     this.hoverDetail,
     this.startLabel,
     this.endLabel,
@@ -82,6 +83,10 @@ class LiveAreaChart extends StatefulWidget {
 
   /// Text for the tooltip of [point]. Defaults to [valueLabel].
   final String Function(ChartPoint point)? tooltipBuilder;
+
+  /// One row per line at a moment (device, sample of its line and value),
+  /// shown as a table under the tooltip's text; `null` or empty for none.
+  final List<ChartTooltipRow>? Function(int timestampMs)? tooltipRows;
 
   /// More for the tooltip at a moment, under its text, e.g. the processes
   /// that were busiest then; `null` for none.
@@ -253,6 +258,9 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
         final detail = hoverIndex == null
             ? null
             : widget.hoverDetail?.call(points[hoverIndex].timestampMs);
+        final rows = hoverIndex == null
+            ? null
+            : widget.tooltipRows?.call(points[hoverIndex].timestampMs);
 
         final select = widget.onSelect;
         final zoom = widget.onZoom;
@@ -378,8 +386,10 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                       wide:
                           hoverMarker != null ||
                           lines.length > 1 ||
+                          (rows?.isNotEmpty ?? false) ||
                           detail != null,
                       text: tooltip!,
+                      rows: rows ?? const [],
                       detail: detail,
                     ),
                 ],
@@ -874,6 +884,7 @@ class _Tooltip extends StatelessWidget {
     required this.colors,
     required this.text,
     this.wide = false,
+    this.rows = const [],
     this.detail,
   });
 
@@ -881,6 +892,9 @@ class _Tooltip extends StatelessWidget {
   final Size bounds;
   final ChartColors colors;
   final String text;
+
+  /// Shown under [text] as a table.
+  final List<ChartTooltipRow> rows;
 
   /// Room for an event's description or a [detail].
   final bool wide;
@@ -890,7 +904,15 @@ class _Tooltip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = math.min(wide ? 240.0 : 140.0, bounds.width);
+    // Two values a row (down and up) need more room.
+    final width = math.min(
+      rows.any((r) => r.values.length > 1)
+          ? 320.0
+          : wide
+          ? 240.0
+          : 140.0,
+      bounds.width,
+    );
     final detail = this.detail;
     return Positioned.fill(
       child: IgnorePointer(
@@ -917,6 +939,11 @@ class _Tooltip extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: colors.textPrimary),
                   ),
+                  if (rows.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: _table(context, rows),
+                    ),
                   if (detail != null) ...[
                     Divider(height: 10, thickness: 1, color: colors.grid),
                     detail,
@@ -929,6 +956,73 @@ class _Tooltip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The rows as a table: a sample of each line, its name, and its values in
+/// right-aligned columns.
+Widget _table(BuildContext context, List<ChartTooltipRow> rows) {
+  final style = Theme.of(context).textTheme.bodySmall;
+  final muted = ChartColors.of(context).textSecondary;
+  final columns = rows.fold(0, (n, r) => math.max(n, r.values.length));
+  return Table(
+    key: const Key('chart-tooltip-rows'),
+    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+    columnWidths: {
+      0: const FixedColumnWidth(22),
+      1: const FlexColumnWidth(),
+      for (var c = 0; c < columns; c++) c + 2: const IntrinsicColumnWidth(),
+    },
+    children: [
+      for (final r in rows)
+        TableRow(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 6, top: 1, bottom: 1),
+              child: r.line == null
+                  ? const SizedBox(height: 10)
+                  : CustomPaint(
+                      size: const Size(16, 10),
+                      painter: ChartLineSample(r.line!),
+                    ),
+            ),
+            Text(
+              r.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: r.line == null ? style?.copyWith(color: muted) : style,
+            ),
+            for (var c = 0; c < columns; c++)
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: Text(
+                  c < r.values.length ? r.values[c] : '',
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  style: style?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: r.line == null ? muted : null,
+                  ),
+                ),
+              ),
+          ],
+        ),
+    ],
+  );
+}
+
+/// One line of a chart at a moment, for the tooltip's table.
+class ChartTooltipRow {
+  ChartTooltipRow(this.label, String value, {this.line, String? second})
+    : values = [value, ?second];
+
+  final String label;
+
+  /// One value, or two in their own columns (such as down and up).
+  final List<String> values;
+
+  /// The line it belongs to, drawn as a sample; `null` for a note such as
+  /// "2 more at 0".
+  final ChartLine? line;
 }
 
 /// Places the tooltip beside the crosshair at [anchor] – left of it, or
@@ -1121,4 +1215,46 @@ Path dashed(Path path, List<double> pattern) {
     }
   }
   return out;
+}
+
+class ChartLineSample extends CustomPainter {
+  ChartLineSample(this.line);
+
+  final ChartLine line;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    final path = Path()
+      ..moveTo(0, y)
+      ..lineTo(size.width, y);
+    canvas.drawPath(
+      line.dash == null ? path : dashed(path, line.dash!),
+      Paint()
+        ..color = line.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(ChartLineSample old) => old.line != line;
+}
+
+/// The height of the charts below it: the overview makes them taller where
+/// a resource's charts have the window to themselves.
+class ChartHeight extends InheritedWidget {
+  const ChartHeight({super.key, required this.height, required super.child});
+
+  final double height;
+
+  /// The usual height of a chart.
+  static const normal = 180.0;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ChartHeight>()?.height ??
+      normal;
+
+  @override
+  bool updateShouldNotify(ChartHeight old) => old.height != height;
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
+import 'package:a_better_taskmanager/src/model/own_process.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
@@ -313,6 +314,75 @@ void main() {
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
     expect(popup, findsNothing);
+  });
+
+  testWidgets('disk traffic no process accounts for is named, and so is '
+      'this app', (tester) async {
+    tester.view.physicalSize = const Size(1400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(shell());
+    const mb = 1 << 20;
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          // An AI model being loaded through memory mapping: the drive is
+          // busy, but no process is charged for the reads.
+          drives: [drive('0 C:', active: 100, read: 500 * mb)],
+          processes: [
+            process(1, 'llama-server', cpu: 20),
+            process(2, ownProgramName, cpu: 1, write: 2 * mb),
+          ],
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    // The chart shows what the drives moved, not only what processes did.
+    expect(controller.disk.last.value, 500 * mb);
+    expect(controller.unattributedDiskAt(30000), 498 * mb);
+
+    final chart = find.byKey(const Key('chart-disk'));
+    await tester.ensureVisible(chart);
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(chart);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(Offset(rect.right - 40, rect.center.dy));
+    await tester.pumpAndSettle();
+    final popup = find.byKey(const Key('chart-tooltip-processes'));
+    expect(
+      find.descendant(
+        of: popup,
+        matching: find.byKey(const Key('chart-tooltip-unattributed')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: popup,
+        matching: find.text('$ownProgramName (this app)'),
+      ),
+      findsOneWidget,
+    );
+    // Ranked first: it is most of the traffic.
+    final rows = tester.getTopLeft(
+      find.byKey(const Key('chart-tooltip-unattributed')),
+    );
+    final own = tester.getTopLeft(
+      find.descendant(
+        of: popup,
+        matching: find.text('$ownProgramName (this app)'),
+      ),
+    );
+    expect(rows.dy, lessThan(own.dy));
+
+    // The details of that moment list it too, with an explanation.
+    await mouse.down(Offset(rect.right - 40, rect.center.dy));
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('top-unattributed')), findsOneWidget);
   });
 
   testWidgets('lists events and jumps to one', (tester) async {

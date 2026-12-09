@@ -362,7 +362,7 @@ abstract class AppLocalizations {
   /// No description provided for @diskActivityTitle.
   ///
   /// In en, this message translates to:
-  /// **'Disk activity (all processes)'**
+  /// **'Disk activity (all drives)'**
   String get diskActivityTitle;
 
   /// No description provided for @topProcessesAt.
@@ -394,6 +394,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'×{count}'**
   String chartTooltipCount(int count);
+
+  /// No description provided for @unattributedDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'Not attributed to a process'**
+  String get unattributedDisk;
+
+  /// No description provided for @unattributedDiskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Read or written on the drives but not charged to any process: usually files opened through memory mapping (an AI model or a game being loaded), the file cache writing back, or the system itself. Windows and Linux do not say which program caused it.'**
+  String get unattributedDiskHint;
+
+  /// A process that is this app itself.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (this app)'**
+  String ownProcessName(String name);
 
   /// No description provided for @close.
   ///

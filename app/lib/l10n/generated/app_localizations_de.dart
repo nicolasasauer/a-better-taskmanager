@@ -170,7 +170,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen oder Strg + Mausrad.';
 
   @override
-  String get diskActivityTitle => 'Datenträgeraktivität (alle Prozesse)';
+  String get diskActivityTitle => 'Datenträgeraktivität (alle Laufwerke)';
 
   @override
   String topProcessesAt(String time) {
@@ -189,6 +189,18 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String chartTooltipCount(int count) {
     return '×$count';
+  }
+
+  @override
+  String get unattributedDisk => 'Keinem Prozess zuzuordnen';
+
+  @override
+  String get unattributedDiskHint =>
+      'Auf den Laufwerken gelesen oder geschrieben, aber keinem Prozess angerechnet: meist Dateien, die als Speicherabbild geöffnet werden (ein KI-Modell oder ein Spiel wird geladen), der Dateicache beim Zurückschreiben oder das System selbst. Windows und Linux sagen nicht, welches Programm es war.';
+
+  @override
+  String ownProcessName(String name) {
+    return '$name (diese App)';
   }
 
   @override

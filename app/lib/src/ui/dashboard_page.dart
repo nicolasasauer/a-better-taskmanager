@@ -11,6 +11,7 @@ import '../model/events.dart';
 import '../model/history.dart';
 import '../model/memory_pressure.dart';
 import '../model/monitor_controller.dart';
+import '../model/own_process.dart';
 import '../model/process_history.dart';
 import '../model/stored_history.dart';
 import '../rust/api/history.dart';
@@ -127,6 +128,33 @@ class DashboardPageState extends State<DashboardPage> {
 
   /// The stored processes at [ms] for a tooltip; `null` while they are read
   /// (the tooltip is rebuilt once they are there).
+  /// Disk traffic at [ms] that no process accounts for, if it is worth
+  /// showing: at least 1 MB/s and a fifth of all traffic. Live, from the
+  /// drives and process lists in memory; in a stored span, the stored drive
+  /// total ([drives]) minus the stored processes ([top]).
+  double? _unattributedDisk(
+    int ms,
+    List<ProcessContribution>? top, {
+    required bool stored,
+    required List<ChartPoint>? drives,
+  }) {
+    final double total;
+    final double rest;
+    if (stored) {
+      if (top == null || drives == null) return null;
+      final all = _valueAt(drives, ms);
+      if (all == null) return null;
+      total = all;
+      rest = all - top.fold(0.0, (sum, c) => sum + c.value);
+    } else {
+      final r = controller.unattributedDiskAt(ms);
+      if (r == null) return null;
+      rest = r.toDouble();
+      total = rest + (top ?? const []).fold(0.0, (sum, c) => sum + c.value);
+    }
+    return rest >= 1 << 20 && rest >= total / 5 ? rest : null;
+  }
+
   List<HistoryProcess>? _storedTopAt(int ms) {
     final key = (ms, math.max(1000, _span.inMilliseconds ~/ maxStoredPoints));
     final known = _hoverTops[key];
@@ -599,6 +627,14 @@ class DashboardPageState extends State<DashboardPage> {
                 return _HoverProcesses(
                   top: top,
                   format: (v) => processValue(metric, v),
+                  unattributed: metric == ProcessMetric.disk
+                      ? _unattributedDisk(
+                          ms,
+                          top,
+                          stored: stored,
+                          drives: window?.disk.average,
+                        )
+                      : null,
                 );
               },
         onZoom: _zoomTo,
@@ -642,6 +678,26 @@ class DashboardPageState extends State<DashboardPage> {
             ? _topOf(storedTop ?? const [], metric)
             : controller.processHistory.topAt(selected, metric)?.$2 ?? const [],
         showSwap: latest.swapTotalBytes > 0,
+        unattributedDisk: stored && storedTop == null
+            ? null
+            : _unattributedDisk(
+                selected,
+                stored
+                    ? _topOf(
+                        storedTop ?? const [],
+                        ProcessMetric.disk,
+                        count: _HoverProcesses.all,
+                      )
+                    : controller.processHistory
+                          .topAt(
+                            selected,
+                            ProcessMetric.disk,
+                            count: _HoverProcesses.all,
+                          )
+                          ?.$2,
+                stored: stored,
+                drives: window?.disk.average,
+              ),
         running: running,
         onOpen: widget.onOpenProcess,
         onClose: () => setState(() => _selectedMs = null),
@@ -1560,10 +1616,17 @@ class _TimelineBar extends StatelessWidget {
 /// The busiest processes at a moment, in a chart's tooltip: name and value,
 /// highest first. [top] is `null` while they are read from the history.
 class _HoverProcesses extends StatelessWidget {
-  const _HoverProcesses({required this.top, required this.format});
+  const _HoverProcesses({
+    required this.top,
+    required this.format,
+    this.unattributed,
+  });
 
   final List<ProcessContribution>? top;
   final String Function(double) format;
+
+  /// Disk traffic no process accounts for, ranked among the processes.
+  final double? unattributed;
 
   /// As many rows as the click details list, so the tooltip keeps its size
   /// while loading.
@@ -1583,6 +1646,14 @@ class _HoverProcesses extends StatelessWidget {
     return [for (final e in sums.entries) (e.key, e.value.$1, e.value.$2)]
       ..sort((a, b) => b.$2.compareTo(a.$2));
   }
+
+  /// [byName], with the [unattributed] traffic (a `null` name) ranked in.
+  static List<(String?, double, int)> ranked(
+    List<ProcessContribution> top,
+    double? unattributed,
+  ) =>
+      [...byName(top), if (unattributed != null) (null, unattributed, 0)]
+        ..sort((a, b) => b.$2.compareTo(a.$2));
 
   @override
   Widget build(BuildContext context) {
@@ -1605,37 +1676,67 @@ class _HoverProcesses extends StatelessWidget {
             height: rows * lineHeight,
             child: Text(l10n.historyLoading, style: muted),
           )
-        else if (top.isEmpty)
+        else if (top.isEmpty && unattributed == null)
           Text(l10n.noBusyProcesses, style: small)
         else
-          for (final (name, value, count) in byName(top).take(rows))
-            Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          name,
-                          style: small,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+          for (final (name, value, count) in ranked(
+            top,
+            unattributed,
+          ).take(rows))
+            if (name == null)
+              Row(
+                key: const Key('chart-tooltip-unattributed'),
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.unattributedDisk,
+                      style: muted?.copyWith(fontStyle: FontStyle.italic),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    format(value),
+                    style: small?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            isOwnProcess(name)
+                                ? l10n.ownProcessName(name)
+                                : name,
+                            style: small,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                      if (count > 1)
-                        Text(' ${l10n.chartTooltipCount(count)}', style: muted),
-                    ],
+                        if (count > 1)
+                          Text(
+                            ' ${l10n.chartTooltipCount(count)}',
+                            style: muted,
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  format(value),
-                  style: small?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  const SizedBox(width: 8),
+                  Text(
+                    format(value),
+                    style: small?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
         const SizedBox(height: 4),
         Text(l10n.chartTooltipClickHint, style: muted),
       ],
@@ -1650,6 +1751,7 @@ class _TopProcessesCard extends StatelessWidget {
     required this.onClose,
     this.loading = false,
     this.showSwap = false,
+    this.unattributedDisk,
     this.running = const {},
     this.onOpen,
   });
@@ -1668,6 +1770,9 @@ class _TopProcessesCard extends StatelessWidget {
 
   /// The processes are still being read from the history.
   final bool loading;
+
+  /// Disk traffic at that moment that no process accounts for.
+  final double? unattributedDisk;
 
   /// Also list the processes with the most memory swapped out.
   final bool showSwap;
@@ -1697,7 +1802,9 @@ class _TopProcessesCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                c.name,
+                isOwnProcess(c.name, processId: c.pid)
+                    ? l10n.ownProcessName(c.name)
+                    : c.name,
                 overflow: TextOverflow.ellipsis,
                 style: text.bodyMedium?.copyWith(color: ended ? muted : null),
               ),
@@ -1738,6 +1845,7 @@ class _TopProcessesCard extends StatelessWidget {
       String Function(double) format, {
       String? empty,
       String? tooltip,
+      double? unattributed,
     }) {
       final top = loading ? const <ProcessContribution>[] : this.top(metric);
       return SizedBox(
@@ -1777,6 +1885,34 @@ class _TopProcessesCard extends StatelessWidget {
                 style: text.bodySmall,
               ),
             for (final c in top) row(c, format),
+            if (unattributed != null && !loading)
+              Tooltip(
+                message: l10n.unattributedDiskHint,
+                child: Padding(
+                  key: const Key('top-unattributed'),
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.unattributedDisk,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyMedium?.copyWith(
+                            color: muted,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.info_outline, size: 14, color: muted),
+                      const SizedBox(width: 4),
+                      Text(
+                        format(unattributed),
+                        style: numberStyle(text.bodyMedium),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       );
@@ -1826,6 +1962,7 @@ class _TopProcessesCard extends StatelessWidget {
                   colors.disk,
                   ProcessMetric.disk,
                   (v) => l10n.perSecond(formatBytes(v.round(), locale)),
+                  unattributed: unattributedDisk,
                 ),
                 if (showSwap)
                   column(

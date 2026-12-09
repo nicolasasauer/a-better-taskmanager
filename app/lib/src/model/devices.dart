@@ -53,6 +53,12 @@ class DrivePoint {
   /// The busiest drive, or `null` if no drive was active.
   final DriveSample? busiest;
 
+  /// Read + write of all drives, in bytes per second.
+  int get bytesPerSec => drives.fold(
+    0,
+    (sum, d) => sum + d.readBytesPerSec.toInt() + d.writeBytesPerSec.toInt(),
+  );
+
   static DrivePoint of(int timestampMs, List<DriveSample> drives) {
     DriveSample? busiest;
     for (final d in drives) {

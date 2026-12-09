@@ -169,7 +169,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Click a chart to see which processes were busy at that moment; drag across it or use Ctrl + mouse wheel to zoom in.';
 
   @override
-  String get diskActivityTitle => 'Disk activity (all processes)';
+  String get diskActivityTitle => 'Disk activity (all drives)';
 
   @override
   String topProcessesAt(String time) {
@@ -188,6 +188,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String chartTooltipCount(int count) {
     return '×$count';
+  }
+
+  @override
+  String get unattributedDisk => 'Not attributed to a process';
+
+  @override
+  String get unattributedDiskHint =>
+      'Read or written on the drives but not charged to any process: usually files opened through memory mapping (an AI model or a game being loaded), the file cache writing back, or the system itself. Windows and Linux do not say which program caused it.';
+
+  @override
+  String ownProcessName(String name) {
+    return '$name (this app)';
   }
 
   @override

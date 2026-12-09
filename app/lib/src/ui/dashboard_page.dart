@@ -22,6 +22,7 @@ import 'app_theme.dart';
 import 'event_track.dart';
 import 'live_area_chart.dart';
 import 'sparkline.dart';
+import 'update_gate.dart';
 
 /// Sampling intervals offered to the user.
 const sampleIntervalOptions = [
@@ -94,6 +95,17 @@ class DashboardPage extends StatefulWidget {
 }
 
 class DashboardPageState extends State<DashboardPage> {
+  late final _gate = UpdateGate(
+    widget.controller,
+    clockMs: () => widget.controller.latest?.timestampMs,
+  );
+
+  @override
+  void dispose() {
+    _gate.dispose();
+    super.dispose();
+  }
+
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
   late Duration _range = _ranges.contains(_settings.chartRange)
       ? _settings.chartRange!
@@ -297,9 +309,14 @@ class DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Redraw only as often as the charts visibly move, and not while
+    // another page is shown.
+    _gate
+      ..minInterval = redrawInterval(_span)
+      ..visible = TickerMode.valuesOf(context).enabled;
     return ListenableBuilder(
       // The settings too: the line style applies at once.
-      listenable: Listenable.merge([controller, _settings]),
+      listenable: Listenable.merge([_gate, _settings]),
       builder: (context, _) => _buildBody(context),
     );
   }

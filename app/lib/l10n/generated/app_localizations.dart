@@ -4054,6 +4054,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Files and smaller folders'**
   String get storageSmallerHere;
+
+  /// Heading in the About dialog: what Afterlag itself costs.
+  ///
+  /// In en, this message translates to:
+  /// **'Afterlag on this computer'**
+  String get footprintTitle;
+
+  /// Row label: the Afterlag app.
+  ///
+  /// In en, this message translates to:
+  /// **'This app'**
+  String get footprintApp;
+
+  /// Row label: Afterlag's optional background service (tm-agent).
+  ///
+  /// In en, this message translates to:
+  /// **'Background service'**
+  String get footprintAgent;
+
+  /// Row label: size of the history database.
+  ///
+  /// In en, this message translates to:
+  /// **'History on disk'**
+  String get footprintStored;
+
+  /// Shown until the app has measured itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Measuring…'**
+  String get footprintMeasuring;
+
+  /// CPU share, memory and disk rate of a process.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU {cpu} · memory {memory} · disk {disk}/s'**
+  String footprintLine(String cpu, String memory, String disk);
+
+  /// Explains the footprint figures.
+  ///
+  /// In en, this message translates to:
+  /// **'Average over the last {minutes, plural, =1{minute} other{{minutes} minutes}}; CPU as a share of the whole computer. The app works hardest while its window is shown: when it is minimised, it only keeps recording.'**
+  String footprintNote(int minutes);
 }
 
 class _AppLocalizationsDelegate

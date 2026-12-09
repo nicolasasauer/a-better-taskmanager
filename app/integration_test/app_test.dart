@@ -350,7 +350,7 @@ void main() {
     );
     final subscription = watchSystem().listen((_) {});
     final file = File('${dir.path}/history.sqlite3');
-    // The writer flushes about once a second; wait until data can be read.
+    // Reading writes what is buffered; the first samples take a moment.
     final now = DateTime.now().millisecondsSinceEpoch;
     var points = <HistoryPointSample>[];
     for (var i = 0; i < 50 && points.isEmpty; i++) {

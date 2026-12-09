@@ -1100,6 +1100,7 @@ enum Command {
     SetRetention(Retention),
     Clear(mpsc::Sender<()>),
     Size(mpsc::Sender<u64>),
+    Flush(mpsc::Sender<()>),
     Stop,
 }
 
@@ -1111,8 +1112,14 @@ pub struct HistoryRecorder {
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
-/// Records buffered before they are written in one transaction.
-const FLUSH_INTERVAL: Duration = Duration::from_secs(1);
+/// Records buffered before they are written in one transaction. Each write
+/// rewrites the touched pages (and an index page) in the write-ahead log, so
+/// writing every second cost about three times the disk writes of writing
+/// every 30 seconds (measured: ~85 vs ~27 MiB an hour for the service on
+/// Linux). The newest half minute is in memory only until then (a crash
+/// loses it); the app asks for it to be written before it reads
+/// ([`HistoryRecorder::flush`]).
+const FLUSH_INTERVAL: Duration = Duration::from_secs(30);
 const MAINTAIN_INTERVAL: Duration = Duration::from_secs(60);
 /// Commands that may wait for the writer; beyond that, records are dropped.
 const QUEUE: usize = 256;
@@ -1151,6 +1158,16 @@ impl HistoryRecorder {
     pub fn clear(&self) {
         let (done, wait) = mpsc::channel();
         if self.tx.send(Command::Clear(done)).is_ok() {
+            let _ = wait.recv();
+        }
+    }
+
+    /// Writes what is buffered now; returns when done. For a reader of the
+    /// file that needs the newest records (they are otherwise written only
+    /// every [`FLUSH_INTERVAL`]).
+    pub fn flush(&self) {
+        let (done, wait) = mpsc::channel();
+        if self.tx.send(Command::Flush(done)).is_ok() {
             let _ = wait.recv();
         }
     }
@@ -1203,6 +1220,13 @@ fn writer(mut store: HistoryStore, rx: Receiver<Command>) {
             }
             Some(Command::Size(reply)) => {
                 let _ = reply.send(store.size_bytes());
+            }
+            Some(Command::Flush(done)) => {
+                if !buffer.is_empty() {
+                    let _ = store.record(&buffer);
+                    buffer.clear();
+                }
+                let _ = done.send(());
             }
             Some(Command::Stop) => break,
             None => {}
@@ -1529,6 +1553,22 @@ mod tests {
         assert!(store.events(6000, 10_000).unwrap().is_empty());
         store.clear().unwrap();
         assert!(store.events(0, 10_000).unwrap().is_empty());
+    }
+
+    #[test]
+    fn flush_writes_what_is_buffered() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = HistoryStore::open(dir.path(), Retention::default()).unwrap();
+        let reader = HistoryStore::open(dir.path(), Retention::default()).unwrap();
+        let recorder = HistoryRecorder::start(store).unwrap();
+        let now = crate::collector::now_ms();
+        assert!(recorder.record(record(now, 10.0, vec![])));
+        recorder.flush();
+        let points = reader.points(now - 1000, now + 1000, 10).unwrap();
+        assert!(
+            !points.is_empty(),
+            "written without waiting for the interval"
+        );
     }
 
     #[test]

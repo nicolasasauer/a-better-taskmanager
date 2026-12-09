@@ -2573,5 +2573,49 @@
       }
     }
   },
-  "storageSmallerHere": "Files and smaller folders"
+  "storageSmallerHere": "Files and smaller folders",
+  "footprintTitle": "Afterlag on this computer",
+  "@footprintTitle": {
+    "description": "Heading in the About dialog: what Afterlag itself costs."
+  },
+  "footprintApp": "This app",
+  "@footprintApp": {
+    "description": "Row label: the Afterlag app."
+  },
+  "footprintAgent": "Background service",
+  "@footprintAgent": {
+    "description": "Row label: Afterlag's optional background service (tm-agent)."
+  },
+  "footprintStored": "History on disk",
+  "@footprintStored": {
+    "description": "Row label: size of the history database."
+  },
+  "footprintMeasuring": "Measuring…",
+  "@footprintMeasuring": {
+    "description": "Shown until the app has measured itself."
+  },
+  "footprintLine": "CPU {cpu} · memory {memory} · disk {disk}/s",
+  "@footprintLine": {
+    "description": "CPU share, memory and disk rate of a process.",
+    "placeholders": {
+      "cpu": {
+        "type": "String"
+      },
+      "memory": {
+        "type": "String"
+      },
+      "disk": {
+        "type": "String"
+      }
+    }
+  },
+  "footprintNote": "Average over the last {minutes, plural, =1{minute} other{{minutes} minutes}}; CPU as a share of the whole computer. The app works hardest while its window is shown: when it is minimised, it only keeps recording.",
+  "@footprintNote": {
+    "description": "Explains the footprint figures.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  }
 }

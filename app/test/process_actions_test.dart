@@ -414,6 +414,22 @@ void main() {
       expect(find.text('editor now uses 2 of 4 cores.'), findsOneWidget);
     });
 
+    testWidgets('opens the program and working folders on click', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 1400);
+      await pumpPage(tester, [process(20, 'editor', exe: '/usr/bin/editor')]);
+      await openDetails(tester, 'editor');
+      await tester.tap(find.byKey(const Key('details-path')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('details-working-dir')));
+      await tester.pumpAndSettle();
+      expect(actions.calls, ['reveal /usr/bin/editor', 'reveal /home/user']);
+      // Copying stays possible.
+      expect(find.byKey(const Key('details-copy-path')), findsOneWidget);
+      expect(find.byKey(const Key('details-copy-working-dir')), findsOneWidget);
+    });
+
     testWidgets('searches the web for the program', (tester) async {
       await pumpPage(tester, [process(20, 'svchost.exe')]);
       await openDetails(tester, 'svchost.exe');

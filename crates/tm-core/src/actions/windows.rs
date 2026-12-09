@@ -193,9 +193,15 @@ pub(super) fn open_url(url: &str) -> Result<(), ActionError> {
 }
 
 pub(super) fn reveal(path: &Path) -> Result<(), ActionError> {
-    // `explorer /select,<path>` opens the folder with the file selected.
-    let mut arg = std::ffi::OsString::from("/select,");
-    arg.push(path.as_os_str());
+    // A folder opens itself; for a file, `explorer /select,<path>` opens
+    // its folder with the file selected.
+    let arg = if path.is_dir() {
+        path.as_os_str().to_owned()
+    } else {
+        let mut arg = std::ffi::OsString::from("/select,");
+        arg.push(path.as_os_str());
+        arg
+    };
     Command::new("explorer")
         .arg(arg)
         .spawn()

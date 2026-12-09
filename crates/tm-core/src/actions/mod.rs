@@ -111,8 +111,8 @@ pub fn set_priority(process: ProcessRef, priority: Priority) -> Result<(), Actio
     platform::set_priority(process.pid, priority)
 }
 
-/// Opens the system file manager with [path] selected (Windows) or its
-/// folder opened (Linux).
+/// Opens the system file manager: a folder [path] itself, a file's folder
+/// with the file selected (Windows) or just its folder (Linux).
 pub fn reveal_in_file_manager(path: &Path) -> Result<(), ActionError> {
     if !path.exists() {
         return Err(ActionError::NotFound);

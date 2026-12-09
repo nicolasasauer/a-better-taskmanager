@@ -1954,6 +1954,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get detailsCopied => 'Copied.';
 
   @override
+  String get detailsOpenFolder => 'Open folder';
+
+  @override
   String get copy => 'Copy';
 
   @override

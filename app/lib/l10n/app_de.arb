@@ -491,6 +491,7 @@
   "detailsHistory": "Letzte {minutes} min",
   "detailsNow": "Jetzt: {value}",
   "detailsCopied": "Kopiert.",
+  "detailsOpenFolder": "Ordner öffnen",
   "copy": "Kopieren",
   "actionSuspend": "Anhalten",
   "actionResume": "Fortsetzen",

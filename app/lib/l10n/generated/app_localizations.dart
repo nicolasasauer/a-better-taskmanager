@@ -377,6 +377,24 @@ abstract class AppLocalizations {
   /// **'None'**
   String get noBusyProcesses;
 
+  /// No description provided for @chartTooltipProcesses.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest processes'**
+  String get chartTooltipProcesses;
+
+  /// No description provided for @chartTooltipClickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click for details'**
+  String get chartTooltipClickHint;
+
+  /// After a process name in the chart tooltip: how many processes of that name were added up.
+  ///
+  /// In en, this message translates to:
+  /// **'×{count}'**
+  String chartTooltipCount(int count);
+
   /// No description provided for @close.
   ///
   /// In en, this message translates to:

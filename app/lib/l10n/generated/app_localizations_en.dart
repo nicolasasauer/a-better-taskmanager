@@ -180,6 +180,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noBusyProcesses => 'None';
 
   @override
+  String get chartTooltipProcesses => 'Busiest processes';
+
+  @override
+  String get chartTooltipClickHint => 'Click for details';
+
+  @override
+  String chartTooltipCount(int count) {
+    return '×$count';
+  }
+
+  @override
   String get close => 'Close';
 
   @override

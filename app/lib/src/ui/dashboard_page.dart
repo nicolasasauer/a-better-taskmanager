@@ -116,6 +116,49 @@ class DashboardPageState extends State<DashboardPage> {
   /// Stored processes at the selected moment; `null` while loading.
   List<HistoryProcess>? _storedTop;
 
+  /// Stored processes at moments the pointer was over, by (moment, span
+  /// read around it), for the charts' tooltips.
+  final _hoverTops = <(int, int), List<HistoryProcess>>{};
+
+  /// The moment being read for a tooltip, and the one the pointer is over
+  /// now (read next): one read at a time, the latest wins.
+  (int, int)? _hoverReading;
+  (int, int)? _hoverWanted;
+
+  /// The stored processes at [ms] for a tooltip; `null` while they are read
+  /// (the tooltip is rebuilt once they are there).
+  List<HistoryProcess>? _storedTopAt(int ms) {
+    final key = (ms, math.max(1000, _span.inMilliseconds ~/ maxStoredPoints));
+    final known = _hoverTops[key];
+    if (known != null) return known;
+    _hoverWanted = key;
+    if (_hoverReading == null) _readHoverTop(key);
+    return null;
+  }
+
+  void _readHoverTop((int, int) key) {
+    final history = _history;
+    if (history == null) return;
+    _hoverReading = key;
+    unawaited(
+      history
+          .processesAt(key.$1, Duration(milliseconds: key.$2))
+          .then((list) => list, onError: (Object _) => const <HistoryProcess>[])
+          .then((list) {
+            if (!mounted) return;
+            if (_hoverTops.length >= 300) _hoverTops.clear();
+            setState(() {
+              _hoverTops[key] = list;
+              _hoverReading = null;
+            });
+            final wanted = _hoverWanted;
+            if (wanted != null && !_hoverTops.containsKey(wanted)) {
+              _readHoverTop(wanted);
+            }
+          }),
+    );
+  }
+
   /// Right edge of the charts while paused; `null` means live.
   int? _endMs;
 
@@ -484,6 +527,13 @@ class DashboardPageState extends State<DashboardPage> {
       for (final e in events)
         if (e.timestampMs == ms) eventText(l10n, locale, e),
     ].join('\n');
+    String processValue(ProcessMetric metric, double v) => switch (metric) {
+      ProcessMetric.cpu => formatPercentPrecise(v, locale),
+      ProcessMetric.gpu => formatPercent(v, locale),
+      ProcessMetric.memory ||
+      ProcessMetric.swap => formatBytes(v.round(), locale),
+      ProcessMetric.disk => l10n.perSecond(formatBytes(v.round(), locale)),
+    };
     Widget chart(
       OverviewChart which,
       List<ChartPoint> points,
@@ -497,6 +547,15 @@ class DashboardPageState extends State<DashboardPage> {
       List<ChartLine> lines = const [],
     }) {
       final format = valueLabel ?? (v) => formatPercent(v, locale);
+      // The processes behind the chart, listed in its tooltip.
+      final metric = switch (which) {
+        OverviewChart.cpu => ProcessMetric.cpu,
+        OverviewChart.memory => ProcessMetric.memory,
+        OverviewChart.diskActive || OverviewChart.disk => ProcessMetric.disk,
+        OverviewChart.gpu => ProcessMetric.gpu,
+        OverviewChart.paging || OverviewChart.swap => ProcessMetric.swap,
+        OverviewChart.network => null,
+      };
       return LiveAreaChart(
         lines: lines,
         points: history?.average ?? points,
@@ -516,6 +575,32 @@ class DashboardPageState extends State<DashboardPage> {
         highlightedMarkers: highlighted,
         markerLabel: markerLabel,
         onSelect: (ms) => _select(ms, which),
+        hoverDetail: metric == null
+            ? null
+            : (ms) {
+                final List<ProcessContribution>? top;
+                if (stored) {
+                  final list = _storedTopAt(ms);
+                  top = list == null
+                      ? null
+                      : _topOf(list, metric, count: _HoverProcesses.all);
+                } else {
+                  final found = controller.processHistory.topAt(
+                    ms,
+                    metric,
+                    count: _HoverProcesses.all,
+                  );
+                  // No process list near that moment (older than kept).
+                  if (found == null || (found.$1 - ms).abs() > 5000) {
+                    return null;
+                  }
+                  top = found.$2;
+                }
+                return _HoverProcesses(
+                  top: top,
+                  format: (v) => processValue(metric, v),
+                );
+              },
         onZoom: _zoomTo,
         onZoomAt: _zoomAt,
         onMouseInside: (inside) => setState(
@@ -1283,6 +1368,7 @@ List<ProcessContribution> _topOf(
     ProcessMetric.memory => p.memory.toDouble(),
     ProcessMetric.disk => p.disk.toDouble(),
     ProcessMetric.swap => (p.swap ?? 0).toDouble(),
+    ProcessMetric.gpu => p.gpu ?? 0,
   };
   final busy = [
     for (final p in processes)
@@ -1471,6 +1557,92 @@ class _TimelineBar extends StatelessWidget {
 }
 
 /// The busiest processes at a selected moment, per resource.
+/// The busiest processes at a moment, in a chart's tooltip: name and value,
+/// highest first. [top] is `null` while they are read from the history.
+class _HoverProcesses extends StatelessWidget {
+  const _HoverProcesses({required this.top, required this.format});
+
+  final List<ProcessContribution>? top;
+  final String Function(double) format;
+
+  /// As many rows as the click details list, so the tooltip keeps its size
+  /// while loading.
+  static const rows = 5;
+
+  /// How many processes to ask for: all, so that processes of the same
+  /// name (a build's compilers, a browser's tabs) add up.
+  static const all = 1 << 20;
+
+  /// [top] summed by name, busiest first, with how many processes each is.
+  static List<(String, double, int)> byName(List<ProcessContribution> top) {
+    final sums = <String, (double, int)>{};
+    for (final c in top) {
+      final (sum, n) = sums[c.name] ?? (0.0, 0);
+      sums[c.name] = (sum + c.value, n + 1);
+    }
+    return [for (final e in sums.entries) (e.key, e.value.$1, e.value.$2)]
+      ..sort((a, b) => b.$2.compareTo(a.$2));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = ChartColors.of(context);
+    final small = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: colors.textPrimary);
+    final muted = small?.copyWith(color: AppTokens.of(context).muted);
+    final top = this.top;
+    final lineHeight = (small?.fontSize ?? 12) * (small?.height ?? 1.4);
+    return Column(
+      key: const Key('chart-tooltip-processes'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.chartTooltipProcesses, style: muted),
+        const SizedBox(height: 2),
+        if (top == null)
+          SizedBox(
+            height: rows * lineHeight,
+            child: Text(l10n.historyLoading, style: muted),
+          )
+        else if (top.isEmpty)
+          Text(l10n.noBusyProcesses, style: small)
+        else
+          for (final (name, value, count) in byName(top).take(rows))
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          name,
+                          style: small,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (count > 1)
+                        Text(' ${l10n.chartTooltipCount(count)}', style: muted),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  format(value),
+                  style: small?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+        const SizedBox(height: 4),
+        Text(l10n.chartTooltipClickHint, style: muted),
+      ],
+    );
+  }
+}
+
 class _TopProcessesCard extends StatelessWidget {
   const _TopProcessesCard({
     required this.time,

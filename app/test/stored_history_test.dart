@@ -12,6 +12,7 @@ import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -202,6 +203,34 @@ void main() {
       find.descendant(of: card, matching: find.text('cl.exe')),
       findsWidgets,
     );
+  });
+
+  testWidgets('hovering a stored span reads the processes of that moment', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.text('1 h'));
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    final rect = tester.getRect(find.byType(LiveAreaChart).first);
+    await mouse.moveTo(rect.center);
+    await tester.pump();
+    final popup = find.byKey(const Key('chart-tooltip-processes'));
+    expect(popup, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(history.processQueries, hasLength(1));
+    expect(
+      find.descendant(of: popup, matching: find.text('cl.exe')),
+      findsOneWidget,
+    );
+    // Moving back onto the same moment reads it only once.
+    await mouse.moveTo(rect.center + const Offset(1, 0));
+    await tester.pumpAndSettle();
+    await mouse.moveTo(rect.center);
+    await tester.pumpAndSettle();
+    expect(history.processQueries, hasLength(1));
   });
 
   testWidgets('a live stored span refreshes as time goes on', (tester) async {

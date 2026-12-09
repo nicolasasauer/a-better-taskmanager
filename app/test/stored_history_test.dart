@@ -135,6 +135,9 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('1 h'));
     await tester.pumpAndSettle();
+    // The drives' charts are with the disk.
+    await tester.tap(find.byKey(const Key('stat-disk')));
+    await tester.pumpAndSettle();
 
     expect(find.text('Disk active time (per drive)'), findsOneWidget);
     Finder inLegend(String text) => find.descendant(
@@ -159,6 +162,9 @@ void main() {
   ) async {
     await pump(tester);
     await tester.tap(find.text('1 h'));
+    await tester.pumpAndSettle();
+    // The drives' charts are with the disk.
+    await tester.tap(find.byKey(const Key('stat-disk')));
     await tester.pumpAndSettle();
     expect(find.text('Disk active time (busiest drive)'), findsOneWidget);
   });

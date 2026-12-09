@@ -4330,6 +4330,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'CPU usage of each of the {count} logical processors'**
   String perCoreChartsLabel(int count);
+
+  /// No description provided for @overviewSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary'**
+  String get overviewSummary;
+
+  /// No description provided for @overviewSummaryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU and memory over time – a tile above shows all charts of its resource.'**
+  String get overviewSummaryHint;
+
+  /// No description provided for @overviewSectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'All charts of this resource; its tile again goes back.'**
+  String get overviewSectionHint;
+
+  /// No description provided for @overviewBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the summary'**
+  String get overviewBack;
+
+  /// No description provided for @overviewShowDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Click for all its charts'**
+  String get overviewShowDetails;
+
+  /// No description provided for @statusCalm.
+  ///
+  /// In en, this message translates to:
+  /// **'All quiet'**
+  String get statusCalm;
+
+  /// No description provided for @statusCalmDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is putting much load on the computer right now.'**
+  String get statusCalmDetail;
+
+  /// No description provided for @statusCpuBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The processor is very busy ({percent})'**
+  String statusCpuBusy(String percent);
+
+  /// No description provided for @statusMemorySwapping.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory is running out – the system is moving it to the disk'**
+  String get statusMemorySwapping;
+
+  /// No description provided for @statusMemoryTight.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory is getting tight'**
+  String get statusMemoryTight;
+
+  /// No description provided for @statusDiskBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'{drive} is at its limit ({percent} active)'**
+  String statusDiskBusy(String drive, String percent);
+
+  /// No description provided for @statusGpuBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The graphics card is fully busy ({percent})'**
+  String statusGpuBusy(String percent);
+
+  /// No description provided for @statusMostly.
+  ///
+  /// In en, this message translates to:
+  /// **'Mostly {process} ({value})'**
+  String statusMostly(String process, String value);
+
+  /// No description provided for @statusOpenProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the details of {process}'**
+  String statusOpenProcess(String process);
+
+  /// No description provided for @liveStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get liveStatus;
+
+  /// No description provided for @momentHintHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide this hint'**
+  String get momentHintHide;
 }
 
 class _AppLocalizationsDelegate

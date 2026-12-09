@@ -2769,4 +2769,65 @@ class AppLocalizationsDe extends AppLocalizations {
   String perCoreChartsLabel(int count) {
     return 'CPU-Auslastung jedes der $count logischen Prozessoren';
   }
+
+  @override
+  String get overviewSummary => 'Überblick';
+
+  @override
+  String get overviewSummaryHint =>
+      'Verlauf von CPU und Arbeitsspeicher – eine Kachel oben zeigt alle Diagramme dazu.';
+
+  @override
+  String get overviewSectionHint =>
+      'Alle Diagramme dazu; ein weiterer Klick auf die Kachel führt zurück.';
+
+  @override
+  String get overviewBack => 'Zurück zum Überblick';
+
+  @override
+  String get overviewShowDetails => 'Klicken für alle Diagramme';
+
+  @override
+  String get statusCalm => 'Alles ruhig';
+
+  @override
+  String get statusCalmDetail => 'Nichts lastet den Computer gerade stark aus.';
+
+  @override
+  String statusCpuBusy(String percent) {
+    return 'Der Prozessor ist stark ausgelastet ($percent)';
+  }
+
+  @override
+  String get statusMemorySwapping =>
+      'Der Arbeitsspeicher reicht nicht – das System lagert auf den Datenträger aus';
+
+  @override
+  String get statusMemoryTight => 'Der Arbeitsspeicher wird knapp';
+
+  @override
+  String statusDiskBusy(String drive, String percent) {
+    return '$drive ist am Limit ($percent aktiv)';
+  }
+
+  @override
+  String statusGpuBusy(String percent) {
+    return 'Die Grafikkarte ist voll ausgelastet ($percent)';
+  }
+
+  @override
+  String statusMostly(String process, String value) {
+    return 'Vor allem $process ($value)';
+  }
+
+  @override
+  String statusOpenProcess(String process) {
+    return 'Details zu $process anzeigen';
+  }
+
+  @override
+  String get liveStatus => 'Live';
+
+  @override
+  String get momentHintHide => 'Hinweis ausblenden';
 }

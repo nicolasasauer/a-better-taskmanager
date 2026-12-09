@@ -2799,5 +2799,36 @@
         "type": "int"
       }
     }
-  }
+  },
+  "overviewSummary": "Summary",
+  "overviewSummaryHint": "CPU and memory over time – a tile above shows all charts of its resource.",
+  "overviewSectionHint": "All charts of this resource; its tile again goes back.",
+  "overviewBack": "Back to the summary",
+  "overviewShowDetails": "Click for all its charts",
+  "statusCalm": "All quiet",
+  "statusCalmDetail": "Nothing is putting much load on the computer right now.",
+  "statusCpuBusy": "The processor is very busy ({percent})",
+  "@statusCpuBusy": {
+    "placeholders": { "percent": {"type": "String"} }
+  },
+  "statusMemorySwapping": "Memory is running out – the system is moving it to the disk",
+  "statusMemoryTight": "Memory is getting tight",
+  "statusDiskBusy": "{drive} is at its limit ({percent} active)",
+  "@statusDiskBusy": {
+    "placeholders": { "drive": {"type": "String"}, "percent": {"type": "String"} }
+  },
+  "statusGpuBusy": "The graphics card is fully busy ({percent})",
+  "@statusGpuBusy": {
+    "placeholders": { "percent": {"type": "String"} }
+  },
+  "statusMostly": "Mostly {process} ({value})",
+  "@statusMostly": {
+    "placeholders": { "process": {"type": "String"}, "value": {"type": "String"} }
+  },
+  "statusOpenProcess": "Show the details of {process}",
+  "@statusOpenProcess": {
+    "placeholders": { "process": {"type": "String"} }
+  },
+  "liveStatus": "Live",
+  "momentHintHide": "Hide this hint"
 }

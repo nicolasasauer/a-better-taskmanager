@@ -705,5 +705,21 @@
   "perCoreTotal": "Gesamt",
   "perCoreSwitchHint": "Zwischen der Gesamtauslastung und einem Diagramm je logischem Prozessor umschalten",
   "perCoreLiveOnly": "Pro Kern gibt es nur für den Live-Zeitraum, nicht für den gespeicherten Verlauf",
-  "perCoreChartsLabel": "CPU-Auslastung jedes der {count} logischen Prozessoren"
+  "perCoreChartsLabel": "CPU-Auslastung jedes der {count} logischen Prozessoren",
+  "overviewSummary": "Überblick",
+  "overviewSummaryHint": "Verlauf von CPU und Arbeitsspeicher – eine Kachel oben zeigt alle Diagramme dazu.",
+  "overviewSectionHint": "Alle Diagramme dazu; ein weiterer Klick auf die Kachel führt zurück.",
+  "overviewBack": "Zurück zum Überblick",
+  "overviewShowDetails": "Klicken für alle Diagramme",
+  "statusCalm": "Alles ruhig",
+  "statusCalmDetail": "Nichts lastet den Computer gerade stark aus.",
+  "statusCpuBusy": "Der Prozessor ist stark ausgelastet ({percent})",
+  "statusMemorySwapping": "Der Arbeitsspeicher reicht nicht – das System lagert auf den Datenträger aus",
+  "statusMemoryTight": "Der Arbeitsspeicher wird knapp",
+  "statusDiskBusy": "{drive} ist am Limit ({percent} aktiv)",
+  "statusGpuBusy": "Die Grafikkarte ist voll ausgelastet ({percent})",
+  "statusMostly": "Vor allem {process} ({value})",
+  "statusOpenProcess": "Details zu {process} anzeigen",
+  "liveStatus": "Live",
+  "momentHintHide": "Hinweis ausblenden"
 }

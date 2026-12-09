@@ -2755,4 +2755,66 @@ class AppLocalizationsEn extends AppLocalizations {
   String perCoreChartsLabel(int count) {
     return 'CPU usage of each of the $count logical processors';
   }
+
+  @override
+  String get overviewSummary => 'Summary';
+
+  @override
+  String get overviewSummaryHint =>
+      'CPU and memory over time – a tile above shows all charts of its resource.';
+
+  @override
+  String get overviewSectionHint =>
+      'All charts of this resource; its tile again goes back.';
+
+  @override
+  String get overviewBack => 'Back to the summary';
+
+  @override
+  String get overviewShowDetails => 'Click for all its charts';
+
+  @override
+  String get statusCalm => 'All quiet';
+
+  @override
+  String get statusCalmDetail =>
+      'Nothing is putting much load on the computer right now.';
+
+  @override
+  String statusCpuBusy(String percent) {
+    return 'The processor is very busy ($percent)';
+  }
+
+  @override
+  String get statusMemorySwapping =>
+      'Memory is running out – the system is moving it to the disk';
+
+  @override
+  String get statusMemoryTight => 'Memory is getting tight';
+
+  @override
+  String statusDiskBusy(String drive, String percent) {
+    return '$drive is at its limit ($percent active)';
+  }
+
+  @override
+  String statusGpuBusy(String percent) {
+    return 'The graphics card is fully busy ($percent)';
+  }
+
+  @override
+  String statusMostly(String process, String value) {
+    return 'Mostly $process ($value)';
+  }
+
+  @override
+  String statusOpenProcess(String process) {
+    return 'Show the details of $process';
+  }
+
+  @override
+  String get liveStatus => 'Live';
+
+  @override
+  String get momentHintHide => 'Hide this hint';
 }

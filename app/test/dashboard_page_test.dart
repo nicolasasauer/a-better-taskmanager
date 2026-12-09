@@ -9,6 +9,7 @@ import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
 import 'package:a_better_taskmanager/src/ui/process_details_sheet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,12 @@ final _page = find
 
 Finder _inTile(String key, String text) =>
     find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
+
+/// Shows a resource's charts by tapping its tile, e.g. `stat-disk`.
+Future<void> _open(WidgetTester tester, String tile) async {
+  await tester.tap(find.byKey(Key(tile)));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   late StreamController<SystemSample> stream;
@@ -354,6 +361,7 @@ void main() {
     expect(controller.disk.last.value, 500 * mb);
     expect(controller.unattributedDiskAt(30000), 498 * mb);
 
+    await _open(tester, 'stat-disk');
     final chart = find.byKey(const Key('chart-disk'));
     await tester.ensureVisible(chart);
     await tester.pumpAndSettle();
@@ -455,9 +463,10 @@ void main() {
       find.byKey(const Key('paused-banner'), skipOffstage: false),
       findsOneWidget,
     );
-    // Scrolled up to the CPU chart, with the busiest processes below it.
+    // The CPU chart in view, with the busiest processes below it.
     final cpu = find.byType(LiveAreaChart).first;
-    expect(tester.getRect(cpu).top, inInclusiveRange(0, 200));
+    expect(tester.getRect(cpu).top, greaterThanOrEqualTo(0));
+    expect(tester.getRect(cpu).bottom, lessThanOrEqualTo(1600));
     final top = find.byKey(const Key('top-processes'));
     expect(top, findsOneWidget);
     expect(tester.getTopLeft(top).dy, greaterThan(tester.getRect(cpu).bottom));
@@ -488,9 +497,9 @@ void main() {
       );
     }
     await tester.pumpAndSettle();
+    // The summary shows CPU and memory only; the event leads further.
     final swapChart = find.byKey(const Key('chart-swap'), skipOffstage: false);
-    expect(swapChart, findsOneWidget);
-    expect(find.text('Swap in use', skipOffstage: false), findsOneWidget);
+    expect(swapChart, findsNothing);
 
     const text = 'Swap grew by 2.0 GB – most from browser (+2.0 GB)';
     final event = find.descendant(
@@ -501,8 +510,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(event);
     await tester.pumpAndSettle();
-    // The swap chart in view (it is the last one, so it may not reach
-    // the top), with the processes of that moment.
+    // The memory charts, with the swap chart in view and the processes
+    // of that moment.
+    expect(find.text('Swap in use'), findsOneWidget);
+    expect(find.byKey(const Key('overview-back')), findsOneWidget);
     final rect = tester.getRect(swapChart);
     expect(rect.top, greaterThanOrEqualTo(0));
     expect(rect.bottom, lessThanOrEqualTo(1600));
@@ -562,12 +573,12 @@ void main() {
     final slider = find.byKey(const Key('timeline-slider'));
     expect(tester.widget<Slider>(slider).onChanged, isNull);
     final charts = find.byType(LiveAreaChart);
-    final before = [for (var i = 0; i < 3; i++) tester.getRect(charts.at(i))];
+    final before = [for (var i = 0; i < 2; i++) tester.getRect(charts.at(i))];
 
     await tester.tap(find.byKey(const Key('pause-toggle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('paused-banner')), findsOneWidget);
-    expect([for (var i = 0; i < 3; i++) tester.getRect(charts.at(i))], before);
+    expect([for (var i = 0; i < 2; i++) tester.getRect(charts.at(i))], before);
   });
 
   testWidgets('dragging the slider pauses and scrolls back', (tester) async {
@@ -705,7 +716,19 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.text('Paging between memory and disk'), findsNothing);
+    await _open(tester, 'stat-pressure');
     expect(find.text('Paging between memory and disk'), findsOneWidget);
+    // Said in the first line too, with the program using the most memory.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('status-headline')),
+        matching: find.text(
+          'Memory is running out – the system is moving it to the disk',
+        ),
+      ),
+      findsOneWidget,
+    );
     final tooltip = tester.widget<Tooltip>(
       find.descendant(of: tile, matching: find.byType(Tooltip)).first,
     );
@@ -735,6 +758,8 @@ void main() {
     await tester.pumpWidget(shell());
     stream.add(sample(t: 0, paging: paging(pageIn: null, pageOut: null)));
     await tester.pumpAndSettle();
+    await _open(tester, 'stat-memory');
+    expect(find.byKey(const Key('chart-memory')), findsOneWidget);
     expect(find.text('Paging between memory and disk'), findsNothing);
   });
 
@@ -757,6 +782,7 @@ void main() {
       findsOneWidget,
     );
 
+    await _open(tester, 'stat-disk');
     final drives = find.byKey(const Key('drives'));
     await tester.scrollUntilVisible(drives, 300, scrollable: _page);
     Finder inDrives(String text) =>
@@ -780,12 +806,15 @@ void main() {
     expect(legendOf('chart-diskActive', 'Disk 0 (C:)'), findsOneWidget);
     expect(legendOf('chart-diskActive', 'Fast SSD'), findsOneWidget);
     expect(legendOf('chart-diskActive', '64%'), findsOneWidget);
-    expect(legendOf('chart-network', 'Ethernet'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Network (per adapter)'),
-      300,
+      find.byKey(const Key('stat-network')),
+      -300,
       scrollable: _page,
     );
+    await _open(tester, 'stat-network');
+    expect(find.text('Network (per adapter)'), findsOneWidget);
+    expect(legendOf('chart-network', 'Ethernet'), findsOneWidget);
+    expect(find.byKey(const Key('drives')), findsNothing, reason: 'disk only');
   });
 
   testWidgets('shows GPU usage per engine and memory', (tester) async {
@@ -812,6 +841,7 @@ void main() {
     expect(_inTile('stat-gpu', '72%'), findsOneWidget);
     expect(_inTile('stat-gpu', '3.0 GB of 8.0 GB VRAM'), findsOneWidget);
 
+    await _open(tester, 'stat-gpu');
     final gpus = find.byKey(const Key('gpus'));
     await tester.scrollUntilVisible(gpus, 300, scrollable: _page);
     Finder inGpus(String text) =>
@@ -843,6 +873,7 @@ void main() {
       _inTile('stat-gpu', 'Dieser Treiber meldet keine GPU-Auslastung.'),
       findsOneWidget,
     );
+    await _open(tester, 'stat-gpu');
     await tester.scrollUntilVisible(
       find.byKey(const Key('gpus')),
       300,
@@ -1094,23 +1125,52 @@ void main() {
       }
     }
 
-    testWidgets('a tile scrolls to its chart; processes open the list', (
+    testWidgets('a tile shows its resource and is remembered; tapped again '
+        'or with the button it goes back; processes open the list', (
       tester,
     ) async {
-      tester.view.physicalSize = const Size(1200, 700);
-      await tester.pumpWidget(shell());
+      final settings = AppSettings.inMemory();
+      await tester.pumpWidget(shell(settings: settings));
       feed();
       await tester.pumpAndSettle();
-      final network = find.byKey(const Key('stat-network'));
-      expect(network, findsOneWidget);
       final chart = find.byKey(const Key('chart-network'), skipOffstage: false);
-      expect(tester.getRect(chart).top, greaterThan(700), reason: 'below');
-      await tester.tap(network);
-      await tester.pumpAndSettle();
-      expect(tester.getRect(chart).top, inInclusiveRange(0, 200));
+      final section = find.byKey(const Key('overview-section'));
+      Finder inSection(String text) =>
+          find.descendant(of: section, matching: find.text(text));
+      Matcher selected(bool value) => isSemantics(isSelected: value);
+      SemanticsNode tile(String key) => tester.getSemantics(
+        find.descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byType(InkWell),
+        ),
+      );
+      // The summary: CPU and memory, and what happened.
+      expect(inSection('Summary'), findsOneWidget);
+      expect(chart, findsNothing);
+      expect(find.byKey(const Key('chart-cpu')), findsOneWidget);
+      expect(find.byKey(const Key('events')), findsOneWidget);
+      expect(find.byKey(const Key('overview-back')), findsNothing);
 
-      await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
+      await _open(tester, 'stat-network');
+      expect(chart, findsOneWidget);
+      expect(find.byKey(const Key('chart-cpu')), findsNothing);
+      expect(find.byKey(const Key('events')), findsNothing);
+      expect(inSection('Network'), findsOneWidget);
+      expect(tile('stat-network'), selected(true));
+      expect(tile('stat-cpu'), selected(false));
+      expect(settings.overviewSection, OverviewSection.network);
+
+      // Tapped again: back to the summary; so does the button.
+      await _open(tester, 'stat-network');
+      expect(chart, findsNothing);
+      expect(settings.overviewSection, OverviewSection.summary);
+      await _open(tester, 'stat-cpu');
+      expect(find.byKey(const Key('chart-cpu')), findsOneWidget);
+      expect(find.byKey(const Key('chart-memory')), findsNothing);
+      await tester.tap(find.byKey(const Key('overview-back')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chart-memory')), findsOneWidget);
+
       await tester.tap(find.byKey(const Key('stat-processes')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('process-search')), findsOneWidget);
@@ -1170,7 +1230,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(panel, findsNothing, reason: 'back on the overview');
       final memory = find.byKey(const Key('chart-memory'));
-      expect(tester.getRect(memory).top, inInclusiveRange(0, 200));
+      expect(tester.getRect(memory).top, greaterThanOrEqualTo(0));
+      expect(tester.getRect(memory).bottom, lessThanOrEqualTo(900));
+
+      // A chart the summary doesn't show: its resource is opened.
+      await tester.tap(find.byTooltip('Processes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('live-gpu')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chart-gpu')), findsOneWidget);
+      expect(settings.overviewSection, OverviewSection.gpu);
     });
 
     testWidgets('narrow windows have no live panel', (tester) async {
@@ -1183,5 +1252,133 @@ void main() {
       expect(find.byKey(const Key('live-panel')), findsNothing);
       expect(find.byKey(const Key('live-panel-toggle')), findsNothing);
     });
+  });
+
+  group('status line', () {
+    Finder inStatus(String text) => find.descendant(
+      of: find.byKey(const Key('status-headline')),
+      matching: find.text(text),
+    );
+
+    testWidgets('says all is quiet, in English and German', (tester) async {
+      await tester.pumpWidget(shell());
+      stream.add(sample(t: 0, cpu: 10, processes: [process(1, 'idle')]));
+      await tester.pumpAndSettle();
+      expect(inStatus('All quiet'), findsOneWidget);
+      expect(
+        inStatus('Nothing is putting much load on the computer right now.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('status-open-process')), findsNothing);
+
+      await tester.pumpWidget(shell(locale: const Locale('de')));
+      await tester.pumpAndSettle();
+      expect(inStatus('Alles ruhig'), findsOneWidget);
+    });
+
+    testWidgets('names the program behind a busy processor and opens it; '
+        'nothing below moves', (tester) async {
+      await tester.pumpWidget(shell());
+      stream.add(sample(t: 0, cpu: 10, processes: [process(1, 'idle')]));
+      await tester.pumpAndSettle();
+      final tiles = tester.getRect(find.byKey(const Key('kpi-strip')));
+      for (var t = 1000; t <= 6000; t += 1000) {
+        stream.add(
+          sample(
+            t: t,
+            cpu: 95,
+            processes: [
+              process(1, 'idle', cpu: 1),
+              process(2, 'compiler', cpu: 50),
+              process(3, 'compiler', cpu: 30),
+              process(4, 'browser', cpu: 10),
+            ],
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(inStatus('The processor is very busy (95%)'), findsOneWidget);
+      // Its processes added up.
+      expect(inStatus('Mostly compiler (80.0%)'), findsOneWidget);
+      expect(tester.getRect(find.byKey(const Key('kpi-strip'))), tiles);
+
+      await tester.tap(find.byKey(const Key('status-open-process')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProcessDetailsSheet), findsOneWidget);
+    });
+
+    testWidgets('shows a load at once and keeps it until clearly lower', (
+      tester,
+    ) async {
+      await tester.pumpWidget(shell());
+      Future<void> feed(int from, int to, double cpu) async {
+        for (var t = from; t <= to; t += 1000) {
+          stream.add(
+            sample(
+              t: t,
+              cpu: cpu,
+              processes: [process(1, 'game', cpu: cpu)],
+            ),
+          );
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await feed(0, 5000, 10);
+      expect(inStatus('All quiet'), findsOneWidget);
+      // Two seconds of load are enough.
+      await feed(6000, 8000, 95);
+      expect(inStatus('The processor is very busy (95%)'), findsOneWidget);
+      // Just below the limit: still said.
+      await feed(9000, 11000, 80);
+      expect(inStatus('The processor is very busy (80%)'), findsOneWidget);
+      await feed(12000, 14000, 70);
+      expect(inStatus('All quiet'), findsOneWidget);
+      // Below the limit from quiet: not said.
+      await feed(15000, 17000, 80);
+      expect(inStatus('All quiet'), findsOneWidget);
+    });
+
+    testWidgets('names a drive at its limit', (tester) async {
+      await tester.pumpWidget(shell());
+      for (var t = 0; t <= 3000; t += 1000) {
+        stream.add(
+          sample(
+            t: t,
+            cpu: 10,
+            drives: [drive('0 C:', active: 100, read: 50 << 20)],
+            processes: [process(1, 'backup', write: 40 << 20)],
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(
+        inStatus('Disk 0 (C:) is at its limit (100% active)'),
+        findsOneWidget,
+      );
+      expect(inStatus('Mostly backup (40.0 MB/s)'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the hint on the charts can be put away, and stays away', (
+    tester,
+  ) async {
+    final settings = AppSettings.inMemory();
+    await tester.pumpWidget(shell(settings: settings));
+    stream.add(sample(t: 0));
+    await tester.pumpAndSettle();
+    final hint = find.textContaining('Click a chart to see');
+    expect(hint, findsOneWidget);
+    final charts = tester.getRect(find.byKey(const Key('chart-cpu')));
+    await tester.tap(find.byKey(const Key('hide-moment-hint')));
+    await tester.pumpAndSettle();
+    expect(hint, findsNothing);
+    expect(find.text('Live'), findsOneWidget);
+    expect(settings.momentHintHidden, isTrue);
+    expect(
+      tester.getRect(find.byKey(const Key('chart-cpu'))),
+      charts,
+      reason: 'nothing below moves',
+    );
   });
 }

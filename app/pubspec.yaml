@@ -136,5 +136,6 @@ msix_config:
   logo_path: assets/icon/app_icon.png
   languages: en-us, de-de
   capabilities: internetClient
+  executable_file_name: afterlag.exe
   build_windows: false
   install_certificate: false

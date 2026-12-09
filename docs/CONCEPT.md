@@ -168,6 +168,84 @@ Usability is a feature, not polish. Every change is checked against these rules:
    small and steady; end-process actions don't depend on a fresh sample. Checked under synthetic load
    (CPU, memory and disk stress) before releases.
 
+### 2.6 Visualisation concept
+Afterlag should show at a glance **which process loads which hardware, and how much** – now and at any
+moment in the past. The UI answers questions instead of only showing data: *Who is slowing the computer
+down right now? Why did it stutter at 14:32?*
+
+**Principles**
+- **Overview first, details on demand** (usability principle 4): little by default, more on hover or click.
+- **As clear as the Windows Task Manager**, without copying its tab layout.
+- **Accurate:** charts show what the hardware really did, never smoothed or prettified values
+  (downsampled history keeps the peaks, section 7).
+- **One shared timeline:** every view hangs on the same time and can be scrubbed together.
+
+**Overview page**
+- **Small multiples:** many compact tiles in a grid, sparkline style without axes, labelled only with the
+  current value and the maximum. They show trends, nothing more.
+- **Focus chart on top:** the tile that is hovered or clicked appears large, with all details and the split
+  by process.
+- **Synchronised hover line:** every tile shows the same vertical time line, so the same moment is visible
+  everywhere.
+- **Density switch:** compact, normal or large tiles.
+- **Hardware map (optional):** a schematic view of CPU cores, RAM, GPU with VRAM, drives and network, with
+  the processes visibly flowing into them.
+
+**Chart types**
+
+| Chart | Shows | For |
+|---|---|---|
+| Stacked areas over time | Load per resource, one layer per app | Seeing who caused a spike |
+| Treemap | RAM share as tile size, CPU load as colour | Memory split at the chosen moment |
+| Heatmap rows | One row per app, colour intensity = load | Recurring patterns (what starts every morning at 9) |
+| Event markers | Process starts, crashes, lags as clickable points | Finding out afterwards why it stuttered |
+
+Stacked areas show the **top 5 apps per resource** by default, the rest as one grey layer "Other".
+
+**Interaction** – from live to hover, click and the details; freezing on hover stays the core:
+1. **Live:** charts run in real time.
+2. **Hover freezes:** the chart stops under the pointer; a hint "Paused at 14:32:05" says that one is
+   looking at the past.
+3. **Click pins:** the moment stays frozen when the pointer moves on; the details open.
+4. **Back to live:** one button ends the pause or the pin.
+
+The details list every process at that moment with path, command line, parent, start time and a mini
+history around the moment; every path opens its folder; a right click offers **"Highlight in all charts"**.
+Instead of many single switches there are **presets** ("Gaming", "Find a memory leak", "Background load").
+
+**Look and feel** – the feeling that "something is missing" mostly comes from missing explanations and
+hard transitions:
+- **Fixed app colours:** every app has the same colour everywhere, in every chart and list.
+- **Contrast through focus:** the chosen app stands out, everything else steps back.
+- **Smooth transitions** on hover, zoom and view changes, without jumps (respecting "reduce motion").
+- **Automatic explanations** right on the timeline ("Lag at 14:32: Chrome filled the VRAM").
+- **A calm, modern UI:** few frames and lines, the data in front.
+
+**Order of work and status**
+
+| # | Step | Status |
+|---|---|---|
+| 1 | Fixed app colours and focus highlighting | 🚧 |
+| 2 | Overview as small multiples + focus chart, with density switch | open (the live panel and the per-core charts are first pieces) |
+| 3 | Synchronised hover line across all charts; "paused" hint and "back to live" | hint and button ✅, synchronised line open |
+| 4 | Stacked areas with top 5 + "Other" | open |
+| 5 | Details with command line, parent, start time, mini history and clickable paths | ✅ (process details sheet; path → "open folder") |
+| 6 | Event markers and automatic explanations | markers ✅, explanations partly (events name their cause) |
+| 7 | Treemap, heatmap rows and presets | storage treemap ✅, RAM treemap, heatmap and presets open |
+| 8 | Optional: hardware map | open |
+
+What already works well stays: freezing on hover and pinning by click with the details.
+
+**Usability impact** (checked against section 2.5)
+- *Helps most:* fixed colours and the stacked areas answer "who?" without reading a list (principle 3);
+  the synchronised line and focus make one moment comparable across resources; presets replace settings
+  hunting (principle 4).
+- *Watch out for:* colour must never be the only signal – names stay next to every swatch, the focused
+  line also differs in width (principle 6); small multiples must not shrink below readable size on narrow
+  windows (principle 8); hover-to-focus must not swap the big chart while the pointer crosses the grid
+  (principle 1: a short delay, a click to keep it); animations stay short and are skipped under load and
+  with "reduce motion" (principle 9).
+
 ## 3. Platforms – realistic expectations
 
 | Platform | What works | Limitations |
@@ -357,7 +435,7 @@ Done:
 
 Open, **without admin rights** (next):
 - "What's going on?" summary sentence + traffic light (phase 4 in the roadmap, but it needs no rights).
-- Stacked area charts per app; consistent colour per app across charts.
+- Stacked area charts per app; consistent colour per app across charts (the visualisation concept, section 2.6).
 - RAM breakdown (treemap: apps, cache, compressed, standby) and memory compression.
 - CPU breakdown: user vs. kernel time per process, system-wide DPC/ISR time.
 - Temperatures, clock speeds, fans, battery (where readable without a driver).
@@ -434,6 +512,7 @@ sends licence keys (e.g. Lemon Squeezy or Paddle), and as an in-app purchase in 
 | 2026-12-07 | Sampling rate | **Tiered, faster than the Windows Task Manager:** system totals every 100 ms (10 Hz), process list every 0.5–1 s, adjustable by the user; high-resolution mode via the service in phase 2 (see "Sampling rates" in section 4). |
 | 2026-12-09 | Business model | **Free core, one-time Pro purchase, no subscription** (section 6.2). Free solves the problem; Pro adds comfort and reach (remote view, unlimited history, rules, several computers). The user's data stays theirs and exportable; no account, no telemetry; the code stays open source. |
 | 2026-12-09 | Name | **Afterlag** (was the working title "a-better-taskmanager"; "Better Task Manager" is another product). It says when you open the app – after the lag – and what sets it apart: looking back. In the Store, the short description carries the question "why was my PC slow?". Only names change: the Store package identity, the Android application ID, the Dart package name, the background service's name and the folders where data is kept stay as they were, so updates and existing histories keep working. Website: `afterlag.nicolas-iot.eu`, the old `taskmanager.` subdomain redirects there. |
+| 2026-12-09 | Visualisation | **Visualisation concept adopted** (section 2.6): small multiples with a focus chart, one shared timeline, fixed app colours, stacked areas (top 5 + "Other"), focus highlighting across charts. Built step by step, starting with app colours and focus. |
 
 ## 8. Open questions
 

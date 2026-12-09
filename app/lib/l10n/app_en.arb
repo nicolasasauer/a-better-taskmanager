@@ -1782,6 +1782,10 @@
   "@detailsCopied": {
     "description": "Process details: snack bar"
   },
+  "detailsOpenFolder": "Open folder",
+  "@detailsOpenFolder": {
+    "description": "Process details: tooltip of the clickable working folder"
+  },
   "copy": "Copy",
   "@copy": {
     "description": "Tooltip of copy buttons"

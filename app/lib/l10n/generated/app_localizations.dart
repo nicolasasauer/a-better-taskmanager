@@ -3041,6 +3041,12 @@ abstract class AppLocalizations {
   /// **'Copied.'**
   String get detailsCopied;
 
+  /// Process details: tooltip of the clickable working folder
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder'**
+  String get detailsOpenFolder;
+
   /// Tooltip of copy buttons
   ///
   /// In en, this message translates to:

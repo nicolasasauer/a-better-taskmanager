@@ -655,6 +655,8 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
         value: info?.exePath ?? _process.exePath,
         loading: loading,
         copyable: true,
+        openTooltip: l10n.actionReveal,
+        onOpen: _busy ? null : _reveal,
       ),
       _InfoRow(
         id: 'command-line',
@@ -670,6 +672,8 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
         value: info?.workingDir,
         loading: loading,
         copyable: true,
+        openTooltip: l10n.detailsOpenFolder,
+        onOpen: _busy ? null : _reveal,
       ),
       _InfoRow(
         id: 'user',
@@ -745,6 +749,8 @@ class _InfoRow extends StatelessWidget {
     this.maxLines = 2,
     this.hint,
     this.warning = false,
+    this.onOpen,
+    this.openTooltip,
   });
 
   final String id;
@@ -756,6 +762,11 @@ class _InfoRow extends StatelessWidget {
   final String? hint;
   final bool warning;
 
+  /// Opens the value (a path) in the file manager; the value then reads
+  /// as a link. Null while that isn't possible.
+  final void Function(String value)? onOpen;
+  final String? openTooltip;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -766,7 +777,15 @@ class _InfoRow extends StatelessWidget {
     );
     final value = this.value;
     Widget text;
-    if (value != null) {
+    if (value != null && onOpen != null) {
+      text = _PathLink(
+        key: Key('details-$id'),
+        path: value,
+        maxLines: maxLines,
+        tooltip: openTooltip,
+        onOpen: () => onOpen!(value),
+      );
+    } else if (value != null) {
       text = SelectableText(
         value,
         key: Key('details-$id'),
@@ -878,6 +897,61 @@ class _InfoRow extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// A path that opens in the file manager on click: link colour, underlined
+/// while hovered.
+class _PathLink extends StatefulWidget {
+  const _PathLink({
+    super.key,
+    required this.path,
+    required this.maxLines,
+    required this.tooltip,
+    required this.onOpen,
+  });
+
+  final String path;
+  final int maxLines;
+  final String? tooltip;
+  final VoidCallback onOpen;
+
+  @override
+  State<_PathLink> createState() => _PathLinkState();
+}
+
+class _PathLinkState extends State<_PathLink> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.primary;
+    final link = Semantics(
+      link: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onOpen,
+          child: Text(
+            widget.path,
+            maxLines: widget.maxLines,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: color,
+              decoration: _hovered
+                  ? TextDecoration.underline
+                  : TextDecoration.none,
+              decorationColor: color,
+            ),
+          ),
+        ),
+      ),
+    );
+    final tooltip = widget.tooltip;
+    return tooltip == null ? link : Tooltip(message: tooltip, child: link);
   }
 }
 

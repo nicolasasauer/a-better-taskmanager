@@ -1968,6 +1968,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get detailsCopied => 'Kopiert.';
 
   @override
+  String get detailsOpenFolder => 'Ordner öffnen';
+
+  @override
   String get copy => 'Kopieren';
 
   @override

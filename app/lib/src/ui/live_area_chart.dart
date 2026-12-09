@@ -1174,3 +1174,21 @@ class ChartLineSample extends CustomPainter {
   @override
   bool shouldRepaint(ChartLineSample old) => old.line != line;
 }
+
+/// The height of the charts below it: the overview makes them taller where
+/// a resource's charts have the window to themselves.
+class ChartHeight extends InheritedWidget {
+  const ChartHeight({super.key, required this.height, required super.child});
+
+  final double height;
+
+  /// The usual height of a chart.
+  static const normal = 180.0;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ChartHeight>()?.height ??
+      normal;
+
+  @override
+  bool updateShouldNotify(ChartHeight old) => old.height != height;
+}

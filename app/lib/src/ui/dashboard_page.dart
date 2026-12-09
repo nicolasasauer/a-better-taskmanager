@@ -1544,6 +1544,21 @@ class DashboardPageState extends State<DashboardPage> {
             if (_shows(_section, c.$1)) c,
         ];
         final summary = _section == OverviewSection.summary;
+        // A resource whose charts are all there is to see (CPU, memory,
+        // network): they share the window's height instead of staying
+        // small. Disk and GPU keep room for their cards below.
+        final chartRows = (charts.length / columns).ceil();
+        final grow = switch (_section) {
+          OverviewSection.cpu ||
+          OverviewSection.memory ||
+          OverviewSection.network => constraints.maxHeight.isFinite,
+          _ => false,
+        };
+        final chartHeight = grow
+            ? ((constraints.maxHeight - _aboveCharts) / math.max(1, chartRows) -
+                      _cardChrome)
+                  .clamp(ChartHeight.normal, 560.0)
+            : ChartHeight.normal;
         for (var i = 0; i < charts.length;) {
           // The charts per core keep the width of the total, so the switch
           // between them stays under the pointer.
@@ -1552,19 +1567,22 @@ class DashboardPageState extends State<DashboardPage> {
           i += row.length;
           rows.add(const SizedBox(height: 16));
           rows.add(
-            // A chart alone in its row takes the whole width.
-            row.length == 1
-                ? row.single.$2
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: row[0].$2),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: row.length > 1 ? row[1].$2 : const SizedBox(),
-                      ),
-                    ],
-                  ),
+            ChartHeight(
+              height: chartHeight,
+              // A chart alone in its row takes the whole width.
+              child: row.length == 1
+                  ? row.single.$2
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: row[0].$2),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: row.length > 1 ? row[1].$2 : const SizedBox(),
+                        ),
+                      ],
+                    ),
+            ),
           );
           // Details below the row of the clicked chart, so it stays put.
           for (final (which, _) in row) {
@@ -1728,6 +1746,13 @@ bool _shows(OverviewSection section, OverviewChart chart) =>
     section == OverviewSection.summary
     ? chart == OverviewChart.cpu || chart == OverviewChart.memory
     : sectionOf(chart) == section;
+
+/// Roughly the height above the first chart of a resource (status line,
+/// tiles, timeline, hint, section header), and what a chart's card adds
+/// to its chart (title, padding, gap): what is left of the window is the
+/// charts' share.
+const _aboveCharts = 380.0;
+const _cardChrome = 76.0;
 
 /// Content width from which the overview shows two charts side by side.
 const twoColumnWidth = 1000.0;
@@ -2740,7 +2765,9 @@ class _ChartCard extends StatelessWidget {
               child
             else
               SizedBox(
-                height: devices.isEmpty ? 180 : 180 - _DeviceLegend.height - 2,
+                height:
+                    ChartHeight.of(context) -
+                    (devices.isEmpty ? 0 : _DeviceLegend.height + 2),
                 child: child,
               ),
           ],

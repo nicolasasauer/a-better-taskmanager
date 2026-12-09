@@ -18,6 +18,8 @@ void main() {
   Future<AppSettings> pumpApp(
     WidgetTester tester, {
     AppSettings? settings,
+    Duration interval = const Duration(seconds: 1),
+    List<Duration>? applied,
   }) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1;
@@ -29,8 +31,11 @@ void main() {
       TaskManagerApp(
         samples: stream.stream,
         settings: s,
-        initialSampleInterval: const Duration(seconds: 1),
-        setSampleInterval: (d) => d,
+        initialSampleInterval: interval,
+        setSampleInterval: (d) {
+          applied?.add(d);
+          return d;
+        },
       ),
     );
     stream.add(sample(t: 0, processes: [process(1, 'init')]));
@@ -82,5 +87,47 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('theme-reveal')), findsNothing);
     expect(brightness(tester), Brightness.light);
+  });
+
+  testWidgets('samples less often while minimised, as before when shown', (
+    tester,
+  ) async {
+    final applied = <Duration>[];
+    await pumpApp(
+      tester,
+      interval: const Duration(milliseconds: 100),
+      applied: applied,
+    );
+    void lifecycle(List<AppLifecycleState> states) {
+      for (final s in states) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    lifecycle([AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    expect(applied, [backgroundSampleInterval]);
+    lifecycle([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    expect(applied, [
+      backgroundSampleInterval,
+      const Duration(milliseconds: 100),
+    ]);
+  });
+
+  testWidgets('a slow interval stays as it is when minimised', (tester) async {
+    final applied = <Duration>[];
+    await pumpApp(
+      tester,
+      interval: const Duration(seconds: 2),
+      applied: applied,
+    );
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    expect(applied, isEmpty);
   });
 }

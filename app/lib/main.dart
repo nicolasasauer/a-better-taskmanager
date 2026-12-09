@@ -105,8 +105,28 @@ class TaskManagerApp extends StatefulWidget {
   State<TaskManagerApp> createState() => _TaskManagerAppState();
 }
 
+/// How often to sample at most while the window is minimised: nobody
+/// watches the charts then, and the history and the events need no more.
+/// Spikes still show (a sample is the average since the one before).
+const backgroundSampleInterval = Duration(seconds: 1);
+
 class _TaskManagerAppState extends State<TaskManagerApp> {
   late Duration _sampleInterval = widget.initialSampleInterval;
+
+  /// Whether sampling is slowed down because the window is minimised.
+  bool _slowed = false;
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onHide: () {
+      if (_slowed || _sampleInterval >= backgroundSampleInterval) return;
+      _slowed = true;
+      widget.setSampleInterval(backgroundSampleInterval);
+    },
+    onShow: () {
+      if (!_slowed) return;
+      _slowed = false;
+      _sampleInterval = widget.setSampleInterval(_sampleInterval);
+    },
+  );
   late final MonitorController _controller = MonitorController(
     widget.samples,
     onEvents: widget.history?.recordEvents,
@@ -141,6 +161,7 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
   @override
   void initState() {
     super.initState();
+    _lifecycle;
     final fetch = widget.fileActivity;
     if (fetch != null) {
       _fileTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
@@ -153,6 +174,7 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
   @override
   void dispose() {
     _fileTimer?.cancel();
+    _lifecycle.dispose();
     _controller.dispose();
     super.dispose();
   }

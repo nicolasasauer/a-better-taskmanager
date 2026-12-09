@@ -26,6 +26,11 @@ use std::time::Duration;
 use crate::file_watch::{Activity, Tracker};
 use crate::storage::RecentFile;
 
+/// At most this many folders' paths are kept, so a change needs no lookup
+/// of its folder (about 200 bytes each, 4 MB); beyond, they are forgotten
+/// and looked up again as changes come.
+const FOLDER_PATHS: usize = 20_000;
+
 /// What happened to a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Change {
@@ -423,7 +428,7 @@ mod imp {
                 })
                 .flatten()
                 .filter(|p| !p.to_string_lossy().ends_with(" (deleted)"));
-            if self.folders.len() > 50_000 {
+            if self.folders.len() > FOLDER_PATHS {
                 self.folders.clear();
             }
             self.folders.insert(handle.to_vec(), path.clone());
@@ -733,7 +738,7 @@ mod imp {
                     })
                 })
                 .flatten();
-            if self.folders.len() > 50_000 {
+            if self.folders.len() > FOLDER_PATHS {
                 self.folders.clear();
             }
             self.folders.insert((v, id), path.clone());

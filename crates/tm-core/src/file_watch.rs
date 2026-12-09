@@ -40,11 +40,16 @@ pub const LINUX_DEPTH: usize = 4;
 /// At most this many folders are watched on Linux.
 pub const LINUX_FOLDERS: usize = 8000;
 
-/// At most this many files' sizes are remembered (to tell growth).
-const KNOWN_FILES: usize = 200_000;
+/// At most this many files' sizes are remembered (to tell growth). Each
+/// costs a path and its entry, roughly 200 bytes: 30 000 are about 6 MB.
+/// A build or a package manager can touch far more; then they are all
+/// forgotten, and a file seen again counts from its size then (its growth
+/// before is not counted).
+const KNOWN_FILES: usize = 30_000;
 
-/// At most this many changed files wait to be looked at.
-const PENDING_FILES: usize = 100_000;
+/// At most this many changed files wait to be looked at: those of the
+/// last few seconds, until they have been quiet for [`SETTLE`].
+const PENDING_FILES: usize = 20_000;
 
 /// What a change was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

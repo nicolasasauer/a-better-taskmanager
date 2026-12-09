@@ -198,9 +198,8 @@ mod scm {
                 s
             }
         };
-        let _ = service.set_description(
-            "Records the system history for a better taskmanager while the app is closed.",
-        );
+        let _ = service
+            .set_description("Records the system history for Afterlag while the app is closed.");
         service.start::<&str>(&[]).map_err(|e| e.to_string())
     }
 

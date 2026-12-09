@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 /// Name of the Windows service and the systemd unit (without `.service`).
 pub const SERVICE_NAME: &str = "a-better-taskmanager-agent";
 /// Shown in the Windows service list and by systemd.
-pub const SERVICE_DISPLAY_NAME: &str = "a better taskmanager – background service";
+pub const SERVICE_DISPLAY_NAME: &str = "Afterlag – background service";
 
 /// File name of the service program.
 pub const AGENT_EXE: &str = if cfg!(windows) {

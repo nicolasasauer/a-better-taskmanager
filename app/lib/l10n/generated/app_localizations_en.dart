@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'A Better Taskmanager';
+  String get appTitle => 'Afterlag';
 
   @override
   String get cpu => 'CPU';
@@ -270,7 +270,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ownProcessWarning =>
-      'This is A Better Taskmanager itself – the app will close.';
+      'This is Afterlag itself – the app will close.';
 
   @override
   String get cancel => 'Cancel';
@@ -2032,7 +2032,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aboutTooltip => 'About A Better Taskmanager';
+  String get aboutTooltip => 'About Afterlag';
 
   @override
   String aboutVersion(String version) {

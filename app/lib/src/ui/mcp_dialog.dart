@@ -291,17 +291,14 @@ class _McpDialogState extends State<McpDialog> {
                 'desktop',
                 const JsonEncoder.withIndent('  ').convert({
                   'mcpServers': {
-                    'a-better-taskmanager': {'command': server},
+                    'afterlag': {'command': server},
                   },
                 }),
               ),
               const SizedBox(height: 12),
               Text(l10n.mcpConnectCode, style: theme.textTheme.bodyMedium),
               const SizedBox(height: 6),
-              snippet(
-                'code',
-                'claude mcp add a-better-taskmanager -- "$server"',
-              ),
+              snippet('code', 'claude mcp add afterlag -- "$server"'),
             ],
           ],
         ),

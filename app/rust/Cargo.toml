@@ -1,7 +1,7 @@
 [package]
 name = "tm_bridge"
 version = "0.1.0"
-description = "Flutter bridge for a-better-taskmanager"
+description = "Flutter bridge for Afterlag"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

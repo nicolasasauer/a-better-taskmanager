@@ -122,7 +122,7 @@ jobs:
         run: |
           mkdir -p ../dist
           args=(--version "$VERSION.0" --output-path ../dist
-                --output-name "a-better-taskmanager-$VERSION-windows-x64")
+                --output-name "afterlag-$VERSION-windows-x64")
           [ -n "$IDENTITY_NAME" ] && args+=(--identity-name "$IDENTITY_NAME")
           [ -n "$PUBLISHER_DISPLAY_NAME" ] && args+=(--publisher-display-name "$PUBLISHER_DISPLAY_NAME")
           # The Store signs its package itself: unsigned when it goes there.
@@ -144,7 +144,7 @@ jobs:
         run: |
           cp ../target/release/tm-agent.exe build/windows/x64/runner/Release/
           rm -f build/windows/x64/runner/Release/AppxManifest.xml
-          name="a-better-taskmanager-$VERSION-windows-x64"
+          name="afterlag-$VERSION-windows-x64"
           mv build/windows/x64/runner/Release "build/windows/x64/runner/$name"
           (cd build/windows/x64/runner && 7z a -tzip "$GITHUB_WORKSPACE/dist/$name.zip" "$name" > /dev/null)
       - uses: actions/upload-artifact@v4
@@ -179,7 +179,7 @@ jobs:
         run: |
           cargo build --release -p tm-agent -p tm-mcp
           cp ../target/release/tm-agent ../target/release/tm-mcp build/linux/x64/release/bundle/
-          name="a-better-taskmanager-$VERSION-linux-x64"
+          name="afterlag-$VERSION-linux-x64"
           mkdir -p ../dist
           mv build/linux/x64/release/bundle "build/linux/x64/release/$name"
           tar -czf "../dist/$name.tar.gz" -C build/linux/x64/release "$name"
@@ -214,18 +214,18 @@ jobs:
         run: |
           mkdir -p ../dist
           cd build/macos/Build/Products/Release
-          mv a_better_taskmanager.app "A Better Taskmanager.app"
+          mv a_better_taskmanager.app "Afterlag.app"
           # The MCP server next to the app's program, for both processors;
           # the bundle is signed again (ad hoc) as it changed.
           (cd "$GITHUB_WORKSPACE" && cargo build --release -p tm-mcp \
             --target aarch64-apple-darwin --target x86_64-apple-darwin)
-          lipo -create -output "A Better Taskmanager.app/Contents/MacOS/tm-mcp" \
+          lipo -create -output "Afterlag.app/Contents/MacOS/tm-mcp" \
             "$GITHUB_WORKSPACE/target/aarch64-apple-darwin/release/tm-mcp" \
             "$GITHUB_WORKSPACE/target/x86_64-apple-darwin/release/tm-mcp"
-          codesign --force --deep --sign - "A Better Taskmanager.app"
+          codesign --force --deep --sign - "Afterlag.app"
           # ditto keeps the bundle's links and attributes, as Finder's "Compress" does.
-          ditto -c -k --keepParent "A Better Taskmanager.app" \
-            "$GITHUB_WORKSPACE/dist/a-better-taskmanager-$VERSION-macos-universal.zip"
+          ditto -c -k --keepParent "Afterlag.app" \
+            "$GITHUB_WORKSPACE/dist/afterlag-$VERSION-macos-universal.zip"
           echo "macOS app not signed or notarised: on first start, right-click it and choose Open (see README)." \
             > "$GITHUB_WORKSPACE/dist/notes-macos.md"
       - uses: actions/upload-artifact@v4
@@ -284,7 +284,7 @@ jobs:
         run: |
           for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
             abi=$(basename "$apk" | sed 's/^app-\(.*\)-release.apk$/\1/')
-            cp "$apk" "../dist/a-better-taskmanager-$VERSION-android-$abi.apk"
+            cp "$apk" "../dist/afterlag-$VERSION-android-$abi.apk"
           done
           rm -f android/key.properties "$RUNNER_TEMP/release.keystore"
           ls -l ../dist
@@ -380,7 +380,7 @@ jobs:
         env:
           PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
         run: |
-          msix="dist/a-better-taskmanager-$VERSION-windows-x64.msix"
+          msix="dist/afterlag-$VERSION-windows-x64.msix"
           ls -l "$msix"
           # Uploads the package and submits it for certification.
           msstore publish "$msix" -id "$PRODUCT_ID"

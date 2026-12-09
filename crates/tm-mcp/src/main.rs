@@ -1,4 +1,4 @@
-//! `tm-mcp` – the optional MCP server of a-better-taskmanager.
+//! `tm-mcp` – the optional MCP server of Afterlag.
 //!
 //! An AI assistant (Claude Desktop, Claude Code and other MCP clients) starts
 //! it and talks to it over stdin/stdout. It reads what the computer is doing
@@ -11,14 +11,14 @@ mod tools;
 use std::io::{BufRead, Write};
 
 const HELP: &str = "\
-tm-mcp – MCP server of a-better-taskmanager (read-only)
+tm-mcp – MCP server of Afterlag (read-only)
 
 Started by an AI assistant, not by hand. Add it to the assistant's MCP
 configuration, for example for Claude Desktop:
 
-  \"mcpServers\": { \"a-better-taskmanager\": { \"command\": \"<path to tm-mcp>\" } }
+  \"mcpServers\": { \"afterlag\": { \"command\": \"<path to tm-mcp>\" } }
 
-or for Claude Code:  claude mcp add a-better-taskmanager -- <path to tm-mcp>
+or for Claude Code:  claude mcp add afterlag -- <path to tm-mcp>
 
 Which tools it offers is chosen in the app: Settings → AI assistants.
 

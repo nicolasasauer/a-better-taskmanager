@@ -15,10 +15,10 @@ by `python3 tools/make_store_images.py` (needs Pillow and Flutter's Roboto font)
 ## First submission (once, in Partner Center)
 
 The first submission has to be made in Partner Center; later versions are uploaded by the release workflow
-(planned, see `docs/CONCEPT.md`). Name reserved: **A Better Taskmanager**.
+(planned, see `docs/CONCEPT.md`). Name reserved: **Afterlag** (formerly *A Better Taskmanager*, see "Renaming" below).
 
 1. **Package:** run the Release workflow (Actions → Release), download the `windows` artifact and upload
-   `a-better-taskmanager-<version>-windows-x64.msix` under *Packages*. It carries the identity from the
+   `afterlag-<version>-windows-x64.msix` under *Packages*. It carries the identity from the
    repository variables `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER` and `MSIX_PUBLISHER_DISPLAY_NAME`, and is
    unsigned on purpose: the Store signs it.
 2. **Store listings:** Partner Center can import listings from a CSV file. Export the (empty) listing once
@@ -31,11 +31,11 @@ The first submission has to be made in Partner Center; later versions are upload
 3. **Properties:**
    - Category: *Utilities & tools*, subcategory none.
    - Privacy policy: answer **"Yes, my product uses personal information"** and give
-     `https://taskmanager.nicolas-iot.eu/privacy` (covers the app: no account, no telemetry, local history
+     `https://afterlag.nicolas-iot.eu/privacy` (covers the app: no account, no telemetry, local history
      only). The app sends nothing anywhere, but it *accesses* data that can identify a person – user names
      of process owners, command lines and file paths, network addresses – and "access" alone counts in the
      App Developer Agreement. Answering "No" risks failing certification.
-   - Website: `https://taskmanager.nicolas-iot.eu/`; support: `https://github.com/nicolasasauer/a-better-taskmanager/issues`.
+   - Website: `https://afterlag.nicolas-iot.eu/`; support: `https://github.com/nicolasasauer/a-better-taskmanager/issues`.
    - Product declarations: works with keyboard and mouse.
    - System requirements: *Minimum* – nothing (it runs on any 64-bit Windows 10/11 PC, and a minimum
      would only show a warning); *Recommended* – Keyboard and Mouse (hover values and the held charts need
@@ -71,3 +71,18 @@ While `MSSTORE_PRODUCT_ID` is set, the MSIX is never signed with `MSIX_CERTIFICA
 Each release needs a higher version than the one in the Store, which a new release always has. A submission
 that is still in certification blocks the next one; the job then fails and can be re-run later. The Store CLI
 updates free apps only (as this one is).
+
+## Renaming (A Better Taskmanager → Afterlag)
+
+The app was renamed because "Better Task Manager" is another product's name. The package identity stays the
+same, so installed copies keep updating; only names change.
+
+1. Partner Center → the app → *Product management → Manage app names*: reserve **Afterlag** (optionally also a
+   longer title such as "Afterlag: Why was my PC slow?" – the listing's product name must be a reserved name).
+2. Upload a package built after the rename: its display name in the manifest is *Afterlag*, and the Store
+   rejects a package whose display name is not reserved for the app.
+3. In both listings, set the product name to *Afterlag* (texts in `listing.md`) and update the screenshots and
+   display images if they show the old name.
+4. *Properties*: website and privacy policy now point to `afterlag.nicolas-iot.eu`. Keep the old
+   `taskmanager.nicolas-iot.eu` redirecting there, so older links keep working.
+5. Once the new name is live, the old reserved name can be released.

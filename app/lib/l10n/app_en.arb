@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "A Better Taskmanager",
+  "appTitle": "Afterlag",
   "cpu": "CPU",
   "memory": "Memory",
   "processes": "Processes",
@@ -223,7 +223,7 @@
     }
   },
   "criticalProcessWarning": "This is an essential system process. Ending it can crash or restart the computer.",
-  "ownProcessWarning": "This is A Better Taskmanager itself – the app will close.",
+  "ownProcessWarning": "This is Afterlag itself – the app will close.",
   "cancel": "Cancel",
   "resultEnded": "Ended {name}.",
   "@resultEnded": {
@@ -1921,7 +1921,7 @@
       }
     }
   },
-  "aboutTooltip": "About A Better Taskmanager",
+  "aboutTooltip": "About Afterlag",
   "@aboutTooltip": {
     "description": "Tooltip of the app icon and title"
   },

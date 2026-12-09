@@ -16,7 +16,7 @@ from make_icon import LINE, draw as draw_icon
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store" / "images"
 
-NAME = "A Better Taskmanager"
+NAME = "Afterlag"
 TAGLINE = {
     "en": ["Your PC was slow?", "Find out why."],
     "de": ["Dein PC war langsam?", "Finde heraus, warum."],

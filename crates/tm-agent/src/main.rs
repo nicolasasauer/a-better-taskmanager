@@ -1,4 +1,4 @@
-//! `tm-agent` – the optional background service of a-better-taskmanager.
+//! `tm-agent` – the optional background service of Afterlag.
 //!
 //! It records the system history while the app is closed, into a database
 //! the app reads too (see `tm_core::agent`). With the rights it runs with it

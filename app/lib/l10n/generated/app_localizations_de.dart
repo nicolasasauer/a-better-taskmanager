@@ -2750,4 +2750,23 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get unattributedCpuHint =>
       'CPU-Zeit, die die hier gelisteten Prozesse nicht erklären: geschützte Systemprozesse, in die diese App nicht hineinsehen darf (unter Windows etwa Windows Update, der Virenscanner oder Systemdienste), Prozesse, die zwischen zwei Messungen starteten und endeten, und der Kernel selbst.';
+
+  @override
+  String get perCoreShow => 'Pro Kern';
+
+  @override
+  String get perCoreTotal => 'Gesamt';
+
+  @override
+  String get perCoreSwitchHint =>
+      'Zwischen der Gesamtauslastung und einem Diagramm je logischem Prozessor umschalten';
+
+  @override
+  String get perCoreLiveOnly =>
+      'Pro Kern gibt es nur für den Live-Zeitraum, nicht für den gespeicherten Verlauf';
+
+  @override
+  String perCoreChartsLabel(int count) {
+    return 'CPU-Auslastung jedes der $count logischen Prozessoren';
+  }
 }

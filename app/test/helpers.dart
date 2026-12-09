@@ -42,10 +42,11 @@ SystemSample sample({
   List<GpuSample>? gpus,
   int swapUsed = 0,
   int swapTotal = 0,
+  List<double> cores = const [10, 90],
 }) => SystemSample(
   timestampMs: t,
   cpuTotal: cpu,
-  cpuPerCore: Float32List.fromList([10, 90]),
+  cpuPerCore: Float32List.fromList(cores),
   memoryUsedBytes: used,
   memoryTotalBytes: 16 << 30,
   swapUsedBytes: swapUsed,

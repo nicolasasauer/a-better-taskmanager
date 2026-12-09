@@ -19,6 +19,7 @@ import '../rust/api/history.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'core_charts.dart';
 import 'disk_flow_card.dart';
 import 'app_theme.dart';
 import 'event_track.dart';
@@ -245,7 +246,6 @@ class DashboardPageState extends State<DashboardPage> {
   MonitorController get controller => widget.controller;
 
   final _chartKeys = {for (final c in OverviewChart.values) c: GlobalKey()};
-  final _coresKey = GlobalKey();
 
   /// Scrolls [chart] into view (for the tiles and the live panel).
   void showChart(OverviewChart chart) {
@@ -1011,10 +1011,14 @@ class DashboardPageState extends State<DashboardPage> {
       String? value,
       String? tooltip,
       List<_DeviceEntry> devices = const [],
+      Widget? action,
+      bool fit = false,
     }) => KeyedSubtree(
       key: _chartKeys[which],
       child: _ChartCard(
         key: Key('chart-${which.name}'),
+        action: action,
+        fit: fit,
         title: title,
         // With a line per device, the legend names each one's value.
         value: devices.length > 1 ? null : value,
@@ -1026,6 +1030,8 @@ class DashboardPageState extends State<DashboardPage> {
       ),
     );
 
+    final perCore = _settings.cpuPerCore;
+
     // The charts in the order they're shown; paging last, as the memory
     // pressure tile already sums it up.
     final charts = <(OverviewChart, Widget)>[
@@ -1036,12 +1042,26 @@ class DashboardPageState extends State<DashboardPage> {
           value: current(controller.cpu, window?.cpu, percent),
           title: l10n.cpuUsageTitle,
           color: colors.cpu,
-          chart: chart(
-            OverviewChart.cpu,
-            controller.cpu,
-            colors.cpu,
-            history: window?.cpu ?? (stored ? StoredSeries.empty : null),
+          fit: perCore && !stored,
+          action: _PerCoreSwitch(
+            perCore: perCore,
+            // Per core is kept for the live span only.
+            enabled: !stored,
+            onChanged: (v) => setState(() => _settings.cpuPerCore = v),
           ),
+          chart: perCore && !stored
+              ? CoreCharts(
+                  samples: controller.samples,
+                  window: span,
+                  endMs: endMs,
+                  color: colors.cpu,
+                )
+              : chart(
+                  OverviewChart.cpu,
+                  controller.cpu,
+                  colors.cpu,
+                  history: window?.cpu ?? (stored ? StoredSeries.empty : null),
+                ),
         ),
       ),
       (
@@ -1252,11 +1272,18 @@ class DashboardPageState extends State<DashboardPage> {
         // the drives fit on one screen.
         final columns = constraints.maxWidth >= twoColumnWidth ? 2 : 1;
         final rows = <Widget>[];
-        for (var i = 0; i < charts.length; i += columns) {
-          final row = charts.sublist(i, math.min(i + columns, charts.length));
+        // The charts per core take the full width, at their own height.
+        bool wide(OverviewChart c) =>
+            c == OverviewChart.cpu && perCore && !stored;
+        for (var i = 0; i < charts.length;) {
+          final n = columns == 1 || wide(charts[i].$1)
+              ? 1
+              : (i + 1 < charts.length && wide(charts[i + 1].$1) ? 1 : 2);
+          final row = charts.sublist(i, math.min(i + n, charts.length));
+          i += row.length;
           rows.add(const SizedBox(height: 16));
           rows.add(
-            columns == 1
+            row.length == 1 && (columns == 1 || wide(row.single.$1))
                 ? row.single.$2
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1388,14 +1415,6 @@ class DashboardPageState extends State<DashboardPage> {
                   ],
                 ),
             ],
-            const SizedBox(height: 16),
-            KeyedSubtree(
-              key: _coresKey,
-              child: _CoreGrid(
-                perCore: controller.smoothedCores,
-                color: colors.cpu,
-              ),
-            ),
           ],
         );
       },
@@ -2247,10 +2266,18 @@ class _ChartCard extends StatelessWidget {
     this.tooltip,
     this.legend,
     this.color,
+    this.action,
+    this.fit = false,
   });
 
   final String title;
   final Widget child;
+
+  /// The child takes the height it needs instead of the charts' height.
+  final bool fit;
+
+  /// A small control at the right of the title row (e.g. a view switch).
+  final Widget? action;
 
   /// The value at the right edge of the chart, beside the title.
   final String? value;
@@ -2334,6 +2361,10 @@ class _ChartCard extends StatelessWidget {
                             const SizedBox(width: 12),
                             value,
                           ],
+                          if (action != null) ...[
+                            const SizedBox(width: 8),
+                            action!,
+                          ],
                         ],
                       ),
                     ),
@@ -2352,10 +2383,13 @@ class _ChartCard extends StatelessWidget {
             const SizedBox(height: 8),
             // The legend's line comes off the chart, so charts side by
             // side end at the same height.
-            SizedBox(
-              height: devices.isEmpty ? 180 : 180 - _DeviceLegend.height - 2,
-              child: child,
-            ),
+            if (fit)
+              child
+            else
+              SizedBox(
+                height: devices.isEmpty ? 180 : 180 - _DeviceLegend.height - 2,
+                child: child,
+              ),
           ],
         ),
       ),
@@ -2535,68 +2569,38 @@ class _AveragePeakLegend extends StatelessWidget {
 }
 
 /// Per-core usage as small meters, all in the CPU hue.
-class _CoreGrid extends StatelessWidget {
-  const _CoreGrid({required this.perCore, required this.color});
+/// Switches the CPU chart between the total and one chart per core.
+class _PerCoreSwitch extends StatelessWidget {
+  const _PerCoreSwitch({
+    required this.perCore,
+    required this.enabled,
+    required this.onChanged,
+  });
 
-  final List<double> perCore;
-  final Color color;
+  final bool perCore;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final colors = ChartColors.of(context);
-    final text = Theme.of(context).textTheme;
     final l10n = AppLocalizations.of(context);
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.perCoreTitle, style: text.titleMedium),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 16,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < perCore.length; i++)
-                  SizedBox(
-                    width: 150,
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 44,
-                          child: Text(
-                            l10n.coreLabel(i),
-                            style: text.labelSmall,
-                          ),
-                        ),
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: (perCore[i] / 100).clamp(0, 1),
-                              minHeight: 8,
-                              color: color,
-                              backgroundColor: colors.grid,
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 44,
-                          child: Text(
-                            formatPercent(perCore[i], locale),
-                            textAlign: TextAlign.right,
-                            style: text.labelSmall,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ],
+    return Tooltip(
+      message: enabled ? l10n.perCoreSwitchHint : l10n.perCoreLiveOnly,
+      child: TextButton.icon(
+        key: const Key('cpu-per-core'),
+        onPressed: enabled ? () => onChanged(!perCore) : null,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 24),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+          textStyle: Theme.of(context).textTheme.labelMedium,
         ),
+        icon: Icon(
+          perCore && enabled ? Icons.show_chart : Icons.grid_view,
+          size: 16,
+        ),
+        label: Text(perCore && enabled ? l10n.perCoreTotal : l10n.perCoreShow),
       ),
     );
   }

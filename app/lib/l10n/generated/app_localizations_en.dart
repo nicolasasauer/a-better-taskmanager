@@ -2736,4 +2736,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get unattributedCpuHint =>
       'CPU time the processes listed here don\'t account for: protected system processes this app may not look into (on Windows, for example, Windows Update, the virus scanner or system services), processes that started and ended between two readings, and the kernel itself.';
+
+  @override
+  String get perCoreShow => 'Per core';
+
+  @override
+  String get perCoreTotal => 'Total';
+
+  @override
+  String get perCoreSwitchHint =>
+      'Switch between the total and one chart per logical processor';
+
+  @override
+  String get perCoreLiveOnly =>
+      'Per core is shown for the live span only, not for the stored history';
+
+  @override
+  String perCoreChartsLabel(int count) {
+    return 'CPU usage of each of the $count logical processors';
+  }
 }

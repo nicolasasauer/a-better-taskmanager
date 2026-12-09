@@ -2787,5 +2787,17 @@
     }
   },
   "unattributedCpu": "Not explained by a visible process",
-  "unattributedCpuHint": "CPU time the processes listed here don't account for: protected system processes this app may not look into (on Windows, for example, Windows Update, the virus scanner or system services), processes that started and ended between two readings, and the kernel itself."
+  "unattributedCpuHint": "CPU time the processes listed here don't account for: protected system processes this app may not look into (on Windows, for example, Windows Update, the virus scanner or system services), processes that started and ended between two readings, and the kernel itself.",
+  "perCoreShow": "Per core",
+  "perCoreTotal": "Total",
+  "perCoreSwitchHint": "Switch between the total and one chart per logical processor",
+  "perCoreLiveOnly": "Per core is shown for the live span only, not for the stored history",
+  "perCoreChartsLabel": "CPU usage of each of the {count} logical processors",
+  "@perCoreChartsLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

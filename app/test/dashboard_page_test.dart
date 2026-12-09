@@ -66,7 +66,8 @@ void main() {
   });
 
   testWidgets('renders the latest sample in English', (tester) async {
-    await tester.pumpWidget(shell());
+    final settings = AppSettings.inMemory();
+    await tester.pumpWidget(shell(settings: settings));
     stream
       ..add(sample(t: 1000, cpu: 10))
       ..add(sample(t: 1100, cpu: 42));
@@ -78,8 +79,21 @@ void main() {
     expect(find.text('4.0 GB of 16.0 GB'), findsOneWidget);
     expect(_inTile('stat-processes', '123'), findsOneWidget);
     expect(_inTile('stat-cpu', '2 logical cores'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('#1'), 300, scrollable: _page);
+    // The CPU chart switches to one chart per core, and stays so.
+    expect(find.byKey(const Key('core-charts')), findsNothing);
+    await tester.tap(find.text('Per core'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('core-charts')), findsOneWidget);
     expect(find.text('#1'), findsOneWidget);
+    expect(find.text('#0'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('core-value-1'))).data,
+      '90%',
+    );
+    expect(settings.cpuPerCore, isTrue);
+    await tester.tap(find.text('Total'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('core-charts')), findsNothing);
   });
 
   testWidgets('renders in German', (tester) async {
@@ -88,12 +102,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('CPU-Auslastung'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Auslastung pro Kern'),
-      300,
-      scrollable: _page,
-    );
-    expect(find.text('Auslastung pro Kern'), findsOneWidget);
+    await tester.tap(find.text('Pro Kern'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('core-charts')), findsOneWidget);
+    expect(find.text('Gesamt'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const Key('stat-cpu')),
       -300,
@@ -850,7 +862,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_inTile('stat-network', 'No network adapter found'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Usage per core'),
+      find.byKey(const Key('events')),
       300,
       scrollable: _page,
     );

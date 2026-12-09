@@ -366,6 +366,41 @@ Open, **needs the background service with elevated rights** (later):
 - High-resolution mode (ETW CPU sampling).
 - Phase 3: remote access (agent as server, pairing) and the Android viewer.
 
+### 6.2 Business model (planned)
+
+Nothing costs money yet. This is the line we draw **before** any paid feature exists, so that nothing
+that is free today ever becomes paid.
+
+**The rule:** free is everything one person needs to *solve their problem* ("why was my computer slow,
+and who was it?"). **Pro** is what saves them work, time or trips to the computer.
+
+| Free | Pro |
+|---|---|
+| Live view, processes and all actions | Android remote view: see the PC from the phone |
+| History and rewind, e.g. the last 7 days | Unlimited history; comparisons ("today vs. last week") |
+| Events with their cause ("mostly compiler") | Rules and notifications; profiles that enforce priority/affinity by themselves |
+| Storage analysis, file locks, startup programs, services | Several computers in one view |
+| Export of one's own data, always | Reports (e.g. a weekly summary as PDF) |
+
+Why this line: nobody is left alone with their problem, so the free version earns recommendations;
+Pro becomes interesting once someone likes the app and wants more of it; and the Pro features are the
+ones that cost ongoing effort (pairing, notifications, several devices).
+
+**Principles**
+- **The data belongs to the user.** Export in open formats (SQLite, CSV) is always free. Without Pro,
+  or after its update period, everything recorded stays readable.
+- **No account, no telemetry** – Pro included. The licence key is checked locally.
+- **Open source stays.** The Pro features' code may be open too; people pay for the finished, maintained
+  build and to support the developer. Whoever builds it themselves may use everything.
+- **Nothing nags.** No pop-ups, no countdowns. A Pro feature shows only where it would help, with one line
+  ("Available in Pro").
+
+**Price and licence:** a **one-time purchase, no subscription**. It covers all of one person's
+computers, is usable forever and includes updates for 1–2 years. After that, the version one has keeps
+working, and a cheaper upgrade adds the newer features (like Sublime Text or Sketch). Around **€12–19**,
+with an introductory price (e.g. €9) at launch. Sold through a merchant of record that handles EU VAT and
+sends licence keys (e.g. Lemon Squeezy or Paddle), and as an in-app purchase in the Microsoft Store.
+
 ---
 
 ## 7. Decisions
@@ -386,6 +421,7 @@ Open, **needs the background service with elevated rights** (later):
 | 2026-12-08 | Live file changes | **Two layers.** The app watches the usual folders itself, without admin rights, while it runs (ReadDirectoryChangesW / FSEvents / inotify). The optional background service reads whole drives: the NTFS change journal (USN) on Windows – keeping its read position, so after a reboot it catches up on what changed meanwhile – and fanotify on Linux. Both feed the same rules (big new files, fast-growing caches, new files ≥ 1 MB); the app shows the service's findings next to its own, each once. Folder sizes are not yet kept up to date from the journal (a later step). |
 | 2026-12-08 | Order of work | Everything that works without admin rights first; the features that need the elevated background service afterwards. |
 | 2026-12-07 | Sampling rate | **Tiered, faster than the Windows Task Manager:** system totals every 100 ms (10 Hz), process list every 0.5–1 s, adjustable by the user; high-resolution mode via the service in phase 2 (see "Sampling rates" in section 4). |
+| 2026-12-09 | Business model | **Free core, one-time Pro purchase, no subscription** (section 6.2). Free solves the problem; Pro adds comfort and reach (remote view, unlimited history, rules, several computers). The user's data stays theirs and exportable; no account, no telemetry; the code stays open source. |
 
 ## 8. Open questions
 
@@ -394,7 +430,11 @@ Open, **needs the background service with elevated rights** (later):
 - **Android distribution:** Play Store, F-Droid, or APK only?
 
 **Before the public release**
-- **Name and branding** (currently a working title).
+- **Name and branding** (currently a working title). Needs a new name: "Better Task Manager"
+  (bettertaskmanager.com, a cross-platform process manager with a paid Pro tier) is already taken and too
+  close to ours. The new name should be trademarkable (an invented word rather than a description) and say
+  what sets us apart: looking back at what happened. The website stays a subdomain of the author's domain
+  for now; the current `taskmanager.` subdomain then redirects to the new one.
 - **Code signing on Windows** (certificate vs. distribution via winget/Microsoft Store).
 - **Telemetry:** recommendation: none.
 

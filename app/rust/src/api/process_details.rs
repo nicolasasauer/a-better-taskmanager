@@ -131,3 +131,55 @@ pub fn process_thread_cpus(pid: u32, start_time_s: i64) -> Option<Vec<ThreadCpuS
             .collect()
     })
 }
+
+/// A process, by PID and start time (a reused PID is a different process).
+pub struct ProcessKey {
+    pub pid: u32,
+    pub start_time_s: i64,
+}
+
+/// What the process list's search looks at beyond name and path.
+pub struct ProcessSearchInfo {
+    pub pid: u32,
+    pub start_time_s: i64,
+    /// Program and arguments joined by spaces; empty if unreadable.
+    pub command_line: String,
+    /// The company in the program file (Windows); `None` elsewhere.
+    pub publisher: Option<String>,
+}
+
+/// Publishers by program path; a program file rarely changes its version
+/// resource while the app runs.
+static PUBLISHERS: std::sync::Mutex<Option<std::collections::HashMap<String, Option<String>>>> =
+    std::sync::Mutex::new(None);
+
+/// Command line and publisher of `processes`, for the search. Processes
+/// that ended (or whose PID was reused) are left out.
+pub fn process_search_info(processes: Vec<ProcessKey>) -> Vec<ProcessSearchInfo> {
+    let refs: Vec<ProcessRef> = processes
+        .iter()
+        .map(|k| ProcessRef {
+            pid: k.pid,
+            start_time_s: u64::try_from(k.start_time_s).unwrap_or(0),
+        })
+        .collect();
+    let mut cache = PUBLISHERS.lock().unwrap_or_else(|e| e.into_inner());
+    let cache = cache.get_or_insert_with(Default::default);
+    if cache.len() > 4096 {
+        cache.clear();
+    }
+    process_details::search_info(&refs, |path| {
+        cache
+            .entry(path.to_string())
+            .or_insert_with(|| process_details::publisher(path))
+            .clone()
+    })
+    .into_iter()
+    .map(|i| ProcessSearchInfo {
+        pid: i.pid,
+        start_time_s: i64::try_from(i.start_time_s).unwrap_or(i64::MAX),
+        command_line: i.command_line,
+        publisher: i.publisher,
+    })
+    .collect()
+}

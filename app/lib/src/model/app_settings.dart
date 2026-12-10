@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'history.dart';
 import 'process_arrangement.dart';
+import 'process_columns.dart';
 
 /// Where settings are kept: shared preferences in the app, a map in tests.
 abstract interface class SettingsStore {
@@ -34,7 +35,7 @@ class MemorySettingsStore implements SettingsStore {
 }
 
 /// The user's choices that survive a restart: sampling interval, chart time
-/// span, process view and sort order, history retention.
+/// span, process view, sort order and columns, history retention.
 ///
 /// Unknown or invalid stored values fall back to the defaults, so a
 /// settings file from another version never breaks the app.
@@ -55,6 +56,7 @@ class AppSettings extends ChangeNotifier {
   static const _processViewKey = 'processView';
   static const _sortKeyKey = 'processSortKey';
   static const _sortDescendingKey = 'processSortDescending';
+  static const _columnsKey = 'processColumns';
   static const _historyFullKey = 'historyFullMinutes';
   static const _historyDownsampledKey = 'historyDownsampledMinutes';
   static const _livePanelKey = 'livePanel';
@@ -111,6 +113,11 @@ class AppSettings extends ChangeNotifier {
 
   bool get sortDescending => _store.read(_sortDescendingKey) != 'false';
   set sortDescending(bool value) => _set(_sortDescendingKey, '$value');
+
+  /// Which columns the process list shows, in which order.
+  ColumnLayout get processColumns =>
+      ColumnLayout.parse(_store.read(_columnsKey));
+  set processColumns(ColumnLayout value) => _set(_columnsKey, value.encode());
 
   /// Light, dark, or following the system (the default).
   ThemeMode get themeMode =>

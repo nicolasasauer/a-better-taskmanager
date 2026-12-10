@@ -2,17 +2,23 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
+import 'package:a_better_taskmanager/src/model/export.dart';
+import 'package:a_better_taskmanager/src/model/process_columns.dart';
+import 'package:a_better_taskmanager/src/model/process_search.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/process_arrangement.dart';
 import 'package:a_better_taskmanager/src/model/process_icons.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/process_icon.dart';
+import 'package:a_better_taskmanager/src/ui/export_dialog.dart';
 import 'package:a_better_taskmanager/src/ui/processes_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'export_test.dart' show FakeExporter;
 import 'helpers.dart';
 
 List<ProcessSample> _list({double editorCpu = 50}) => [
@@ -31,7 +37,7 @@ List<String> _rowNames(WidgetTester tester) {
           matching: find.byType(Text),
         ),
       )
-      .map((t) => t.data)
+      .map((t) => t.data ?? t.textSpan?.toPlainText())
       .whereType<String>()
       .where(names.contains);
   return texts.toList();
@@ -59,11 +65,22 @@ void main() {
     WidgetTester tester, {
     Locale? locale,
     AppSettings? settings,
+    ProcessSearchDetails? searchDetails,
+    Exporter? exporter,
+    ExportPathPicker? pickExportPath,
   }) async {
     await tester.pumpWidget(
       localizedApp(
         Scaffold(
-          body: ProcessesPage(controller: controller, settings: settings),
+          body: ProcessesPage(
+            controller: controller,
+            settings: settings,
+            searchDetails:
+                searchDetails ??
+                ProcessSearchDetails(read: (_) async => const {}),
+            exporter: exporter ?? const RustExporter(),
+            pickExportPath: pickExportPath,
+          ),
         ),
         locale: locale ?? const Locale('en'),
       ),
@@ -299,6 +316,188 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(source.asked, hasLength(2));
+  });
+
+  group('fuzzy search', () {
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.enterText(find.byKey(const Key('process-search')), text);
+      await tester.pumpAndSettle();
+    }
+
+    String nameText(WidgetTester tester, String key) => tester
+        .widget<Text>(find.byKey(Key('name-$key')))
+        .textSpan!
+        .toPlainText();
+
+    /// The highlighted parts of a row's name.
+    List<String> highlighted(WidgetTester tester, String key) {
+      final span = tester.widget<Text>(find.byKey(Key('name-$key'))).textSpan!;
+      final parts = <String>[];
+      span.visitChildren((s) {
+        if (s is TextSpan && s.style?.backgroundColor != null) {
+          parts.add(s.text!);
+        }
+        return true;
+      });
+      return parts;
+    }
+
+    testWidgets('tolerates typos and highlights the match', (tester) async {
+      await pumpPage(tester);
+      await type(tester, 'edtior');
+      expect(_rowNames(tester), ['editor']);
+      expect(highlighted(tester, 'p:20'), ['editor']);
+
+      await type(tester, 'bro');
+      expect(highlighted(tester, 'p:10'), ['bro']);
+    });
+
+    testWidgets('keeps the order while typing', (tester) async {
+      await pumpPage(tester);
+      // Sorted by CPU, not by how well each name matches.
+      await type(tester, 'r');
+      expect(_rowNames(tester), ['editor', 'browser']);
+      await type(tester, 'ro');
+      expect(_rowNames(tester), ['browser']);
+    });
+
+    testWidgets('finds command line and publisher, and says so', (
+      tester,
+    ) async {
+      final details = ProcessSearchDetails(
+        read: (list) async => {
+          for (final p in list)
+            if (p.pid == 30)
+              ProcessSearchDetails.keyOf(p): const SearchDetails(
+                commandLine: '/bin/bash --rcfile /home/me/.bashrc',
+                publisher: 'GNU Project',
+              ),
+        },
+      );
+      await pumpPage(tester, searchDetails: details);
+      await type(tester, 'bashrc');
+      expect(find.byKey(const Key('name-p:30')), findsOneWidget);
+      expect(find.text('1 of 3 processes'), findsOneWidget);
+      expect(nameText(tester, 'p:30'), contains('command line: '));
+      expect(highlighted(tester, 'p:30'), ['bashrc']);
+
+      await type(tester, 'gnu proj');
+      expect(nameText(tester, 'p:30'), 'shell  ·  publisher: GNU Project');
+    });
+
+    testWidgets('Escape and the clear button empty the search', (tester) async {
+      await pumpPage(tester);
+      await type(tester, 'zzz');
+      expect(find.text('No process matches “zzz”.'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(_rowNames(tester), hasLength(3));
+
+      await type(tester, 'shell');
+      await tester.tap(find.byKey(const Key('process-search-clear')));
+      await tester.pumpAndSettle();
+      expect(_rowNames(tester), hasLength(3));
+    });
+  });
+
+  group('columns', () {
+    double x(WidgetTester tester, String key) =>
+        tester.getCenter(find.byKey(Key(key))).dx;
+
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('process-columns')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('can be switched on and off, and are remembered', (
+      tester,
+    ) async {
+      final settings = AppSettings.inMemory();
+      await pumpPage(tester, settings: settings);
+      expect(find.byKey(const Key('sort-started')), findsNothing);
+
+      await openMenu(tester);
+      await tester.tap(find.byKey(const Key('column-toggle-started')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('column-toggle-pid')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sort-started')), findsOneWidget);
+      expect(find.byKey(const Key('sort-pid')), findsNothing);
+      expect(settings.processColumns.isVisible(ProcessColumn.started), isTrue);
+
+      // Sorting by a new column works.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('sort-started')));
+      await tester.pumpAndSettle();
+
+      await openMenu(tester);
+      await tester.tap(find.byKey(const Key('columns-reset')));
+      await tester.pumpAndSettle();
+      expect(settings.processColumns, ColumnLayout.defaults);
+      expect(find.byKey(const Key('sort-pid')), findsOneWidget);
+    });
+
+    testWidgets('can be reordered', (tester) async {
+      await pumpPage(tester);
+      expect(x(tester, 'sort-pid'), lessThan(x(tester, 'sort-cpu')));
+      await openMenu(tester);
+      await tester.tap(find.byKey(const Key('column-left-cpu')));
+      await tester.pumpAndSettle();
+      expect(x(tester, 'sort-cpu'), lessThan(x(tester, 'sort-pid')));
+    });
+
+    testWidgets('say why a switched-on column is missing', (tester) async {
+      await pumpPage(tester);
+      await openMenu(tester);
+      // No process reports GPU usage here.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('column-gpu')),
+          matching: find.text('No data on this computer'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a right-click on the header opens them', (tester) async {
+      await pumpPage(tester);
+      await tester.tap(
+        find.byKey(const Key('sort-name')),
+        buttons: kSecondaryButton,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('column-editor')), findsOneWidget);
+    });
+
+    testWidgets('the menu fits narrow windows, in German', (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      addTearDown(tester.view.reset);
+      await pumpPage(tester, locale: const Locale('de'));
+      await openMenu(tester);
+      expect(find.text('Standard wiederherstellen'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('exports the list in its order', (tester) async {
+    final exporter = FakeExporter();
+    await pumpPage(
+      tester,
+      exporter: exporter,
+      pickExportPath: (name, format) async => '/tmp/$name',
+    );
+    await tester.enterText(find.byKey(const Key('process-search')), 'shell');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('process-export')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Only the 1 processes that match the search'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('export-save')));
+    await tester.pumpAndSettle();
+    expect(exporter.calls.single, endsWith('csv (20, 10, 30)'));
   });
 }
 

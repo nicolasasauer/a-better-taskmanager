@@ -35,6 +35,12 @@ pub fn read(path: &Path) -> FileInfo {
     imp::read(path)
 }
 
+/// Only the company named in the version resource of `path` – quick, no
+/// signature check. `None` outside Windows.
+pub fn company(path: &Path) -> Option<String> {
+    imp::company(path)
+}
+
 #[cfg(not(windows))]
 mod imp {
     use super::FileInfo;
@@ -42,6 +48,10 @@ mod imp {
 
     pub fn read(_path: &Path) -> FileInfo {
         FileInfo::default()
+    }
+
+    pub fn company(_path: &Path) -> Option<String> {
+        None
     }
 }
 
@@ -98,6 +108,10 @@ mod imp {
             signature,
             signer,
         }
+    }
+
+    pub fn company(path: &Path) -> Option<String> {
+        version_info(&wide(path.as_os_str())).0
     }
 
     type Strings = (Option<String>, Option<String>, Option<String>);

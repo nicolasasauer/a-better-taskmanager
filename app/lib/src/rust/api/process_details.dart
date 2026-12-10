@@ -29,6 +29,14 @@ Future<List<ThreadCpuSample>?> processThreadCpus({
   startTimeS: startTimeS,
 );
 
+/// Command line and publisher of `processes`, for the search. Processes
+/// that ended (or whose PID was reused) are left out.
+Future<List<ProcessSearchInfo>> processSearchInfo({
+  required List<ProcessKey> processes,
+}) => RustLib.instance.api.crateApiProcessDetailsProcessSearchInfo(
+  processes: processes,
+);
+
 /// Whether the program file is signed (mirrors `SignatureState`).
 enum FileSignature { valid, unsigned, invalid, unknown }
 
@@ -134,8 +142,63 @@ class ProcessInfoResult {
           info == other.info;
 }
 
+/// A process, by PID and start time (a reused PID is a different process).
+class ProcessKey {
+  final int pid;
+  final PlatformInt64 startTimeS;
+
+  const ProcessKey({required this.pid, required this.startTimeS});
+
+  @override
+  int get hashCode => pid.hashCode ^ startTimeS.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProcessKey &&
+          runtimeType == other.runtimeType &&
+          pid == other.pid &&
+          startTimeS == other.startTimeS;
+}
+
 /// What the process is doing (mirrors `tm_core::process_details::RunState`).
 enum ProcessRunState { running, sleeping, suspended, zombie, unknown }
+
+/// What the process list's search looks at beyond name and path.
+class ProcessSearchInfo {
+  final int pid;
+  final PlatformInt64 startTimeS;
+
+  /// Program and arguments joined by spaces; empty if unreadable.
+  final String commandLine;
+
+  /// The company in the program file (Windows); `None` elsewhere.
+  final String? publisher;
+
+  const ProcessSearchInfo({
+    required this.pid,
+    required this.startTimeS,
+    required this.commandLine,
+    this.publisher,
+  });
+
+  @override
+  int get hashCode =>
+      pid.hashCode ^
+      startTimeS.hashCode ^
+      commandLine.hashCode ^
+      publisher.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProcessSearchInfo &&
+          runtimeType == other.runtimeType &&
+          pid == other.pid &&
+          startTimeS == other.startTimeS &&
+          commandLine == other.commandLine &&
+          publisher == other.publisher;
+}
 
 /// Where one thread ran last and its CPU time so far (Linux).
 class ThreadCpuSample {

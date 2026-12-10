@@ -86,7 +86,149 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navProcesses => 'Processes';
 
   @override
-  String get searchProcessesHint => 'Search by name, path or PID (Ctrl+F)';
+  String get searchClear => 'Clear search (Esc)';
+
+  @override
+  String get searchMatchCommandLine => 'command line';
+
+  @override
+  String get searchMatchPublisher => 'publisher';
+
+  @override
+  String get searchMatchPath => 'path';
+
+  @override
+  String get columnDiskRead => 'Read';
+
+  @override
+  String get columnDiskWrite => 'Write';
+
+  @override
+  String get columnStarted => 'Started';
+
+  @override
+  String get columnsButton => 'Columns';
+
+  @override
+  String get columnsHint =>
+      'Name always comes first; top to bottom is left to right.';
+
+  @override
+  String columnMoveLeft(String column) {
+    return 'Move $column left';
+  }
+
+  @override
+  String columnMoveRight(String column) {
+    return 'Move $column right';
+  }
+
+  @override
+  String get columnsReset => 'Reset to defaults';
+
+  @override
+  String get columnNoData => 'No data on this computer';
+
+  @override
+  String get columnNoRoom => 'Needs a wider window';
+
+  @override
+  String get exportButton => 'Export…';
+
+  @override
+  String get exportTitle => 'Export data';
+
+  @override
+  String get exportIntro =>
+      'Save your data as a file for a spreadsheet or your own tools. Exporting is always free – the data is yours.';
+
+  @override
+  String get exportProcesses => 'Process list (now)';
+
+  @override
+  String exportProcessesHint(int count) {
+    return '$count processes: CPU, memory, disk, GPU, start time and program';
+  }
+
+  @override
+  String get exportSystemHistory => 'System history';
+
+  @override
+  String get exportSystemHistoryHint =>
+      'CPU, memory, swap, paging, disk, network and GPU over time, average and peak';
+
+  @override
+  String get exportProcessHistory => 'Process history';
+
+  @override
+  String get exportProcessHistoryHint =>
+      'The busiest processes of every recorded moment';
+
+  @override
+  String get exportRange => 'Time range';
+
+  @override
+  String exportRangeMinutes(int count) {
+    return 'Last $count minutes';
+  }
+
+  @override
+  String exportRangeHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Last $count hours',
+      one: 'Last hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exportRangeDays(int count) {
+    return 'Last $count days';
+  }
+
+  @override
+  String get exportRangeAll => 'Everything recorded';
+
+  @override
+  String exportOnlyMatching(int count) {
+    return 'Only the $count processes that match the search';
+  }
+
+  @override
+  String get exportFormat => 'Format';
+
+  @override
+  String get exportCsvHint =>
+      'CSV: one row per line, comma-separated, the unit in each column name (e.g. memory_bytes). Opens in any spreadsheet.';
+
+  @override
+  String get exportJsonHint =>
+      'JSON: the same table, plus what each column means and the time range covered.';
+
+  @override
+  String get exportSave => 'Save…';
+
+  @override
+  String exportDone(int rows, String file) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other: 'Exported $rows rows to $file.',
+      one: 'Exported 1 row to $file.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exportFailed(String error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String get searchProcessesHint =>
+      'Search name, path, command line, publisher or PID (Ctrl+F)';
 
   @override
   String processesShown(int shown, int total) {

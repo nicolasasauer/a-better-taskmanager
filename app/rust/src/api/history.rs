@@ -231,26 +231,7 @@ pub fn history_points(
     to_ms: i64,
     max_points: u32,
 ) -> anyhow::Result<Vec<HistoryPointSample>> {
-    let (from, to) = (u64_of(from_ms), u64_of(to_ms));
-    let own = with_reader(|store| Ok(store.points(from, to, max_points)?));
-    // Where the app wasn't running, the background service may have
-    // recorded. Both use the same spans, so they merge by start time.
-    let service = with_agent(|store| store.points(from, to, max_points).ok());
-    let mut points = match (own, service) {
-        (Ok(own), None) => own,
-        (Ok(mut own), Some(service)) => {
-            let have: std::collections::HashSet<u64> = own.iter().map(|p| p.timestamp_ms).collect();
-            own.extend(
-                service
-                    .into_iter()
-                    .filter(|p| !have.contains(&p.timestamp_ms)),
-            );
-            own
-        }
-        (Err(_), Some(service)) => service,
-        (Err(e), None) => return Err(e),
-    };
-    points.sort_by_key(|p| p.timestamp_ms);
+    let points = stored_points(u64_of(from_ms), u64_of(to_ms), max_points)?;
     let opt = |v: Option<u64>| v.map(i64_of);
     Ok(points
         .into_iter()
@@ -274,6 +255,61 @@ pub fn history_points(
             gpu_max: p.gpu_max,
         })
         .collect())
+}
+
+/// System totals of the app's and the background service's history,
+/// merged, oldest first.
+pub(crate) fn stored_points(
+    from: u64,
+    to: u64,
+    max_points: u32,
+) -> anyhow::Result<Vec<tm_core::history_store::HistoryPoint>> {
+    let own = with_reader(|store| Ok(store.points(from, to, max_points)?));
+    // Where the app wasn't running, the background service may have
+    // recorded. Both use the same spans, so they merge by start time.
+    let service = with_agent(|store| store.points(from, to, max_points).ok());
+    let mut points = match (own, service) {
+        (Ok(own), None) => own,
+        (Ok(mut own), Some(service)) => {
+            let have: std::collections::HashSet<u64> = own.iter().map(|p| p.timestamp_ms).collect();
+            own.extend(
+                service
+                    .into_iter()
+                    .filter(|p| !have.contains(&p.timestamp_ms)),
+            );
+            own
+        }
+        (Err(_), Some(service)) => service,
+        (Err(e), None) => return Err(e),
+    };
+    points.sort_by_key(|p| p.timestamp_ms);
+    Ok(points)
+}
+
+/// Every stored process list of the app's and the background service's
+/// history between `from` and `to`, merged, oldest first.
+pub(crate) fn stored_processes_between(
+    from: u64,
+    to: u64,
+) -> anyhow::Result<Vec<tm_core::history_store::ProcessesAt>> {
+    let own = with_reader(|store| Ok(store.processes_between(from, to)?));
+    let service = with_agent(|store| store.processes_between(from, to).ok());
+    let mut moments = match (own, service) {
+        (Ok(own), None) => own,
+        (Ok(mut own), Some(service)) => {
+            let have: std::collections::HashSet<u64> = own.iter().map(|m| m.timestamp_ms).collect();
+            own.extend(
+                service
+                    .into_iter()
+                    .filter(|m| !have.contains(&m.timestamp_ms)),
+            );
+            own
+        }
+        (Err(_), Some(service)) => service,
+        (Err(e), None) => return Err(e),
+    };
+    moments.sort_by_key(|m| m.timestamp_ms);
+    Ok(moments)
 }
 
 /// One drive, adapter or GPU engine type over time.

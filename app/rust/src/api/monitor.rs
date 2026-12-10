@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use tm_core::{
-    Collector, DriveSnapshot, GpuEngineKind, GpuSnapshot, NetworkSnapshot, PagingSnapshot,
-    ProcessSnapshot, SystemSnapshot,
+    BatteryState, Collector, DriveSnapshot, GpuEngineKind, GpuSnapshot, NetworkSnapshot,
+    PagingSnapshot, ProcessSnapshot, SensorKind, SensorsSnapshot, SystemSnapshot,
 };
 
 use crate::frb_generated::StreamSink;
@@ -36,6 +36,143 @@ pub struct SystemSample {
     pub networks: Option<Vec<NetworkSample>>,
     /// Graphics adapters; present on the same samples as the process list.
     pub gpus: Option<Vec<GpuSample>>,
+    /// Temperatures, fans, CPU clock and battery; present on the same
+    /// samples as the process list.
+    pub sensors: Option<SensorsSample>,
+}
+
+/// Where a temperature is measured.
+pub enum SensorPlace {
+    Cpu,
+    Gpu,
+    Drive,
+    Battery,
+    /// Mainboard, chipset or an ACPI thermal zone.
+    System,
+    Wireless,
+    Other,
+}
+
+/// One temperature sensor, as sent to Dart.
+pub struct TemperatureSample {
+    /// Stable id of the chip the sensor belongs to; several sensors can
+    /// share one (a CPU's package and cores).
+    pub chip: String,
+    /// The device's product name where known (a drive's model).
+    pub model: Option<String>,
+    pub place: SensorPlace,
+    /// The sensor's own label (`Core 3`), empty where the chip has none.
+    pub label: String,
+    pub celsius: f32,
+    pub high_celsius: Option<f32>,
+    pub critical_celsius: Option<f32>,
+}
+
+/// One fan, as sent to Dart.
+pub struct FanSample {
+    pub id: String,
+    /// The fan's own label, empty where the chip has none.
+    pub label: String,
+    pub rpm: u32,
+}
+
+/// The current clock of each logical core, as sent to Dart.
+pub struct CpuClockSample {
+    pub per_core_mhz: Vec<u32>,
+    /// The highest clock the CPU is rated for, where known.
+    pub max_mhz: Option<u32>,
+}
+
+pub enum BatteryChargeState {
+    Charging,
+    Discharging,
+    Full,
+    /// Plugged in but not charging (e.g. held below 100 %).
+    NotCharging,
+    Unknown,
+}
+
+/// One battery of the computer, as sent to Dart.
+pub struct BatterySample {
+    pub id: String,
+    pub model: Option<String>,
+    /// 0–100.
+    pub charge_percent: f32,
+    pub state: BatteryChargeState,
+    /// Power into or out of the battery, in watts (always positive).
+    pub power_watts: Option<f32>,
+    /// Capacity when full now, against when new, in percent.
+    pub health_percent: Option<f32>,
+}
+
+/// Everything the sensors said at one moment. Empty lists and `None`:
+/// this computer doesn't report that sensor (or not without rights).
+pub struct SensorsSample {
+    pub temperatures: Vec<TemperatureSample>,
+    pub fans: Vec<FanSample>,
+    pub cpu_clock: Option<CpuClockSample>,
+    pub batteries: Vec<BatterySample>,
+    pub on_ac_power: Option<bool>,
+}
+
+impl From<SensorsSnapshot> for SensorsSample {
+    fn from(s: SensorsSnapshot) -> Self {
+        Self {
+            temperatures: s
+                .temperatures
+                .into_iter()
+                .map(|t| TemperatureSample {
+                    chip: t.chip,
+                    model: t.model,
+                    place: match t.kind {
+                        SensorKind::Cpu => SensorPlace::Cpu,
+                        SensorKind::Gpu => SensorPlace::Gpu,
+                        SensorKind::Drive => SensorPlace::Drive,
+                        SensorKind::Battery => SensorPlace::Battery,
+                        SensorKind::System => SensorPlace::System,
+                        SensorKind::Wireless => SensorPlace::Wireless,
+                        SensorKind::Other => SensorPlace::Other,
+                    },
+                    label: t.label,
+                    celsius: t.celsius,
+                    high_celsius: t.high_celsius,
+                    critical_celsius: t.critical_celsius,
+                })
+                .collect(),
+            fans: s
+                .fans
+                .into_iter()
+                .map(|f| FanSample {
+                    id: f.id,
+                    label: f.label,
+                    rpm: f.rpm,
+                })
+                .collect(),
+            cpu_clock: s.cpu_clock.map(|c| CpuClockSample {
+                per_core_mhz: c.per_core_mhz,
+                max_mhz: c.max_mhz,
+            }),
+            batteries: s
+                .batteries
+                .into_iter()
+                .map(|b| BatterySample {
+                    id: b.id,
+                    model: b.model,
+                    charge_percent: b.charge_percent,
+                    state: match b.state {
+                        BatteryState::Charging => BatteryChargeState::Charging,
+                        BatteryState::Discharging => BatteryChargeState::Discharging,
+                        BatteryState::Full => BatteryChargeState::Full,
+                        BatteryState::NotCharging => BatteryChargeState::NotCharging,
+                        BatteryState::Unknown => BatteryChargeState::Unknown,
+                    },
+                    power_watts: b.power_watts,
+                    health_percent: b.health_percent,
+                })
+                .collect(),
+            on_ac_power: s.on_ac_power,
+        }
+    }
 }
 
 /// What a GPU engine is for.
@@ -223,6 +360,7 @@ impl From<SystemSnapshot> for SystemSample {
             gpus: s
                 .gpus
                 .map(|list| list.into_iter().map(Into::into).collect()),
+            sensors: s.sensors.map(Into::into),
         }
     }
 }

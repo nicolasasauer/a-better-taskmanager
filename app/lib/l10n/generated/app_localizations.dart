@@ -4899,6 +4899,342 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent'**
   String get networkSent;
+
+  /// No description provided for @sensors.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensors'**
+  String get sensors;
+
+  /// No description provided for @sensorsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperatures, fans, CPU clock and battery – as far as this computer reports them without a driver or administrator rights.'**
+  String get sensorsHint;
+
+  /// No description provided for @sensorsCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All sensors'**
+  String get sensorsCardTitle;
+
+  /// No description provided for @sensorsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer reports no temperatures, fans, clock or battery. That is common in virtual machines.'**
+  String get sensorsNone;
+
+  /// No description provided for @sensorsNotReported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reported by this computer: {list}. “What works on this computer” says why.'**
+  String sensorsNotReported(String list);
+
+  /// No description provided for @temperatureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature (hottest sensor per component)'**
+  String get temperatureTitle;
+
+  /// No description provided for @temperatureHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each line is the hottest sensor of a component – a CPU has one per core. CPUs and graphics cards run hot by design; from about 95 °C they slow themselves down to cool off (throttling). Drives stay below about 70 °C.'**
+  String get temperatureHint;
+
+  /// No description provided for @temperatureLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'high from {high}, critical at {critical}'**
+  String temperatureLimits(String high, String critical);
+
+  /// No description provided for @temperatureCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'critical at {critical}'**
+  String temperatureCritical(String critical);
+
+  /// No description provided for @warmthWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'warm'**
+  String get warmthWarm;
+
+  /// No description provided for @warmthHot.
+  ///
+  /// In en, this message translates to:
+  /// **'hot'**
+  String get warmthHot;
+
+  /// No description provided for @clockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU clock'**
+  String get clockTitle;
+
+  /// No description provided for @clockHint.
+  ///
+  /// In en, this message translates to:
+  /// **'How fast the cores run right now. CPUs slow down when idle to save power and speed up under load. A clock that stays low under full load can mean the CPU is too hot or saving battery.'**
+  String get clockHint;
+
+  /// No description provided for @clockAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average of all cores'**
+  String get clockAverage;
+
+  /// No description provided for @clockFastest.
+  ///
+  /// In en, this message translates to:
+  /// **'Fastest core'**
+  String get clockFastest;
+
+  /// No description provided for @clockOfMax.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} (up to {max})'**
+  String clockOfMax(String current, String max);
+
+  /// No description provided for @clockCores.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 core} other{{count} cores}}'**
+  String clockCores(int count);
+
+  /// No description provided for @fansTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fans'**
+  String get fansTitle;
+
+  /// No description provided for @fanNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Fan {number}'**
+  String fanNumber(String number);
+
+  /// No description provided for @rpm.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} RPM'**
+  String rpm(String value);
+
+  /// No description provided for @fansHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fans speed up as the computer gets warmer. A fan at 0 RPM may simply be resting while it\'s cool (fan stop).'**
+  String get fansHint;
+
+  /// No description provided for @batteryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery'**
+  String get batteryTitle;
+
+  /// No description provided for @batteryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Charge of the battery. The power says how fast it is being charged or drained; the health how much of its capacity when new is left.'**
+  String get batteryHint;
+
+  /// No description provided for @batteryCharging.
+  ///
+  /// In en, this message translates to:
+  /// **'charging'**
+  String get batteryCharging;
+
+  /// No description provided for @batteryDischarging.
+  ///
+  /// In en, this message translates to:
+  /// **'on battery'**
+  String get batteryDischarging;
+
+  /// No description provided for @batteryFull.
+  ///
+  /// In en, this message translates to:
+  /// **'full'**
+  String get batteryFull;
+
+  /// No description provided for @batteryNotCharging.
+  ///
+  /// In en, this message translates to:
+  /// **'plugged in, not charging'**
+  String get batteryNotCharging;
+
+  /// No description provided for @batteryUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'state unknown'**
+  String get batteryUnknown;
+
+  /// No description provided for @batteryPowerIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{watts} into the battery'**
+  String batteryPowerIn(String watts);
+
+  /// No description provided for @batteryPowerOut.
+  ///
+  /// In en, this message translates to:
+  /// **'drawing {watts}'**
+  String batteryPowerOut(String watts);
+
+  /// No description provided for @batteryHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'health {percent}'**
+  String batteryHealth(String percent);
+
+  /// No description provided for @batteryHealthHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Capacity when full, compared with when the battery was new. Batteries lose capacity with age and charge cycles; below about 80 % they run noticeably shorter.'**
+  String get batteryHealthHint;
+
+  /// No description provided for @sensorTileClock.
+  ///
+  /// In en, this message translates to:
+  /// **'Clock {value}'**
+  String sensorTileClock(String value);
+
+  /// No description provided for @sensorTileBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery {percent}'**
+  String sensorTileBattery(String percent);
+
+  /// No description provided for @sensorTileFan.
+  ///
+  /// In en, this message translates to:
+  /// **'Fan {value}'**
+  String sensorTileFan(String value);
+
+  /// No description provided for @placeCpu.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU'**
+  String get placeCpu;
+
+  /// No description provided for @placeGpu.
+  ///
+  /// In en, this message translates to:
+  /// **'Graphics card'**
+  String get placeGpu;
+
+  /// No description provided for @placeDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Drive'**
+  String get placeDrive;
+
+  /// No description provided for @placeBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery'**
+  String get placeBattery;
+
+  /// No description provided for @placeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get placeSystem;
+
+  /// No description provided for @placeWireless.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi'**
+  String get placeWireless;
+
+  /// No description provided for @placeOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor'**
+  String get placeOther;
+
+  /// No description provided for @missingTemperatures.
+  ///
+  /// In en, this message translates to:
+  /// **'temperatures'**
+  String get missingTemperatures;
+
+  /// No description provided for @missingFans.
+  ///
+  /// In en, this message translates to:
+  /// **'fans'**
+  String get missingFans;
+
+  /// No description provided for @missingClock.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU clock'**
+  String get missingClock;
+
+  /// No description provided for @missingBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'battery'**
+  String get missingBattery;
+
+  /// No description provided for @capTemperatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperatures (CPU, graphics card, drives)'**
+  String get capTemperatures;
+
+  /// No description provided for @capFans.
+  ///
+  /// In en, this message translates to:
+  /// **'Fan speeds'**
+  String get capFans;
+
+  /// No description provided for @capCpuClock.
+  ///
+  /// In en, this message translates to:
+  /// **'Current CPU clock per core'**
+  String get capCpuClock;
+
+  /// No description provided for @capBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery charge, power and health'**
+  String get capBattery;
+
+  /// No description provided for @capReasonNoSensors.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer doesn\'t report it (common in virtual machines and some laptops).'**
+  String get capReasonNoSensors;
+
+  /// No description provided for @capReasonNoBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'No battery found.'**
+  String get capReasonNoBattery;
+
+  /// No description provided for @capReasonNeedsElevatedService.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows reports this only to programs with administrator rights or through a hardware driver. Planned for the background service with elevated rights.'**
+  String get capReasonNeedsElevatedService;
+
+  /// No description provided for @capReasonThermalZonesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the ACPI thermal zones that Windows shares with every program. The CPU\'s, graphics card\'s and drives\' own sensors need the background service with elevated rights (planned).'**
+  String get capReasonThermalZonesOnly;
+
+  /// No description provided for @otherSensors.
+  ///
+  /// In en, this message translates to:
+  /// **'Other sensors'**
+  String get otherSensors;
+
+  /// No description provided for @temperaturesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperatures'**
+  String get temperaturesTitle;
 }
 
 class _AppLocalizationsDelegate

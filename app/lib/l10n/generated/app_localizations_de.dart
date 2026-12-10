@@ -3260,4 +3260,214 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get networkSent => 'Gesendet';
+
+  @override
+  String get sensors => 'Sensoren';
+
+  @override
+  String get sensorsHint =>
+      'Temperaturen, Lüfter, CPU-Takt und Akku – soweit dieser Computer sie ohne Treiber und ohne Administratorrechte meldet.';
+
+  @override
+  String get sensorsCardTitle => 'Alle Sensoren';
+
+  @override
+  String get sensorsNone =>
+      'Dieser Computer meldet keine Temperaturen, Lüfter, Takt oder Akku. Das ist in virtuellen Maschinen üblich.';
+
+  @override
+  String sensorsNotReported(String list) {
+    return 'Von diesem Computer nicht gemeldet: $list. „Was auf diesem Computer funktioniert“ erklärt, warum.';
+  }
+
+  @override
+  String get temperatureTitle => 'Temperatur (heißester Sensor je Bauteil)';
+
+  @override
+  String get temperatureHint =>
+      'Jede Linie ist der heißeste Sensor eines Bauteils – eine CPU hat einen je Kern. CPUs und Grafikkarten laufen bauartbedingt heiß; ab etwa 95 °C bremsen sie sich selbst, um abzukühlen (Throttling). Laufwerke bleiben unter etwa 70 °C.';
+
+  @override
+  String temperatureLimits(String high, String critical) {
+    return 'hoch ab $high, kritisch ab $critical';
+  }
+
+  @override
+  String temperatureCritical(String critical) {
+    return 'kritisch ab $critical';
+  }
+
+  @override
+  String get warmthWarm => 'warm';
+
+  @override
+  String get warmthHot => 'heiß';
+
+  @override
+  String get clockTitle => 'CPU-Takt';
+
+  @override
+  String get clockHint =>
+      'Wie schnell die Kerne gerade laufen. CPUs takten im Leerlauf herunter, um Strom zu sparen, und unter Last hoch. Bleibt der Takt unter Volllast niedrig, ist die CPU womöglich zu heiß oder spart Akku.';
+
+  @override
+  String get clockAverage => 'Durchschnitt aller Kerne';
+
+  @override
+  String get clockFastest => 'Schnellster Kern';
+
+  @override
+  String clockOfMax(String current, String max) {
+    return '$current (bis $max)';
+  }
+
+  @override
+  String clockCores(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Kerne',
+      one: '1 Kern',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fansTitle => 'Lüfter';
+
+  @override
+  String fanNumber(String number) {
+    return 'Lüfter $number';
+  }
+
+  @override
+  String rpm(String value) {
+    return '$value U/min';
+  }
+
+  @override
+  String get fansHint =>
+      'Lüfter drehen schneller, je wärmer der Computer wird. Ein Lüfter mit 0 U/min ruht womöglich nur, solange es kühl ist (Lüfterstopp).';
+
+  @override
+  String get batteryTitle => 'Akku';
+
+  @override
+  String get batteryHint =>
+      'Ladung des Akkus. Die Leistung sagt, wie schnell er geladen oder entladen wird; der Zustand, wie viel seiner ursprünglichen Kapazität übrig ist.';
+
+  @override
+  String get batteryCharging => 'lädt';
+
+  @override
+  String get batteryDischarging => 'im Akkubetrieb';
+
+  @override
+  String get batteryFull => 'voll';
+
+  @override
+  String get batteryNotCharging => 'angeschlossen, lädt nicht';
+
+  @override
+  String get batteryUnknown => 'Zustand unbekannt';
+
+  @override
+  String batteryPowerIn(String watts) {
+    return '$watts in den Akku';
+  }
+
+  @override
+  String batteryPowerOut(String watts) {
+    return 'verbraucht $watts';
+  }
+
+  @override
+  String batteryHealth(String percent) {
+    return 'Zustand $percent';
+  }
+
+  @override
+  String get batteryHealthHint =>
+      'Kapazität bei voller Ladung im Vergleich zum neuen Akku. Akkus verlieren mit Alter und Ladezyklen Kapazität; unter etwa 80 % halten sie spürbar kürzer.';
+
+  @override
+  String sensorTileClock(String value) {
+    return 'Takt $value';
+  }
+
+  @override
+  String sensorTileBattery(String percent) {
+    return 'Akku $percent';
+  }
+
+  @override
+  String sensorTileFan(String value) {
+    return 'Lüfter $value';
+  }
+
+  @override
+  String get placeCpu => 'CPU';
+
+  @override
+  String get placeGpu => 'Grafikkarte';
+
+  @override
+  String get placeDrive => 'Laufwerk';
+
+  @override
+  String get placeBattery => 'Akku';
+
+  @override
+  String get placeSystem => 'System';
+
+  @override
+  String get placeWireless => 'WLAN';
+
+  @override
+  String get placeOther => 'Sensor';
+
+  @override
+  String get missingTemperatures => 'Temperaturen';
+
+  @override
+  String get missingFans => 'Lüfter';
+
+  @override
+  String get missingClock => 'CPU-Takt';
+
+  @override
+  String get missingBattery => 'Akku';
+
+  @override
+  String get capTemperatures => 'Temperaturen (CPU, Grafikkarte, Laufwerke)';
+
+  @override
+  String get capFans => 'Lüfterdrehzahlen';
+
+  @override
+  String get capCpuClock => 'Aktueller CPU-Takt je Kern';
+
+  @override
+  String get capBattery => 'Akku: Ladung, Leistung und Zustand';
+
+  @override
+  String get capReasonNoSensors =>
+      'Dieser Computer meldet es nicht (üblich in virtuellen Maschinen und manchen Laptops).';
+
+  @override
+  String get capReasonNoBattery => 'Kein Akku gefunden.';
+
+  @override
+  String get capReasonNeedsElevatedService =>
+      'Windows meldet das nur Programmen mit Administratorrechten oder über einen Hardwaretreiber. Geplant für den Hintergrunddienst mit erhöhten Rechten.';
+
+  @override
+  String get capReasonThermalZonesOnly =>
+      'Nur die ACPI-Temperaturzonen, die Windows jedem Programm zeigt. Die eigenen Sensoren von CPU, Grafikkarte und Laufwerken brauchen den Hintergrunddienst mit erhöhten Rechten (geplant).';
+
+  @override
+  String get otherSensors => 'Weitere Sensoren';
+
+  @override
+  String get temperaturesTitle => 'Temperaturen';
 }

@@ -71,7 +71,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnalysisInfo dco_decode_analysis_info(dynamic raw);
 
   @protected
+  BatteryChargeState dco_decode_battery_charge_state(dynamic raw);
+
+  @protected
+  BatterySample dco_decode_battery_sample(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw);
+
+  @protected
+  CpuClockSample dco_decode_box_autoadd_cpu_clock_sample(dynamic raw);
 
   @protected
   double dco_decode_box_autoadd_f_32(dynamic raw);
@@ -93,6 +105,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScanUpdate dco_decode_box_autoadd_scan_update(dynamic raw);
+
+  @protected
+  SensorsSample dco_decode_box_autoadd_sensors_sample(dynamic raw);
 
   @protected
   StatusCulprit dco_decode_box_autoadd_status_culprit(dynamic raw);
@@ -146,6 +161,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ConnectionInfo dco_decode_connection_info(dynamic raw);
 
   @protected
+  CpuClockSample dco_decode_cpu_clock_sample(dynamic raw);
+
+  @protected
   DriveSample dco_decode_drive_sample(dynamic raw);
 
   @protected
@@ -156,6 +174,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double dco_decode_f_64(dynamic raw);
+
+  @protected
+  FanSample dco_decode_fan_sample(dynamic raw);
 
   @protected
   FileActivityInfo dco_decode_file_activity_info(dynamic raw);
@@ -233,6 +254,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AnalysisInfo> dco_decode_list_analysis_info(dynamic raw);
 
   @protected
+  List<BatterySample> dco_decode_list_battery_sample(dynamic raw);
+
+  @protected
   List<CapabilityEntry> dco_decode_list_capability_entry(dynamic raw);
 
   @protected
@@ -243,6 +267,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DriveSample> dco_decode_list_drive_sample(dynamic raw);
+
+  @protected
+  List<FanSample> dco_decode_list_fan_sample(dynamic raw);
 
   @protected
   List<FileActivityInfo> dco_decode_list_file_activity_info(dynamic raw);
@@ -344,6 +371,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<StorageChangeInfo> dco_decode_list_storage_change_info(dynamic raw);
 
   @protected
+  List<TemperatureSample> dco_decode_list_temperature_sample(dynamic raw);
+
+  @protected
   List<ThreadCpuSample> dco_decode_list_thread_cpu_sample(dynamic raw);
 
   @protected
@@ -368,6 +398,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+
+  @protected
+  CpuClockSample? dco_decode_opt_box_autoadd_cpu_clock_sample(dynamic raw);
+
+  @protected
   double? dco_decode_opt_box_autoadd_f_32(dynamic raw);
 
   @protected
@@ -387,6 +423,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScanUpdate? dco_decode_opt_box_autoadd_scan_update(dynamic raw);
+
+  @protected
+  SensorsSample? dco_decode_opt_box_autoadd_sensors_sample(dynamic raw);
 
   @protected
   StatusCulprit? dco_decode_opt_box_autoadd_status_culprit(dynamic raw);
@@ -466,6 +505,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ScanUpdateKind dco_decode_scan_update_kind(dynamic raw);
 
   @protected
+  SensorPlace dco_decode_sensor_place(dynamic raw);
+
+  @protected
+  SensorsSample dco_decode_sensors_sample(dynamic raw);
+
+  @protected
   ServiceCommand dco_decode_service_command(dynamic raw);
 
   @protected
@@ -535,6 +580,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SystemSample dco_decode_system_sample(dynamic raw);
 
   @protected
+  TemperatureSample dco_decode_temperature_sample(dynamic raw);
+
+  @protected
   ThreadCpuSample dco_decode_thread_cpu_sample(dynamic raw);
 
   @protected
@@ -597,7 +645,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnalysisInfo sse_decode_analysis_info(SseDeserializer deserializer);
 
   @protected
+  BatteryChargeState sse_decode_battery_charge_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BatterySample sse_decode_battery_sample(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
+  CpuClockSample sse_decode_box_autoadd_cpu_clock_sample(
+    SseDeserializer deserializer,
+  );
 
   @protected
   double sse_decode_box_autoadd_f_32(SseDeserializer deserializer);
@@ -623,6 +687,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScanUpdate sse_decode_box_autoadd_scan_update(SseDeserializer deserializer);
+
+  @protected
+  SensorsSample sse_decode_box_autoadd_sensors_sample(
+    SseDeserializer deserializer,
+  );
 
   @protected
   StatusCulprit sse_decode_box_autoadd_status_culprit(
@@ -686,6 +755,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ConnectionInfo sse_decode_connection_info(SseDeserializer deserializer);
 
   @protected
+  CpuClockSample sse_decode_cpu_clock_sample(SseDeserializer deserializer);
+
+  @protected
   DriveSample sse_decode_drive_sample(SseDeserializer deserializer);
 
   @protected
@@ -696,6 +768,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double sse_decode_f_64(SseDeserializer deserializer);
+
+  @protected
+  FanSample sse_decode_fan_sample(SseDeserializer deserializer);
 
   @protected
   FileActivityInfo sse_decode_file_activity_info(SseDeserializer deserializer);
@@ -779,6 +854,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<BatterySample> sse_decode_list_battery_sample(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<CapabilityEntry> sse_decode_list_capability_entry(
     SseDeserializer deserializer,
   );
@@ -793,6 +873,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DriveSample> sse_decode_list_drive_sample(SseDeserializer deserializer);
+
+  @protected
+  List<FanSample> sse_decode_list_fan_sample(SseDeserializer deserializer);
 
   @protected
   List<FileActivityInfo> sse_decode_list_file_activity_info(
@@ -936,6 +1019,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<TemperatureSample> sse_decode_list_temperature_sample(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ThreadCpuSample> sse_decode_list_thread_cpu_sample(
     SseDeserializer deserializer,
   );
@@ -960,6 +1048,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
+  CpuClockSample? sse_decode_opt_box_autoadd_cpu_clock_sample(
+    SseDeserializer deserializer,
+  );
 
   @protected
   double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer);
@@ -989,6 +1085,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScanUpdate? sse_decode_opt_box_autoadd_scan_update(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SensorsSample? sse_decode_opt_box_autoadd_sensors_sample(
     SseDeserializer deserializer,
   );
 
@@ -1092,6 +1193,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ScanUpdateKind sse_decode_scan_update_kind(SseDeserializer deserializer);
 
   @protected
+  SensorPlace sse_decode_sensor_place(SseDeserializer deserializer);
+
+  @protected
+  SensorsSample sse_decode_sensors_sample(SseDeserializer deserializer);
+
+  @protected
   ServiceCommand sse_decode_service_command(SseDeserializer deserializer);
 
   @protected
@@ -1169,6 +1276,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SystemSample sse_decode_system_sample(SseDeserializer deserializer);
 
   @protected
+  TemperatureSample sse_decode_temperature_sample(SseDeserializer deserializer);
+
+  @protected
   ThreadCpuSample sse_decode_thread_cpu_sample(SseDeserializer deserializer);
 
   @protected
@@ -1238,7 +1348,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_analysis_info(AnalysisInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_battery_charge_state(
+    BatteryChargeState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_battery_sample(BatterySample self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_cpu_clock_sample(
+    CpuClockSample self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer);
@@ -1276,6 +1404,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_scan_update(
     ScanUpdate self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sensors_sample(
+    SensorsSample self,
     SseSerializer serializer,
   );
 
@@ -1367,6 +1501,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_cpu_clock_sample(
+    CpuClockSample self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_drive_sample(DriveSample self, SseSerializer serializer);
 
   @protected
@@ -1380,6 +1520,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_fan_sample(FanSample self, SseSerializer serializer);
 
   @protected
   void sse_encode_file_activity_info(
@@ -1487,6 +1630,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_battery_sample(
+    List<BatterySample> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_capability_entry(
     List<CapabilityEntry> self,
     SseSerializer serializer,
@@ -1507,6 +1656,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_drive_sample(
     List<DriveSample> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_fan_sample(
+    List<FanSample> self,
     SseSerializer serializer,
   );
 
@@ -1709,6 +1864,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_temperature_sample(
+    List<TemperatureSample> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_thread_cpu_sample(
     List<ThreadCpuSample> self,
     SseSerializer serializer,
@@ -1743,6 +1904,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_cpu_clock_sample(
+    CpuClockSample? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer);
@@ -1780,6 +1950,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_scan_update(
     ScanUpdate? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_sensors_sample(
+    SensorsSample? self,
     SseSerializer serializer,
   );
 
@@ -1913,6 +2089,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_sensor_place(SensorPlace self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sensors_sample(SensorsSample self, SseSerializer serializer);
+
+  @protected
   void sse_encode_service_command(
     ServiceCommand self,
     SseSerializer serializer,
@@ -2016,6 +2198,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_system_sample(SystemSample self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_temperature_sample(
+    TemperatureSample self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_thread_cpu_sample(

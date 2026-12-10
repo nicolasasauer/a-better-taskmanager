@@ -48,6 +48,9 @@ pub struct SystemSnapshot {
     pub networks: Option<Vec<crate::NetworkSnapshot>>,
     /// Graphics adapters, present on the same samples as the process list.
     pub gpus: Option<Vec<crate::GpuSnapshot>>,
+    /// Temperatures, fans, CPU clock and battery, present on the same
+    /// samples as the process list.
+    pub sensors: Option<crate::SensorsSnapshot>,
 }
 
 #[cfg(test)]

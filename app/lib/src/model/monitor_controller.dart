@@ -8,6 +8,7 @@ import 'devices.dart';
 import 'events.dart';
 import 'memory_pressure.dart';
 import 'process_history.dart';
+import 'sensors.dart';
 import 'time_window.dart';
 
 /// One point of a time series: a timestamp and a value.
@@ -63,6 +64,10 @@ class MonitorController extends ChangeNotifier {
          window: retention,
          timestampMsOf: (p) => p.timestampMs,
        ),
+       _sensorPoints = TimeWindow(
+         window: retention,
+         timestampMsOf: (p) => p.timestampMs,
+       ),
        processHistory = ProcessHistory(retention: retention) {
     _subscription = samples.listen(_onSample, onError: _onError);
   }
@@ -81,6 +86,7 @@ class MonitorController extends ChangeNotifier {
   final TimeWindow<DrivePoint> _drivePoints;
   final TimeWindow<GpuPoint> _gpuPoints;
   final TimeWindow<ChartPoint> _swapPoints;
+  final TimeWindow<SensorPoint> _sensorPoints;
 
   /// Paging-out rate is averaged over this span to classify the pressure,
   /// so a single burst doesn't flip the state.
@@ -137,6 +143,12 @@ class MonitorController extends ChangeNotifier {
   List<GpuPoint> _gpu = const [];
   List<ChartPoint> _gpuChart = const [];
   List<GpuSample>? _latestGpus;
+  List<SensorPoint> _sensors = const [];
+  SensorsSample? _latestSensors;
+  List<ChartPoint> _temperatureChart = const [];
+  List<ChartPoint> _fanChart = const [];
+  List<ChartPoint> _clockChart = const [];
+  List<ChartPoint> _batteryChart = const [];
   final _detector = EventDetector();
   List<MonitorEvent> _events = const [];
   int? _lastProcessListMs;
@@ -236,6 +248,75 @@ class MonitorController extends ChangeNotifier {
   List<GpuSample>? get latestGpus => _latestGpus;
   GpuPoint? gpuAt(int timestampMs) =>
       nearest(_gpu, timestampMs, (p) => p.timestampMs);
+
+  /// Temperatures, fans, CPU clock and battery, one point per process
+  /// list. Empty where the computer reports none of them.
+  List<SensorPoint> get sensors => _sensors;
+
+  /// Latest sensor reading, or `null` before the first one.
+  SensorsSample? get latestSensors => _latestSensors;
+  SensorPoint? sensorsAt(int timestampMs) =>
+      nearest(_sensors, timestampMs, (p) => p.timestampMs);
+
+  /// The hottest sensor in °C, one point per reading that has one.
+  List<ChartPoint> get temperatureChart => _temperatureChart;
+
+  /// The fastest fan in RPM.
+  List<ChartPoint> get fanChart => _fanChart;
+
+  /// The CPU clock averaged over all cores, in MHz.
+  List<ChartPoint> get clockChart => _clockChart;
+
+  /// The first battery's charge, in percent.
+  List<ChartPoint> get batteryChart => _batteryChart;
+
+  /// The hottest sensor of each chip, keyed by [temperatureKey].
+  List<DeviceSeries> get temperatureSeries => _cached(
+    3,
+    _sensors,
+    () => splitByDevice(_sensors, (p) => p.timestampMs, (p) {
+      return [for (final c in hottestPerChip(p.sensors)) (c.key, c.celsius)];
+    }),
+  );
+
+  /// Each fan's speed in RPM, keyed by its id.
+  List<DeviceSeries> get fanSeries => _cached(
+    4,
+    _sensors,
+    () => splitByDevice(
+      _sensors,
+      (p) => p.timestampMs,
+      (p) => [for (final f in p.sensors.fans) (f.id, f.rpm.toDouble())],
+    ),
+  );
+
+  /// The CPU's clock in MHz: average over all cores and the fastest core
+  /// ([clockAverageKey], [clockFastestKey]).
+  List<DeviceSeries> get clockSeries => _cached(
+    5,
+    _sensors,
+    () => splitByDevice(_sensors, (p) => p.timestampMs, (p) {
+      final clock = p.sensors.cpuClock;
+      if (clock == null) return const <(String, double)>[];
+      return [
+        if (averageMhz(clock) case final v?) (clockAverageKey, v),
+        if (fastestMhz(clock) case final v?) (clockFastestKey, v),
+      ];
+    }),
+  );
+
+  /// Each battery's charge in percent, keyed by its id.
+  List<DeviceSeries> get batterySeries => _cached(
+    6,
+    _sensors,
+    () => splitByDevice(
+      _sensors,
+      (p) => p.timestampMs,
+      (p) => [
+        for (final b in p.sensors.batteries) (b.id, b.chargePercent.toDouble()),
+      ],
+    ),
+  );
 
   /// Active time of each drive (see [splitByDevice]), keyed by drive name.
   List<DeviceSeries> get driveSeries => _cached(
@@ -422,6 +503,36 @@ class MonitorController extends ChangeNotifier {
         ];
       }
     }
+    final sensors = sample.sensors;
+    if (sensors != null) {
+      _latestSensors = sensors;
+      if (hasAnySensor(sensors)) {
+        _sensorPoints.add(SensorPoint(sample.timestampMs, sensors));
+        _sensors = _sensorPoints.toList();
+        List<ChartPoint> series(double? Function(SensorsSample) value) => [
+          for (final p in _sensors)
+            if (value(p.sensors) case final v?) ChartPoint(p.timestampMs, v),
+        ];
+        _temperatureChart = series(
+          (s) => s.temperatures.isEmpty
+              ? null
+              : s.temperatures
+                    .map((t) => t.celsius.toDouble())
+                    .reduce(math.max),
+        );
+        _fanChart = series(
+          (s) => s.fans.isEmpty
+              ? null
+              : s.fans.map((f) => f.rpm.toDouble()).reduce(math.max),
+        );
+        _clockChart = series(
+          (s) => s.cpuClock == null ? null : averageMhz(s.cpuClock!),
+        );
+        _batteryChart = series(
+          (s) => s.batteries.firstOrNull?.chargePercent.toDouble(),
+        );
+      }
+    }
     _pressure = classifyMemoryPressure(
       usedBytes: sample.memoryUsedBytes,
       totalBytes: sample.memoryTotalBytes,
@@ -485,6 +596,7 @@ class MonitorController extends ChangeNotifier {
     drives: s.drives,
     networks: s.networks,
     gpus: s.gpus,
+    sensors: s.sensors,
   );
 
   void _onError(Object error) {

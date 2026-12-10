@@ -3132,5 +3132,100 @@
     "placeholders": { "count": {"type": "int"} }
   },
   "networkReceived": "Received",
-  "networkSent": "Sent"
+  "networkSent": "Sent",
+  "sensors": "Sensors",
+  "sensorsHint": "Temperatures, fans, CPU clock and battery – as far as this computer reports them without a driver or administrator rights.",
+  "sensorsCardTitle": "All sensors",
+  "sensorsNone": "This computer reports no temperatures, fans, clock or battery. That is common in virtual machines.",
+  "sensorsNotReported": "Not reported by this computer: {list}. “What works on this computer” says why.",
+  "@sensorsNotReported": {
+    "placeholders": { "list": {"type": "String"} }
+  },
+  "temperatureTitle": "Temperature (hottest sensor per component)",
+  "temperatureHint": "Each line is the hottest sensor of a component – a CPU has one per core. CPUs and graphics cards run hot by design; from about 95 °C they slow themselves down to cool off (throttling). Drives stay below about 70 °C.",
+  "temperatureLimits": "high from {high}, critical at {critical}",
+  "@temperatureLimits": {
+    "placeholders": { "high": {"type": "String"}, "critical": {"type": "String"} }
+  },
+  "temperatureCritical": "critical at {critical}",
+  "@temperatureCritical": {
+    "placeholders": { "critical": {"type": "String"} }
+  },
+  "warmthWarm": "warm",
+  "warmthHot": "hot",
+  "clockTitle": "CPU clock",
+  "clockHint": "How fast the cores run right now. CPUs slow down when idle to save power and speed up under load. A clock that stays low under full load can mean the CPU is too hot or saving battery.",
+  "clockAverage": "Average of all cores",
+  "clockFastest": "Fastest core",
+  "clockOfMax": "{current} (up to {max})",
+  "@clockOfMax": {
+    "placeholders": { "current": {"type": "String"}, "max": {"type": "String"} }
+  },
+  "clockCores": "{count, plural, =1{1 core} other{{count} cores}}",
+  "@clockCores": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "fansTitle": "Fans",
+  "fanNumber": "Fan {number}",
+  "@fanNumber": {
+    "placeholders": { "number": {"type": "String"} }
+  },
+  "rpm": "{value} RPM",
+  "@rpm": {
+    "placeholders": { "value": {"type": "String"} }
+  },
+  "fansHint": "Fans speed up as the computer gets warmer. A fan at 0 RPM may simply be resting while it's cool (fan stop).",
+  "batteryTitle": "Battery",
+  "batteryHint": "Charge of the battery. The power says how fast it is being charged or drained; the health how much of its capacity when new is left.",
+  "batteryCharging": "charging",
+  "batteryDischarging": "on battery",
+  "batteryFull": "full",
+  "batteryNotCharging": "plugged in, not charging",
+  "batteryUnknown": "state unknown",
+  "batteryPowerIn": "{watts} into the battery",
+  "@batteryPowerIn": {
+    "placeholders": { "watts": {"type": "String"} }
+  },
+  "batteryPowerOut": "drawing {watts}",
+  "@batteryPowerOut": {
+    "placeholders": { "watts": {"type": "String"} }
+  },
+  "batteryHealth": "health {percent}",
+  "@batteryHealth": {
+    "placeholders": { "percent": {"type": "String"} }
+  },
+  "batteryHealthHint": "Capacity when full, compared with when the battery was new. Batteries lose capacity with age and charge cycles; below about 80 % they run noticeably shorter.",
+  "sensorTileClock": "Clock {value}",
+  "@sensorTileClock": {
+    "placeholders": { "value": {"type": "String"} }
+  },
+  "sensorTileBattery": "Battery {percent}",
+  "@sensorTileBattery": {
+    "placeholders": { "percent": {"type": "String"} }
+  },
+  "sensorTileFan": "Fan {value}",
+  "@sensorTileFan": {
+    "placeholders": { "value": {"type": "String"} }
+  },
+  "placeCpu": "CPU",
+  "placeGpu": "Graphics card",
+  "placeDrive": "Drive",
+  "placeBattery": "Battery",
+  "placeSystem": "System",
+  "placeWireless": "Wi-Fi",
+  "placeOther": "Sensor",
+  "missingTemperatures": "temperatures",
+  "missingFans": "fans",
+  "missingClock": "CPU clock",
+  "missingBattery": "battery",
+  "capTemperatures": "Temperatures (CPU, graphics card, drives)",
+  "capFans": "Fan speeds",
+  "capCpuClock": "Current CPU clock per core",
+  "capBattery": "Battery charge, power and health",
+  "capReasonNoSensors": "This computer doesn't report it (common in virtual machines and some laptops).",
+  "capReasonNoBattery": "No battery found.",
+  "capReasonNeedsElevatedService": "Windows reports this only to programs with administrator rights or through a hardware driver. Planned for the background service with elevated rights.",
+  "capReasonThermalZonesOnly": "Only the ACPI thermal zones that Windows shares with every program. The CPU's, graphics card's and drives' own sensors need the background service with elevated rights (planned).",
+  "otherSensors": "Other sensors",
+  "temperaturesTitle": "Temperatures"
 }

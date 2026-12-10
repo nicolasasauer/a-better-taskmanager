@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `millis`, `to_i64`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// Shortest interval accepted by [`set_sample_interval`].
 int minSampleIntervalMs() =>
@@ -31,6 +31,83 @@ int setSampleInterval({required int intervalMs}) => RustLib.instance.api
 /// accumulate as drift.
 Stream<SystemSample> watchSystem() =>
     RustLib.instance.api.crateApiMonitorWatchSystem();
+
+enum BatteryChargeState {
+  charging,
+  discharging,
+  full,
+
+  /// Plugged in but not charging (e.g. held below 100 %).
+  notCharging,
+  unknown,
+}
+
+/// One battery of the computer, as sent to Dart.
+class BatterySample {
+  final String id;
+  final String? model;
+
+  /// 0–100.
+  final double chargePercent;
+  final BatteryChargeState state;
+
+  /// Power into or out of the battery, in watts (always positive).
+  final double? powerWatts;
+
+  /// Capacity when full now, against when new, in percent.
+  final double? healthPercent;
+
+  const BatterySample({
+    required this.id,
+    this.model,
+    required this.chargePercent,
+    required this.state,
+    this.powerWatts,
+    this.healthPercent,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      model.hashCode ^
+      chargePercent.hashCode ^
+      state.hashCode ^
+      powerWatts.hashCode ^
+      healthPercent.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BatterySample &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          model == other.model &&
+          chargePercent == other.chargePercent &&
+          state == other.state &&
+          powerWatts == other.powerWatts &&
+          healthPercent == other.healthPercent;
+}
+
+/// The current clock of each logical core, as sent to Dart.
+class CpuClockSample {
+  final Uint32List perCoreMhz;
+
+  /// The highest clock the CPU is rated for, where known.
+  final int? maxMhz;
+
+  const CpuClockSample({required this.perCoreMhz, this.maxMhz});
+
+  @override
+  int get hashCode => perCoreMhz.hashCode ^ maxMhz.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CpuClockSample &&
+          runtimeType == other.runtimeType &&
+          perCoreMhz == other.perCoreMhz &&
+          maxMhz == other.maxMhz;
+}
 
 /// One physical drive, as sent to Dart.
 class DriveSample {
@@ -69,6 +146,29 @@ class DriveSample {
           activePercent == other.activePercent &&
           readBytesPerSec == other.readBytesPerSec &&
           writeBytesPerSec == other.writeBytesPerSec;
+}
+
+/// One fan, as sent to Dart.
+class FanSample {
+  final String id;
+
+  /// The fan's own label, empty where the chip has none.
+  final String label;
+  final int rpm;
+
+  const FanSample({required this.id, required this.label, required this.rpm});
+
+  @override
+  int get hashCode => id.hashCode ^ label.hashCode ^ rpm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FanSample &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          label == other.label &&
+          rpm == other.rpm;
 }
 
 /// Utilization of one kind of GPU engine (the busiest engine of that kind).
@@ -281,6 +381,56 @@ class ProcessSample {
           swapBytes == other.swapBytes;
 }
 
+/// Where a temperature is measured.
+enum SensorPlace {
+  cpu,
+  gpu,
+  drive,
+  battery,
+
+  /// Mainboard, chipset or an ACPI thermal zone.
+  system,
+  wireless,
+  other,
+}
+
+/// Everything the sensors said at one moment. Empty lists and `None`:
+/// this computer doesn't report that sensor (or not without rights).
+class SensorsSample {
+  final List<TemperatureSample> temperatures;
+  final List<FanSample> fans;
+  final CpuClockSample? cpuClock;
+  final List<BatterySample> batteries;
+  final bool? onAcPower;
+
+  const SensorsSample({
+    required this.temperatures,
+    required this.fans,
+    this.cpuClock,
+    required this.batteries,
+    this.onAcPower,
+  });
+
+  @override
+  int get hashCode =>
+      temperatures.hashCode ^
+      fans.hashCode ^
+      cpuClock.hashCode ^
+      batteries.hashCode ^
+      onAcPower.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SensorsSample &&
+          runtimeType == other.runtimeType &&
+          temperatures == other.temperatures &&
+          fans == other.fans &&
+          cpuClock == other.cpuClock &&
+          batteries == other.batteries &&
+          onAcPower == other.onAcPower;
+}
+
 /// One sample of system-wide metrics, as sent to Dart.
 class SystemSample {
   /// Milliseconds since the Unix epoch.
@@ -315,6 +465,10 @@ class SystemSample {
   /// Graphics adapters; present on the same samples as the process list.
   final List<GpuSample>? gpus;
 
+  /// Temperatures, fans, CPU clock and battery; present on the same
+  /// samples as the process list.
+  final SensorsSample? sensors;
+
   const SystemSample({
     required this.timestampMs,
     required this.cpuTotal,
@@ -329,6 +483,7 @@ class SystemSample {
     this.drives,
     this.networks,
     this.gpus,
+    this.sensors,
   });
 
   @override
@@ -345,7 +500,8 @@ class SystemSample {
       paging.hashCode ^
       drives.hashCode ^
       networks.hashCode ^
-      gpus.hashCode;
+      gpus.hashCode ^
+      sensors.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -364,5 +520,56 @@ class SystemSample {
           paging == other.paging &&
           drives == other.drives &&
           networks == other.networks &&
-          gpus == other.gpus;
+          gpus == other.gpus &&
+          sensors == other.sensors;
+}
+
+/// One temperature sensor, as sent to Dart.
+class TemperatureSample {
+  /// Stable id of the chip the sensor belongs to; several sensors can
+  /// share one (a CPU's package and cores).
+  final String chip;
+
+  /// The device's product name where known (a drive's model).
+  final String? model;
+  final SensorPlace place;
+
+  /// The sensor's own label (`Core 3`), empty where the chip has none.
+  final String label;
+  final double celsius;
+  final double? highCelsius;
+  final double? criticalCelsius;
+
+  const TemperatureSample({
+    required this.chip,
+    this.model,
+    required this.place,
+    required this.label,
+    required this.celsius,
+    this.highCelsius,
+    this.criticalCelsius,
+  });
+
+  @override
+  int get hashCode =>
+      chip.hashCode ^
+      model.hashCode ^
+      place.hashCode ^
+      label.hashCode ^
+      celsius.hashCode ^
+      highCelsius.hashCode ^
+      criticalCelsius.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TemperatureSample &&
+          runtimeType == other.runtimeType &&
+          chip == other.chip &&
+          model == other.model &&
+          place == other.place &&
+          label == other.label &&
+          celsius == other.celsius &&
+          highCelsius == other.highCelsius &&
+          criticalCelsius == other.criticalCelsius;
 }

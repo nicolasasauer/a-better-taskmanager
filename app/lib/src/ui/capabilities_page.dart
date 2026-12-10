@@ -463,6 +463,10 @@ String _feature(AppLocalizations l10n, CapabilityFeature f) => switch (f) {
   CapabilityFeature.connectionsPerProcess => l10n.capConnectionsPerProcess,
   CapabilityFeature.fileLocks => l10n.capFileLocks,
   CapabilityFeature.gpuPerProcess => l10n.capGpuPerProcess,
+  CapabilityFeature.temperatures => l10n.capTemperatures,
+  CapabilityFeature.fans => l10n.capFans,
+  CapabilityFeature.cpuClock => l10n.capCpuClock,
+  CapabilityFeature.battery => l10n.capBattery,
   CapabilityFeature.endOtherProcesses => l10n.capEndOtherProcesses,
   CapabilityFeature.servicesView => l10n.capServicesView,
   CapabilityFeature.servicesControl => l10n.capServicesControl,
@@ -489,4 +493,9 @@ String? _reason(AppLocalizations l10n, CapabilityReason r, String os) =>
       CapabilityReason.needsService => l10n.capReasonNeedsService,
       CapabilityReason.serviceStopped => l10n.capReasonServiceStopped,
       CapabilityReason.planned => l10n.capReasonPlanned,
+      CapabilityReason.noSensors => l10n.capReasonNoSensors,
+      CapabilityReason.noBattery => l10n.capReasonNoBattery,
+      CapabilityReason.needsElevatedService =>
+        l10n.capReasonNeedsElevatedService,
+      CapabilityReason.thermalZonesOnly => l10n.capReasonThermalZonesOnly,
     };

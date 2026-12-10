@@ -2548,6 +2548,41 @@ impl SseDecode for crate::api::storage::AnalysisInfo {
     }
 }
 
+impl SseDecode for crate::api::monitor::BatteryChargeState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::monitor::BatteryChargeState::Charging,
+            1 => crate::api::monitor::BatteryChargeState::Discharging,
+            2 => crate::api::monitor::BatteryChargeState::Full,
+            3 => crate::api::monitor::BatteryChargeState::NotCharging,
+            4 => crate::api::monitor::BatteryChargeState::Unknown,
+            _ => unreachable!("Invalid variant for BatteryChargeState: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::monitor::BatterySample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_model = <Option<String>>::sse_decode(deserializer);
+        let mut var_chargePercent = <f32>::sse_decode(deserializer);
+        let mut var_state = <crate::api::monitor::BatteryChargeState>::sse_decode(deserializer);
+        let mut var_powerWatts = <Option<f32>>::sse_decode(deserializer);
+        let mut var_healthPercent = <Option<f32>>::sse_decode(deserializer);
+        return crate::api::monitor::BatterySample {
+            id: var_id,
+            model: var_model,
+            charge_percent: var_chargePercent,
+            state: var_state,
+            power_watts: var_powerWatts,
+            health_percent: var_healthPercent,
+        };
+    }
+}
+
 impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2582,17 +2617,21 @@ impl SseDecode for crate::api::capabilities::CapabilityFeature {
             4 => crate::api::capabilities::CapabilityFeature::ConnectionsPerProcess,
             5 => crate::api::capabilities::CapabilityFeature::FileLocks,
             6 => crate::api::capabilities::CapabilityFeature::GpuPerProcess,
-            7 => crate::api::capabilities::CapabilityFeature::EndOtherProcesses,
-            8 => crate::api::capabilities::CapabilityFeature::ServicesView,
-            9 => crate::api::capabilities::CapabilityFeature::ServicesControl,
-            10 => crate::api::capabilities::CapabilityFeature::StartupChange,
-            11 => crate::api::capabilities::CapabilityFeature::StorageScan,
-            12 => crate::api::capabilities::CapabilityFeature::StorageFast,
-            13 => crate::api::capabilities::CapabilityFeature::FileLevelIo,
-            14 => crate::api::capabilities::CapabilityFeature::BandwidthPerProcess,
-            15 => crate::api::capabilities::CapabilityFeature::BackgroundHistory,
-            16 => crate::api::capabilities::CapabilityFeature::FileChangesAnytime,
-            17 => crate::api::capabilities::CapabilityFeature::RemoteAccess,
+            7 => crate::api::capabilities::CapabilityFeature::Temperatures,
+            8 => crate::api::capabilities::CapabilityFeature::Fans,
+            9 => crate::api::capabilities::CapabilityFeature::CpuClock,
+            10 => crate::api::capabilities::CapabilityFeature::Battery,
+            11 => crate::api::capabilities::CapabilityFeature::EndOtherProcesses,
+            12 => crate::api::capabilities::CapabilityFeature::ServicesView,
+            13 => crate::api::capabilities::CapabilityFeature::ServicesControl,
+            14 => crate::api::capabilities::CapabilityFeature::StartupChange,
+            15 => crate::api::capabilities::CapabilityFeature::StorageScan,
+            16 => crate::api::capabilities::CapabilityFeature::StorageFast,
+            17 => crate::api::capabilities::CapabilityFeature::FileLevelIo,
+            18 => crate::api::capabilities::CapabilityFeature::BandwidthPerProcess,
+            19 => crate::api::capabilities::CapabilityFeature::BackgroundHistory,
+            20 => crate::api::capabilities::CapabilityFeature::FileChangesAnytime,
+            21 => crate::api::capabilities::CapabilityFeature::RemoteAccess,
             _ => unreachable!("Invalid variant for CapabilityFeature: {}", inner),
         };
     }
@@ -2614,6 +2653,10 @@ impl SseDecode for crate::api::capabilities::CapabilityReason {
             8 => crate::api::capabilities::CapabilityReason::NeedsService,
             9 => crate::api::capabilities::CapabilityReason::ServiceStopped,
             10 => crate::api::capabilities::CapabilityReason::Planned,
+            11 => crate::api::capabilities::CapabilityReason::NoSensors,
+            12 => crate::api::capabilities::CapabilityReason::NoBattery,
+            13 => crate::api::capabilities::CapabilityReason::NeedsElevatedService,
+            14 => crate::api::capabilities::CapabilityReason::ThermalZonesOnly,
             _ => unreachable!("Invalid variant for CapabilityReason: {}", inner),
         };
     }
@@ -2743,6 +2786,18 @@ impl SseDecode for crate::api::connections::ConnectionInfo {
     }
 }
 
+impl SseDecode for crate::api::monitor::CpuClockSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_perCoreMhz = <Vec<u32>>::sse_decode(deserializer);
+        let mut var_maxMhz = <Option<u32>>::sse_decode(deserializer);
+        return crate::api::monitor::CpuClockSample {
+            per_core_mhz: var_perCoreMhz,
+            max_mhz: var_maxMhz,
+        };
+    }
+}
+
 impl SseDecode for crate::api::monitor::DriveSample {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2784,6 +2839,20 @@ impl SseDecode for f64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_f64::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for crate::api::monitor::FanSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_label = <String>::sse_decode(deserializer);
+        let mut var_rpm = <u32>::sse_decode(deserializer);
+        return crate::api::monitor::FanSample {
+            id: var_id,
+            label: var_label,
+            rpm: var_rpm,
+        };
     }
 }
 
@@ -3211,6 +3280,20 @@ impl SseDecode for Vec<crate::api::storage::AnalysisInfo> {
     }
 }
 
+impl SseDecode for Vec<crate::api::monitor::BatterySample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::monitor::BatterySample>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::capabilities::CapabilityEntry> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3258,6 +3341,18 @@ impl SseDecode for Vec<crate::api::monitor::DriveSample> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::monitor::DriveSample>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::monitor::FanSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::monitor::FanSample>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -3691,6 +3786,20 @@ impl SseDecode for Vec<crate::api::storage::StorageChangeInfo> {
     }
 }
 
+impl SseDecode for Vec<crate::api::monitor::TemperatureSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::monitor::TemperatureSample>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::process_details::ThreadCpuSample> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3805,6 +3914,30 @@ impl SseDecode for Option<String> {
     }
 }
 
+impl SseDecode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<bool>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::monitor::CpuClockSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::monitor::CpuClockSample>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<f32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3882,6 +4015,19 @@ impl SseDecode for Option<crate::api::storage::ScanUpdate> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::storage::ScanUpdate>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::monitor::SensorsSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::monitor::SensorsSample>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -4278,6 +4424,43 @@ impl SseDecode for crate::api::storage::ScanUpdateKind {
             3 => crate::api::storage::ScanUpdateKind::NotAFolder,
             4 => crate::api::storage::ScanUpdateKind::Failed,
             _ => unreachable!("Invalid variant for ScanUpdateKind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::monitor::SensorPlace {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::monitor::SensorPlace::Cpu,
+            1 => crate::api::monitor::SensorPlace::Gpu,
+            2 => crate::api::monitor::SensorPlace::Drive,
+            3 => crate::api::monitor::SensorPlace::Battery,
+            4 => crate::api::monitor::SensorPlace::System,
+            5 => crate::api::monitor::SensorPlace::Wireless,
+            6 => crate::api::monitor::SensorPlace::Other,
+            _ => unreachable!("Invalid variant for SensorPlace: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::monitor::SensorsSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_temperatures =
+            <Vec<crate::api::monitor::TemperatureSample>>::sse_decode(deserializer);
+        let mut var_fans = <Vec<crate::api::monitor::FanSample>>::sse_decode(deserializer);
+        let mut var_cpuClock =
+            <Option<crate::api::monitor::CpuClockSample>>::sse_decode(deserializer);
+        let mut var_batteries = <Vec<crate::api::monitor::BatterySample>>::sse_decode(deserializer);
+        let mut var_onAcPower = <Option<bool>>::sse_decode(deserializer);
+        return crate::api::monitor::SensorsSample {
+            temperatures: var_temperatures,
+            fans: var_fans,
+            cpu_clock: var_cpuClock,
+            batteries: var_batteries,
+            on_ac_power: var_onAcPower,
         };
     }
 }
@@ -4691,6 +4874,8 @@ impl SseDecode for crate::api::monitor::SystemSample {
         let mut var_networks =
             <Option<Vec<crate::api::monitor::NetworkSample>>>::sse_decode(deserializer);
         let mut var_gpus = <Option<Vec<crate::api::monitor::GpuSample>>>::sse_decode(deserializer);
+        let mut var_sensors =
+            <Option<crate::api::monitor::SensorsSample>>::sse_decode(deserializer);
         return crate::api::monitor::SystemSample {
             timestamp_ms: var_timestampMs,
             cpu_total: var_cpuTotal,
@@ -4705,6 +4890,29 @@ impl SseDecode for crate::api::monitor::SystemSample {
             drives: var_drives,
             networks: var_networks,
             gpus: var_gpus,
+            sensors: var_sensors,
+        };
+    }
+}
+
+impl SseDecode for crate::api::monitor::TemperatureSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_chip = <String>::sse_decode(deserializer);
+        let mut var_model = <Option<String>>::sse_decode(deserializer);
+        let mut var_place = <crate::api::monitor::SensorPlace>::sse_decode(deserializer);
+        let mut var_label = <String>::sse_decode(deserializer);
+        let mut var_celsius = <f32>::sse_decode(deserializer);
+        let mut var_highCelsius = <Option<f32>>::sse_decode(deserializer);
+        let mut var_criticalCelsius = <Option<f32>>::sse_decode(deserializer);
+        return crate::api::monitor::TemperatureSample {
+            chip: var_chip,
+            model: var_model,
+            place: var_place,
+            label: var_label,
+            celsius: var_celsius,
+            high_celsius: var_highCelsius,
+            critical_celsius: var_criticalCelsius,
         };
     }
 }
@@ -5065,6 +5273,55 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::storage::AnalysisInfo>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::BatteryChargeState {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Charging => 0.into_dart(),
+            Self::Discharging => 1.into_dart(),
+            Self::Full => 2.into_dart(),
+            Self::NotCharging => 3.into_dart(),
+            Self::Unknown => 4.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::BatteryChargeState
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::BatteryChargeState>
+    for crate::api::monitor::BatteryChargeState
+{
+    fn into_into_dart(self) -> crate::api::monitor::BatteryChargeState {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::BatterySample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.model.into_into_dart().into_dart(),
+            self.charge_percent.into_into_dart().into_dart(),
+            self.state.into_into_dart().into_dart(),
+            self.power_watts.into_into_dart().into_dart(),
+            self.health_percent.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::BatterySample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::BatterySample>
+    for crate::api::monitor::BatterySample
+{
+    fn into_into_dart(self) -> crate::api::monitor::BatterySample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityEntry {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -5097,17 +5354,21 @@ impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityFeatu
             Self::ConnectionsPerProcess => 4.into_dart(),
             Self::FileLocks => 5.into_dart(),
             Self::GpuPerProcess => 6.into_dart(),
-            Self::EndOtherProcesses => 7.into_dart(),
-            Self::ServicesView => 8.into_dart(),
-            Self::ServicesControl => 9.into_dart(),
-            Self::StartupChange => 10.into_dart(),
-            Self::StorageScan => 11.into_dart(),
-            Self::StorageFast => 12.into_dart(),
-            Self::FileLevelIo => 13.into_dart(),
-            Self::BandwidthPerProcess => 14.into_dart(),
-            Self::BackgroundHistory => 15.into_dart(),
-            Self::FileChangesAnytime => 16.into_dart(),
-            Self::RemoteAccess => 17.into_dart(),
+            Self::Temperatures => 7.into_dart(),
+            Self::Fans => 8.into_dart(),
+            Self::CpuClock => 9.into_dart(),
+            Self::Battery => 10.into_dart(),
+            Self::EndOtherProcesses => 11.into_dart(),
+            Self::ServicesView => 12.into_dart(),
+            Self::ServicesControl => 13.into_dart(),
+            Self::StartupChange => 14.into_dart(),
+            Self::StorageScan => 15.into_dart(),
+            Self::StorageFast => 16.into_dart(),
+            Self::FileLevelIo => 17.into_dart(),
+            Self::BandwidthPerProcess => 18.into_dart(),
+            Self::BackgroundHistory => 19.into_dart(),
+            Self::FileChangesAnytime => 20.into_dart(),
+            Self::RemoteAccess => 21.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -5138,6 +5399,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityReaso
             Self::NeedsService => 8.into_dart(),
             Self::ServiceStopped => 9.into_dart(),
             Self::Planned => 10.into_dart(),
+            Self::NoSensors => 11.into_dart(),
+            Self::NoBattery => 12.into_dart(),
+            Self::NeedsElevatedService => 13.into_dart(),
+            Self::ThermalZonesOnly => 14.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -5326,6 +5591,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::connections::ConnectionInfo>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::CpuClockSample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.per_core_mhz.into_into_dart().into_dart(),
+            self.max_mhz.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::CpuClockSample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::CpuClockSample>
+    for crate::api::monitor::CpuClockSample
+{
+    fn into_into_dart(self) -> crate::api::monitor::CpuClockSample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::monitor::DriveSample {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -5367,6 +5653,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::export::ExportFileFormat>
     for crate::api::export::ExportFileFormat
 {
     fn into_into_dart(self) -> crate::api::export::ExportFileFormat {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::FanSample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.label.into_into_dart().into_dart(),
+            self.rpm.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::FanSample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::FanSample>
+    for crate::api::monitor::FanSample
+{
+    fn into_into_dart(self) -> crate::api::monitor::FanSample {
         self
     }
 }
@@ -6280,6 +6588,56 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::storage::ScanUpdateKind>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::SensorPlace {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Cpu => 0.into_dart(),
+            Self::Gpu => 1.into_dart(),
+            Self::Drive => 2.into_dart(),
+            Self::Battery => 3.into_dart(),
+            Self::System => 4.into_dart(),
+            Self::Wireless => 5.into_dart(),
+            Self::Other => 6.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::SensorPlace
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::SensorPlace>
+    for crate::api::monitor::SensorPlace
+{
+    fn into_into_dart(self) -> crate::api::monitor::SensorPlace {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::SensorsSample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.temperatures.into_into_dart().into_dart(),
+            self.fans.into_into_dart().into_dart(),
+            self.cpu_clock.into_into_dart().into_dart(),
+            self.batteries.into_into_dart().into_dart(),
+            self.on_ac_power.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::SensorsSample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::SensorsSample>
+    for crate::api::monitor::SensorsSample
+{
+    fn into_into_dart(self) -> crate::api::monitor::SensorsSample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::services::ServiceCommand {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -6836,6 +7194,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::monitor::SystemSample {
             self.drives.into_into_dart().into_dart(),
             self.networks.into_into_dart().into_dart(),
             self.gpus.into_into_dart().into_dart(),
+            self.sensors.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6848,6 +7207,32 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::SystemSample>
     for crate::api::monitor::SystemSample
 {
     fn into_into_dart(self) -> crate::api::monitor::SystemSample {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::monitor::TemperatureSample {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.chip.into_into_dart().into_dart(),
+            self.model.into_into_dart().into_dart(),
+            self.place.into_into_dart().into_dart(),
+            self.label.into_into_dart().into_dart(),
+            self.celsius.into_into_dart().into_dart(),
+            self.high_celsius.into_into_dart().into_dart(),
+            self.critical_celsius.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::monitor::TemperatureSample
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::monitor::TemperatureSample>
+    for crate::api::monitor::TemperatureSample
+{
+    fn into_into_dart(self) -> crate::api::monitor::TemperatureSample {
         self
     }
 }
@@ -7020,6 +7405,37 @@ impl SseEncode for crate::api::storage::AnalysisInfo {
     }
 }
 
+impl SseEncode for crate::api::monitor::BatteryChargeState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::monitor::BatteryChargeState::Charging => 0,
+                crate::api::monitor::BatteryChargeState::Discharging => 1,
+                crate::api::monitor::BatteryChargeState::Full => 2,
+                crate::api::monitor::BatteryChargeState::NotCharging => 3,
+                crate::api::monitor::BatteryChargeState::Unknown => 4,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::monitor::BatterySample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <Option<String>>::sse_encode(self.model, serializer);
+        <f32>::sse_encode(self.charge_percent, serializer);
+        <crate::api::monitor::BatteryChargeState>::sse_encode(self.state, serializer);
+        <Option<f32>>::sse_encode(self.power_watts, serializer);
+        <Option<f32>>::sse_encode(self.health_percent, serializer);
+    }
+}
+
 impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -7048,17 +7464,21 @@ impl SseEncode for crate::api::capabilities::CapabilityFeature {
                 crate::api::capabilities::CapabilityFeature::ConnectionsPerProcess => 4,
                 crate::api::capabilities::CapabilityFeature::FileLocks => 5,
                 crate::api::capabilities::CapabilityFeature::GpuPerProcess => 6,
-                crate::api::capabilities::CapabilityFeature::EndOtherProcesses => 7,
-                crate::api::capabilities::CapabilityFeature::ServicesView => 8,
-                crate::api::capabilities::CapabilityFeature::ServicesControl => 9,
-                crate::api::capabilities::CapabilityFeature::StartupChange => 10,
-                crate::api::capabilities::CapabilityFeature::StorageScan => 11,
-                crate::api::capabilities::CapabilityFeature::StorageFast => 12,
-                crate::api::capabilities::CapabilityFeature::FileLevelIo => 13,
-                crate::api::capabilities::CapabilityFeature::BandwidthPerProcess => 14,
-                crate::api::capabilities::CapabilityFeature::BackgroundHistory => 15,
-                crate::api::capabilities::CapabilityFeature::FileChangesAnytime => 16,
-                crate::api::capabilities::CapabilityFeature::RemoteAccess => 17,
+                crate::api::capabilities::CapabilityFeature::Temperatures => 7,
+                crate::api::capabilities::CapabilityFeature::Fans => 8,
+                crate::api::capabilities::CapabilityFeature::CpuClock => 9,
+                crate::api::capabilities::CapabilityFeature::Battery => 10,
+                crate::api::capabilities::CapabilityFeature::EndOtherProcesses => 11,
+                crate::api::capabilities::CapabilityFeature::ServicesView => 12,
+                crate::api::capabilities::CapabilityFeature::ServicesControl => 13,
+                crate::api::capabilities::CapabilityFeature::StartupChange => 14,
+                crate::api::capabilities::CapabilityFeature::StorageScan => 15,
+                crate::api::capabilities::CapabilityFeature::StorageFast => 16,
+                crate::api::capabilities::CapabilityFeature::FileLevelIo => 17,
+                crate::api::capabilities::CapabilityFeature::BandwidthPerProcess => 18,
+                crate::api::capabilities::CapabilityFeature::BackgroundHistory => 19,
+                crate::api::capabilities::CapabilityFeature::FileChangesAnytime => 20,
+                crate::api::capabilities::CapabilityFeature::RemoteAccess => 21,
                 _ => {
                     unimplemented!("");
                 }
@@ -7084,6 +7504,10 @@ impl SseEncode for crate::api::capabilities::CapabilityReason {
                 crate::api::capabilities::CapabilityReason::NeedsService => 8,
                 crate::api::capabilities::CapabilityReason::ServiceStopped => 9,
                 crate::api::capabilities::CapabilityReason::Planned => 10,
+                crate::api::capabilities::CapabilityReason::NoSensors => 11,
+                crate::api::capabilities::CapabilityReason::NoBattery => 12,
+                crate::api::capabilities::CapabilityReason::NeedsElevatedService => 13,
+                crate::api::capabilities::CapabilityReason::ThermalZonesOnly => 14,
                 _ => {
                     unimplemented!("");
                 }
@@ -7198,6 +7622,14 @@ impl SseEncode for crate::api::connections::ConnectionInfo {
     }
 }
 
+impl SseEncode for crate::api::monitor::CpuClockSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<u32>>::sse_encode(self.per_core_mhz, serializer);
+        <Option<u32>>::sse_encode(self.max_mhz, serializer);
+    }
+}
+
 impl SseEncode for crate::api::monitor::DriveSample {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -7236,6 +7668,15 @@ impl SseEncode for f64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_f64::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for crate::api::monitor::FanSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.label, serializer);
+        <u32>::sse_encode(self.rpm, serializer);
     }
 }
 
@@ -7544,6 +7985,16 @@ impl SseEncode for Vec<crate::api::storage::AnalysisInfo> {
     }
 }
 
+impl SseEncode for Vec<crate::api::monitor::BatterySample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::monitor::BatterySample>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::capabilities::CapabilityEntry> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -7580,6 +8031,16 @@ impl SseEncode for Vec<crate::api::monitor::DriveSample> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::monitor::DriveSample>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::monitor::FanSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::monitor::FanSample>::sse_encode(item, serializer);
         }
     }
 }
@@ -7904,6 +8365,16 @@ impl SseEncode for Vec<crate::api::storage::StorageChangeInfo> {
     }
 }
 
+impl SseEncode for Vec<crate::api::monitor::TemperatureSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::monitor::TemperatureSample>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::process_details::ThreadCpuSample> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -8012,6 +8483,26 @@ impl SseEncode for Option<String> {
     }
 }
 
+impl SseEncode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <bool>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::monitor::CpuClockSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::monitor::CpuClockSample>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<f32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -8078,6 +8569,16 @@ impl SseEncode for Option<crate::api::storage::ScanUpdate> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::storage::ScanUpdate>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::monitor::SensorsSample> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::monitor::SensorsSample>::sse_encode(value, serializer);
         }
     }
 }
@@ -8378,6 +8879,38 @@ impl SseEncode for crate::api::storage::ScanUpdateKind {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::monitor::SensorPlace {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::monitor::SensorPlace::Cpu => 0,
+                crate::api::monitor::SensorPlace::Gpu => 1,
+                crate::api::monitor::SensorPlace::Drive => 2,
+                crate::api::monitor::SensorPlace::Battery => 3,
+                crate::api::monitor::SensorPlace::System => 4,
+                crate::api::monitor::SensorPlace::Wireless => 5,
+                crate::api::monitor::SensorPlace::Other => 6,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::monitor::SensorsSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<crate::api::monitor::TemperatureSample>>::sse_encode(self.temperatures, serializer);
+        <Vec<crate::api::monitor::FanSample>>::sse_encode(self.fans, serializer);
+        <Option<crate::api::monitor::CpuClockSample>>::sse_encode(self.cpu_clock, serializer);
+        <Vec<crate::api::monitor::BatterySample>>::sse_encode(self.batteries, serializer);
+        <Option<bool>>::sse_encode(self.on_ac_power, serializer);
     }
 }
 
@@ -8723,6 +9256,20 @@ impl SseEncode for crate::api::monitor::SystemSample {
         <Option<Vec<crate::api::monitor::DriveSample>>>::sse_encode(self.drives, serializer);
         <Option<Vec<crate::api::monitor::NetworkSample>>>::sse_encode(self.networks, serializer);
         <Option<Vec<crate::api::monitor::GpuSample>>>::sse_encode(self.gpus, serializer);
+        <Option<crate::api::monitor::SensorsSample>>::sse_encode(self.sensors, serializer);
+    }
+}
+
+impl SseEncode for crate::api::monitor::TemperatureSample {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.chip, serializer);
+        <Option<String>>::sse_encode(self.model, serializer);
+        <crate::api::monitor::SensorPlace>::sse_encode(self.place, serializer);
+        <String>::sse_encode(self.label, serializer);
+        <f32>::sse_encode(self.celsius, serializer);
+        <Option<f32>>::sse_encode(self.high_celsius, serializer);
+        <Option<f32>>::sse_encode(self.critical_celsius, serializer);
     }
 }
 

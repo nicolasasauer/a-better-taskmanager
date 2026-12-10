@@ -10,7 +10,7 @@ use crate::nt_process::NtProcess;
 use crate::process::is_listed;
 use crate::{
     CpuSnapshot, DriveReader, GpuReader, MemorySnapshot, NetworkReader, PagingReader,
-    ProcessSnapshot, SystemSnapshot,
+    ProcessSnapshot, SensorReader, SystemSnapshot,
 };
 
 /// Samples system metrics.
@@ -32,6 +32,7 @@ pub struct Collector {
     drives: DriveReader,
     networks: NetworkReader,
     gpus: GpuReader,
+    sensors: SensorReader,
     /// Windows' own process counters at the last process refresh.
     nt_before: HashMap<u32, NtProcess>,
 }
@@ -54,6 +55,7 @@ impl Collector {
             drives: DriveReader::new(),
             networks: NetworkReader::new(),
             gpus: GpuReader::new(),
+            sensors: SensorReader::new(),
             nt_before: HashMap::new(),
         })
     }
@@ -93,6 +95,9 @@ impl Collector {
         }
         let drives = processes_due.then(|| self.drives.read());
         let networks = processes_due.then(|| self.networks.read());
+        // Temperatures and the battery change slowly; the process list's
+        // pace is plenty.
+        let sensors = processes_due.then(|| self.sensors.read());
         let cpu = CpuSnapshot {
             total: self.system.global_cpu_usage(),
             per_core: self.system.cpus().iter().map(|c| c.usage()).collect(),
@@ -126,6 +131,7 @@ impl Collector {
             drives,
             networks,
             gpus: gpu.map(|g| g.gpus),
+            sensors,
         }
     }
 
@@ -233,6 +239,7 @@ mod tests {
         assert_eq!(c.last_process_refresh, refreshed_at, "not due yet");
         assert!(second.processes.is_none());
         assert!(first.paging.is_some() && second.paging.is_none());
+        assert!(first.sensors.is_some() && second.sensors.is_none());
 
         c.set_process_interval(Duration::ZERO);
         let third = c.sample();

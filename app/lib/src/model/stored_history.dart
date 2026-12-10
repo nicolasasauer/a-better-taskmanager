@@ -33,6 +33,11 @@ class StoredWindow {
        drives = _devices(devices, 0),
        adapters = _devices(devices, 1),
        gpuEngines = _devices(devices, 2),
+       temperatures = _devices(devices, 3),
+       fans = _devices(devices, 4),
+       clock = _devices(devices, 5),
+       batteryCharge = _devices(devices, 6),
+       batteryPower = _devices(devices, 7),
        cpu = _series(points, (p) => (p.cpuAvg, p.cpuMax)),
        memory = _series(points, (p) {
          if (p.memoryTotal <= 0) return (null, null);
@@ -113,6 +118,16 @@ class StoredWindow {
   final List<DeviceSeries> adapters;
   final List<DeviceSeries> gpuEngines;
 
+  /// The sensors (see `DeviceKind` in Rust): each chip's hottest sensor in
+  /// °C, each fan in RPM, the CPU clock in MHz (average and fastest core),
+  /// each battery's charge in percent and its power in watts. Empty in
+  /// history written before sensors were stored.
+  final List<DeviceSeries> temperatures;
+  final List<DeviceSeries> fans;
+  final List<DeviceSeries> clock;
+  final List<DeviceSeries> batteryCharge;
+  final List<DeviceSeries> batteryPower;
+
   static List<DeviceSeries> _devices(List<HistoryDeviceSeries> all, int kind) {
     final series = [
       for (final s in all)
@@ -164,4 +179,27 @@ class StoredWindow {
     }
     return average.isEmpty ? StoredSeries.empty : StoredSeries(average, peak);
   }
+}
+
+/// The highest of [series] at each moment, as one [StoredSeries] (the
+/// averages' highest and the peaks' highest): e.g. the hottest chip.
+StoredSeries storedMaxOf(List<DeviceSeries> series) {
+  final average = <int, double>{};
+  final peak = <int, double>{};
+  for (final s in series) {
+    for (final p in s.points) {
+      final a = average[p.timestampMs];
+      if (a == null || p.value > a) average[p.timestampMs] = p.value;
+    }
+    for (final p in s.peaks ?? s.points) {
+      final m = peak[p.timestampMs];
+      if (m == null || p.value > m) peak[p.timestampMs] = p.value;
+    }
+  }
+  if (average.isEmpty) return StoredSeries.empty;
+  final times = average.keys.toList()..sort();
+  return StoredSeries(
+    [for (final t in times) ChartPoint(t, average[t]!)],
+    [for (final t in times) ChartPoint(t, peak[t] ?? average[t]!)],
+  );
 }

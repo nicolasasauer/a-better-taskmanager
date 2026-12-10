@@ -253,4 +253,7 @@ enum OverviewSection {
   disk,
   network,
   gpu,
+
+  /// Temperatures, fans, CPU clock and battery.
+  sensors,
 }

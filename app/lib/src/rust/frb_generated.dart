@@ -2558,9 +2558,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BatteryChargeState dco_decode_battery_charge_state(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BatteryChargeState.values[raw as int];
+  }
+
+  @protected
+  BatterySample dco_decode_battery_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return BatterySample(
+      id: dco_decode_String(arr[0]),
+      model: dco_decode_opt_String(arr[1]),
+      chargePercent: dco_decode_f_32(arr[2]),
+      state: dco_decode_battery_charge_state(arr[3]),
+      powerWatts: dco_decode_opt_box_autoadd_f_32(arr[4]),
+      healthPercent: dco_decode_opt_box_autoadd_f_32(arr[5]),
+    );
+  }
+
+  @protected
   bool dco_decode_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
+  }
+
+  @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as bool;
+  }
+
+  @protected
+  CpuClockSample dco_decode_box_autoadd_cpu_clock_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_cpu_clock_sample(raw);
   }
 
   @protected
@@ -2603,6 +2637,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ScanUpdate dco_decode_box_autoadd_scan_update(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_scan_update(raw);
+  }
+
+  @protected
+  SensorsSample dco_decode_box_autoadd_sensors_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_sensors_sample(raw);
   }
 
   @protected
@@ -2753,6 +2793,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  CpuClockSample dco_decode_cpu_clock_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return CpuClockSample(
+      perCoreMhz: dco_decode_list_prim_u_32_strict(arr[0]),
+      maxMhz: dco_decode_opt_box_autoadd_u_32(arr[1]),
+    );
+  }
+
+  @protected
   DriveSample dco_decode_drive_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2783,6 +2835,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   double dco_decode_f_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
+  }
+
+  @protected
+  FanSample dco_decode_fan_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return FanSample(
+      id: dco_decode_String(arr[0]),
+      label: dco_decode_String(arr[1]),
+      rpm: dco_decode_u_32(arr[2]),
+    );
   }
 
   @protected
@@ -3099,6 +3164,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<BatterySample> dco_decode_list_battery_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_battery_sample).toList();
+  }
+
+  @protected
   List<CapabilityEntry> dco_decode_list_capability_entry(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_capability_entry).toList();
@@ -3120,6 +3191,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<DriveSample> dco_decode_list_drive_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_drive_sample).toList();
+  }
+
+  @protected
+  List<FanSample> dco_decode_list_fan_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_fan_sample).toList();
   }
 
   @protected
@@ -3323,6 +3400,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<TemperatureSample> dco_decode_list_temperature_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_temperature_sample).toList();
+  }
+
+  @protected
   List<ThreadCpuSample> dco_decode_list_thread_cpu_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_thread_cpu_sample).toList();
@@ -3386,6 +3469,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_bool(raw);
+  }
+
+  @protected
+  CpuClockSample? dco_decode_opt_box_autoadd_cpu_clock_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_cpu_clock_sample(raw);
+  }
+
+  @protected
   double? dco_decode_opt_box_autoadd_f_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_f_32(raw);
@@ -3425,6 +3520,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ScanUpdate? dco_decode_opt_box_autoadd_scan_update(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_scan_update(raw);
+  }
+
+  @protected
+  SensorsSample? dco_decode_opt_box_autoadd_sensors_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_sensors_sample(raw);
   }
 
   @protected
@@ -3665,6 +3766,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ScanUpdateKind dco_decode_scan_update_kind(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return ScanUpdateKind.values[raw as int];
+  }
+
+  @protected
+  SensorPlace dco_decode_sensor_place(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return SensorPlace.values[raw as int];
+  }
+
+  @protected
+  SensorsSample dco_decode_sensors_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return SensorsSample(
+      temperatures: dco_decode_list_temperature_sample(arr[0]),
+      fans: dco_decode_list_fan_sample(arr[1]),
+      cpuClock: dco_decode_opt_box_autoadd_cpu_clock_sample(arr[2]),
+      batteries: dco_decode_list_battery_sample(arr[3]),
+      onAcPower: dco_decode_opt_box_autoadd_bool(arr[4]),
+    );
   }
 
   @protected
@@ -3926,8 +4048,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SystemSample dco_decode_system_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 13)
-      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return SystemSample(
       timestampMs: dco_decode_i_64(arr[0]),
       cpuTotal: dco_decode_f_32(arr[1]),
@@ -3942,6 +4064,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       drives: dco_decode_opt_list_drive_sample(arr[10]),
       networks: dco_decode_opt_list_network_sample(arr[11]),
       gpus: dco_decode_opt_list_gpu_sample(arr[12]),
+      sensors: dco_decode_opt_box_autoadd_sensors_sample(arr[13]),
+    );
+  }
+
+  @protected
+  TemperatureSample dco_decode_temperature_sample(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return TemperatureSample(
+      chip: dco_decode_String(arr[0]),
+      model: dco_decode_opt_String(arr[1]),
+      place: dco_decode_sensor_place(arr[2]),
+      label: dco_decode_String(arr[3]),
+      celsius: dco_decode_f_32(arr[4]),
+      highCelsius: dco_decode_opt_box_autoadd_f_32(arr[5]),
+      criticalCelsius: dco_decode_opt_box_autoadd_f_32(arr[6]),
     );
   }
 
@@ -4099,9 +4239,51 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BatteryChargeState sse_decode_battery_charge_state(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BatteryChargeState.values[inner];
+  }
+
+  @protected
+  BatterySample sse_decode_battery_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_model = sse_decode_opt_String(deserializer);
+    var var_chargePercent = sse_decode_f_32(deserializer);
+    var var_state = sse_decode_battery_charge_state(deserializer);
+    var var_powerWatts = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_healthPercent = sse_decode_opt_box_autoadd_f_32(deserializer);
+    return BatterySample(
+      id: var_id,
+      model: var_model,
+      chargePercent: var_chargePercent,
+      state: var_state,
+      powerWatts: var_powerWatts,
+      healthPercent: var_healthPercent,
+    );
+  }
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bool(deserializer));
+  }
+
+  @protected
+  CpuClockSample sse_decode_box_autoadd_cpu_clock_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_cpu_clock_sample(deserializer));
   }
 
   @protected
@@ -4150,6 +4332,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ScanUpdate sse_decode_box_autoadd_scan_update(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_scan_update(deserializer));
+  }
+
+  @protected
+  SensorsSample sse_decode_box_autoadd_sensors_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_sensors_sample(deserializer));
   }
 
   @protected
@@ -4324,6 +4514,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  CpuClockSample sse_decode_cpu_clock_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_perCoreMhz = sse_decode_list_prim_u_32_strict(deserializer);
+    var var_maxMhz = sse_decode_opt_box_autoadd_u_32(deserializer);
+    return CpuClockSample(perCoreMhz: var_perCoreMhz, maxMhz: var_maxMhz);
+  }
+
+  @protected
   DriveSample sse_decode_drive_sample(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_name = sse_decode_String(deserializer);
@@ -4357,6 +4555,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   double sse_decode_f_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat64();
+  }
+
+  @protected
+  FanSample sse_decode_fan_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_label = sse_decode_String(deserializer);
+    var var_rpm = sse_decode_u_32(deserializer);
+    return FanSample(id: var_id, label: var_label, rpm: var_rpm);
   }
 
   @protected
@@ -4724,6 +4931,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<BatterySample> sse_decode_list_battery_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <BatterySample>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_battery_sample(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<CapabilityEntry> sse_decode_list_capability_entry(
     SseDeserializer deserializer,
   ) {
@@ -4771,6 +4992,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <DriveSample>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_drive_sample(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<FanSample> sse_decode_list_fan_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <FanSample>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_fan_sample(deserializer));
     }
     return ans_;
   }
@@ -5191,6 +5424,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<TemperatureSample> sse_decode_list_temperature_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <TemperatureSample>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_temperature_sample(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<ThreadCpuSample> sse_decode_list_thread_cpu_sample(
     SseDeserializer deserializer,
   ) {
@@ -5271,6 +5518,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bool(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  CpuClockSample? sse_decode_opt_box_autoadd_cpu_clock_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_cpu_clock_sample(deserializer));
     } else {
       return null;
     }
@@ -5358,6 +5629,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_scan_update(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  SensorsSample? sse_decode_opt_box_autoadd_sensors_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_sensors_sample(deserializer));
     } else {
       return null;
     }
@@ -5723,6 +6007,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SensorPlace sse_decode_sensor_place(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return SensorPlace.values[inner];
+  }
+
+  @protected
+  SensorsSample sse_decode_sensors_sample(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_temperatures = sse_decode_list_temperature_sample(deserializer);
+    var var_fans = sse_decode_list_fan_sample(deserializer);
+    var var_cpuClock = sse_decode_opt_box_autoadd_cpu_clock_sample(
+      deserializer,
+    );
+    var var_batteries = sse_decode_list_battery_sample(deserializer);
+    var var_onAcPower = sse_decode_opt_box_autoadd_bool(deserializer);
+    return SensorsSample(
+      temperatures: var_temperatures,
+      fans: var_fans,
+      cpuClock: var_cpuClock,
+      batteries: var_batteries,
+      onAcPower: var_onAcPower,
+    );
+  }
+
+  @protected
   ServiceCommand sse_decode_service_command(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
@@ -6037,6 +6347,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_drives = sse_decode_opt_list_drive_sample(deserializer);
     var var_networks = sse_decode_opt_list_network_sample(deserializer);
     var var_gpus = sse_decode_opt_list_gpu_sample(deserializer);
+    var var_sensors = sse_decode_opt_box_autoadd_sensors_sample(deserializer);
     return SystemSample(
       timestampMs: var_timestampMs,
       cpuTotal: var_cpuTotal,
@@ -6051,6 +6362,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       drives: var_drives,
       networks: var_networks,
       gpus: var_gpus,
+      sensors: var_sensors,
+    );
+  }
+
+  @protected
+  TemperatureSample sse_decode_temperature_sample(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_chip = sse_decode_String(deserializer);
+    var var_model = sse_decode_opt_String(deserializer);
+    var var_place = sse_decode_sensor_place(deserializer);
+    var var_label = sse_decode_String(deserializer);
+    var var_celsius = sse_decode_f_32(deserializer);
+    var var_highCelsius = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_criticalCelsius = sse_decode_opt_box_autoadd_f_32(deserializer);
+    return TemperatureSample(
+      chip: var_chip,
+      model: var_model,
+      place: var_place,
+      label: var_label,
+      celsius: var_celsius,
+      highCelsius: var_highCelsius,
+      criticalCelsius: var_criticalCelsius,
     );
   }
 
@@ -6221,9 +6556,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_battery_charge_state(
+    BatteryChargeState self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_battery_sample(BatterySample self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_opt_String(self.model, serializer);
+    sse_encode_f_32(self.chargePercent, serializer);
+    sse_encode_battery_charge_state(self.state, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.powerWatts, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.healthPercent, serializer);
+  }
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_cpu_clock_sample(
+    CpuClockSample self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_cpu_clock_sample(self, serializer);
   }
 
   @protected
@@ -6284,6 +6654,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_scan_update(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_sensors_sample(
+    SensorsSample self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_sensors_sample(self, serializer);
   }
 
   @protected
@@ -6445,6 +6824,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_cpu_clock_sample(
+    CpuClockSample self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_prim_u_32_strict(self.perCoreMhz, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.maxMhz, serializer);
+  }
+
+  @protected
   void sse_encode_drive_sample(DriveSample self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.name, serializer);
@@ -6473,6 +6862,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_f_64(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putFloat64(self);
+  }
+
+  @protected
+  void sse_encode_fan_sample(FanSample self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.label, serializer);
+    sse_encode_u_32(self.rpm, serializer);
   }
 
   @protected
@@ -6746,6 +7143,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_battery_sample(
+    List<BatterySample> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_battery_sample(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_capability_entry(
     List<CapabilityEntry> self,
     SseSerializer serializer,
@@ -6790,6 +7199,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_drive_sample(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_fan_sample(
+    List<FanSample> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_fan_sample(item, serializer);
     }
   }
 
@@ -7182,6 +7603,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_temperature_sample(
+    List<TemperatureSample> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_temperature_sample(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_thread_cpu_sample(
     List<ThreadCpuSample> self,
     SseSerializer serializer,
@@ -7253,6 +7686,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bool(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_cpu_clock_sample(
+    CpuClockSample? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_cpu_clock_sample(self, serializer);
     }
   }
 
@@ -7341,6 +7797,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_scan_update(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_sensors_sample(
+    SensorsSample? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_sensors_sample(self, serializer);
     }
   }
 
@@ -7651,6 +8120,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_sensor_place(SensorPlace self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_sensors_sample(SensorsSample self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_temperature_sample(self.temperatures, serializer);
+    sse_encode_list_fan_sample(self.fans, serializer);
+    sse_encode_opt_box_autoadd_cpu_clock_sample(self.cpuClock, serializer);
+    sse_encode_list_battery_sample(self.batteries, serializer);
+    sse_encode_opt_box_autoadd_bool(self.onAcPower, serializer);
+  }
+
+  @protected
   void sse_encode_service_command(
     ServiceCommand self,
     SseSerializer serializer,
@@ -7892,6 +8377,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_list_drive_sample(self.drives, serializer);
     sse_encode_opt_list_network_sample(self.networks, serializer);
     sse_encode_opt_list_gpu_sample(self.gpus, serializer);
+    sse_encode_opt_box_autoadd_sensors_sample(self.sensors, serializer);
+  }
+
+  @protected
+  void sse_encode_temperature_sample(
+    TemperatureSample self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.chip, serializer);
+    sse_encode_opt_String(self.model, serializer);
+    sse_encode_sensor_place(self.place, serializer);
+    sse_encode_String(self.label, serializer);
+    sse_encode_f_32(self.celsius, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.highCelsius, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.criticalCelsius, serializer);
   }
 
   @protected

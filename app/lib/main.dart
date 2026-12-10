@@ -164,9 +164,20 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
     _lifecycle;
     final fetch = widget.fileActivity;
     if (fetch != null) {
+      // One check at a time (a saturated disk can make one slow), and a
+      // failed check only skips this round.
+      var busy = false;
       _fileTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
-        final found = await fetch();
-        if (mounted) _controller.addEvents(found);
+        if (busy) return;
+        busy = true;
+        try {
+          final found = await fetch();
+          if (mounted) _controller.addEvents(found);
+        } catch (e) {
+          debugPrint('File activity: $e');
+        } finally {
+          busy = false;
+        }
       });
     }
   }

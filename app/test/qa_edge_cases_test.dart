@@ -196,4 +196,36 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('init'), findsWidgets);
   });
+
+  testWidgets('a failing or slow file-activity check neither piles up nor '
+      'throws', (tester) async {
+    var calls = 0;
+    var inFlight = 0;
+    var most = 0;
+    await tester.pumpWidget(
+      TaskManagerApp(
+        samples: stream.stream,
+        settings: AppSettings.inMemory(),
+        initialSampleInterval: const Duration(seconds: 1),
+        setSampleInterval: (d) => d,
+        fileActivity: () async {
+          calls++;
+          inFlight++;
+          if (inFlight > most) most = inFlight;
+          await Future<void>.delayed(const Duration(seconds: 7));
+          inFlight--;
+          if (calls.isOdd) throw StateError('the watcher went away');
+          return [];
+        },
+      ),
+    );
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(tester.takeException(), isNull);
+    expect(most, 1);
+    expect(calls, greaterThan(1));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 8));
+  });
 }

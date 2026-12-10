@@ -515,7 +515,7 @@ List<ChartPoint> visibleRange(List<ChartPoint> points, int fromMs, int toMs) {
 
 /// Rounds [value] up to a "nice" axis maximum (1, 2 or 5 × 10ⁿ), at least 1.
 double niceCeiling(double value) {
-  if (value <= 1) return 1;
+  if (!value.isFinite || value <= 1) return 1;
   final magnitude = math.pow(10, (math.log(value) / math.ln10).floor());
   for (final step in const [1, 2, 5, 10]) {
     final candidate = step * magnitude;
@@ -528,7 +528,7 @@ double niceCeiling(double value) {
 /// `500 MB` come out round with [formatBytes].
 double niceBytesCeiling(double value) {
   // At least 1 KiB, so an idle chart doesn't show "1 B/s" twice on its axis.
-  if (value < 1024) return 1024;
+  if (!value.isFinite || value < 1024) return 1024;
   var unit = 1.0;
   while (value / unit >= 1024) {
     unit *= 1024;

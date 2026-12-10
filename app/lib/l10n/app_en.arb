@@ -65,6 +65,15 @@
       }
     }
   },
+  "sampleIntervalShort": "{milliseconds} ms",
+  "@sampleIntervalShort": {
+    "description": "The sampling interval on its button, e.g. 100 ms.",
+    "placeholders": {
+      "milliseconds": {
+        "type": "int"
+      }
+    }
+  },
   "sampleIntervalRecommended": "recommended",
   "sampleIntervalTaskManagerHint": "Windows Task Manager: 1000 ms by default, 500 ms at most",
   "navOverview": "Overview",

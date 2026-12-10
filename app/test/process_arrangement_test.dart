@@ -140,5 +140,37 @@ void main() {
       );
       expect(keys(rows), ['p:4', 'a:/opt/chrome']);
     });
+
+    test('a frozen row stays put when its app gains a process', () {
+      final before = [
+        process(1, 'a', cpu: 50),
+        process(2, 'b', cpu: 10),
+        process(3, 'c', cpu: 5),
+      ];
+      final frozen = keys(buildProcessRows(before, view: ProcessView.apps));
+      expect(frozen, ['p:1', 'p:2', 'p:3']);
+      final rows = buildProcessRows(
+        [...before, process(4, 'a')],
+        view: ProcessView.apps,
+        frozenOrder: frozen,
+      );
+      expect(rows.map((r) => r.label), ['a', 'b', 'c']);
+    });
+
+    test('a frozen group stays put when its app is down to one process', () {
+      final before = [
+        process(1, 'a', cpu: 50),
+        process(4, 'a', cpu: 1),
+        process(2, 'b', cpu: 10),
+      ];
+      final frozen = keys(buildProcessRows(before, view: ProcessView.apps));
+      expect(frozen, ['a:a', 'p:2']);
+      final rows = buildProcessRows(
+        [process(1, 'a', cpu: 0), process(2, 'b', cpu: 10)],
+        view: ProcessView.apps,
+        frozenOrder: frozen,
+      );
+      expect(rows.map((r) => r.label), ['a', 'b']);
+    });
   });
 }

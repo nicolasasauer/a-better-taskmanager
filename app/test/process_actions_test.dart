@@ -105,9 +105,20 @@ class FakeActions implements ProcessActions {
   /// Empty means the system doesn't tell (Windows).
   List<List<ThreadCpuSample>> threadReadings = [];
 
+  /// How long [threadCpus] takes (a machine under full load).
+  Duration threadDelay = Duration.zero;
+  int threadCallsInFlight = 0;
+  int mostThreadCallsInFlight = 0;
+
   @override
   Future<List<ThreadCpuSample>?> threadCpus(ProcessSample p) async {
     if (threadReadings.isEmpty) return null;
+    threadCallsInFlight++;
+    if (threadCallsInFlight > mostThreadCallsInFlight) {
+      mostThreadCallsInFlight = threadCallsInFlight;
+    }
+    if (threadDelay > Duration.zero) await Future<void>.delayed(threadDelay);
+    threadCallsInFlight--;
     return threadReadings.length > 1
         ? threadReadings.removeAt(0)
         : threadReadings.single;
@@ -471,6 +482,35 @@ void main() {
       );
       expect(cell.message, 'Core 1: 80%');
       expect(find.textContaining('administrator rights'), findsNothing);
+    });
+
+    testWidgets('a slow core reading is not asked for again meanwhile', (
+      tester,
+    ) async {
+      // Each reading takes 2.5 s; the process keeps 0.8 of a core busy.
+      var ticks = 100;
+      actions
+        ..threadDelay = const Duration(milliseconds: 2500)
+        ..threadReadings = [
+          for (var i = 0; i < 20; i++)
+            [ThreadCpuSample(threadId: 20, cpu: 1, cpuTicks: ticks += 240)],
+        ];
+      await pumpPage(tester, [process(20, 'editor', cpu: 40)]);
+      await openDetails(tester, 'editor');
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(actions.mostThreadCallsInFlight, 1);
+      // Readings 3 s apart (240 ticks): still 80 % of core 1, not 240 %.
+      final cell = tester.widget<Tooltip>(
+        find.descendant(
+          of: find.byKey(const Key('core-1')),
+          matching: find.byType(Tooltip),
+        ),
+      );
+      expect(cell.message, 'Core 1: 80%');
+      actions.threadReadings = [];
+      await tester.pump(const Duration(seconds: 3));
     });
 
     testWidgets('explains why Windows shows only the allowed cores', (

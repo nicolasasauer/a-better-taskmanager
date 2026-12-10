@@ -29,4 +29,23 @@ void main() {
       expect(formatPercent(42, 'de'), '42 %');
     });
   });
+
+  test('formatBytes moves up a unit when rounding reaches 1024', () {
+    expect(formatBytes(1048575, 'en'), '1.0 MB');
+    expect(formatBytes(1048524, 'en'), '1,023.9 KB');
+    expect(formatBytes((1 << 30) - 1, 'en'), '1.0 GB');
+    expect(formatBytes(1023, 'en'), '1023 B');
+    // The largest int: petabytes, no overflow.
+    expect(formatBytes(9223372036854775807, 'en'), '8,192.0 PB');
+  });
+
+  // Meaningful where the local time zone has daylight saving time, e.g.
+  // TZ=Europe/Berlin flutter test test/format_test.dart
+  test('the day before a daylight-saving change is still the day before', () {
+    for (final today in [DateTime(2026, 3, 30), DateTime(2026, 10, 26)]) {
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      expect(previousDay(today), yesterday);
+    }
+    expect(previousDay(DateTime(2026, 1, 1)), DateTime(2025, 12, 31));
+  });
 }

@@ -3323,7 +3323,7 @@ class SampleIntervalMenu extends StatelessWidget {
           children: [
             const Icon(Icons.speed),
             const SizedBox(width: 4),
-            Text('${current.inMilliseconds} ms'),
+            Text(l10n.sampleIntervalShort(current.inMilliseconds)),
           ],
         ),
       ),

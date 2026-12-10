@@ -17,6 +17,7 @@
   "errorReadingSystemData": "Systemdaten konnten nicht gelesen werden.",
   "sampleIntervalTooltip": "Aktualisierungsintervall",
   "sampleIntervalOption": "Alle {milliseconds} ms",
+  "sampleIntervalShort": "{milliseconds} ms",
   "sampleIntervalRecommended": "empfohlen",
   "sampleIntervalTaskManagerHint": "Windows-Taskmanager: standardmäßig 1000 ms, höchstens 500 ms",
   "navOverview": "Übersicht",

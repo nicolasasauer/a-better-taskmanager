@@ -6,12 +6,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/export.dart';
+import '../model/fuzzy_match.dart';
 import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
 import '../model/process_arrangement.dart';
+import '../model/process_columns.dart';
+import '../model/process_search.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'export_dialog.dart';
 import 'process_colors.dart';
 import 'process_details_sheet.dart';
 import 'process_icon.dart';
@@ -19,6 +24,11 @@ import 'process_menu.dart';
 
 /// Searchable, sortable list of all processes, as a flat list, a process
 /// tree, or grouped by application.
+///
+/// The search is fuzzy (see [ProcessSearch]): it covers name, path, command
+/// line, publisher and PID, tolerates typos and highlights what matched; it
+/// filters without reordering. Escape clears it. The columns can be chosen
+/// and ordered (remembered in [AppSettings]), and the list can be exported.
 ///
 /// While the pointer is over the list, the row order is frozen (values keep
 /// updating), so rows don't jump away while the user is aiming at one.
@@ -34,6 +44,9 @@ class ProcessesPage extends StatefulWidget {
     this.settings,
     this.searchFocus,
     this.onShowConnections,
+    this.searchDetails,
+    this.exporter = const RustExporter(),
+    this.pickExportPath,
   });
 
   final MonitorController controller;
@@ -48,6 +61,16 @@ class ProcessesPage extends StatefulWidget {
   /// Opens the network connections of a process.
   final ValueChanged<int>? onShowConnections;
 
+  /// Command lines and publishers for the search; read from the system if
+  /// not given.
+  final ProcessSearchDetails? searchDetails;
+
+  /// Writes exports.
+  final Exporter exporter;
+
+  /// Asks where to save an export (the system's save dialog if not given).
+  final ExportPathPicker? pickExportPath;
+
   @override
   State<ProcessesPage> createState() => _ProcessesPageState();
 }
@@ -58,6 +81,12 @@ class _ProcessesPageState extends State<ProcessesPage> {
   late ProcessSortKey _sortKey = _settings.sortKey;
   late bool _descending = _settings.sortDescending;
   late ProcessView _view = _settings.processView;
+  late ColumnLayout _columns = _settings.processColumns;
+  late final ProcessSearchDetails _details =
+      widget.searchDetails ?? ProcessSearchDetails();
+  final _columnsMenu = MenuController();
+  late final FocusNode _searchFocus =
+      widget.searchFocus ?? FocusNode(debugLabel: 'process-search');
   final Set<String> _collapsed = {};
   final Set<String> _expandedGroups = {};
   bool _hovering = false;
@@ -68,7 +97,73 @@ class _ProcessesPageState extends State<ProcessesPage> {
   final _listFocus = FocusNode(debugLabel: 'process-list');
 
   @override
+  void initState() {
+    super.initState();
+    _details.addListener(_onDetails);
+    // Reading command lines and publishers starts when the search is
+    // entered, so they are mostly there by the first letter.
+    _searchFocus.addListener(_onSearchFocus);
+  }
+
+  void _onDetails() {
+    if (mounted && _search.text.trim().isNotEmpty) setState(() {});
+  }
+
+  void _onSearchFocus() {
+    if (!_searchFocus.hasFocus) return;
+    final processes = widget.controller.processes.value;
+    if (processes != null) _details.update(processes);
+  }
+
+  void _setColumns(ColumnLayout layout) {
+    setState(() => _columns = layout);
+    _settings.processColumns = layout;
+  }
+
+  /// Escape in the search field: clears the text; when it's empty already,
+  /// the shell moves the focus back to the page.
+  KeyEventResult _onSearchKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        _search.text.isEmpty) {
+      return KeyEventResult.ignored;
+    }
+    _clearSearch();
+    return KeyEventResult.handled;
+  }
+
+  void _clearSearch() {
+    setState(_search.clear);
+  }
+
+  /// All processes in the list's sort order (for an export).
+  List<ProcessSample> _ordered(ProcessSearch search) {
+    final processes = widget.controller.processes.value ?? const [];
+    return [
+      for (final r in buildProcessRows(
+        processes,
+        search: search,
+        sortKey: _sortKey,
+        descending: _descending,
+      ))
+        ?r.process,
+    ];
+  }
+
+  Future<void> _export(ProcessSearch search) => showExportDialog(
+    context,
+    processes: () => _ordered(ProcessSearch.empty),
+    matching: search.isEmpty ? null : () => _ordered(search),
+    exporter: widget.exporter,
+    pickPath: widget.pickExportPath ?? pickExportPathWithSystemDialog,
+  );
+
+  @override
   void dispose() {
+    _details.removeListener(_onDetails);
+    if (widget.searchDetails == null) _details.dispose();
+    _searchFocus.removeListener(_onSearchFocus);
+    if (widget.searchFocus == null) _searchFocus.dispose();
     _search.dispose();
     _listFocus.dispose();
     _doubleClickTimer?.cancel();
@@ -223,10 +318,12 @@ class _ProcessesPageState extends State<ProcessesPage> {
           return const Center(child: CircularProgressIndicator());
         }
         final query = _search.text;
+        final search = ProcessSearch(query, details: _details.of);
+        if (!search.isEmpty) _details.update(processes);
         final shown = buildProcessRows(
           processes,
           view: _view,
-          query: query,
+          search: search,
           sortKey: _sortKey,
           descending: _descending,
           frozenOrder: _frozenOrder,
@@ -238,147 +335,368 @@ class _ProcessesPageState extends State<ProcessesPage> {
           _refreezeAfterSort = false;
         }
         _lastShown = shown;
-        final showGpu = processes.any((p) => p.gpuPercent != null);
-        // Swapped memory needs room; it is left out before PID and disk.
-        final showSwap =
-            processes.any((p) => p.swapBytes != null) &&
-            MediaQuery.sizeOf(context).width >= swapColumnWidth;
+        final unavailable = {
+          if (!processes.any((p) => p.gpuPercent != null)) ProcessColumn.gpu,
+          if (!processes.any((p) => p.swapBytes != null)) ProcessColumn.swap,
+        };
         final memoryTotal = widget.controller.latest?.memoryTotalBytes ?? 0;
-        final compact = MediaQuery.sizeOf(context).width < 720;
-        // A phone shows name, CPU and memory only.
-        final narrow = MediaQuery.sizeOf(context).width < 600;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('process-search'),
-                      controller: _search,
-                      focusNode: widget.searchFocus,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search),
-                        hintText: l10n.searchProcessesHint,
-                        isDense: true,
-                        border: const OutlineInputBorder(),
-                      ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            // Room for the view labels and the count beside the search.
+            final compact = width < 840;
+            final columns = _columns.fitting(
+              width - _Cols.fixed - _Cols.minName,
+              unavailable: unavailable,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: _toolbar(
+                    l10n,
+                    width: width,
+                    compact: compact,
+                    search: search,
+                    count: l10n.processesShown(
+                      processes.where(search.matches).length,
+                      processes.length,
                     ),
+                    columns: columns,
+                    unavailable: unavailable,
                   ),
-                  const SizedBox(width: 16),
-                  SegmentedButton<ProcessView>(
-                    key: const Key('process-view'),
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(
-                        value: ProcessView.list,
-                        icon: const Icon(Icons.view_list),
-                        label: compact ? null : Text(l10n.viewList),
-                        tooltip: compact ? l10n.viewList : null,
-                      ),
-                      ButtonSegment(
-                        value: ProcessView.tree,
-                        icon: const Icon(Icons.account_tree),
-                        label: compact ? null : Text(l10n.viewTree),
-                        tooltip: compact ? l10n.viewTree : null,
-                      ),
-                      ButtonSegment(
-                        value: ProcessView.apps,
-                        icon: const Icon(Icons.apps),
-                        label: compact ? null : Text(l10n.viewApps),
-                        tooltip: compact ? l10n.viewApps : null,
-                      ),
-                    ],
-                    selected: {_view},
-                    onSelectionChanged: (s) => _setView(s.single),
+                ),
+                GestureDetector(
+                  // A right-click on the header opens the column settings.
+                  onSecondaryTapUp: (d) =>
+                      _columnsMenu.open(position: d.localPosition),
+                  child: _HeaderRow(
+                    columns: columns,
+                    sortKey: _sortKey,
+                    descending: _descending,
+                    onSort: _sortBy,
+                    frozen: _hovering,
                   ),
-                  if (!compact) ...[
-                    const SizedBox(width: 16),
-                    Text(
-                      l10n.processesShown(
-                        processes.where((p) => matchesQuery(p, query)).length,
-                        processes.length,
-                      ),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            _HeaderRow(
-              sortKey: _sortKey,
-              descending: _descending,
-              onSort: _sortBy,
-              showGpu: showGpu && !narrow,
-              showSwap: showSwap,
-              showDetails: !narrow,
-              frozen: _hovering,
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: shown.isEmpty
-                  ? Center(child: Text(l10n.noProcessesMatch(_search.text)))
-                  : MouseRegion(
-                      onEnter: (_) => _setHovering(true),
-                      onExit: (_) => _setHovering(false),
-                      child: CallbackShortcuts(
-                        bindings: {
-                          const SingleActivator(LogicalKeyboardKey.delete):
-                              _endSelected,
-                          const SingleActivator(LogicalKeyboardKey.enter):
-                              _detailsOfSelected,
-                        },
-                        child: Focus(
-                          focusNode: _listFocus,
-                          child: ValueListenableBuilder<String?>(
-                            // The highlighted app's rows stand out.
-                            valueListenable: widget.controller.focusedApp,
-                            builder: (context, focused, _) => ListView.builder(
-                              key: const Key('process-list'),
-                              itemCount: shown.length,
-                              itemExtent: 36,
-                              itemBuilder: (context, i) => _ProcessRow(
-                                row: shown[i],
-                                memoryTotal: memoryTotal,
-                                showGpu: showGpu && !narrow,
-                                showSwap: showSwap,
-                                showDetails: !narrow,
-                                selected: shown[i].key == _selectedKey,
-                                focused:
-                                    focused != null &&
-                                    sameApp(shown[i].iconName, focused),
-                                onToggle: _toggle,
-                                onSelect: _select,
-                                onMenu: _openMenu,
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: shown.isEmpty
+                      ? Center(child: Text(l10n.noProcessesMatch(_search.text)))
+                      : MouseRegion(
+                          onEnter: (_) => _setHovering(true),
+                          onExit: (_) => _setHovering(false),
+                          child: CallbackShortcuts(
+                            bindings: {
+                              const SingleActivator(LogicalKeyboardKey.delete):
+                                  _endSelected,
+                              const SingleActivator(LogicalKeyboardKey.enter):
+                                  _detailsOfSelected,
+                            },
+                            child: Focus(
+                              focusNode: _listFocus,
+                              child: ValueListenableBuilder<String?>(
+                                // The highlighted app's rows stand out.
+                                valueListenable: widget.controller.focusedApp,
+                                builder: (context, focused, _) =>
+                                    ListView.builder(
+                                      key: const Key('process-list'),
+                                      itemCount: shown.length,
+                                      itemExtent: 36,
+                                      itemBuilder: (context, i) => _ProcessRow(
+                                        row: shown[i],
+                                        columns: columns,
+                                        search: search,
+                                        details: _details.of,
+                                        memoryTotal: memoryTotal,
+                                        selected: shown[i].key == _selectedKey,
+                                        focused:
+                                            focused != null &&
+                                            sameApp(shown[i].iconName, focused),
+                                        onToggle: _toggle,
+                                        onSelect: _select,
+                                        onMenu: _openMenu,
+                                      ),
+                                    ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         );
       },
     );
   }
+
+  /// Search, view, columns, export and the count in one row; on narrow
+  /// windows the search gets a row of its own, so there is room to type.
+  Widget _toolbar(
+    AppLocalizations l10n, {
+    required double width,
+    required bool compact,
+    required ProcessSearch search,
+    required String count,
+    required List<ProcessColumn> columns,
+    required Set<ProcessColumn> unavailable,
+  }) {
+    final controls = [
+      _viewButtons(l10n, compact),
+      const SizedBox(width: 4),
+      _columnsButton(l10n, columns, unavailable),
+      IconButton(
+        key: const Key('process-export'),
+        tooltip: l10n.exportButton,
+        icon: const Icon(Icons.file_download_outlined),
+        onPressed: () => _export(search),
+      ),
+    ];
+    final countText = Text(
+      count,
+      key: const Key('process-count'),
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.bodySmall,
+    );
+    if (width < 600) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _searchField(l10n),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              ...controls,
+              const SizedBox(width: 8),
+              Expanded(child: countText),
+            ],
+          ),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: _searchField(l10n)),
+        const SizedBox(width: 12),
+        ...controls,
+        if (!compact) ...[const SizedBox(width: 8), countText],
+      ],
+    );
+  }
+
+  Widget _searchField(AppLocalizations l10n) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onKeyEvent: _onSearchKey,
+    child: TextField(
+      key: const Key('process-search'),
+      controller: _search,
+      focusNode: _searchFocus,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        prefixIcon: const Icon(Icons.search),
+        hintText: l10n.searchProcessesHint,
+        isDense: true,
+        border: const OutlineInputBorder(),
+        // Always there, so the field doesn't change size while typing.
+        suffixIcon: IconButton(
+          key: const Key('process-search-clear'),
+          tooltip: l10n.searchClear,
+          icon: const Icon(Icons.close, size: 18),
+          onPressed: _search.text.isEmpty ? null : _clearSearch,
+        ),
+      ),
+    ),
+  );
+
+  Widget _viewButtons(AppLocalizations l10n, bool compact) =>
+      SegmentedButton<ProcessView>(
+        key: const Key('process-view'),
+        showSelectedIcon: false,
+        segments: [
+          ButtonSegment(
+            value: ProcessView.list,
+            icon: const Icon(Icons.view_list),
+            label: compact ? null : Text(l10n.viewList),
+            tooltip: compact ? l10n.viewList : null,
+          ),
+          ButtonSegment(
+            value: ProcessView.tree,
+            icon: const Icon(Icons.account_tree),
+            label: compact ? null : Text(l10n.viewTree),
+            tooltip: compact ? l10n.viewTree : null,
+          ),
+          ButtonSegment(
+            value: ProcessView.apps,
+            icon: const Icon(Icons.apps),
+            label: compact ? null : Text(l10n.viewApps),
+            tooltip: compact ? l10n.viewApps : null,
+          ),
+        ],
+        selected: {_view},
+        onSelectionChanged: (s) => _setView(s.single),
+      );
+
+  Widget _columnsButton(
+    AppLocalizations l10n,
+    List<ProcessColumn> shown,
+    Set<ProcessColumn> unavailable,
+  ) => MenuAnchor(
+    controller: _columnsMenu,
+    alignmentOffset: const Offset(0, 4),
+    menuChildren: [
+      _ColumnEditor(
+        layout: _columns,
+        shown: shown.toSet(),
+        unavailable: unavailable,
+        onChanged: _setColumns,
+      ),
+    ],
+    builder: (context, controller, _) => IconButton(
+      key: const Key('process-columns'),
+      tooltip: l10n.columnsButton,
+      icon: const Icon(Icons.view_column_outlined),
+      isSelected: controller.isOpen,
+      onPressed: () =>
+          controller.isOpen ? controller.close() : controller.open(),
+    ),
+  );
 }
 
-/// Window width from which the process list shows swapped memory.
-const swapColumnWidth = 900.0;
+/// The label of a column, as in the header.
+String columnLabel(
+  AppLocalizations l10n,
+  ProcessColumn c, {
+  bool windows = false,
+}) => switch (c) {
+  ProcessColumn.pid => l10n.columnPid,
+  ProcessColumn.cpu => l10n.columnCpu,
+  ProcessColumn.memory => l10n.columnMemory,
+  ProcessColumn.disk => l10n.columnDisk,
+  ProcessColumn.diskRead => l10n.columnDiskRead,
+  ProcessColumn.diskWrite => l10n.columnDiskWrite,
+  ProcessColumn.swap => windows ? l10n.columnNotInRam : l10n.columnSwap,
+  ProcessColumn.gpu => l10n.columnGpu,
+  ProcessColumn.started => l10n.columnStarted,
+};
 
-/// Column widths shared by the header and the rows.
+/// Switch columns on and off, order them, or go back to the defaults.
+/// Columns that are on but not shown say why.
+class _ColumnEditor extends StatelessWidget {
+  const _ColumnEditor({
+    required this.layout,
+    required this.shown,
+    required this.unavailable,
+    required this.onChanged,
+  });
+
+  final ColumnLayout layout;
+  final Set<ProcessColumn> shown;
+  final Set<ProcessColumn> unavailable;
+  final ValueChanged<ColumnLayout> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final windows = theme.platform == TargetPlatform.windows;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final order = layout.order;
+    return SizedBox(
+      width: 320,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+        child: Column(
+          key: const Key('column-editor'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                l10n.columnsButton,
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+              child: Text(l10n.columnsHint, style: muted),
+            ),
+            for (final (i, c) in order.indexed)
+              Row(
+                key: Key('column-${c.name}'),
+                children: [
+                  Checkbox(
+                    key: Key('column-toggle-${c.name}'),
+                    value: layout.isVisible(c),
+                    onChanged: (v) => onChanged(layout.withVisible(c, v!)),
+                    semanticLabel: columnLabel(l10n, c, windows: windows),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(columnLabel(l10n, c, windows: windows)),
+                        // The reason a column that is on isn't shown;
+                        // empty space otherwise, so rows keep their height.
+                        Text(
+                          !layout.isVisible(c) || shown.contains(c)
+                              ? ''
+                              : unavailable.contains(c)
+                              ? l10n.columnNoData
+                              : l10n.columnNoRoom,
+                          style: muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: Key('column-left-${c.name}'),
+                    tooltip: l10n.columnMoveLeft(
+                      columnLabel(l10n, c, windows: windows),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.arrow_upward, size: 18),
+                    onPressed: i == 0
+                        ? null
+                        : () => onChanged(layout.moved(c, -1)),
+                  ),
+                  IconButton(
+                    key: Key('column-right-${c.name}'),
+                    tooltip: l10n.columnMoveRight(
+                      columnLabel(l10n, c, windows: windows),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.arrow_downward, size: 18),
+                    onPressed: i == order.length - 1
+                        ? null
+                        : () => onChanged(layout.moved(c, 1)),
+                  ),
+                ],
+              ),
+            const Divider(),
+            TextButton.icon(
+              key: const Key('columns-reset'),
+              onPressed: layout.isDefault
+                  ? null
+                  : () => onChanged(ColumnLayout.defaults),
+              icon: const Icon(Icons.restart_alt),
+              label: Text(l10n.columnsReset),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Column widths shared by the header and the rows (see
+/// [ProcessColumn.width] for the configurable ones).
 class _Cols {
-  static const pid = 72.0;
-  static const cpu = 96.0;
-  static const memory = 120.0;
-  static const disk = 112.0;
-  static const gpu = 80.0;
-  static const swap = 112.0;
   static const indent = 16.0;
   static const toggle = 28.0;
 
@@ -389,27 +707,27 @@ class _Cols {
   static const swatch = 14.0;
   static const menu = 36.0;
   static const padding = EdgeInsets.symmetric(horizontal: 16);
+
+  /// Everything in a row besides the name and the configurable columns.
+  static const fixed = 32 + toggle + icon + swatch + menu;
+
+  /// Room the name keeps before optional columns are left out.
+  static const minName = 200.0;
 }
 
 class _HeaderRow extends StatelessWidget {
   const _HeaderRow({
+    required this.columns,
     required this.sortKey,
     required this.descending,
     required this.onSort,
-    required this.showGpu,
-    required this.showSwap,
-    required this.showDetails,
     required this.frozen,
   });
 
+  final List<ProcessColumn> columns;
   final ProcessSortKey sortKey;
   final bool descending;
   final ValueChanged<ProcessSortKey> onSort;
-  final bool showGpu;
-  final bool showSwap;
-
-  /// The PID and disk columns.
-  final bool showDetails;
   final bool frozen;
 
   @override
@@ -484,21 +802,15 @@ class _HeaderRow extends StatelessWidget {
                 ),
               ),
             ),
-          if (showDetails)
-            cell(l10n.columnPid, ProcessSortKey.pid, width: _Cols.pid),
-          cell(l10n.columnCpu, ProcessSortKey.cpu, width: _Cols.cpu),
-          cell(l10n.columnMemory, ProcessSortKey.memory, width: _Cols.memory),
-          if (showDetails)
-            cell(l10n.columnDisk, ProcessSortKey.disk, width: _Cols.disk),
-          if (showSwap)
+          for (final c in columns)
             cell(
-              windows ? l10n.columnNotInRam : l10n.columnSwap,
-              ProcessSortKey.swap,
-              width: _Cols.swap,
-              tooltip: windows ? l10n.notInRamHint : l10n.swapColumnHint,
+              columnLabel(l10n, c, windows: windows),
+              c.sortKey,
+              width: c.width,
+              tooltip: c == ProcessColumn.swap
+                  ? (windows ? l10n.notInRamHint : l10n.swapColumnHint)
+                  : null,
             ),
-          if (showGpu)
-            cell(l10n.columnGpu, ProcessSortKey.gpu, width: _Cols.gpu),
           const SizedBox(width: _Cols.menu),
         ],
       ),
@@ -509,10 +821,10 @@ class _HeaderRow extends StatelessWidget {
 class _ProcessRow extends StatelessWidget {
   const _ProcessRow({
     required this.row,
+    required this.columns,
+    required this.search,
+    required this.details,
     required this.memoryTotal,
-    required this.showGpu,
-    required this.showSwap,
-    required this.showDetails,
     required this.selected,
     this.focused = false,
     required this.onToggle,
@@ -524,12 +836,12 @@ class _ProcessRow extends StatelessWidget {
   final bool focused;
 
   final ProcessRow row;
-  final int memoryTotal;
-  final bool showGpu;
-  final bool showSwap;
+  final List<ProcessColumn> columns;
 
-  /// The PID and disk columns.
-  final bool showDetails;
+  /// The active search, for highlighting what matched.
+  final ProcessSearch search;
+  final SearchDetails? Function(ProcessSample p) details;
+  final int memoryTotal;
   final bool selected;
   final ValueChanged<ProcessRow> onToggle;
   final ValueChanged<ProcessRow> onSelect;
@@ -542,14 +854,55 @@ class _ProcessRow extends StatelessWidget {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final text = Theme.of(context).textTheme.bodyMedium;
     final r = row;
-    final disk = r.diskBytesPerSec;
-    final gpu = r.gpuPercent;
-    final swap = r.swapBytes;
     final name = r.isGroup
         ? l10n.appGroupLabel(r.label, r.childCount)
         : r.label;
 
+    Widget right(String value) => Text(
+      value,
+      textAlign: TextAlign.right,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.fade,
+      style: text,
+    );
+    String rate(int bytes) =>
+        bytes == 0 ? '–' : l10n.perSecond(formatBytes(bytes, locale));
+
+    Widget cell(ProcessColumn c) => switch (c) {
+      ProcessColumn.pid => right(r.pid?.toString() ?? ''),
+      ProcessColumn.cpu => _BarCell(
+        fraction: r.cpuPercent / 100,
+        color: colors.cpu,
+        label: formatPercentPrecise(r.cpuPercent, locale),
+      ),
+      ProcessColumn.memory => _BarCell(
+        fraction: memoryTotal == 0 ? 0 : r.memoryBytes / memoryTotal,
+        color: colors.memory,
+        label: formatBytes(r.memoryBytes, locale),
+      ),
+      ProcessColumn.disk => right(rate(r.diskBytesPerSec)),
+      ProcessColumn.diskRead => right(rate(r.diskReadBytesPerSec)),
+      ProcessColumn.diskWrite => right(rate(r.diskWriteBytesPerSec)),
+      ProcessColumn.swap => right(
+        r.swapBytes == null || r.swapBytes == 0
+            ? '–'
+            : formatBytes(r.swapBytes!, locale),
+      ),
+      ProcessColumn.gpu => right(
+        r.gpuPercent == null
+            ? '–'
+            : formatPercentPrecise(r.gpuPercent!, locale),
+      ),
+      ProcessColumn.started => right(_startedLabel(r.startTimeS, locale)),
+    };
+
     final scheme = Theme.of(context).colorScheme;
+    final nameStyle = focused
+        ? text?.copyWith(fontWeight: FontWeight.w700)
+        : r.isGroup
+        ? text?.copyWith(fontWeight: FontWeight.w500)
+        : text;
     return Material(
       key: Key('row-${r.key}'),
       color: selected
@@ -595,74 +948,22 @@ class _ProcessRow extends StatelessWidget {
                 ProcessSwatch(name: r.iconName),
                 const SizedBox(width: _Cols.swatch - 8),
                 Expanded(
-                  child: Text(
-                    name,
-                    overflow: TextOverflow.ellipsis,
-                    style: focused
-                        ? text?.copyWith(fontWeight: FontWeight.w700)
-                        : r.isGroup
-                        ? text?.copyWith(fontWeight: FontWeight.w500)
-                        : text,
-                  ),
+                  child: search.isEmpty
+                      ? Text(
+                          name,
+                          overflow: TextOverflow.ellipsis,
+                          style: nameStyle,
+                        )
+                      : _MatchedName(
+                          name: name,
+                          row: r,
+                          search: search,
+                          details: details,
+                          style: nameStyle,
+                        ),
                 ),
-                if (showDetails)
-                  SizedBox(
-                    width: _Cols.pid,
-                    child: Text(
-                      r.pid?.toString() ?? '',
-                      textAlign: TextAlign.right,
-                      style: text,
-                    ),
-                  ),
-                SizedBox(
-                  width: _Cols.cpu,
-                  child: _BarCell(
-                    fraction: r.cpuPercent / 100,
-                    color: colors.cpu,
-                    label: formatPercentPrecise(r.cpuPercent, locale),
-                  ),
-                ),
-                SizedBox(
-                  width: _Cols.memory,
-                  child: _BarCell(
-                    fraction: memoryTotal == 0
-                        ? 0
-                        : r.memoryBytes / memoryTotal,
-                    color: colors.memory,
-                    label: formatBytes(r.memoryBytes, locale),
-                  ),
-                ),
-                if (showDetails)
-                  SizedBox(
-                    width: _Cols.disk,
-                    child: Text(
-                      disk == 0
-                          ? '–'
-                          : l10n.perSecond(formatBytes(disk, locale)),
-                      textAlign: TextAlign.right,
-                      style: text,
-                    ),
-                  ),
-                if (showSwap)
-                  SizedBox(
-                    width: _Cols.swap,
-                    child: Text(
-                      swap == null || swap == 0
-                          ? '–'
-                          : formatBytes(swap, locale),
-                      textAlign: TextAlign.right,
-                      style: text,
-                    ),
-                  ),
-                if (showGpu)
-                  SizedBox(
-                    width: _Cols.gpu,
-                    child: Text(
-                      gpu == null ? '–' : formatPercentPrecise(gpu, locale),
-                      textAlign: TextAlign.right,
-                      style: text,
-                    ),
-                  ),
+                for (final c in columns)
+                  SizedBox(width: c.width, child: cell(c)),
                 SizedBox(
                   width: _Cols.menu,
                   child: Builder(
@@ -690,6 +991,136 @@ class _ProcessRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// When a process started: the time today, else the date.
+String _startedLabel(int? startTimeS, String locale) {
+  if (startTimeS == null || startTimeS <= 0) return '–';
+  final ms = startTimeS * 1000;
+  final at = DateTime.fromMillisecondsSinceEpoch(ms);
+  final now = DateTime.now();
+  final today =
+      at.year == now.year && at.month == now.month && at.day == now.day;
+  return today ? formatTimeOfDay(ms, locale) : formatShortDate(ms, locale);
+}
+
+/// The name with the matched letters highlighted; where the match was in
+/// the publisher, command line or path instead, a short excerpt of it
+/// follows the name, so it is clear why the row is listed.
+class _MatchedName extends StatelessWidget {
+  const _MatchedName({
+    required this.name,
+    required this.row,
+    required this.search,
+    required this.details,
+    required this.style,
+  });
+
+  final String name;
+  final ProcessRow row;
+  final ProcessSearch search;
+  final SearchDetails? Function(ProcessSample p) details;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final highlight = style?.copyWith(
+      fontWeight: FontWeight.w700,
+      backgroundColor: theme.colorScheme.tertiaryContainer,
+      color: theme.colorScheme.onTertiaryContainer,
+    );
+    final p = row.process;
+    final match = p == null ? null : search.match(p);
+    final nameRanges = p == null
+        // A group row: its label leads the shown name.
+        ? (name.startsWith(row.label)
+              ? search.rangesIn(row.label)
+              : const <MatchRange>[])
+        : match?.name ?? const <MatchRange>[];
+    final spans = highlightedSpans(name, nameRanges, style, highlight);
+
+    if (match != null && !match.allInName) {
+      final extra = details(p!);
+      final muted = theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      );
+      final mutedHighlight = muted?.copyWith(
+        fontWeight: FontWeight.w700,
+        backgroundColor: theme.colorScheme.tertiaryContainer,
+        color: theme.colorScheme.onTertiaryContainer,
+      );
+      final (label, text, ranges) = match.publisher.isNotEmpty
+          ? (l10n.searchMatchPublisher, extra?.publisher ?? '', match.publisher)
+          : match.commandLine.isNotEmpty
+          ? (
+              l10n.searchMatchCommandLine,
+              extra?.commandLine ?? '',
+              match.commandLine,
+            )
+          : match.path.isNotEmpty
+          ? (l10n.searchMatchPath, p.exePath ?? '', match.path)
+          : (null, '', const <MatchRange>[]);
+      if (label != null) {
+        final (excerpt, shifted) = excerptAround(text, ranges);
+        spans
+          ..add(TextSpan(text: '  ·  $label: ', style: muted))
+          ..addAll(highlightedSpans(excerpt, shifted, muted, mutedHighlight));
+      }
+    }
+    return Text.rich(
+      TextSpan(children: spans),
+      key: Key('name-${row.key}'),
+      overflow: TextOverflow.ellipsis,
+      maxLines: 1,
+    );
+  }
+}
+
+/// [text] as spans, with [ranges] in [highlight].
+List<InlineSpan> highlightedSpans(
+  String text,
+  List<MatchRange> ranges,
+  TextStyle? style,
+  TextStyle? highlight,
+) {
+  final spans = <InlineSpan>[];
+  var at = 0;
+  for (final (start, end) in ranges) {
+    if (start < at || end > text.length) continue;
+    if (start > at) {
+      spans.add(TextSpan(text: text.substring(at, start), style: style));
+    }
+    spans.add(TextSpan(text: text.substring(start, end), style: highlight));
+    at = end;
+  }
+  if (at < text.length) {
+    spans.add(TextSpan(text: text.substring(at), style: style));
+  }
+  return spans;
+}
+
+/// A short piece of a long [text] around the first of [ranges], with the
+/// ranges moved to match; `…` marks what was cut.
+(String, List<MatchRange>) excerptAround(
+  String text,
+  List<MatchRange> ranges, {
+  int before = 24,
+  int length = 80,
+}) {
+  if (ranges.isEmpty || text.length <= length) return (text, ranges);
+  final start = (ranges.first.$1 - before).clamp(0, text.length);
+  final end = (start + length).clamp(0, text.length);
+  final lead = start > 0 ? '…' : '';
+  final shift = lead.length - start;
+  return (
+    '$lead${text.substring(start, end)}${end < text.length ? '…' : ''}',
+    [
+      for (final (a, b) in ranges)
+        if (a >= start && b <= end) (a + shift, b + shift),
+    ],
+  );
 }
 
 /// A right-aligned value with a thin bar underneath showing its share.

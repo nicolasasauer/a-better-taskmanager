@@ -1,9 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../rust/api/monitor.dart';
+import 'process_search.dart';
 
 /// Columns the process list can be sorted by.
-enum ProcessSortKey { name, pid, cpu, memory, disk, gpu, swap }
+enum ProcessSortKey {
+  name,
+  pid,
+  cpu,
+  memory,
+  disk,
+  gpu,
+  swap,
+  diskRead,
+  diskWrite,
+  started,
+}
 
 /// How the process list is laid out.
 enum ProcessView {
@@ -27,6 +41,9 @@ class ProcessRow {
     required this.cpuPercent,
     required this.memoryBytes,
     required this.diskBytesPerSec,
+    this.diskReadBytesPerSec = 0,
+    this.diskWriteBytesPerSec = 0,
+    this.startTimeS,
     this.process,
     this.appExePath,
     this.gpuPercent,
@@ -49,6 +66,12 @@ class ProcessRow {
   final double cpuPercent;
   final int memoryBytes;
   final int diskBytesPerSec;
+  final int diskReadBytesPerSec;
+  final int diskWriteBytesPerSec;
+
+  /// Start time in seconds since the Unix epoch; for a group, of the
+  /// member that started first.
+  final int? startTimeS;
   final double? gpuPercent;
 
   /// Memory not in RAM (see [ProcessSample.swapBytes]).
@@ -78,21 +101,18 @@ String processKey(int pid) => 'p:$pid';
 int diskBytesPerSec(ProcessSample p) =>
     p.diskReadBytesPerSec + p.diskWriteBytesPerSec;
 
-/// Whether [p] matches a search [query]: name, executable path or exact PID,
-/// case-insensitive. An empty query matches everything.
-bool matchesQuery(ProcessSample p, String query) {
-  final q = query.trim().toLowerCase();
-  return q.isEmpty ||
-      p.name.toLowerCase().contains(q) ||
-      (p.exePath?.toLowerCase().contains(q) ?? false) ||
-      p.pid.toString() == q;
-}
+/// Whether [p] matches a search [query] (see [ProcessSearch]: name, path
+/// and PID; tolerant of typos in the name). An empty query matches
+/// everything.
+bool matchesQuery(ProcessSample p, String query) =>
+    ProcessSearch(query).matches(p);
 
 /// Turns a process list into the rows to display.
 ///
-/// - [query] matches name, executable path or PID (case-insensitive). In the
-///   tree view, ancestors of matches stay visible to keep the context; in the
-///   apps view, a group shows its matching members.
+/// - [search] (or else [query]) filters the processes, see [ProcessSearch].
+///   In the tree view, ancestors of matches stay visible to keep the
+///   context; in the apps view, a group shows its matching members.
+///   Matching never changes the order.
 /// - Rows are sorted by [sortKey]; in the tree view, siblings are sorted
 ///   among themselves.
 /// - [frozenOrder] (row keys in their previous display order) takes
@@ -106,13 +126,15 @@ List<ProcessRow> buildProcessRows(
   List<ProcessSample> processes, {
   ProcessView view = ProcessView.list,
   String query = '',
+  ProcessSearch? search,
   ProcessSortKey sortKey = ProcessSortKey.cpu,
   bool descending = true,
   List<String>? frozenOrder,
   Set<String> collapsed = const {},
   Set<String> expandedGroups = const {},
 }) {
-  bool matches(ProcessSample p) => matchesQuery(p, query);
+  final filter = search ?? ProcessSearch(query);
+  bool matches(ProcessSample p) => filter.matches(p);
 
   final position = frozenOrder == null
       ? null
@@ -147,6 +169,9 @@ ProcessRow _processRow(
   cpuPercent: p.cpuPercent,
   memoryBytes: p.memoryBytes,
   diskBytesPerSec: diskBytesPerSec(p),
+  diskReadBytesPerSec: p.diskReadBytesPerSec,
+  diskWriteBytesPerSec: p.diskWriteBytesPerSec,
+  startTimeS: p.startTimeS,
   gpuPercent: p.gpuPercent,
   swapBytes: p.swapBytes,
   depth: depth,
@@ -170,6 +195,15 @@ Comparator<ProcessRow> _comparator(
       ProcessSortKey.disk => a.diskBytesPerSec.compareTo(b.diskBytesPerSec),
       ProcessSortKey.gpu => (a.gpuPercent ?? -1).compareTo(b.gpuPercent ?? -1),
       ProcessSortKey.swap => (a.swapBytes ?? -1).compareTo(b.swapBytes ?? -1),
+      ProcessSortKey.diskRead => a.diskReadBytesPerSec.compareTo(
+        b.diskReadBytesPerSec,
+      ),
+      ProcessSortKey.diskWrite => a.diskWriteBytesPerSec.compareTo(
+        b.diskWriteBytesPerSec,
+      ),
+      ProcessSortKey.started => (a.startTimeS ?? -1).compareTo(
+        b.startTimeS ?? -1,
+      ),
     };
     // Stable tie-breaker so equal values don't shuffle between updates.
     final result = c != 0 ? c : _tieBreak(a, b);
@@ -322,6 +356,15 @@ List<ProcessRow> _appRows(
         cpuPercent: members.fold(0, (sum, p) => sum + p.cpuPercent),
         memoryBytes: members.fold(0, (sum, p) => sum + p.memoryBytes),
         diskBytesPerSec: members.fold(0, (sum, p) => sum + diskBytesPerSec(p)),
+        diskReadBytesPerSec: members.fold(
+          0,
+          (sum, p) => sum + p.diskReadBytesPerSec,
+        ),
+        diskWriteBytesPerSec: members.fold(
+          0,
+          (sum, p) => sum + p.diskWriteBytesPerSec,
+        ),
+        startTimeS: members.map((p) => p.startTimeS).reduce(math.min),
         gpuPercent: gpus.isEmpty ? null : gpus.fold<double>(0, (s, g) => s + g),
         swapBytes: swaps.isEmpty ? null : swaps.fold<int>(0, (s, b) => s + b),
         childCount: members.length,

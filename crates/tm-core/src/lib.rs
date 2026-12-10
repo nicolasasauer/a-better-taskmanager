@@ -11,6 +11,7 @@ mod collector;
 mod connections;
 pub mod daily_scan;
 mod drives;
+pub mod export;
 pub mod file_info;
 pub mod file_journal;
 mod file_locks;

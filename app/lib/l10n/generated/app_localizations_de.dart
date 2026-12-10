@@ -87,7 +87,149 @@ class AppLocalizationsDe extends AppLocalizations {
   String get navProcesses => 'Prozesse';
 
   @override
-  String get searchProcessesHint => 'Nach Name, Pfad oder PID suchen (Strg+F)';
+  String get searchClear => 'Suche leeren (Esc)';
+
+  @override
+  String get searchMatchCommandLine => 'Befehlszeile';
+
+  @override
+  String get searchMatchPublisher => 'Herausgeber';
+
+  @override
+  String get searchMatchPath => 'Pfad';
+
+  @override
+  String get columnDiskRead => 'Lesen';
+
+  @override
+  String get columnDiskWrite => 'Schreiben';
+
+  @override
+  String get columnStarted => 'Gestartet';
+
+  @override
+  String get columnsButton => 'Spalten';
+
+  @override
+  String get columnsHint =>
+      'Der Name steht immer vorn; von oben nach unten ist von links nach rechts.';
+
+  @override
+  String columnMoveLeft(String column) {
+    return '$column nach links';
+  }
+
+  @override
+  String columnMoveRight(String column) {
+    return '$column nach rechts';
+  }
+
+  @override
+  String get columnsReset => 'Standard wiederherstellen';
+
+  @override
+  String get columnNoData => 'Auf diesem Computer keine Daten';
+
+  @override
+  String get columnNoRoom => 'Braucht ein breiteres Fenster';
+
+  @override
+  String get exportButton => 'Exportieren…';
+
+  @override
+  String get exportTitle => 'Daten exportieren';
+
+  @override
+  String get exportIntro =>
+      'Speichere deine Daten als Datei für eine Tabellenkalkulation oder eigene Werkzeuge. Exportieren ist immer kostenlos – die Daten gehören dir.';
+
+  @override
+  String get exportProcesses => 'Prozessliste (jetzt)';
+
+  @override
+  String exportProcessesHint(int count) {
+    return '$count Prozesse: CPU, Arbeitsspeicher, Datenträger, GPU, Startzeit und Programm';
+  }
+
+  @override
+  String get exportSystemHistory => 'Systemverlauf';
+
+  @override
+  String get exportSystemHistoryHint =>
+      'CPU, Arbeitsspeicher, Swap, Auslagerung, Datenträger, Netzwerk und GPU über die Zeit, Mittel und Spitze';
+
+  @override
+  String get exportProcessHistory => 'Prozessverlauf';
+
+  @override
+  String get exportProcessHistoryHint =>
+      'Die aktivsten Prozesse jedes aufgezeichneten Moments';
+
+  @override
+  String get exportRange => 'Zeitraum';
+
+  @override
+  String exportRangeMinutes(int count) {
+    return 'Letzte $count Minuten';
+  }
+
+  @override
+  String exportRangeHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Letzte $count Stunden',
+      one: 'Letzte Stunde',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exportRangeDays(int count) {
+    return 'Letzte $count Tage';
+  }
+
+  @override
+  String get exportRangeAll => 'Alles Aufgezeichnete';
+
+  @override
+  String exportOnlyMatching(int count) {
+    return 'Nur die $count Prozesse, die zur Suche passen';
+  }
+
+  @override
+  String get exportFormat => 'Format';
+
+  @override
+  String get exportCsvHint =>
+      'CSV: eine Zeile pro Eintrag, durch Kommas getrennt, die Einheit steht im Spaltennamen (z. B. memory_bytes). Öffnet sich in jeder Tabellenkalkulation.';
+
+  @override
+  String get exportJsonHint =>
+      'JSON: dieselbe Tabelle, dazu was jede Spalte bedeutet und welcher Zeitraum enthalten ist.';
+
+  @override
+  String get exportSave => 'Speichern…';
+
+  @override
+  String exportDone(int rows, String file) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other: '$rows Zeilen nach $file exportiert.',
+      one: '1 Zeile nach $file exportiert.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exportFailed(String error) {
+    return 'Export fehlgeschlagen: $error';
+  }
+
+  @override
+  String get searchProcessesHint =>
+      'Name, Pfad, Befehlszeile, Herausgeber oder PID suchen (Strg+F)';
 
   @override
   String processesShown(int shown, int total) {

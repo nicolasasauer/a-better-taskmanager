@@ -62,3 +62,8 @@ String formatTimeOfDay(int timestampMs, String locale) =>
 String formatWeekdayDate(int timestampMs, String locale) =>
     DateFormat.MMMEd(locale)
         .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));
+
+/// A short date, e.g. `Dec 7` (`7. Dez.`).
+String formatShortDate(int timestampMs, String locale) =>
+    DateFormat.MMMd(locale)
+        .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));

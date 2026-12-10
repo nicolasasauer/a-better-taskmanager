@@ -10,6 +10,7 @@ import 'api/actions.dart';
 import 'api/agent.dart';
 import 'api/capabilities.dart';
 import 'api/connections.dart';
+import 'api/export.dart';
 import 'api/file_locks.dart';
 import 'api/history.dart';
 import 'api/icons.dart';
@@ -137,6 +138,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DriveSample dco_decode_drive_sample(dynamic raw);
 
   @protected
+  ExportFileFormat dco_decode_export_file_format(dynamic raw);
+
+  @protected
   double dco_decode_f_32(dynamic raw);
 
   @protected
@@ -183,6 +187,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   HistoryEvent dco_decode_history_event(dynamic raw);
+
+  @protected
+  HistoryExport dco_decode_history_export(dynamic raw);
 
   @protected
   HistoryPointSample dco_decode_history_point_sample(dynamic raw);
@@ -275,7 +282,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<ProcessKey> dco_decode_list_process_key(dynamic raw);
+
+  @protected
   List<ProcessSample> dco_decode_list_process_sample(dynamic raw);
+
+  @protected
+  List<ProcessSearchInfo> dco_decode_list_process_search_info(dynamic raw);
 
   @protected
   List<RecentFileInfo> dco_decode_list_recent_file_info(dynamic raw);
@@ -382,6 +395,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProcessInfoResult dco_decode_process_info_result(dynamic raw);
 
   @protected
+  ProcessKey dco_decode_process_key(dynamic raw);
+
+  @protected
   ProcessPriority dco_decode_process_priority(dynamic raw);
 
   @protected
@@ -389,6 +405,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessSample dco_decode_process_sample(dynamic raw);
+
+  @protected
+  ProcessSearchInfo dco_decode_process_search_info(dynamic raw);
 
   @protected
   RecentFileInfo dco_decode_recent_file_info(dynamic raw);
@@ -570,6 +589,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DriveSample sse_decode_drive_sample(SseDeserializer deserializer);
 
   @protected
+  ExportFileFormat sse_decode_export_file_format(SseDeserializer deserializer);
+
+  @protected
   double sse_decode_f_32(SseDeserializer deserializer);
 
   @protected
@@ -618,6 +640,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   HistoryEvent sse_decode_history_event(SseDeserializer deserializer);
+
+  @protected
+  HistoryExport sse_decode_history_export(SseDeserializer deserializer);
 
   @protected
   HistoryPointSample sse_decode_history_point_sample(
@@ -740,7 +765,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<ProcessKey> sse_decode_list_process_key(SseDeserializer deserializer);
+
+  @protected
   List<ProcessSample> sse_decode_list_process_sample(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ProcessSearchInfo> sse_decode_list_process_search_info(
     SseDeserializer deserializer,
   );
 
@@ -885,6 +918,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ProcessKey sse_decode_process_key(SseDeserializer deserializer);
+
+  @protected
   ProcessPriority sse_decode_process_priority(SseDeserializer deserializer);
 
   @protected
@@ -892,6 +928,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProcessSample sse_decode_process_sample(SseDeserializer deserializer);
+
+  @protected
+  ProcessSearchInfo sse_decode_process_search_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   RecentFileInfo sse_decode_recent_file_info(SseDeserializer deserializer);
@@ -1122,6 +1163,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_drive_sample(DriveSample self, SseSerializer serializer);
 
   @protected
+  void sse_encode_export_file_format(
+    ExportFileFormat self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
 
   @protected
@@ -1183,6 +1230,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_history_event(HistoryEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_history_export(HistoryExport self, SseSerializer serializer);
 
   @protected
   void sse_encode_history_point_sample(
@@ -1353,8 +1403,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_process_key(
+    List<ProcessKey> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_process_sample(
     List<ProcessSample> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_process_search_info(
+    List<ProcessSearchInfo> self,
     SseSerializer serializer,
   );
 
@@ -1536,6 +1598,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_process_key(ProcessKey self, SseSerializer serializer);
+
+  @protected
   void sse_encode_process_priority(
     ProcessPriority self,
     SseSerializer serializer,
@@ -1549,6 +1614,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_process_sample(ProcessSample self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_process_search_info(
+    ProcessSearchInfo self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_recent_file_info(

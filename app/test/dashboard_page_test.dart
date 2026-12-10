@@ -834,7 +834,7 @@ void main() {
     expect(find.byIcon(Icons.pause), findsOneWidget);
   });
 
-  testWidgets('Ctrl+F opens the process search, Escape leaves it', (
+  testWidgets('Ctrl+F opens the process search, Escape clears and leaves it', (
     tester,
   ) async {
     await tester.pumpWidget(shell());
@@ -857,6 +857,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(editable.controller.text, 'al pha');
 
+    // Escape clears the search first, and leaves it when it is empty.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(editable.controller.text, isEmpty);
+    expect(editable.focusNode.hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(editable.focusNode.hasFocus, isFalse);

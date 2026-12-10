@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:a_better_taskmanager/main.dart';
 import 'package:a_better_taskmanager/src/rust/api/actions.dart';
 import 'package:a_better_taskmanager/src/rust/api/connections.dart';
+import 'package:a_better_taskmanager/src/rust/api/export.dart';
 import 'package:a_better_taskmanager/src/rust/api/file_locks.dart';
 import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/icons.dart';
@@ -69,6 +70,49 @@ void main() {
     // How much of it is out of RAM is known on Linux and Windows.
     if (_fullSupport) expect(self.swapBytes, isNotNull);
     expect(list.length, greaterThan(5));
+  });
+
+  test('reads this process\'s command line for the search', () async {
+    final list = await watchSystem()
+        .map((s) => s.processes)
+        .firstWhere((p) => p != null);
+    final self = list!.singleWhere((p) => p.pid == pid);
+    final infos = await processSearchInfo(
+      processes: [
+        ProcessKey(pid: self.pid, startTimeS: self.startTimeS),
+        // A PID that was reused is left out.
+        ProcessKey(pid: self.pid, startTimeS: self.startTimeS - 1),
+      ],
+    );
+    expect(infos.single.pid, pid);
+    expect(infos.single.commandLine, isNotEmpty);
+  });
+
+  test('exports the process list as CSV and JSON', () async {
+    final dir = await Directory.systemTemp.createTemp('tm-export-');
+    addTearDown(() => dir.delete(recursive: true));
+    final list = await watchSystem()
+        .map((s) => s.processes)
+        .firstWhere((p) => p != null);
+    final csv = '${dir.path}/p.csv';
+    expect(
+      await exportProcesses(
+        path: csv,
+        format: ExportFileFormat.csv,
+        processes: list!,
+      ),
+      list.length,
+    );
+    final lines = File(csv).readAsLinesSync();
+    expect(lines.first, startsWith('pid,parent_pid,name,cpu_percent,'));
+    expect(lines, hasLength(list.length + 1));
+    final json = '${dir.path}/p.json';
+    await exportProcesses(
+      path: json,
+      format: ExportFileFormat.json,
+      processes: list,
+    );
+    expect(File(json).readAsStringSync(), contains('"kind": "processes"'));
   });
 
   test('Rust clamps the sampling interval to its minimum', () {
@@ -380,6 +424,32 @@ void main() {
       stored = await historyEvents(fromMs: now - 1, toMs: now + 1);
     }
     expect(stored.single.kind, 'cpuSpike');
+
+    // The recorded range exports as a table per span and per process.
+    final export = '${dir.path}/system.csv';
+    final rows = await exportHistory(
+      path: export,
+      format: ExportFileFormat.csv,
+      what: HistoryExport.system,
+      fromMs: now - 60000,
+      toMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    expect(rows, greaterThan(0));
+    expect(
+      File(export).readAsLinesSync().first,
+      startsWith('time_utc,timestamp_ms,cpu_avg_percent,'),
+    );
+    await exportHistory(
+      path: '${dir.path}/processes.json',
+      format: ExportFileFormat.json,
+      what: HistoryExport.processes,
+      fromMs: now - 60000,
+      toMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    expect(
+      File('${dir.path}/processes.json').readAsStringSync(),
+      contains('"kind": "process_history"'),
+    );
     await clearHistory();
     await subscription.cancel();
   });

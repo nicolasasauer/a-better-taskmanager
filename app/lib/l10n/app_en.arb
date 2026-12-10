@@ -69,7 +69,135 @@
   "sampleIntervalTaskManagerHint": "Windows Task Manager: 1000 ms by default, 500 ms at most",
   "navOverview": "Overview",
   "navProcesses": "Processes",
-  "searchProcessesHint": "Search by name, path or PID (Ctrl+F)",
+  "searchClear": "Clear search (Esc)",
+  "searchMatchCommandLine": "command line",
+  "@searchMatchCommandLine": {
+    "description": "Where a search matched, shown after the process name"
+  },
+  "searchMatchPublisher": "publisher",
+  "@searchMatchPublisher": {
+    "description": "Where a search matched, shown after the process name"
+  },
+  "searchMatchPath": "path",
+  "@searchMatchPath": {
+    "description": "Where a search matched, shown after the process name"
+  },
+  "columnDiskRead": "Read",
+  "@columnDiskRead": {
+    "description": "Process list column: bytes read per second"
+  },
+  "columnDiskWrite": "Write",
+  "@columnDiskWrite": {
+    "description": "Process list column: bytes written per second"
+  },
+  "columnStarted": "Started",
+  "@columnStarted": {
+    "description": "Process list column: when the process started"
+  },
+  "columnsButton": "Columns",
+  "@columnsButton": {
+    "description": "Button that opens the column settings of the process list"
+  },
+  "columnsHint": "Name always comes first; top to bottom is left to right.",
+  "columnMoveLeft": "Move {column} left",
+  "@columnMoveLeft": {
+    "placeholders": {
+      "column": {
+        "type": "String"
+      }
+    }
+  },
+  "columnMoveRight": "Move {column} right",
+  "@columnMoveRight": {
+    "placeholders": {
+      "column": {
+        "type": "String"
+      }
+    }
+  },
+  "columnsReset": "Reset to defaults",
+  "columnNoData": "No data on this computer",
+  "@columnNoData": {
+    "description": "Why a switched-on column isn't shown"
+  },
+  "columnNoRoom": "Needs a wider window",
+  "@columnNoRoom": {
+    "description": "Why a switched-on column isn't shown"
+  },
+  "exportButton": "Export…",
+  "exportTitle": "Export data",
+  "exportIntro": "Save your data as a file for a spreadsheet or your own tools. Exporting is always free – the data is yours.",
+  "exportProcesses": "Process list (now)",
+  "exportProcessesHint": "{count} processes: CPU, memory, disk, GPU, start time and program",
+  "@exportProcessesHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportSystemHistory": "System history",
+  "exportSystemHistoryHint": "CPU, memory, swap, paging, disk, network and GPU over time, average and peak",
+  "exportProcessHistory": "Process history",
+  "exportProcessHistoryHint": "The busiest processes of every recorded moment",
+  "exportRange": "Time range",
+  "exportRangeMinutes": "Last {count} minutes",
+  "@exportRangeMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportRangeHours": "{count, plural, =1{Last hour} other{Last {count} hours}}",
+  "@exportRangeHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportRangeDays": "Last {count} days",
+  "@exportRangeDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportRangeAll": "Everything recorded",
+  "exportOnlyMatching": "Only the {count} processes that match the search",
+  "@exportOnlyMatching": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportFormat": "Format",
+  "exportCsvHint": "CSV: one row per line, comma-separated, the unit in each column name (e.g. memory_bytes). Opens in any spreadsheet.",
+  "exportJsonHint": "JSON: the same table, plus what each column means and the time range covered.",
+  "exportSave": "Save…",
+  "exportDone": "{rows, plural, =1{Exported 1 row to {file}.} other{Exported {rows} rows to {file}.}}",
+  "@exportDone": {
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      },
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "exportFailed": "Export failed: {error}",
+  "@exportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "searchProcessesHint": "Search name, path, command line, publisher or PID (Ctrl+F)",
   "processesShown": "{shown} of {total} processes",
   "@processesShown": {
     "placeholders": {

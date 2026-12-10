@@ -18,6 +18,7 @@ look, the spike that froze your PC is gone. This one is built around the questio
   *swapping*) instead of a bare "87 %".
 - **"Which program is it?"** – Processes are grouped by app (one *Firefox* instead of twelve `firefox.exe`) or shown
   as a tree, with program icons. While you point at the list, its order stays put, so you hit the row you aimed for.
+  The search forgives typos and also looks at command lines and publishers; the columns are yours to choose.
 - **"Who is using my network, GPU, disk?"** – Every resource per process: connections, GPU engines and video memory,
   disk rates, memory that is out of RAM, how many cores a process keeps busy.
 - **"Can I trust this process?"** – Details show the command line, owner, parent and, on Windows, who published and
@@ -27,7 +28,8 @@ look, the spike that froze your PC is gone. This one is built around the questio
 - **No admin rights needed** – everything above works as a normal user; a page says what works on this computer and
   what the optional background service would add.
 - **Yours** – open source (MIT or Apache 2.0), no account, no telemetry. It only goes online when you ask it to
-  (*Search the web*).
+  (*Search the web*). Export the process list or the history as CSV or JSON at any time
+  ([column reference](docs/EXPORT.md)).
 
 | Process details | On a phone (German, dark) |
 |---|---|

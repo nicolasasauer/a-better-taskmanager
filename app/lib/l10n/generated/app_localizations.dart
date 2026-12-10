@@ -221,10 +221,220 @@ abstract class AppLocalizations {
   /// **'Processes'**
   String get navProcesses;
 
+  /// No description provided for @searchClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search (Esc)'**
+  String get searchClear;
+
+  /// Where a search matched, shown after the process name
+  ///
+  /// In en, this message translates to:
+  /// **'command line'**
+  String get searchMatchCommandLine;
+
+  /// Where a search matched, shown after the process name
+  ///
+  /// In en, this message translates to:
+  /// **'publisher'**
+  String get searchMatchPublisher;
+
+  /// Where a search matched, shown after the process name
+  ///
+  /// In en, this message translates to:
+  /// **'path'**
+  String get searchMatchPath;
+
+  /// Process list column: bytes read per second
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get columnDiskRead;
+
+  /// Process list column: bytes written per second
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get columnDiskWrite;
+
+  /// Process list column: when the process started
+  ///
+  /// In en, this message translates to:
+  /// **'Started'**
+  String get columnStarted;
+
+  /// Button that opens the column settings of the process list
+  ///
+  /// In en, this message translates to:
+  /// **'Columns'**
+  String get columnsButton;
+
+  /// No description provided for @columnsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name always comes first; top to bottom is left to right.'**
+  String get columnsHint;
+
+  /// No description provided for @columnMoveLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {column} left'**
+  String columnMoveLeft(String column);
+
+  /// No description provided for @columnMoveRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {column} right'**
+  String columnMoveRight(String column);
+
+  /// No description provided for @columnsReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to defaults'**
+  String get columnsReset;
+
+  /// Why a switched-on column isn't shown
+  ///
+  /// In en, this message translates to:
+  /// **'No data on this computer'**
+  String get columnNoData;
+
+  /// Why a switched-on column isn't shown
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a wider window'**
+  String get columnNoRoom;
+
+  /// No description provided for @exportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Export…'**
+  String get exportButton;
+
+  /// No description provided for @exportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export data'**
+  String get exportTitle;
+
+  /// No description provided for @exportIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your data as a file for a spreadsheet or your own tools. Exporting is always free – the data is yours.'**
+  String get exportIntro;
+
+  /// No description provided for @exportProcesses.
+  ///
+  /// In en, this message translates to:
+  /// **'Process list (now)'**
+  String get exportProcesses;
+
+  /// No description provided for @exportProcessesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} processes: CPU, memory, disk, GPU, start time and program'**
+  String exportProcessesHint(int count);
+
+  /// No description provided for @exportSystemHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'System history'**
+  String get exportSystemHistory;
+
+  /// No description provided for @exportSystemHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU, memory, swap, paging, disk, network and GPU over time, average and peak'**
+  String get exportSystemHistoryHint;
+
+  /// No description provided for @exportProcessHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Process history'**
+  String get exportProcessHistory;
+
+  /// No description provided for @exportProcessHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The busiest processes of every recorded moment'**
+  String get exportProcessHistoryHint;
+
+  /// No description provided for @exportRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Time range'**
+  String get exportRange;
+
+  /// No description provided for @exportRangeMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {count} minutes'**
+  String exportRangeMinutes(int count);
+
+  /// No description provided for @exportRangeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Last hour} other{Last {count} hours}}'**
+  String exportRangeHours(int count);
+
+  /// No description provided for @exportRangeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {count} days'**
+  String exportRangeDays(int count);
+
+  /// No description provided for @exportRangeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything recorded'**
+  String get exportRangeAll;
+
+  /// No description provided for @exportOnlyMatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the {count} processes that match the search'**
+  String exportOnlyMatching(int count);
+
+  /// No description provided for @exportFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get exportFormat;
+
+  /// No description provided for @exportCsvHint.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV: one row per line, comma-separated, the unit in each column name (e.g. memory_bytes). Opens in any spreadsheet.'**
+  String get exportCsvHint;
+
+  /// No description provided for @exportJsonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON: the same table, plus what each column means and the time range covered.'**
+  String get exportJsonHint;
+
+  /// No description provided for @exportSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save…'**
+  String get exportSave;
+
+  /// No description provided for @exportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{rows, plural, =1{Exported 1 row to {file}.} other{Exported {rows} rows to {file}.}}'**
+  String exportDone(int rows, String file);
+
+  /// No description provided for @exportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String exportFailed(String error);
+
   /// No description provided for @searchProcessesHint.
   ///
   /// In en, this message translates to:
-  /// **'Search by name, path or PID (Ctrl+F)'**
+  /// **'Search name, path, command line, publisher or PID (Ctrl+F)'**
   String get searchProcessesHint;
 
   /// No description provided for @processesShown.

@@ -2128,7 +2128,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get actionAffinity => 'CPU cores …';
+  String get actionAffinity => 'CPU cores…';
 
   @override
   String affinityTitle(String name) {
@@ -2173,7 +2173,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get coresActivityHint =>
-      'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores …).';
+      'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores…).';
 
   @override
   String get coresWindowsHint =>

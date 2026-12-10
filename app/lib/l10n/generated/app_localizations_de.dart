@@ -2142,7 +2142,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get actionAffinity => 'CPU-Kerne …';
+  String get actionAffinity => 'CPU-Kerne…';
 
   @override
   String affinityTitle(String name) {
@@ -2187,7 +2187,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get coresActivityHint =>
-      'Jedes Kästchen ist ein logischer Kern: Je voller es ist, desto mehr hat dieser Prozess davon in der letzten Sekunde genutzt. Blasse Kerne sind für ihn nicht erlaubt (siehe CPU-Kerne …).';
+      'Jedes Kästchen ist ein logischer Kern: Je voller es ist, desto mehr hat dieser Prozess davon in der letzten Sekunde genutzt. Blasse Kerne sind für ihn nicht erlaubt (siehe CPU-Kerne…).';
 
   @override
   String get coresWindowsHint =>

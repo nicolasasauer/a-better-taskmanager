@@ -26,6 +26,7 @@ import 'chart_colors.dart';
 import 'core_charts.dart';
 import 'disk_flow_card.dart';
 import 'app_theme.dart';
+import 'design.dart';
 import 'event_track.dart';
 import 'live_area_chart.dart';
 import 'motion.dart';
@@ -430,22 +431,19 @@ class DashboardPageState extends State<DashboardPage> {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final windows = Theme.of(context).platform == TargetPlatform.windows;
     final pressure = controller.memoryPressure;
-    final (icon, color, label, hint) = switch (pressure) {
+    final (tone, label, hint) = switch (pressure) {
       MemoryPressure.relaxed => (
-        Icons.check_circle,
-        StatusColors.good,
+        Tone.good,
         l10n.pressureRelaxed,
         l10n.pressureRelaxedHint,
       ),
       MemoryPressure.tight => (
-        Icons.warning_rounded,
-        StatusColors.warning,
+        Tone.warning,
         l10n.pressureTight,
         l10n.pressureTightHint,
       ),
       MemoryPressure.swapping => (
-        Icons.error,
-        StatusColors.critical,
+        Tone.critical,
         l10n.pressureSwapping,
         l10n.pressureSwappingHint,
       ),
@@ -466,7 +464,11 @@ class DashboardPageState extends State<DashboardPage> {
       key: const Key('stat-pressure'),
       label: l10n.memoryPressure,
       value: label,
-      valueIcon: Icon(icon, color: color),
+      valueIcon: Icon(
+        ToneColors.icon(tone),
+        size: 20,
+        color: ToneColors.of(context, tone),
+      ),
       compact: true,
       detail: [
         swap,
@@ -575,7 +577,6 @@ class DashboardPageState extends State<DashboardPage> {
       key: const Key('stat-network'),
       label: l10n.network,
       value: total == null ? '–' : rate(total.totalBytesPerSec),
-      compact: true,
       color: colors.network,
       spark: controller.networkChart,
       detail: switch (adapters) {
@@ -2309,13 +2310,16 @@ class _TileGrid extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final columns = (constraints.maxWidth / _minWidth).floor().clamp(
+          final fit = (constraints.maxWidth / _minWidth).floor().clamp(
             2,
             tiles.length,
           );
-          final width = constraints.maxWidth / columns;
+          // As few rows as fit, filled evenly (7 tiles: 4 + 3, not 5 + 2).
+          final rows = (tiles.length / fit).ceil();
+          final columns = (tiles.length / rows).ceil();
           // Row by row, so the cells of a row share one height: a cell with
-          // a longer text doesn't stick out below its neighbours.
+          // a longer text doesn't stick out below its neighbours. The last
+          // row shares the whole width too, so the grid has no hole.
           return Column(
             children: [
               for (var i = 0; i < tiles.length; i += columns)
@@ -2325,7 +2329,9 @@ class _TileGrid extends StatelessWidget {
                     children: [
                       for (final (j, t) in tiles.skip(i).take(columns).indexed)
                         Container(
-                          width: width,
+                          width:
+                              constraints.maxWidth /
+                              math.min(columns, tiles.length - i),
                           constraints: const BoxConstraints(minHeight: 96),
                           // In front, so the lines don't narrow the cells.
                           foregroundDecoration: BoxDecoration(
@@ -2461,15 +2467,13 @@ class _TimelineBar extends StatelessWidget {
               if (r != null) onRange(r);
             },
           )
-        : SegmentedButton<Duration>(
+        : SegmentedToggle<Duration>(
             key: const Key('chart-range'),
-            showSelectedIcon: false,
-            segments: [
-              for (final r in ranges)
-                ButtonSegment(value: r, label: Text(chartRangeLabel(l10n, r))),
+            options: [
+              for (final r in ranges) ToggleOption(r, chartRangeLabel(l10n, r)),
             ],
-            selected: {range},
-            onSelectionChanged: (sel) => onRange(sel.single),
+            selected: range,
+            onChanged: onRange,
           );
     List<Widget> controls(bool compact) => [
       Tooltip(message: l10n.chartRangeTooltip, child: rangePicker(compact)),
@@ -2478,6 +2482,13 @@ class _TimelineBar extends StatelessWidget {
         message: l10n.pauseShortcutHint,
         child: FilledButton.tonalIcon(
           key: const Key('pause-toggle'),
+          style: FilledButton.styleFrom(
+            minimumSize: Size(0, ControlSize.of(context)),
+            maximumSize: Size.fromHeight(ControlSize.of(context)),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
+            padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+          ),
           onPressed: onTogglePause,
           icon: Icon(live ? Icons.pause : Icons.play_arrow),
           // Sized for the longer label, so the slider beside it doesn't
@@ -3380,12 +3391,14 @@ class _StatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final tokens = AppTokens.of(context);
-    // Words (with their icon) in the text font, figures in the number font.
-    final valueStyle = compact
-        ? (valueIcon == null ? numberStyle(text.titleMedium) : text.titleMedium)
-              ?.copyWith(fontWeight: FontWeight.w600)
-        : numberStyle(text.headlineSmall)
-              ?.copyWith(fontWeight: FontWeight.w500);
+    // Words (with their icon) in the text font; figures in the number font,
+    // all tiles alike, with the unit in the text font (V3, V4).
+    final valueWidget = compact
+        ? Text(
+            value,
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          )
+        : ValueText(value, style: AppText.tileValue(context));
     final spark = this.spark;
     final selected = this.selected ?? false;
     final tile = InkWell(
@@ -3398,12 +3411,18 @@ class _StatTile extends StatelessWidget {
           border: Border(
             top: BorderSide(
               color: selected ? tokens.accent : Colors.transparent,
-              width: 3,
+              width: 2,
             ),
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 7, 14, 10),
+          // The top bar's 2 px come off the top padding.
+          padding: const EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.md - 2,
+            Space.lg,
+            Space.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -3415,38 +3434,40 @@ class _StatTile extends StatelessWidget {
                       height: 8,
                       decoration: BoxDecoration(
                         color: color,
-                        borderRadius: BorderRadius.circular(2),
+                        borderRadius: BorderRadius.circular(Space.xxs),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: Space.xs + Space.xxs),
                   ],
                   Flexible(
                     child: Text(
                       label.toUpperCase(),
-                      style: panelHeadingStyle(context),
+                      style: AppText.tileHeading(context),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  if (valueIcon != null) ...[
-                    valueIcon!,
-                    const SizedBox(width: 6),
+              const SizedBox(height: Space.xs),
+              // One height for the value line, words or figures, so the
+              // details below start at the same place in every tile.
+              SizedBox(
+                height: 28,
+                child: Row(
+                  children: [
+                    if (valueIcon != null) ...[
+                      valueIcon!,
+                      const SizedBox(width: Space.xs + Space.xxs),
+                    ],
+                    Flexible(child: valueWidget),
                   ],
-                  Flexible(child: Text(value, style: valueStyle)),
-                ],
+                ),
               ),
               if (detail != null)
-                Text(
-                  detail!,
-                  style: text.bodySmall?.copyWith(color: tokens.muted),
-                ),
+                Text(detail!, style: AppText.caption(context)),
               const Spacer(),
               if (spark != null && color != null) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: Space.sm),
                 Sparkline(points: spark, color: color!, max: sparkMax),
               ],
             ],
@@ -3517,112 +3538,73 @@ class _ChartCard extends StatelessWidget {
   /// Explanation behind an info icon next to the title.
   final String? tooltip;
 
+  /// The height of the average/peak legend's row.
+  static const _legendHeight = 20.0;
+
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final title = Row(
-      children: [
-        Flexible(
-          child: Text(
-            this.title,
-            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-            overflow: TextOverflow.ellipsis,
+    // Title on the left; value and switch on the right, in a row of fixed
+    // height whose right part never moves (L2). Legends go below, on rows
+    // of their own, so a legend that comes with a longer span can't push
+    // anything aside or overflow in German (T2).
+    final header = PanelHeader(
+      title: title,
+      info: tooltip,
+      trailing: [
+        if (value != null)
+          ValueText(
+            value!,
+            key: const Key('chart-value'),
+            style: AppText.value(context),
           ),
-        ),
-        if (tooltip != null) ...[
-          const SizedBox(width: 6),
-          Tooltip(
-            message: tooltip,
-            constraints: const BoxConstraints(maxWidth: 320),
-            child: Icon(
-              Icons.info_outline,
-              size: 16,
-              color: AppTokens.of(context).muted,
-            ),
-          ),
-        ],
+        ?action,
       ],
     );
-    final value = this.value == null
-        ? null
-        : Text(
-            this.value!,
-            key: const Key('chart-value'),
-            style: numberStyle(text.titleSmall)
-                ?.copyWith(fontWeight: FontWeight.w500),
-          );
     final legend = this.legend == null
         ? null
-        : Tooltip(
-            message: this.legend,
-            constraints: const BoxConstraints(maxWidth: 320),
-            child: _AveragePeakLegend(color: color!),
-          );
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LayoutBuilder(
-              // The legend beside the title where there is room, below it
-              // otherwise; the value always on the right.
-              builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 480;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      height: 24,
-                      child: Row(
-                        children: [
-                          Expanded(child: title),
-                          if (legend != null && wide) ...[
-                            const SizedBox(width: 12),
-                            legend,
-                          ],
-                          if (value != null) ...[
-                            const SizedBox(width: 12),
-                            value,
-                          ],
-                          if (action != null) ...[
-                            const SizedBox(width: 8),
-                            action!,
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (legend != null && !wide) ...[
-                      const SizedBox(height: 4),
-                      legend,
-                    ],
-                    if (devices.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      _DeviceLegend(entries: devices),
-                    ],
-                    if (appLegend != null) ...[
-                      const SizedBox(height: 2),
-                      appLegend!,
-                    ],
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            // The legend's line comes off the chart, so charts side by
-            // side end at the same height.
-            if (fit)
-              child
-            else
-              SizedBox(
-                height:
-                    ChartHeight.of(context) -
-                    (devices.isEmpty ? 0 : _DeviceLegend.height + 2) -
-                    (appLegend == null ? 0 : _AppLegend.height + 2),
-                child: child,
+        : SizedBox(
+            height: _legendHeight,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Tooltip(
+                message: this.legend,
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: _AveragePeakLegend(color: color!),
               ),
+            ),
+          );
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.sm,
+        Space.lg,
+        Space.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          ?legend,
+          if (devices.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            _DeviceLegend(entries: devices),
           ],
-        ),
+          if (appLegend != null) ...[const SizedBox(height: 2), appLegend!],
+          const SizedBox(height: Space.sm),
+          // The legends' lines come off the chart, so charts side by side
+          // end at the same height.
+          if (fit)
+            child
+          else
+            SizedBox(
+              height:
+                  ChartHeight.of(context) -
+                  (legend == null ? 0 : _legendHeight) -
+                  (devices.isEmpty ? 0 : _DeviceLegend.height + 2) -
+                  (appLegend == null ? 0 : _AppLegend.height + 2),
+              child: child,
+            ),
+        ],
       ),
     );
   }
@@ -3793,39 +3775,31 @@ class _PerCoreSwitch extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final narrow = MediaQuery.sizeOf(context).width < 640;
     // Both choices side by side: the chosen one is marked, and nothing
-    // moves under the pointer when switching back and forth.
+    // moves under the pointer when switching back and forth (L1). A phone
+    // has room for the icons only; their names are in the tooltips.
     return Tooltip(
       message: enabled ? l10n.perCoreSwitchHint : l10n.perCoreLiveOnly,
       waitDuration: const Duration(milliseconds: 800),
-      child: SegmentedButton<bool>(
+      child: SegmentedToggle<bool>(
         key: const Key('cpu-per-core'),
-        showSelectedIcon: false,
-        style: SegmentedButton.styleFrom(
-          visualDensity: const VisualDensity(horizontal: -3, vertical: -4),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: Theme.of(context).textTheme.labelMedium,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-        ),
-        // A phone has room for the icons only; their names are in the
-        // tooltips.
-        segments: [
-          ButtonSegment(
-            value: false,
-            icon: const Icon(Icons.show_chart, size: 16),
-            label: narrow ? null : Text(l10n.perCoreTotal),
-            tooltip: narrow ? l10n.perCoreTotal : null,
+        dense: true,
+        compact: narrow,
+        options: [
+          ToggleOption(
+            false,
+            l10n.perCoreTotal,
+            icon: Icons.show_chart,
             enabled: enabled,
           ),
-          ButtonSegment(
-            value: true,
-            icon: const Icon(Icons.grid_view, size: 16),
-            label: narrow ? null : Text(l10n.perCoreShow),
-            tooltip: narrow ? l10n.perCoreShow : null,
+          ToggleOption(
+            true,
+            l10n.perCoreShow,
+            icon: Icons.grid_view,
             enabled: enabled,
           ),
         ],
-        selected: {perCore && enabled},
-        onSelectionChanged: (v) => onChanged(v.single),
+        selected: perCore && enabled,
+        onChanged: onChanged,
       ),
     );
   }

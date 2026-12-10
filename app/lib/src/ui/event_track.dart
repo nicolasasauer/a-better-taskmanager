@@ -8,6 +8,7 @@ import '../model/event_track.dart';
 import '../model/events.dart';
 import '../util/format.dart';
 import 'app_theme.dart';
+import 'design.dart';
 import 'chart_colors.dart';
 
 /// Short name of a kind's row.
@@ -111,52 +112,21 @@ class _EventTrackState extends State<EventTrack> {
             importantOnly: widget.shown == EventsShown.important,
           );
 
-    final title = Row(
-      children: [
-        Flexible(
-          child: Text(
-            l10n.eventTrackTitle,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Tooltip(
-          message: l10n.eventTrackHint,
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: Icon(Icons.info_outline, size: 16, color: tokens.muted),
-        ),
-      ],
-    );
-    final segments = SegmentedButton<EventsShown>(
+    final segments = SegmentedToggle<EventsShown>(
       key: const Key('events-shown'),
-      showSelectedIcon: false,
-      style: const ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      segments: [
+      dense: true,
+      options: [
         for (final (value, label) in [
           (EventsShown.all, l10n.eventsShownAll),
           (EventsShown.important, l10n.eventsShownImportant),
           (EventsShown.off, l10n.eventsShownOff),
         ])
-          ButtonSegment(
-            value: value,
-            label: Text(
-              label,
-              key: Key('events-shown-${value.name}'),
-              maxLines: 1,
-              softWrap: false,
-            ),
-          ),
+          ToggleOption(value, label, key: Key('events-shown-${value.name}')),
       ],
-      selected: {widget.shown},
-      onSelectionChanged: (s) {
+      selected: widget.shown,
+      onChanged: (v) {
         _hover(null);
-        widget.onShownChanged(s.single);
+        widget.onShownChanged(v);
       },
     );
     // Narrow: the choice goes below the title, so neither is cut off.
@@ -164,22 +134,31 @@ class _EventTrackState extends State<EventTrack> {
       builder: (context, box) => box.maxWidth < 460
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [title, const SizedBox(height: 6), segments],
-            )
-          : Row(
               children: [
-                Expanded(child: title),
-                const SizedBox(width: 8),
-                segments,
+                PanelHeader(
+                  title: l10n.eventTrackTitle,
+                  info: l10n.eventTrackHint,
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: segments,
+                ),
               ],
+            )
+          : PanelHeader(
+              title: l10n.eventTrackTitle,
+              info: l10n.eventTrackHint,
+              trailing: [segments],
             ),
     );
 
     final Widget body;
     if (widget.shown == EventsShown.off) {
-      body = Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Text(l10n.eventTrackOff, style: small),
+      // The rows' height stays, so turning the track off doesn't pull the
+      // page up under the pointer (L1).
+      body = SizedBox(
+        height: EventTrack.rowHeight * EventTrack.visibleRows,
+        child: Center(child: Text(l10n.eventTrackOff, style: small)),
       );
     } else {
       body = SizedBox(
@@ -216,19 +195,21 @@ class _EventTrackState extends State<EventTrack> {
       );
     }
 
-    return Material(
+    return Panel(
       key: const Key('event-track'),
-      color: tokens.panel,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTokens.radius),
-        side: BorderSide(color: tokens.border),
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.sm,
+        Space.lg,
+        Space.md,
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [header, const SizedBox(height: 6), body],
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          const SizedBox(height: Space.xs),
+          body,
+        ],
       ),
     );
   }

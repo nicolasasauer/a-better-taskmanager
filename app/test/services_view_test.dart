@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
+import 'stable_controls.dart';
 import 'startup_page_test.dart' show FakeStartup;
 
 ServiceEntry service(
@@ -293,5 +294,14 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(count(tester), '4 von 4 Diensten');
+  });
+
+  testWidgets('the filter stays in place (L1)', (tester) async {
+    await pumpPage(tester);
+    await expectStableSegments(
+      tester,
+      find.byKey(const Key('service-filter')),
+      neighbours: [find.byKey(const Key('service-search'))],
+    );
   });
 }

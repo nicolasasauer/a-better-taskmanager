@@ -3308,7 +3308,7 @@ abstract class AppLocalizations {
   /// Process details: affinity
   ///
   /// In en, this message translates to:
-  /// **'CPU cores …'**
+  /// **'CPU cores…'**
   String get actionAffinity;
 
   /// Affinity dialog
@@ -3374,7 +3374,7 @@ abstract class AppLocalizations {
   /// Process details: tooltip
   ///
   /// In en, this message translates to:
-  /// **'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores …).'**
+  /// **'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores…).'**
   String get coresActivityHint;
 
   /// Process details: note on Windows

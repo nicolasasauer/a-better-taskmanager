@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
+import 'stable_controls.dart';
 import 'process_actions_test.dart' show FakeActions;
 
 const mb = 1 << 20;
@@ -1206,5 +1207,48 @@ void main() {
     expect(source.volumeReads, 1);
     expect(find.text('Was belegt den Speicherplatz?'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('time span, analysis and file order stay in place (L1)', (
+    tester,
+  ) async {
+    source
+      ..spaceOf = {
+        '/': [spacePoint(200, 290), spacePoint(100, 300), spacePoint(2, 312)],
+      }
+      ..analysed = {'/': nowMs - hourMs}
+      ..analysesOf = {
+        '/': [AnalysisInfo(id: 1, atMs: nowMs - hourMs, totalBytes: 300 * gb)],
+      }
+      ..recentFilesOf = {
+        '/': [
+          RecentFileInfo(
+            path: '/home/me/Downloads/game.iso',
+            bytes: 8 * gb,
+            changedMs: nowMs - 30 * hourMs,
+            exists: true,
+            isCache: false,
+          ),
+        ],
+      };
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('storage-history-open-/')));
+    await tester.pumpAndSettle();
+    await expectStableSegments(
+      tester,
+      find.byKey(const Key('storage-history-tabs')),
+    );
+    await expectStableSegments(
+      tester,
+      find.byKey(const Key('storage-files-sort')),
+    );
+    await tester.tap(find.byKey(const Key('storage-history-back')));
+    await tester.pumpAndSettle();
+    for (final key in ['storage-space-range', 'storage-auto-scan']) {
+      final toggle = find.byKey(Key(key));
+      await tester.scrollUntilVisible(toggle, 200);
+      await tester.pumpAndSettle();
+      await expectStableSegments(tester, toggle);
+    }
   });
 }

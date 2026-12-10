@@ -1956,7 +1956,7 @@
       }
     }
   },
-  "actionAffinity": "CPU cores …",
+  "actionAffinity": "CPU cores…",
   "@actionAffinity": {
     "description": "Process details: affinity"
   },
@@ -2034,7 +2034,7 @@
       }
     }
   },
-  "coresActivityHint": "Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores …).",
+  "coresActivityHint": "Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores…).",
   "@coresActivityHint": {
     "description": "Process details: tooltip"
   },

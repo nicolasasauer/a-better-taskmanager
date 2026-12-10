@@ -163,6 +163,11 @@ class _McpDialogState extends State<McpDialog> {
 
     final server = _info.serverPath;
     return AlertDialog(
+      // Its content changes with the access level: anchored at the top, it
+      // grows downwards, so the choice just made stays under the pointer
+      // (checklist L1).
+      alignment: Alignment.topCenter,
+      insetPadding: const EdgeInsets.fromLTRB(40, 48, 40, 24),
       icon: const Icon(Icons.smart_toy_outlined),
       title: Text(l10n.mcpTitle),
       scrollable: true,

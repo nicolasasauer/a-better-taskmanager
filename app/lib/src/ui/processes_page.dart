@@ -15,7 +15,9 @@ import '../model/process_columns.dart';
 import '../model/process_search.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
+import 'app_theme.dart';
 import 'chart_colors.dart';
+import 'design.dart';
 import 'export_dialog.dart';
 import 'process_colors.dart';
 import 'process_details_sheet.dart';
@@ -496,9 +498,12 @@ class _ProcessesPageState extends State<ProcessesPage> {
       focusNode: _searchFocus,
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: const Icon(Icons.search, size: 18),
         hintText: l10n.searchProcessesHint,
         isDense: true,
+        // As high as the toggles and buttons beside it (V2).
+        constraints: BoxConstraints.tightFor(height: ControlSize.of(context)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.md),
         border: const OutlineInputBorder(),
         // Always there, so the field doesn't change size while typing.
         suffixIcon: IconButton(
@@ -512,31 +517,20 @@ class _ProcessesPageState extends State<ProcessesPage> {
   );
 
   Widget _viewButtons(AppLocalizations l10n, bool compact) =>
-      SegmentedButton<ProcessView>(
+      SegmentedToggle<ProcessView>(
         key: const Key('process-view'),
-        showSelectedIcon: false,
-        segments: [
-          ButtonSegment(
-            value: ProcessView.list,
-            icon: const Icon(Icons.view_list),
-            label: compact ? null : Text(l10n.viewList),
-            tooltip: compact ? l10n.viewList : null,
+        compact: compact,
+        options: [
+          ToggleOption(ProcessView.list, l10n.viewList, icon: Icons.view_list),
+          ToggleOption(
+            ProcessView.tree,
+            l10n.viewTree,
+            icon: Icons.account_tree,
           ),
-          ButtonSegment(
-            value: ProcessView.tree,
-            icon: const Icon(Icons.account_tree),
-            label: compact ? null : Text(l10n.viewTree),
-            tooltip: compact ? l10n.viewTree : null,
-          ),
-          ButtonSegment(
-            value: ProcessView.apps,
-            icon: const Icon(Icons.apps),
-            label: compact ? null : Text(l10n.viewApps),
-            tooltip: compact ? l10n.viewApps : null,
-          ),
+          ToggleOption(ProcessView.apps, l10n.viewApps, icon: Icons.apps),
         ],
-        selected: {_view},
-        onSelectionChanged: (s) => _setView(s.single),
+        selected: _view,
+        onChanged: _setView,
       );
 
   Widget _columnsButton(
@@ -858,13 +852,17 @@ class _ProcessRow extends StatelessWidget {
         ? l10n.appGroupLabel(r.label, r.childCount)
         : r.label;
 
+    // Equally wide digits, so values don't wiggle while they change (L4).
+    final figures = text?.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     Widget right(String value) => Text(
       value,
       textAlign: TextAlign.right,
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.fade,
-      style: text,
+      style: figures,
     );
     String rate(int bytes) =>
         bytes == 0 ? '–' : l10n.perSecond(formatBytes(bytes, locale));
@@ -905,8 +903,9 @@ class _ProcessRow extends StatelessWidget {
         : text;
     return Material(
       key: Key('row-${r.key}'),
+      // The accent marks the selection, as everywhere (V7).
       color: selected
-          ? scheme.secondaryContainer
+          ? scheme.primary.withValues(alpha: 0.14)
           : focused
           ? ProcessColors.of(context, r.iconName).withValues(alpha: 0.14)
           : Colors.transparent,
@@ -973,6 +972,7 @@ class _ProcessRow extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
                       tooltip: l10n.moreActions,
+                      color: AppTokens.of(context).muted,
                       icon: const Icon(Icons.more_vert),
                       onPressed: () {
                         final box = context.findRenderObject()! as RenderBox;
@@ -1135,28 +1135,35 @@ class _BarCell extends StatelessWidget {
   final Color color;
   final String label;
 
+  static const _barHeight = 3.0;
+  static const _barGap = 2.0;
+
   @override
   Widget build(BuildContext context) {
     final colors = ChartColors.of(context);
+    // The bar hangs below the value without lifting it: the value stays on
+    // the same line as the other cells of the row (V9).
     return Padding(
-      padding: const EdgeInsets.only(left: 12),
+      padding: const EdgeInsets.only(left: Space.md),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          const SizedBox(height: _barGap + _barHeight),
           Text(
             label,
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.fade,
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: _barGap),
           ClipRRect(
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(Space.xxs),
             child: LinearProgressIndicator(
               value: fraction.clamp(0, 1).toDouble(),
-              minHeight: 3,
+              minHeight: _barHeight,
               color: color,
               backgroundColor: colors.grid,
             ),

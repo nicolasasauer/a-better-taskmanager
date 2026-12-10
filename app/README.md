@@ -1,3 +1,3 @@
-# a_better_taskmanager (Flutter-App)
+# Afterlag – Flutter app
 
-Siehe [README im Hauptverzeichnis](../README.md).
+See the [main README](../README.md).

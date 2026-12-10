@@ -131,7 +131,7 @@ flutter:
 # where the repository has them, the Store identity or a signing certificate.
 msix_config:
   display_name: Afterlag
-  publisher_display_name: a-better-taskmanager contributors
+  publisher_display_name: Afterlag contributors
   identity_name: io.github.abettertaskmanager.ABetterTaskmanager
   logo_path: assets/icon/app_icon.png
   languages: en-us, de-de

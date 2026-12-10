@@ -4586,14 +4586,50 @@ abstract class AppLocalizations {
   /// Tooltip of the highlight chip in live spans.
   ///
   /// In en, this message translates to:
-  /// **'The app\'s share is drawn as a wide line in the CPU, memory and disk charts, and its rows stand out in the lists. Click to stop highlighting.'**
+  /// **'The app\'s area stands out in the stacked CPU, memory, disk and GPU charts (a wide line where it isn\'t among the five shown), and its rows stand out in the lists. Click to stop highlighting.'**
   String get focusChipHint;
 
   /// Tooltip of the highlight chip in stored (longer) spans.
   ///
   /// In en, this message translates to:
-  /// **'Longer spans show averages from the history, so the app\'s line is drawn for the live spans only; its rows still stand out in the lists. Click to stop highlighting.'**
+  /// **'Longer spans show averages from the history: the app\'s area stands out where it is among the five apps shown; its rows still stand out in the lists. Click to stop highlighting.'**
   String get focusChipStoredHint;
+
+  /// Heading of a stacked chart's tooltip: the apps' shares at the pointed-at moment, as stacked.
+  ///
+  /// In en, this message translates to:
+  /// **'By app'**
+  String get stackTooltipTitle;
+
+  /// The grey layer of a stacked chart: all apps not shown on their own, added up.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get stackOther;
+
+  /// Tooltip of 'Other' in a stacked chart's legend.
+  ///
+  /// In en, this message translates to:
+  /// **'All other apps added up. The chart shows the five apps that used the most in the visible span on their own; they keep their place and colour while you scroll or zoom a little.'**
+  String get stackOtherHint;
+
+  /// Added to the tooltip of 'Other' in stored (longer) spans.
+  ///
+  /// In en, this message translates to:
+  /// **'The history keeps only the busiest processes of each moment, so in longer spans the apps can add up to less than the total line.'**
+  String get stackStoredHint;
+
+  /// Tooltip of an app in a stacked chart's legend.
+  ///
+  /// In en, this message translates to:
+  /// **'Point at an app here or at its area in a chart to highlight it in all charts.'**
+  String get stackLegendHint;
+
+  /// Legend of a stacked chart while no app used the resource in the visible span (e.g. an idle disk).
+  ///
+  /// In en, this message translates to:
+  /// **'No app used it in this span'**
+  String get stackNoApps;
 
   /// No description provided for @overviewSummary.
   ///

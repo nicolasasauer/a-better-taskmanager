@@ -235,7 +235,7 @@ hard transitions:
 | 1 | Fixed app colours and focus highlighting | ✅ (colours kept across restarts; highlight from the process menu, the details or the busiest processes of a moment) |
 | 2 | Overview as small multiples + focus chart, with density switch | open (the live panel and the per-core charts are first pieces) |
 | 3 | Synchronised hover line across all charts; "paused" hint and "back to live" | hint and button ✅, synchronised line open |
-| 4 | Stacked areas with top 5 + "Other" | open |
+| 4 | Stacked areas with top 5 + "Other" | ✅ CPU, memory, disk and GPU (where reported per process), live and from the history; network per app needs the elevated service (ETW/eBPF) |
 | 5 | Details with command line, parent, start time, mini history and clickable paths | ✅ (process details sheet; path → "open folder") |
 | 6 | Event markers and automatic explanations | markers ✅, explanations partly (events name their cause) |
 | 7 | Treemap, heatmap rows and presets | storage treemap ✅, RAM treemap, heatmap and presets open |
@@ -437,6 +437,12 @@ Done:
 - **AI assistants (MCP), stage 1:** the optional server `tm-mcp` lets an assistant read the system, processes,
   connections, the history and its events, file users, startup programs and services; reading and each command
   can be turned off in the settings.
+- **Stacked areas per app** (section 2.6): CPU, memory, disk and GPU show the five busiest apps of the visible
+  span plus a grey "Other", in the fixed app colours, under the total line. The five stay in place while scrolling
+  and zooming (a newcomer must have used a quarter more than the app it replaces); pointing at an area or a legend
+  entry highlights that app in all charts, and the tooltip lists the stack at that moment. Live data is summed per
+  app once per process list and cached; longer spans are summed per app in the Rust core from the SQLite history
+  (one pass over the stored processes for all four resources). Network per app needs per-process bandwidth (ETW/eBPF).
 - **Comfort:** dark/light toggle (or follow the system), explorable charts (zoom, event hover), live panel, program icons, settings
   that survive a restart, layouts from phone to wide screen.
 - **Export, search, columns:** the process list and the history (system totals and per-process values over a
@@ -447,7 +453,6 @@ Done:
 
 Open, **without admin rights** (next):
 - "What's going on?" summary sentence + traffic light (phase 4 in the roadmap, but it needs no rights).
-- Stacked area charts per app (the visualisation concept, section 2.6; fixed app colours and highlighting are done).
 - RAM breakdown (treemap: apps, cache, compressed, standby) and memory compression.
 - CPU breakdown: user vs. kernel time per process, system-wide DPC/ISR time.
 - Temperatures, clock speeds, fans, battery (where readable without a driver).

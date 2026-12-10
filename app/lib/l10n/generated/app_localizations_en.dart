@@ -2925,11 +2925,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get focusChipHint =>
-      'The app\'s share is drawn as a wide line in the CPU, memory and disk charts, and its rows stand out in the lists. Click to stop highlighting.';
+      'The app\'s area stands out in the stacked CPU, memory, disk and GPU charts (a wide line where it isn\'t among the five shown), and its rows stand out in the lists. Click to stop highlighting.';
 
   @override
   String get focusChipStoredHint =>
-      'Longer spans show averages from the history, so the app\'s line is drawn for the live spans only; its rows still stand out in the lists. Click to stop highlighting.';
+      'Longer spans show averages from the history: the app\'s area stands out where it is among the five apps shown; its rows still stand out in the lists. Click to stop highlighting.';
+
+  @override
+  String get stackTooltipTitle => 'By app';
+
+  @override
+  String get stackOther => 'Other';
+
+  @override
+  String get stackOtherHint =>
+      'All other apps added up. The chart shows the five apps that used the most in the visible span on their own; they keep their place and colour while you scroll or zoom a little.';
+
+  @override
+  String get stackStoredHint =>
+      'The history keeps only the busiest processes of each moment, so in longer spans the apps can add up to less than the total line.';
+
+  @override
+  String get stackLegendHint =>
+      'Point at an app here or at its area in a chart to highlight it in all charts.';
+
+  @override
+  String get stackNoApps => 'No app used it in this span';
 
   @override
   String get overviewSummary => 'Summary';

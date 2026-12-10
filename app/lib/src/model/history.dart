@@ -80,6 +80,15 @@ abstract interface class HistoryService {
     int maxPoints,
   );
 
+  /// What the [limit] busiest apps used between [fromMs] and [toMs], in
+  /// the spans of [points]: CPU, memory, disk and GPU, in this order.
+  Future<List<rust.HistoryAppPoints>> appPoints(
+    int fromMs,
+    int toMs,
+    int maxPoints, {
+    int limit,
+  });
+
   /// The stored processes closest to [timestampMs], busiest by CPU first.
   Future<List<rust.HistoryProcess>> processesAt(
     int timestampMs,
@@ -219,6 +228,19 @@ class RustHistoryService implements HistoryService {
     fromMs: fromMs,
     toMs: toMs,
     maxPoints: maxPoints,
+  );
+
+  @override
+  Future<List<rust.HistoryAppPoints>> appPoints(
+    int fromMs,
+    int toMs,
+    int maxPoints, {
+    int limit = 12,
+  }) => rust.historyAppPoints(
+    fromMs: fromMs,
+    toMs: toMs,
+    maxPoints: maxPoints,
+    limit: limit,
   );
 
   @override

@@ -8,25 +8,101 @@ import '../model/own_process.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
 
-/// The disk traffic of this moment as flows: which drives deliver data to
+/// The disk traffic of a moment as flows: which drives deliver data to
 /// which programs (left), and which programs write to which drives (right).
 /// Band width is the data rate. Hovering a program highlights its bands;
 /// clicking it opens its details.
+///
+/// A new [flow] doesn't replace the old one at once: bands and boxes glide
+/// to their new size and place and the figures count over, in a fraction of
+/// a second, so what changed can be followed.
 class DiskFlowCard extends StatefulWidget {
-  const DiskFlowCard({super.key, required this.flow, this.onOpenProcess});
+  const DiskFlowCard({
+    super.key,
+    required this.flow,
+    this.onOpenProcess,
+    this.time,
+  });
 
   final DiskFlow flow;
 
   /// Opens the details of the program with this process ID.
   final ValueChanged<int>? onOpenProcess;
 
+  /// The moment shown, formatted; `null` for now.
+  final String? time;
+
+  /// How long the change to a new flow takes: short, as the flow changes
+  /// every second.
+  static const transition = Duration(milliseconds: 240);
+
   @override
   State<DiskFlowCard> createState() => _DiskFlowCardState();
 }
 
-class _DiskFlowCardState extends State<DiskFlowCard> {
-  int? _hovered;
+class _DiskFlowCardState extends State<DiskFlowCard>
+    with SingleTickerProviderStateMixin {
+  String? _hovered;
   _Layout? _layout;
+
+  /// The width last laid out at, and whether that was compact.
+  double? _width;
+  bool _compact = false;
+
+  /// The flow as drawn when the change began, and the one it goes to.
+  _Scene? _from;
+  _Scene? _to;
+
+  late final _animation = AnimationController(
+    vsync: this,
+    duration: DiskFlowCard.transition,
+  );
+
+  @override
+  void didUpdateWidget(DiskFlowCard old) {
+    super.didUpdateWidget(old);
+    final width = _width;
+    final to = _to;
+    if (width == null || to == null) return;
+    final next = _Scene.of(_layoutFor(widget.flow, width, _compact));
+    if (next.same(to)) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _from = null;
+      _to = next;
+      return;
+    }
+    // From wherever the last change has got to.
+    _from = _current;
+    _to = next;
+    _animation.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  /// The flow as drawn now.
+  _Scene get _current {
+    final from = _from;
+    final to = _to!;
+    if (from == null || !_animation.isAnimating) return to;
+    return _Scene.lerp(
+      from,
+      to,
+      Curves.easeOutCubic.transform(_animation.value),
+    );
+  }
+
+  static _Layout _layoutFor(DiskFlow flow, double width, bool compact) =>
+      _Layout(
+        flow,
+        // Wide windows would stretch the bands into long, flat lines: at
+        // most this wide, centred.
+        Size(math.min(width, maxWidth), _height(flow.processes.length)),
+        compact: compact,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +125,7 @@ class _DiskFlowCardState extends State<DiskFlowCard> {
       _ when n.count > 1 => '${n.label} (${n.count})',
       _ => n.label,
     };
+    final time = widget.time;
 
     return Card(
       key: const Key('disk-flow'),
@@ -57,101 +134,150 @@ class _DiskFlowCardState extends State<DiskFlowCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Text(l10n.diskFlowTitle, style: text.titleSmall),
-                const SizedBox(width: 6),
-                Tooltip(
-                  message: l10n.diskFlowHint,
-                  child: Icon(
-                    Icons.info_outline,
-                    size: 16,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const Spacer(),
-                Text(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final heading = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        time == null
+                            ? l10n.diskFlowTitle
+                            : l10n.diskFlowAt(time),
+                        key: const Key('disk-flow-title'),
+                        style: text.titleSmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: l10n.diskFlowHint,
+                      child: Icon(
+                        Icons.info_outline,
+                        size: 16,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                );
+                final totals = Text(
                   l10n.diskFlowTotals(
                     rate(flow.readBytesPerSec),
                     rate(flow.writeBytesPerSec),
                   ),
-                  style: muted,
-                ),
-              ],
+                  style: muted?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                );
+                // Narrow: the totals below, always, so the title can
+                // change (now, or a moment) without anything moving.
+                if (constraints.maxWidth < compactWidth) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [heading, const SizedBox(height: 2), totals],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: heading),
+                    const SizedBox(width: 16),
+                    totals,
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 8),
-            if (flow.isEmpty)
-              SizedBox(
-                height: 48,
-                child: Center(child: Text(l10n.diskFlowIdle, style: muted)),
-              )
-            else
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  // Wide windows would stretch the bands into long, flat
-                  // lines: at most this wide, centred.
-                  final size = Size(
-                    math.min(constraints.maxWidth, maxWidth),
-                    _height(flow.processes.length),
-                  );
-                  final layout = _Layout(
-                    flow,
-                    size,
-                    compact: constraints.maxWidth < 640,
-                  );
-                  _layout = layout;
-                  return Align(
-                    alignment: Alignment.topCenter,
-                    child: MouseRegion(
-                      onHover: (e) => _hover(layout.processAt(e.localPosition)),
-                      onExit: (_) => _hover(null),
-                      cursor:
-                          _hovered != null &&
-                              flow.processes[_hovered!].pid != null &&
-                              widget.onOpenProcess != null
-                          ? SystemMouseCursors.click
-                          : MouseCursor.defer,
-                      child: GestureDetector(
-                        onTapUp: (e) {
-                          final i = _layout?.processAt(e.localPosition);
-                          final pid = i == null ? null : flow.processes[i].pid;
-                          if (pid != null) widget.onOpenProcess?.call(pid);
-                        },
-                        child: Semantics(
-                          label: l10n.diskFlowTitle,
-                          value: [
-                            for (final p in flow.processes)
-                              '${name(p)}: ${_readWrite(l10n, p, rate)}',
-                          ].join('; '),
-                          child: CustomPaint(
-                            size: size,
-                            painter: _FlowPainter(
-                              layout: layout,
-                              hovered: _hovered,
-                              colors: colors,
-                              outline: theme.colorScheme.outlineVariant,
-                              nodeFill:
-                                  theme.colorScheme.surfaceContainerHighest,
-                              label: text.bodySmall!.copyWith(
-                                color: theme.colorScheme.onSurface,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < compactWidth;
+                final layout = _layoutFor(flow, constraints.maxWidth, compact);
+                _layout = layout;
+                if (_width != constraints.maxWidth ||
+                    _compact != compact ||
+                    _to == null) {
+                  // A new width: no change to show, just the flow.
+                  _width = constraints.maxWidth;
+                  _compact = compact;
+                  _from = null;
+                  _to = _Scene.of(layout);
+                }
+                return AnimatedBuilder(
+                  animation: _animation,
+                  builder: (context, _) {
+                    final scene = _current;
+                    // Idle, and nothing left to fade out.
+                    if (flow.isEmpty && scene.isEmpty) {
+                      return SizedBox(
+                        height: 48,
+                        child: Center(
+                          child: Text(l10n.diskFlowIdle, style: muted),
+                        ),
+                      );
+                    }
+                    final hovered = _hovered;
+                    final hoveredPid = hovered == null
+                        ? null
+                        : _to?.middle[hovered]?.node.pid;
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: MouseRegion(
+                        onHover: (e) => _hover(layout.keyAt(e.localPosition)),
+                        onExit: (_) => _hover(null),
+                        cursor:
+                            hoveredPid != null && widget.onOpenProcess != null
+                            ? SystemMouseCursors.click
+                            : MouseCursor.defer,
+                        child: GestureDetector(
+                          onTapUp: (e) {
+                            final key = _layout?.keyAt(e.localPosition);
+                            final pid = key == null
+                                ? null
+                                : _to?.middle[key]?.node.pid;
+                            if (pid != null) widget.onOpenProcess?.call(pid);
+                          },
+                          child: Semantics(
+                            label: time == null
+                                ? l10n.diskFlowTitle
+                                : l10n.diskFlowAt(time),
+                            value: [
+                              for (final p in flow.processes)
+                                '${name(p)}: ${_readWrite(l10n, p, rate)}',
+                            ].join('; '),
+                            // While it shrinks, what is still fading out
+                            // stays inside the card.
+                            child: ClipRect(
+                              child: CustomPaint(
+                                size: scene.size,
+                                painter: _FlowPainter(
+                                  scene: scene,
+                                  hovered: hovered,
+                                  colors: colors,
+                                  outline: theme.colorScheme.outlineVariant,
+                                  nodeFill:
+                                      theme.colorScheme.surfaceContainerHighest,
+                                  label: text.bodySmall!.copyWith(
+                                    color: theme.colorScheme.onSurface,
+                                  ),
+                                  muted: muted!,
+                                  name: name,
+                                  rate: rate,
+                                  readWrite: (n) => _readWrite(l10n, n, rate),
+                                  busy: (n) => l10n.diskFlowBusy(
+                                    formatPercent(n.activePercent ?? 0, locale),
+                                  ),
+                                  readHeading: l10n.diskFlowReads,
+                                  writeHeading: l10n.diskFlowWrites,
+                                ),
                               ),
-                              muted: muted!,
-                              name: name,
-                              rate: rate,
-                              readWrite: (n) => _readWrite(l10n, n, rate),
-                              busy: (n) => l10n.diskFlowBusy(
-                                formatPercent(n.activePercent ?? 0, locale),
-                              ),
-                              readHeading: l10n.diskFlowReads,
-                              writeHeading: l10n.diskFlowWrites,
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              ),
+                    );
+                  },
+                );
+              },
+            ),
             if (flow.estimated) ...[
               const SizedBox(height: 6),
               Text(l10n.diskFlowEstimated, style: muted),
@@ -178,10 +304,13 @@ class _DiskFlowCardState extends State<DiskFlowCard> {
   /// The widest the flow is drawn.
   static const maxWidth = 1100.0;
 
+  /// Narrower than this, the flow is drawn compact.
+  static const compactWidth = 640.0;
+
   static double _height(int nodes) => math.max(160, 30.0 + nodes * 40);
 
-  void _hover(int? i) {
-    if (i != _hovered) setState(() => _hovered = i);
+  void _hover(String? key) {
+    if (key != _hovered) setState(() => _hovered = key);
   }
 }
 
@@ -283,11 +412,244 @@ class _Layout {
     }
     return null;
   }
+
+  /// The key of the program at [p], see [_Scene.processKey].
+  String? keyAt(Offset p) => switch (processAt(p)) {
+    final i? => _Scene.processKey(flow.processes[i]),
+    null => null,
+  };
+}
+
+/// A drive or program as drawn: where, and its figures.
+@immutable
+class _Node {
+  const _Node(this.rect, this.node, [this.opacity = 1]);
+
+  final Rect rect;
+  final FlowNode node;
+  final double opacity;
+}
+
+/// A band as drawn: from where to where, how thick, and for which program.
+@immutable
+class _Band {
+  const _Band(
+    this.from,
+    this.to,
+    this.thickness,
+    this.process, {
+    required this.unattributed,
+    this.opacity = 1,
+  });
+
+  final Offset from;
+  final Offset to;
+  final double thickness;
+
+  /// The key of the program it belongs to.
+  final String process;
+  final bool unattributed;
+  final double opacity;
+}
+
+/// Everything drawn of a flow, by key, so that two flows can be blended:
+/// what both have glides from one to the other, what only one has fades
+/// (and a band grows from or shrinks to nothing).
+@immutable
+class _Scene {
+  const _Scene({
+    required this.size,
+    required this.left,
+    required this.middle,
+    required this.right,
+    required this.bands,
+    required this.estimated,
+  });
+
+  factory _Scene.of(_Layout layout) {
+    final flow = layout.flow;
+    final left = <String, _Node>{
+      for (final (i, d) in flow.readDrives.indexed)
+        d.label: _Node(layout.left[i], d),
+    };
+    final right = <String, _Node>{
+      for (final (i, d) in flow.writeDrives.indexed)
+        d.label: _Node(layout.right[i], d),
+    };
+    final middle = <String, _Node>{
+      for (final (i, p) in flow.processes.indexed)
+        processKey(p): _Node(layout.middle[i], p),
+    };
+    final bands = <String, _Band>{};
+    // Where each band leaves and enters its node, stacked.
+    final leftOut = [for (final r in layout.left) r.top];
+    final middleIn = [for (final r in layout.middle) r.top];
+    final middleOut = [for (final r in layout.middle) r.top];
+    final rightIn = [for (final r in layout.right) r.top];
+    for (final l in flow.reads) {
+      final h = layout.thickness(l.bytesPerSec);
+      final p = flow.processes[l.to];
+      final key = processKey(p);
+      bands['r:${flow.readDrives[l.from].label}>$key'] = _Band(
+        Offset(layout.left[l.from].right, leftOut[l.from]),
+        Offset(layout.middle[l.to].left, middleIn[l.to]),
+        h,
+        key,
+        unattributed: p.kind == FlowNodeKind.unattributed,
+      );
+      leftOut[l.from] += h;
+      middleIn[l.to] += h;
+    }
+    for (final l in flow.writes) {
+      final h = layout.thickness(l.bytesPerSec);
+      final p = flow.processes[l.from];
+      final key = processKey(p);
+      bands['w:$key>${flow.writeDrives[l.to].label}'] = _Band(
+        Offset(layout.middle[l.from].right, middleOut[l.from]),
+        Offset(layout.right[l.to].left, rightIn[l.to]),
+        h,
+        key,
+        unattributed: p.kind == FlowNodeKind.unattributed,
+      );
+      middleOut[l.from] += h;
+      rightIn[l.to] += h;
+    }
+    return _Scene(
+      size: layout.size,
+      left: left,
+      middle: middle,
+      right: right,
+      bands: bands,
+      estimated: flow.estimated,
+    );
+  }
+
+  final Size size;
+  final Map<String, _Node> left;
+  final Map<String, _Node> middle;
+  final Map<String, _Node> right;
+  final Map<String, _Band> bands;
+  final bool estimated;
+
+  bool get isEmpty => bands.isEmpty;
+
+  /// What tells a program's node apart from the others' in every flow.
+  static String processKey(FlowNode p) => '${p.kind.name}:${p.label}';
+
+  /// Whether [other] draws the same, so there is nothing to change.
+  bool same(_Scene other) {
+    bool nodes(Map<String, _Node> a, Map<String, _Node> b) =>
+        a.length == b.length &&
+        a.entries.every((e) {
+          final o = b[e.key];
+          return o != null &&
+              o.rect == e.value.rect &&
+              o.node.readBytesPerSec == e.value.node.readBytesPerSec &&
+              o.node.writeBytesPerSec == e.value.node.writeBytesPerSec &&
+              o.node.activePercent == e.value.node.activePercent &&
+              o.node.count == e.value.node.count &&
+              o.node.pid == e.value.node.pid;
+        });
+    return size == other.size &&
+        estimated == other.estimated &&
+        nodes(left, other.left) &&
+        nodes(middle, other.middle) &&
+        nodes(right, other.right) &&
+        bands.length == other.bands.length &&
+        bands.entries.every((e) {
+          final o = other.bands[e.key];
+          return o != null &&
+              o.from == e.value.from &&
+              o.to == e.value.to &&
+              o.thickness == e.value.thickness;
+        });
+  }
+
+  /// [a] blended into [b], [t] from 0 (all [a]) to 1 (all [b]).
+  static _Scene lerp(_Scene a, _Scene b, double t) {
+    double mix(double x, double y) => x + (y - x) * t;
+    final fadeOut = (1 - 2 * t).clamp(0.0, 1.0);
+    final fadeIn = (2 * t - 1).clamp(0.0, 1.0);
+    double? mixOrNull(double? x, double? y) =>
+        x == null || y == null ? y ?? x : mix(x, y);
+    Map<String, _Node> nodes(Map<String, _Node> x, Map<String, _Node> y) => {
+      for (final key in {...x.keys, ...y.keys})
+        key: switch ((x[key], y[key])) {
+          (final p?, final q?) => _Node(
+            Rect.lerp(p.rect, q.rect, t)!,
+            FlowNode(
+              kind: q.node.kind,
+              label: q.node.label,
+              readBytesPerSec: mix(
+                p.node.readBytesPerSec,
+                q.node.readBytesPerSec,
+              ),
+              writeBytesPerSec: mix(
+                p.node.writeBytesPerSec,
+                q.node.writeBytesPerSec,
+              ),
+              pid: q.node.pid,
+              activePercent: mixOrNull(
+                p.node.activePercent,
+                q.node.activePercent,
+              ),
+              model: q.node.model,
+              count: q.node.count,
+            ),
+            mix(p.opacity, q.opacity),
+          ),
+          // Gone ones are out in the first half, new ones come in the
+          // second, so their names don't run into each other.
+          (final p?, null) => _Node(p.rect, p.node, p.opacity * fadeOut),
+          (null, final q?) => _Node(q.rect, q.node, q.opacity * fadeIn),
+          _ => throw StateError('unreachable'),
+        },
+    };
+    return _Scene(
+      size: Size.lerp(a.size, b.size, t)!,
+      left: nodes(a.left, b.left),
+      middle: nodes(a.middle, b.middle),
+      right: nodes(a.right, b.right),
+      bands: {
+        for (final key in {...a.bands.keys, ...b.bands.keys})
+          key: switch ((a.bands[key], b.bands[key])) {
+            (final p?, final q?) => _Band(
+              Offset.lerp(p.from, q.from, t)!,
+              Offset.lerp(p.to, q.to, t)!,
+              mix(p.thickness, q.thickness),
+              q.process,
+              unattributed: q.unattributed,
+              opacity: mix(p.opacity, q.opacity),
+            ),
+            // Gone: thins out where it was.
+            (final p?, null) => _Band(
+              p.from,
+              p.to,
+              p.thickness * (1 - t),
+              p.process,
+              unattributed: p.unattributed,
+              opacity: p.opacity * (1 - t),
+            ),
+            // New: grows where it will be.
+            (null, final q?) => _Band(
+              q.from,
+              q.to,
+              q.thickness * t,
+              q.process,
+              unattributed: q.unattributed,
+              opacity: q.opacity * t,
+            ),
+            _ => throw StateError('unreachable'),
+          },
+      },
+      estimated: b.estimated,
+    );
+  }
 }
 
 class _FlowPainter extends CustomPainter {
   _FlowPainter({
-    required this.layout,
+    required this.scene,
     required this.hovered,
     required this.colors,
     required this.outline,
@@ -302,8 +664,10 @@ class _FlowPainter extends CustomPainter {
     required this.writeHeading,
   });
 
-  final _Layout layout;
-  final int? hovered;
+  final _Scene scene;
+
+  /// The key of the program under the pointer.
+  final String? hovered;
   final ChartColors colors;
   final Color outline;
   final Color nodeFill;
@@ -318,108 +682,105 @@ class _FlowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final flow = layout.flow;
+    final leftBar = scene.left.values.firstOrNull?.rect.left;
+    final rightBar = scene.right.values.firstOrNull?.rect.left;
     // Headings above the drive columns.
-    _text(
-      canvas,
-      readHeading,
-      muted,
-      Offset(layout.leftBar + 8, 0),
-      Alignment.topRight,
-      layout.leftBar,
-    );
-    _text(
-      canvas,
-      writeHeading,
-      muted,
-      Offset(layout.rightBar, 0),
-      Alignment.topLeft,
-      size.width - layout.rightBar,
-    );
-
-    // Bands: where each one leaves and enters its node, stacked.
-    final leftOut = [for (final r in layout.left) r.top];
-    final middleIn = [for (final r in layout.middle) r.top];
-    final middleOut = [for (final r in layout.middle) r.top];
-    final rightIn = [for (final r in layout.right) r.top];
-    for (final l in flow.reads) {
-      final h = layout.thickness(l.bytesPerSec);
-      final a = layout.left[l.from];
-      final b = layout.middle[l.to];
-      _band(
+    if (leftBar != null) {
+      _text(
         canvas,
-        Offset(a.right, leftOut[l.from]),
-        Offset(b.left, middleIn[l.to]),
-        h,
-        _bandColor(flow.processes[l.to], l.to),
+        readHeading,
+        muted,
+        Offset(leftBar + 8, 0),
+        Alignment.topRight,
+        leftBar,
       );
-      leftOut[l.from] += h;
-      middleIn[l.to] += h;
     }
-    for (final l in flow.writes) {
-      final h = layout.thickness(l.bytesPerSec);
-      final a = layout.middle[l.from];
-      final b = layout.right[l.to];
-      _band(
+    if (rightBar != null) {
+      _text(
         canvas,
-        Offset(a.right, middleOut[l.from]),
-        Offset(b.left, rightIn[l.to]),
-        h,
-        _bandColor(flow.processes[l.from], l.from),
+        writeHeading,
+        muted,
+        Offset(rightBar, 0),
+        Alignment.topLeft,
+        size.width - rightBar,
       );
-      middleOut[l.from] += h;
-      rightIn[l.to] += h;
+    }
+
+    for (final b in scene.bands.values) {
+      if (b.thickness <= 0.05 || b.opacity <= 0.01) continue;
+      _band(canvas, b.from, b.to, b.thickness, _bandColor(b));
     }
 
     // Drives: a bar, and beside it the name, rate and how busy it is.
-    void drive(FlowNode d, Rect r, bool leftSide, double value) {
+    void drive(_Node n, bool leftSide) {
+      if (n.opacity <= 0.01) return;
+      final d = n.node;
+      final r = n.rect;
+      final value = leftSide ? d.readBytesPerSec : d.writeBytesPerSec;
       canvas.drawRRect(
         RRect.fromRectAndRadius(r, const Radius.circular(2)),
-        Paint()..color = colors.disk,
+        Paint()..color = colors.disk.withValues(alpha: n.opacity),
       );
       final room = leftSide ? r.left - 8 : size.width - r.right - 8;
       final x = leftSide ? r.left - 6 : r.right + 6;
       final align = leftSide ? Alignment.topRight : Alignment.topLeft;
       final y = r.center.dy - 14;
-      _text(canvas, d.label, label, Offset(x, y), align, room);
       _text(
         canvas,
-        layout.compact ? rate(value) : '${rate(value)} · ${busy(d)}',
-        muted,
+        d.label,
+        _fade(label, n.opacity),
+        Offset(x, y),
+        align,
+        room,
+      );
+      _text(
+        canvas,
+        size.width < _DiskFlowCardState.compactWidth
+            ? rate(value)
+            : '${rate(value)} · ${busy(d)}',
+        _fade(muted, n.opacity),
         Offset(x, y + 15),
         align,
         room,
       );
     }
 
-    for (final (i, d) in flow.readDrives.indexed) {
-      drive(d, layout.left[i], true, d.readBytesPerSec);
+    for (final n in scene.left.values) {
+      drive(n, true);
     }
-    for (final (i, d) in flow.writeDrives.indexed) {
-      drive(d, layout.right[i], false, d.writeBytesPerSec);
+    for (final n in scene.right.values) {
+      drive(n, false);
     }
 
     // Programs: a box with the name and what it read and wrote.
-    for (final (i, p) in flow.processes.indexed) {
-      final r = layout.middle[i];
-      final faded = hovered != null && hovered != i;
+    for (final MapEntry(key: key, value: n) in scene.middle.entries) {
+      if (n.opacity <= 0.01) continue;
+      final p = n.node;
+      final r = n.rect;
+      final faded = hovered != null && hovered != key;
       final rr = RRect.fromRectAndRadius(r, const Radius.circular(6));
       canvas.drawRRect(
         rr,
-        Paint()..color = nodeFill.withValues(alpha: faded ? 0.5 : 1),
+        Paint()
+          ..color = nodeFill.withValues(alpha: (faded ? 0.5 : 1) * n.opacity),
       );
       canvas.drawRRect(
         rr,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = hovered == i ? 1.5 : 1
-          ..color = hovered == i ? colors.textPrimary : outline,
+          ..strokeWidth = hovered == key ? 1.5 : 1
+          ..color = (hovered == key ? colors.textPrimary : outline).withValues(
+            alpha: n.opacity,
+          ),
       );
       final italic = p.kind == FlowNodeKind.unattributed;
       _text(
         canvas,
         name(p),
-        label.copyWith(fontStyle: italic ? FontStyle.italic : null),
+        _fade(
+          label.copyWith(fontStyle: italic ? FontStyle.italic : null),
+          n.opacity,
+        ),
         Offset(r.left + 8, r.center.dy - 14),
         Alignment.topLeft,
         r.width - 16,
@@ -427,7 +788,7 @@ class _FlowPainter extends CustomPainter {
       _text(
         canvas,
         readWrite(p),
-        muted,
+        _fade(muted, n.opacity),
         Offset(r.left + 8, r.center.dy + 1),
         Alignment.topLeft,
         r.width - 16,
@@ -435,14 +796,20 @@ class _FlowPainter extends CustomPainter {
     }
   }
 
-  Color _bandColor(FlowNode p, int i) {
-    final base = p.kind == FlowNodeKind.unattributed
-        ? colors.textSecondary
-        : colors.disk;
+  static TextStyle _fade(TextStyle style, double opacity) => opacity >= 1
+      ? style
+      : style.copyWith(
+          color: (style.color ?? const Color(0xFF000000)).withValues(
+            alpha: (style.color?.a ?? 1) * opacity,
+          ),
+        );
+
+  Color _bandColor(_Band b) {
+    final base = b.unattributed ? colors.textSecondary : colors.disk;
     final alpha = hovered == null
-        ? (layout.flow.estimated ? 0.22 : 0.32)
-        : (hovered == i ? 0.55 : 0.08);
-    return base.withValues(alpha: alpha);
+        ? (scene.estimated ? 0.22 : 0.32)
+        : (hovered == b.process ? 0.55 : 0.08);
+    return base.withValues(alpha: alpha * b.opacity);
   }
 
   void _band(Canvas canvas, Offset from, Offset to, double h, Color color) {
@@ -477,8 +844,7 @@ class _FlowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FlowPainter old) =>
-      !identical(old.layout.flow, layout.flow) ||
-      old.layout.size != layout.size ||
+      !identical(old.scene, scene) ||
       old.hovered != hovered ||
       old.colors != colors ||
       old.label != label;

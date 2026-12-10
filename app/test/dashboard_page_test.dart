@@ -256,6 +256,109 @@ void main() {
     expect(find.byIcon(Icons.pause), findsOneWidget);
   });
 
+  testWidgets('the disk flow follows the moment pointed at in a disk chart', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          drives: [drive('0 C:', active: 50, read: (t ~/ 1000 + 1) << 20)],
+          processes: [process(1, 'copy', read: (t ~/ 1000 + 1) << 20)],
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    await _open(tester, 'stat-disk');
+    final title = find.byKey(const Key('disk-flow-title'));
+    await tester.scrollUntilVisible(title, 300, scrollable: _page);
+    String shown() => tester.widget<Text>(title).data!;
+    expect(shown(), 'Disk flow now');
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    final chart = find.byKey(const Key('chart-diskActive'));
+    await tester.ensureVisible(chart);
+    await tester.pumpAndSettle();
+    final paint = tester.getRect(
+      find.descendant(of: chart, matching: find.byType(LiveAreaChart)),
+    );
+    // The samples fill the newer half of the minute shown.
+    await mouse.moveTo(paint.centerLeft + Offset(paint.width * 0.95, 0));
+    await tester.pumpAndSettle();
+    expect(shown(), startsWith('Disk flow at '));
+    final first = shown();
+    // Another moment, another flow.
+    await mouse.moveTo(paint.centerLeft + Offset(paint.width * 0.75, 0));
+    await tester.pumpAndSettle();
+    expect(shown(), startsWith('Disk flow at '));
+    expect(shown(), isNot(first));
+
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(shown(), 'Disk flow now');
+  });
+
+  testWidgets('a click turns the tooltip into the details, where it was', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(
+        sample(t: t, cpu: 40, processes: [process(1, 'busy', cpu: 40)]),
+      );
+    }
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    // The memory chart, right of the CPU chart: room on the left.
+    final chart = tester.getRect(find.byType(LiveAreaChart).at(1));
+    final at = chart.centerLeft + Offset(chart.width * 0.9, 0);
+    await mouse.moveTo(at);
+    await tester.pumpAndSettle();
+    final tooltip = tester.getRect(find.byKey(const Key('chart-tooltip')));
+    // Left of the moment pointed at.
+    expect(tooltip.right, lessThan(at.dx));
+
+    await mouse.down(at);
+    await mouse.up();
+    await tester.pumpAndSettle();
+    final popover = tester.getRect(find.byKey(const Key('moment-popover')));
+    // It opens from the tooltip's corner on the same side.
+    expect(popover.right, closeTo(tooltip.right, 1));
+    expect(popover.top, closeTo(tooltip.top, 1));
+    // The tooltip doesn't run on beneath it.
+    await mouse.moveTo(at + const Offset(40, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('chart-tooltip')), findsNothing);
+  });
+
+  testWidgets('the per-core charts hold still like the others', (tester) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(sample(t: t, cpu: 10));
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Per core'));
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byKey(const Key('core-chart-0'))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('held-banner')), findsOneWidget);
+    // Into the next chart: still held.
+    await mouse.moveTo(tester.getCenter(find.byKey(const Key('core-chart-1'))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('held-banner')), findsOneWidget);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('held-banner')), findsNothing);
+  });
+
   testWidgets('narrow windows open the moment below its chart, in view', (
     tester,
   ) async {

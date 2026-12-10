@@ -383,6 +383,18 @@ abstract class AppLocalizations {
   /// **'Busiest processes'**
   String get chartTooltipProcesses;
 
+  /// Heading of the processes in the memory chart's tooltip: those using the most memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Most memory'**
+  String get chartTooltipProcessesMemory;
+
+  /// Heading of the processes in the paging and swap charts' tooltips: those with the most memory moved out of RAM.
+  ///
+  /// In en, this message translates to:
+  /// **'Most swapped out'**
+  String get chartTooltipProcessesSwap;
+
   /// No description provided for @chartTooltipClickHint.
   ///
   /// In en, this message translates to:
@@ -4109,10 +4121,16 @@ abstract class AppLocalizations {
   /// **'Disk flow now'**
   String get diskFlowTitle;
 
+  /// Card title while it shows the disk traffic of a past moment, pointed at or selected in a disk chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk flow at {time}'**
+  String diskFlowAt(String time);
+
   /// Explains the disk flow card.
   ///
   /// In en, this message translates to:
-  /// **'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. The width of a band is its data rate. Click a program for its details.'**
+  /// **'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. Point at a moment in the disk charts above to see the flow then. The width of a band is its data rate. Click a program for its details.'**
   String get diskFlowHint;
 
   /// Totals of all drives.

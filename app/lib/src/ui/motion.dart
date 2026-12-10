@@ -15,7 +15,42 @@ class PopoverAnchor {
     this.left = false,
     this.up = false,
     this.room = double.infinity,
+    this.gap = 12,
+    this.startScale = 0.9,
+    this.startOpacity = 0,
   });
+
+  /// In place of a chart's hover tooltip, at [tooltip] in the target's own
+  /// coordinates ([global] on screen): it opens from the tooltip's corner
+  /// on the side of the moment it was on, as wide as [width], and grows out
+  /// of the tooltip's size, so the tooltip seems to stay where it was and
+  /// become the details. It goes the other way where there is no room.
+  factory PopoverAnchor.inPlaceOf(
+    LayerLink link, {
+    required Rect tooltip,
+    required Rect global,
+    required bool leftOfMoment,
+    required Size screen,
+    required double width,
+  }) {
+    final roomLeft = global.right - width >= 16;
+    final roomRight = global.left + width <= screen.width - 16;
+    final left = leftOfMoment ? roomLeft || !roomRight : !roomRight && roomLeft;
+    final up = global.top > screen.height * 0.55;
+    return PopoverAnchor(
+      link: link,
+      point: Offset(
+        left ? tooltip.right : tooltip.left,
+        up ? tooltip.bottom : tooltip.top,
+      ),
+      left: left,
+      up: up,
+      room: up ? global.bottom - 24 : screen.height - global.top - 24,
+      gap: 0,
+      startScale: (global.width / width).clamp(0.3, 0.95),
+      startOpacity: 0.6,
+    );
+  }
 
   /// The point from [pointer], opening away from the nearer screen edges.
   factory PopoverAnchor.at(LayerLink link, PointerEvent pointer, Size screen) {
@@ -41,6 +76,13 @@ class PopoverAnchor {
   /// The height there is towards the window's edge on the open side: the
   /// popover is no taller, and scrolls inside.
   final double room;
+
+  /// The space between [point] and the popover.
+  final double gap;
+
+  /// How large it starts when it opens, and how opaque.
+  final double startScale;
+  final double startOpacity;
 
   /// The popover's corner that sits at [point].
   Alignment get corner => Alignment(left ? 1 : -1, up ? 1 : -1);
@@ -91,6 +133,9 @@ class _MomentPopoverState extends State<MomentPopover>
   Widget? _shown;
   PopoverAnchor? _anchor;
 
+  /// It is shrinking away.
+  bool _closing = false;
+
   @override
   void initState() {
     super.initState();
@@ -112,6 +157,7 @@ class _MomentPopoverState extends State<MomentPopover>
           old?.anchor?.point != anchor.point;
       _shown = popover;
       _anchor = anchor;
+      _closing = false;
       if (!_portal.isShowing) {
         // Not inside build: the portal shows from the next frame.
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -120,6 +166,7 @@ class _MomentPopoverState extends State<MomentPopover>
       }
       if (moved || old?.popover == null) _animation.forward(from: 0);
     } else if (_shown != null) {
+      _closing = true;
       _animation.reverse().whenComplete(() {
         if (!mounted || widget.popover != null) return;
         _portal.hide();
@@ -154,7 +201,10 @@ class _MomentPopoverState extends State<MomentPopover>
     );
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     // A small gap between the click and the card, on its open side.
-    final gap = Offset(anchor.left ? -12 : 12, anchor.up ? -12 : 12);
+    final gap = Offset(
+      anchor.left ? -anchor.gap : anchor.gap,
+      anchor.up ? -anchor.gap : anchor.gap,
+    );
     return Positioned(
       left: 0,
       top: 0,
@@ -174,12 +224,19 @@ class _MomentPopoverState extends State<MomentPopover>
             child: Focus(
               autofocus: true,
               child: FadeTransition(
-                opacity: curve,
+                opacity: Tween(
+                  // Closing fades it out completely.
+                  begin: _closing ? 0.0 : anchor.startOpacity,
+                  end: 1.0,
+                ).animate(curve),
                 child: reduceMotion
                     ? _card(shown, width, screen, anchor.room)
                     : ScaleTransition(
                         alignment: anchor.corner,
-                        scale: Tween(begin: 0.9, end: 1.0).animate(curve),
+                        scale: Tween(
+                          begin: anchor.startScale,
+                          end: 1.0,
+                        ).animate(curve),
                         child: _card(shown, width, screen, anchor.room),
                       ),
               ),

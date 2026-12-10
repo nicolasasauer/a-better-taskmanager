@@ -1,3 +1,4 @@
+import 'package:a_better_taskmanager/src/model/devices.dart';
 import 'package:a_better_taskmanager/src/model/disk_flow.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/disk_flow_card.dart';
@@ -145,5 +146,70 @@ void main() {
     final paint = tester.getRect(find.byType(CustomPaint).last);
     await tester.tapAt(Offset(paint.center.dx, paint.top + 36));
     expect(opened, [7]);
+  });
+
+  test('drives over a span are averaged, so they match the programs', () {
+    final points = [
+      DrivePoint.of(900, [drive('C:', read: 100 * mb)]),
+      DrivePoint.of(1100, [drive('C:', read: 2 * mb, write: 4 * mb)]),
+      DrivePoint.of(1200, [drive('C:', read: 4 * mb)]),
+      DrivePoint.of(2500, [drive('C:', read: 9 * mb)]),
+    ];
+    final over = drivesOver(points, 1000, 2000)!;
+    expect(over.single.readBytesPerSec, 3 * mb);
+    expect(over.single.writeBytesPerSec, 2 * mb);
+    // No reading in the span: the nearest one.
+    expect(drivesOver(points, 2000, 2400)!.single.readBytesPerSec, 9 * mb);
+    expect(drivesOver(const [], 0, 1), isNull);
+  });
+
+  test('a past moment is drawn from what each process read and wrote', () {
+    final flow = diskFlowOf(
+      drives: [drive('C:', read: 10 * mb, write: 4 * mb)],
+      processes: [(pid: 4, name: 'backup', read: 6 * mb, write: 4 * mb)],
+    );
+    expect(flow.processes.first.label, 'backup');
+    expect(flow.processes.first.readBytesPerSec, 6 * mb);
+    expect(flow.writes.single.bytesPerSec, 4 * mb);
+  });
+
+  testWidgets('a new flow glides in; the same one again changes nothing', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Widget card(DiskFlow flow, {String? time}) => localizedApp(
+      Scaffold(
+        body: DiskFlowCard(flow: flow, time: time),
+      ),
+    );
+    DiskFlow flow(int read) => diskFlow(
+      drives: [drive('C:', read: 100 * mb)],
+      processes: [process(7, 'llama-server', read: read * mb)],
+    );
+    await tester.pumpWidget(card(flow(20)));
+    expect(tester.hasRunningAnimations, isFalse);
+
+    // Built again from the same readings, as on every redraw: still.
+    await tester.pumpWidget(card(flow(20)));
+    expect(tester.hasRunningAnimations, isFalse);
+
+    // New readings: the bands move over, in a fraction of a second.
+    await tester.pumpWidget(card(flow(60), time: '12:00:01'));
+    expect(find.text('Disk flow at 12:00:01'), findsOne);
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pump(DiskFlowCard.transition ~/ 2);
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pump(DiskFlowCard.transition);
+    expect(tester.hasRunningAnimations, isFalse);
+
+    // Idle: the bands fade out, then the card says so.
+    await tester.pumpWidget(
+      card(diskFlow(drives: [drive('C:')], processes: const [])),
+    );
+    expect(find.text('The drives are idle.'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('The drives are idle.'), findsOne);
   });
 }

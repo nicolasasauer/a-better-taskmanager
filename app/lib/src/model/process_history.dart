@@ -21,15 +21,21 @@ class ProcessContribution {
   final double value;
 }
 
+/// What a process read from and wrote to the drives, in bytes per second.
+typedef ProcessDisk = ({int pid, String name, int read, int write});
+
 /// One stored process list, packed into typed arrays to keep a long history
-/// small (roughly 37 bytes per process instead of a full object).
+/// small (roughly 45 bytes per process instead of a full object).
 class _Frame {
   _Frame(this.timestampMs, List<ProcessSample> list)
     : pids = Int32List.fromList([for (final p in list) p.pid]),
       cpu = Float32List.fromList([for (final p in list) p.cpuPercent]),
       memory = Int64List.fromList([for (final p in list) p.memoryBytes]),
-      disk = Int64List.fromList([
-        for (final p in list) p.diskReadBytesPerSec + p.diskWriteBytesPerSec,
+      diskRead = Int64List.fromList([
+        for (final p in list) p.diskReadBytesPerSec,
+      ]),
+      diskWrite = Int64List.fromList([
+        for (final p in list) p.diskWriteBytesPerSec,
       ]),
       swap = Int64List.fromList([for (final p in list) p.swapBytes ?? 0]),
       gpu = Float32List.fromList([for (final p in list) p.gpuPercent ?? 0]);
@@ -38,19 +44,22 @@ class _Frame {
   final Int32List pids;
   final Float32List cpu;
   final Int64List memory;
-  final Int64List disk;
+  final Int64List diskRead;
+  final Int64List diskWrite;
   final Int64List swap;
   final Float32List gpu;
 
   double valueAt(ProcessMetric metric, int i) => switch (metric) {
     ProcessMetric.cpu => cpu[i],
     ProcessMetric.memory => memory[i].toDouble(),
-    ProcessMetric.disk => disk[i].toDouble(),
+    ProcessMetric.disk => (diskRead[i] + diskWrite[i]).toDouble(),
     ProcessMetric.swap => swap[i].toDouble(),
     ProcessMetric.gpu => gpu[i],
   };
 
-  int get totalDisk => disk.fold(0, (sum, d) => sum + d);
+  int get totalDisk =>
+      diskRead.fold(0, (sum, d) => sum + d) +
+      diskWrite.fold(0, (sum, d) => sum + d);
 }
 
 /// History of process lists over [retention], to answer "which processes
@@ -204,6 +213,35 @@ class ProcessHistory {
       fromMs: fromMs,
       toMs: frame.timestampMs,
       bytesPerSec: frame.totalDisk,
+    );
+  }
+
+  /// What each process read and wrote in the list that covers
+  /// [timestampMs] (processes without disk traffic left out), with the
+  /// interval it is an average over, as for [diskTotalAt]. `null` if there
+  /// is no history.
+  ({int fromMs, int toMs, List<ProcessDisk> processes})? diskAt(
+    int timestampMs,
+  ) {
+    final i = _coveringIndex(timestampMs);
+    if (i == null) return null;
+    final frame = _frames.elementAt(i);
+    final fromMs = i > 0
+        ? _frames.elementAt(i - 1).timestampMs
+        : frame.timestampMs - 1000;
+    return (
+      fromMs: fromMs,
+      toMs: frame.timestampMs,
+      processes: [
+        for (var j = 0; j < frame.pids.length; j++)
+          if (frame.diskRead[j] + frame.diskWrite[j] > 0)
+            (
+              pid: frame.pids[j],
+              name: _names[frame.pids[j]] ?? '${frame.pids[j]}',
+              read: frame.diskRead[j],
+              write: frame.diskWrite[j],
+            ),
+      ],
     );
   }
 

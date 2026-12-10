@@ -184,6 +184,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chartTooltipProcesses => 'Aktivste Prozesse';
 
   @override
+  String get chartTooltipProcessesMemory => 'Größter Speicherbedarf';
+
+  @override
+  String get chartTooltipProcessesSwap => 'Am meisten ausgelagert';
+
+  @override
   String get chartTooltipClickHint => 'Klicken für Details';
 
   @override
@@ -2629,8 +2635,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get diskFlowTitle => 'Datenträgerfluss jetzt';
 
   @override
+  String diskFlowAt(String time) {
+    return 'Datenträgerfluss um $time';
+  }
+
+  @override
   String get diskFlowHint =>
-      'Welche Laufwerke welchen Programmen Daten liefern (links) und welche Programme auf welche Laufwerke schreiben (rechts), gerade jetzt. Die Breite eines Bands ist seine Datenrate. Klick auf ein Programm zeigt seine Details.';
+      'Welche Laufwerke welchen Programmen Daten liefern (links) und welche Programme auf welche Laufwerke schreiben (rechts), gerade jetzt. Zeig in den Datenträger-Diagrammen oben auf einen Zeitpunkt, um den Fluss von damals zu sehen. Die Breite eines Bands ist seine Datenrate. Klick auf ein Programm zeigt seine Details.';
 
   @override
   String diskFlowTotals(String read, String write) {

@@ -37,6 +37,22 @@ void main() {
     expect(disk.first.value, 50 << 20);
   });
 
+  test("gives each process's reads and writes of a moment's list", () {
+    final h = history();
+    final at = h.diskAt(900)!;
+    expect(at.fromMs, 0);
+    expect(at.toMs, 1000);
+    expect(at.processes, [
+      (pid: 2, name: 'build', read: 0, write: 50 << 20),
+      (pid: 3, name: 'browser', read: 1 << 20, write: 0),
+    ]);
+    // The next list: nothing read or written.
+    final later = h.diskAt(1500)!;
+    expect((later.fromMs, later.toMs), (1000, 2000));
+    expect(later.processes, isEmpty);
+    expect(ProcessHistory(retention: Duration.zero).diskAt(0), isNull);
+  });
+
   test('ranks swapped memory, leaving out what has none', () {
     final h = ProcessHistory(retention: const Duration(seconds: 10))
       ..add(1000, [

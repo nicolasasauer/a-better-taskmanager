@@ -281,6 +281,13 @@ class DashboardPageState extends State<DashboardPage> {
   /// Where the last click on a chart was, to open the popover there.
   PopoverAnchor? _anchor;
 
+  /// Whether the details of a clicked moment float in a popover (wide
+  /// windows) rather than open below the chart.
+  bool _popoverLayout = false;
+
+  /// The moment pointed at in a disk chart: the disk flow shows it.
+  int? _flowHoverMs;
+
   /// Closes the busiest processes of the selected moment. Returns whether
   /// there was one to close (for Escape).
   bool closeMoment() {
@@ -700,6 +707,34 @@ class DashboardPageState extends State<DashboardPage> {
     });
   }
 
+  /// The disk flow at [atMs] from the process lists and drive readings in
+  /// memory, or now where there is no moment or it is no longer kept.
+  Widget _diskFlowCard({
+    required List<DriveSample> drives,
+    required List<ProcessSample> processes,
+    required int? atMs,
+    required String Function(int ms) time,
+    required ValueChanged<int> onOpenProcess,
+  }) {
+    final at = atMs == null ? null : controller.processHistory.diskAt(atMs);
+    // The list covering a moment is the first taken after it; for a moment
+    // older than the lists kept, or newer than the newest, there is none.
+    final past =
+        at != null && atMs! > at.fromMs - 1000 && atMs <= at.toMs + 5000
+        ? at
+        : null;
+    final pastDrives = past == null
+        ? null
+        : drivesOver(controller.drive, past.fromMs, past.toMs);
+    return DiskFlowCard(
+      flow: past != null && pastDrives != null
+          ? diskFlowOf(drives: pastDrives, processes: past.processes)
+          : diskFlow(drives: drives, processes: processes),
+      time: past != null && pastDrives != null ? time(past.toMs) : null,
+      onOpenProcess: onOpenProcess,
+    );
+  }
+
   Widget _buildBody(BuildContext context) {
     final colors = ChartColors.of(context);
     final l10n = AppLocalizations.of(context);
@@ -783,6 +818,11 @@ class DashboardPageState extends State<DashboardPage> {
       ProcessMetric.swap => formatBytes(v.round(), locale),
       ProcessMetric.disk => l10n.perSecond(formatBytes(v.round(), locale)),
     };
+    // Holds the view still while the mouse is over a chart.
+    void hold(bool inside) => setState(
+      () => _heldMs = inside ? controller.latest?.timestampMs : null,
+    );
+
     Widget chart(
       OverviewChart which,
       List<ChartPoint> points,
@@ -875,6 +915,11 @@ class DashboardPageState extends State<DashboardPage> {
                   top = found.$2;
                 }
                 return _HoverProcesses(
+                  title: switch (metric) {
+                    ProcessMetric.memory => l10n.chartTooltipProcessesMemory,
+                    ProcessMetric.swap => l10n.chartTooltipProcessesSwap,
+                    _ => null,
+                  },
                   top: top,
                   focused: controller.focusedApp.value,
                   format: (v) => processValue(metric, v),
@@ -899,9 +944,29 @@ class DashboardPageState extends State<DashboardPage> {
               },
         onZoom: _zoomTo,
         onZoomAt: _zoomAt,
-        onMouseInside: (inside) => setState(
-          () => _heldMs = inside ? controller.latest?.timestampMs : null,
-        ),
+        onMouseInside: hold,
+        onHoverMoment:
+            which == OverviewChart.disk || which == OverviewChart.diskActive
+            ? (ms) => setState(() => _flowHoverMs = ms)
+            : null,
+        // Wide windows: the details open where the tooltip was, as if it
+        // stayed put and grew; and while they show, the chart's tooltip
+        // doesn't run on beneath them.
+        onPin: (tooltip, leftOfMoment) {
+          final box = _chartKeys[which]?.currentContext?.findRenderObject();
+          if (box is! RenderBox || !box.hasSize) return;
+          final screen = MediaQuery.sizeOf(context);
+          _anchor = PopoverAnchor.inPlaceOf(
+            _links[which] ??= LayerLink(),
+            tooltip: tooltip.shift(-box.localToGlobal(Offset.zero)),
+            global: tooltip,
+            leftOfMoment: leftOfMoment,
+            screen: screen,
+            width: math.min(momentPopoverWidth, screen.width - 32),
+          );
+        },
+        showTooltip:
+            !_popoverLayout || _selectedMs == null || _selectedChart != which,
         tooltipRows: rows,
         // With a row per device, the table says the values: just the time.
         tooltipBuilder: (p) => [
@@ -1394,6 +1459,7 @@ class DashboardPageState extends State<DashboardPage> {
                   window: span,
                   endMs: endMs,
                   color: colors.cpu,
+                  onMouseInside: hold,
                 )
               : chart(
                   OverviewChart.cpu,
@@ -1612,6 +1678,7 @@ class DashboardPageState extends State<DashboardPage> {
         // Wide windows show two charts side by side, so CPU, memory and
         // the drives fit on one screen.
         final columns = constraints.maxWidth >= twoColumnWidth ? 2 : 1;
+        _popoverLayout = columns > 1;
         final rows = <Widget>[];
         // The summary shows CPU and memory; a resource all its charts.
         final charts = [
@@ -1790,8 +1857,19 @@ class DashboardPageState extends State<DashboardPage> {
                 case (final drives?, final processes?)
                 when drives.isNotEmpty && _section == OverviewSection.disk) ...[
               const SizedBox(height: 16),
-              DiskFlowCard(
-                flow: diskFlow(drives: drives, processes: processes),
+              _diskFlowCard(
+                drives: drives,
+                processes: processes,
+                // Pointed at in a disk chart, else picked there, else
+                // where the view is paused; now while live.
+                atMs:
+                    _flowHoverMs ??
+                    (_selectedChart == OverviewChart.disk ||
+                            _selectedChart == OverviewChart.diskActive
+                        ? _selectedMs
+                        : null) ??
+                    (paused ? endMs : null),
+                time: clock,
                 onOpenProcess: (pid) {
                   final p = processes.where((p) => p.pid == pid).firstOrNull;
                   if (p != null) widget.onOpenProcess?.call(p);
@@ -1805,6 +1883,7 @@ class DashboardPageState extends State<DashboardPage> {
         if (columns == 1) return page;
         final selected = _selectedChart;
         return MomentPopover(
+          width: momentPopoverWidth,
           anchor: _selectedMs == null ? null : _anchor,
           popover: selected == null ? null : details(selected, floating: true),
           onDismiss: closeMoment,
@@ -1814,6 +1893,9 @@ class DashboardPageState extends State<DashboardPage> {
     );
   }
 }
+
+/// How wide the details of a clicked moment float in wide windows.
+const momentPopoverWidth = 600.0;
 
 /// The charts of the overview, e.g. for [DashboardPageState.showChart].
 enum OverviewChart { cpu, memory, paging, swap, diskActive, disk, network, gpu }
@@ -2191,6 +2273,7 @@ class _TimelineBar extends StatelessWidget {
 /// highest first. [top] is `null` while they are read from the history.
 class _HoverProcesses extends StatelessWidget {
   const _HoverProcesses({
+    this.title,
     required this.top,
     required this.format,
     this.unattributed,
@@ -2200,6 +2283,9 @@ class _HoverProcesses extends StatelessWidget {
 
   /// The highlighted app, emphasised in the list.
   final String? focused;
+
+  /// The list's heading, by what it ranks; "busiest processes" by default.
+  final String? title;
 
   final List<ProcessContribution>? top;
   final String Function(double) format;
@@ -2251,7 +2337,7 @@ class _HoverProcesses extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.chartTooltipProcesses, style: muted),
+        Text(title ?? l10n.chartTooltipProcesses, style: muted),
         const SizedBox(height: 2),
         if (top == null)
           SizedBox(

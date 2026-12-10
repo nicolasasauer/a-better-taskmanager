@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/app_stacks.dart';
 import '../model/devices.dart';
 import '../model/disk_flow.dart';
 import '../model/event_track.dart';
@@ -287,6 +288,14 @@ class DashboardPageState extends State<DashboardPage> {
   /// windows) rather than open below the chart.
   bool _popoverLayout = false;
 
+  /// The apps each stacked chart shows on their own, bottom first, so the
+  /// next stack keeps them where it can (see [pickTopApps]).
+  final _stackTop = <ProcessMetric, List<String>>{};
+
+  /// The last stack drawn per chart, with what it was made from.
+  final _chartStacks =
+      <ProcessMetric, (AppStack, String?, bool, double, ChartStack)>{};
+
   /// The moment pointed at in a disk chart: the disk flow shows it.
   int? _flowHoverMs;
 
@@ -326,7 +335,7 @@ class DashboardPageState extends State<DashboardPage> {
     final (range, endMs) = key;
     final fromMs = endMs - range.inMilliseconds;
     try {
-      final (points, events, oldest, devices) = await (
+      final (points, events, oldest, devices, apps) = await (
         history.points(fromMs, endMs, maxStoredPoints),
         history.events(fromMs, endMs),
         history.oldestMs(),
@@ -335,6 +344,10 @@ class DashboardPageState extends State<DashboardPage> {
         history
             .devices(fromMs, endMs, maxStoredPoints)
             .catchError((Object _) => <HistoryDeviceSeries>[]),
+        // Without the apps, the charts show the totals only.
+        history
+            .appPoints(fromMs, endMs, maxStoredPoints)
+            .catchError((Object _) => <HistoryAppPoints>[]),
       ).wait;
       if (!mounted || _requested != key) return;
       setState(
@@ -345,6 +358,7 @@ class DashboardPageState extends State<DashboardPage> {
           events: events,
           oldestMs: oldest,
           devices: devices,
+          apps: apps,
         ),
       );
     } catch (_) {
@@ -394,7 +408,12 @@ class DashboardPageState extends State<DashboardPage> {
       // The settings too: the line style applies at once.
       // The settings too: the line style applies at once; and the
       // highlighted app.
-      listenable: Listenable.merge([_gate, _settings, controller.focusedApp]),
+      listenable: Listenable.merge([
+        _gate,
+        _settings,
+        controller.focusedApp,
+        controller.hoveredApp,
+      ]),
       builder: (context, _) => _buildBody(context),
     );
   }
@@ -852,6 +871,52 @@ class DashboardPageState extends State<DashboardPage> {
       () => _heldMs = inside ? controller.latest?.timestampMs : null,
     );
 
+    // The app pointed at in a stacked chart, else the one chosen.
+    final highlightedApp = controller.highlightedApp;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // How far a stack's moment may lie from the pointed-at one: live
+    // process lists come about once a second; stored spans are at least a
+    // minute apart where the history keeps minutes only.
+    final stackTolerance = stored
+        ? math.max(120000, 2 * rangeMs ~/ maxStoredPoints)
+        : 5000;
+
+    // [metric] per app for the span in view, in chart units ([scale]);
+    // `null` where no app used any.
+    ChartStack? stackOf(ProcessMetric metric, {double scale = 1}) {
+      final previous = _stackTop[metric] ?? const <String>[];
+      final apps = stored
+          ? window?.appStack(metric, previous: previous) ?? AppStack.empty
+          : controller.processHistory.appStack(
+              metric,
+              endMs - rangeMs,
+              endMs,
+              previous: previous,
+            );
+      if (apps.keys.isEmpty) return null;
+      _stackTop[metric] = apps.keys;
+      final cached = _chartStacks[metric];
+      if (cached != null &&
+          identical(cached.$1, apps) &&
+          cached.$2 == highlightedApp &&
+          cached.$3 == dark &&
+          cached.$4 == scale) {
+        return cached.$5;
+      }
+      final stack = ChartStack.of(
+        apps,
+        colorOf: (name) => ProcessColors.forName(name, dark: dark),
+        otherColor: colors.textSecondary,
+        scale: scale,
+        highlighted: highlightedApp,
+        tolerance: stackTolerance,
+      );
+      _chartStacks[metric] = (apps, highlightedApp, dark, scale, stack);
+      return stack;
+    }
+
+    void hoverApp(String? app) => controller.hoveredApp.value = app;
+
     Widget chart(
       OverviewChart which,
       List<ChartPoint> points,
@@ -864,6 +929,8 @@ class DashboardPageState extends State<DashboardPage> {
       String Function(ChartPoint)? tooltipValue,
       List<ChartTooltipRow> Function(int)? rows,
       List<ChartLine> lines = const [],
+      ChartStack? stack,
+      List<ChartPoint>? stackTotal,
     }) {
       final format = valueLabel ?? (v) => formatPercent(v, locale);
       // The processes behind the chart, listed in its tooltip.
@@ -881,7 +948,7 @@ class DashboardPageState extends State<DashboardPage> {
       };
       // The highlighted app's share, from the process lists kept in memory
       // (live spans only: stored spans are averages over minutes).
-      final focused = controller.focusedApp.value;
+      final focused = highlightedApp;
       final focusMetric = stored || focused == null
           ? null
           : switch (which) {
@@ -909,6 +976,8 @@ class DashboardPageState extends State<DashboardPage> {
       return LiveAreaChart(
         lines: lines,
         focus: focus,
+        stack: stack,
+        onHoverApp: stack == null ? null : hoverApp,
         points: history?.average ?? points,
         peaks: history?.peak ?? const [],
         window: span,
@@ -928,6 +997,34 @@ class DashboardPageState extends State<DashboardPage> {
         onSelect: (ms) => _select(ms, which),
         hoverDetail: metric == null
             ? null
+            : stack != null
+            ? (ms) {
+                final i = stack.source.indexAt(ms, tolerance: stackTolerance);
+                if (i == null) return null;
+                // What the stored or listed processes don't explain: the
+                // total line above the areas.
+                final sum = stack.tops.last[i];
+                final total = nearest(
+                  stackTotal ?? const <ChartPoint>[],
+                  ms,
+                  (p) => p.timestampMs,
+                )?.value;
+                final rest = total == null ? 0.0 : total - sum;
+                final notable = switch (metric) {
+                  ProcessMetric.cpu => rest >= 5 && rest >= total! / 5,
+                  ProcessMetric.disk => rest >= 1 << 20 && rest >= total! / 5,
+                  _ => false,
+                };
+                return _StackDetail(
+                  layers: stack.source.layersAt(i),
+                  format: (v) => processValue(metric, v),
+                  highlighted: highlightedApp,
+                  unattributed: notable ? rest : null,
+                  unattributedLabel: metric == ProcessMetric.cpu
+                      ? l10n.unattributedCpu
+                      : l10n.unattributedDisk,
+                );
+              }
             : (ms) {
                 final List<ProcessContribution>? top;
                 if (stored) {
@@ -954,7 +1051,7 @@ class DashboardPageState extends State<DashboardPage> {
                     _ => null,
                   },
                   top: top,
-                  focused: controller.focusedApp.value,
+                  focused: highlightedApp,
                   format: (v) => processValue(metric, v),
                   unattributed: switch (metric) {
                     ProcessMetric.disk => _unattributedDisk(
@@ -1514,6 +1611,23 @@ class DashboardPageState extends State<DashboardPage> {
         ? storedMaxOf(batterySeries.take(1).toList())
         : null;
 
+    // The apps behind CPU, memory, disk and GPU, stacked (section 2.6 of
+    // the concept). Memory is drawn in percent of the RAM.
+    final memoryTotal = latest.memoryTotalBytes;
+    final cpuStack = stackOf(ProcessMetric.cpu);
+    final memoryStack = memoryTotal <= 0
+        ? null
+        : stackOf(ProcessMetric.memory, scale: 100 / memoryTotal);
+    final diskStack = stackOf(ProcessMetric.disk);
+    final gpuStack = stackOf(ProcessMetric.gpu);
+    // The GPU chart keeps room for its apps where processes report GPU use,
+    // so the legend doesn't come and go with the load.
+    final gpuByApp =
+        gpuStack != null ||
+        (!stored &&
+            (controller.processes.value?.any((p) => p.gpuPercent != null) ??
+                false));
+
     Widget chartCard(
       OverviewChart which, {
       required String title,
@@ -1524,6 +1638,8 @@ class DashboardPageState extends State<DashboardPage> {
       List<_DeviceEntry> devices = const [],
       Widget? action,
       bool fit = false,
+      bool byApp = false,
+      ChartStack? apps,
     }) => KeyedSubtree(
       key: _chartKeys[which],
       // Remembers where a click lands, so the moment's details open there.
@@ -1546,6 +1662,14 @@ class DashboardPageState extends State<DashboardPage> {
             tooltip: tooltip,
             legend: legend,
             color: color,
+            appLegend: byApp
+                ? _AppLegend(
+                    stack: apps,
+                    highlighted: highlightedApp,
+                    stored: stored,
+                    onHover: hoverApp,
+                  )
+                : null,
             child: chart,
           ),
         ),
@@ -1565,6 +1689,8 @@ class DashboardPageState extends State<DashboardPage> {
           title: l10n.cpuUsageTitle,
           color: colors.cpu,
           fit: perCore && !stored,
+          byApp: !(perCore && !stored),
+          apps: cpuStack,
           action: _PerCoreSwitch(
             perCore: perCore,
             // Per core is kept for the live span only.
@@ -1584,6 +1710,8 @@ class DashboardPageState extends State<DashboardPage> {
                   controller.cpu,
                   colors.cpu,
                   history: window?.cpu ?? (stored ? StoredSeries.empty : null),
+                  stack: cpuStack,
+                  stackTotal: window?.cpu.average ?? controller.cpu,
                 ),
         ),
       ),
@@ -1598,11 +1726,14 @@ class DashboardPageState extends State<DashboardPage> {
           ),
           title: l10n.memoryUsageTitle,
           color: colors.memory,
+          byApp: true,
+          apps: memoryStack,
           chart: chart(
             OverviewChart.memory,
             controller.memory,
             colors.memory,
             history: window?.memory ?? (stored ? StoredSeries.empty : null),
+            stack: memoryStack,
             tooltipValue: (p) => formatBytes(
               (p.value / 100 * latest.memoryTotalBytes).round(),
               locale,
@@ -1647,11 +1778,15 @@ class DashboardPageState extends State<DashboardPage> {
           value: current(controller.disk, window?.disk, rate),
           title: l10n.diskActivityTitle,
           color: colors.disk,
+          byApp: true,
+          apps: diskStack,
           chart: chart(
             OverviewChart.disk,
             controller.disk,
             colors.disk,
             history: window?.disk ?? (stored ? StoredSeries.empty : null),
+            stack: diskStack,
+            stackTotal: window?.disk.average ?? controller.disk,
             autoScale: true,
             ceiling: niceBytesCeiling,
             valueLabel: rate,
@@ -1702,10 +1837,13 @@ class DashboardPageState extends State<DashboardPage> {
             tooltip: l10n.gpuUsageHint,
             color: colors.gpu,
             devices: gpuEntries,
+            byApp: gpuByApp,
+            apps: gpuStack,
             chart: chart(
               OverviewChart.gpu,
               controller.gpuChart,
               colors.gpu,
+              stack: gpuStack,
               lines: gpuLines,
               rows: gpuTooltip,
               history: window?.gpu ?? (stored ? StoredSeries.empty : null),
@@ -2669,6 +2807,216 @@ class _HoverProcesses extends StatelessWidget {
   }
 }
 
+/// The apps of a stacked chart in one line, each with its colour, then
+/// "Other": names stand next to every swatch, so colour is never the only
+/// signal. Pointing at an app highlights it in all charts.
+class _AppLegend extends StatelessWidget {
+  const _AppLegend({
+    required this.stack,
+    required this.highlighted,
+    required this.stored,
+    required this.onHover,
+  });
+
+  /// `null` while no app used the resource in view.
+  final ChartStack? stack;
+  final String? highlighted;
+
+  /// The chart shows the history: "Other" explains what it holds there.
+  final bool stored;
+  final ValueChanged<String?> onHover;
+
+  /// One line, always there, so the chart doesn't move when apps come and
+  /// go; more apps than fit scroll sideways.
+  static const height = 20.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    final muted = AppTokens.of(context).muted;
+    final colors = ChartColors.of(context);
+    final stack = this.stack;
+    final style = text.bodySmall?.copyWith(color: muted);
+    Widget swatch(Color color) => ExcludeSemantics(
+      child: Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.7),
+          border: Border.all(color: color),
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    );
+    return SizedBox(
+      height: height,
+      child: stack == null
+          ? Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                l10n.stackNoApps,
+                key: const Key('app-legend-empty'),
+                style: style,
+              ),
+            )
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                key: const Key('app-legend'),
+                spacing: 12,
+                children: [
+                  // Bottom of the stack first, as the busiest started out.
+                  for (final (i, name) in stack.source.names.indexed)
+                    MouseRegion(
+                      onEnter: (_) => onHover(name),
+                      onExit: (_) => onHover(null),
+                      child: Tooltip(
+                        message: l10n.stackLegendHint,
+                        waitDuration: const Duration(milliseconds: 800),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            swatch(stack.colors[i]),
+                            const SizedBox(width: 5),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 160),
+                              child: Text(
+                                isOwnProcess(name)
+                                    ? l10n.ownProcessName(name)
+                                    : name,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    highlighted != null &&
+                                        sameApp(name, highlighted!)
+                                    ? style?.copyWith(
+                                        color: colors.textPrimary,
+                                        fontWeight: FontWeight.w700,
+                                      )
+                                    : style,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  Tooltip(
+                    message: stored
+                        ? '${l10n.stackOtherHint}\n\n${l10n.stackStoredHint}'
+                        : l10n.stackOtherHint,
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        swatch(colors.textSecondary),
+                        const SizedBox(width: 5),
+                        Text(l10n.stackOther, style: style),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+/// The stack at the pointed-at moment for a chart's tooltip: each app as
+/// drawn from the top down, "Other", and what no listed process explains.
+class _StackDetail extends StatelessWidget {
+  const _StackDetail({
+    required this.layers,
+    required this.format,
+    this.highlighted,
+    this.unattributed,
+    required this.unattributedLabel,
+  });
+
+  /// From the top of the stack down; `null` names "Other".
+  final List<(String?, double)> layers;
+  final String Function(double) format;
+  final String? highlighted;
+  final double? unattributed;
+  final String unattributedLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = ChartColors.of(context);
+    final small = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: colors.textPrimary);
+    final muted = small?.copyWith(color: AppTokens.of(context).muted);
+    final number = small?.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    Widget row(Widget swatch, String label, TextStyle? style, double value) =>
+        Row(
+          children: [
+            swatch,
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                label,
+                style: style,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(format(value), style: number),
+          ],
+        );
+    return Column(
+      key: const Key('chart-tooltip-stack'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.stackTooltipTitle, style: muted),
+        const SizedBox(height: 2),
+        // Above the stack, as the gap between the areas and the total line.
+        if (unattributed case final rest?)
+          KeyedSubtree(
+            key: const Key('chart-tooltip-unattributed'),
+            child: row(
+              const SizedBox(width: 8),
+              unattributedLabel,
+              muted?.copyWith(fontStyle: FontStyle.italic),
+              rest,
+            ),
+          ),
+        for (final (name, value) in layers)
+          if (name == null)
+            row(
+              ExcludeSemantics(
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: colors.textSecondary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+              l10n.stackOther,
+              muted,
+              value,
+            )
+          else
+            row(
+              ProcessSwatch(name: name),
+              isOwnProcess(name) ? l10n.ownProcessName(name) : name,
+              highlighted != null && sameApp(name, highlighted!)
+                  ? small?.copyWith(fontWeight: FontWeight.w700)
+                  : small,
+              value,
+            ),
+        const SizedBox(height: 4),
+        Text(l10n.chartTooltipClickHint, style: muted),
+      ],
+    );
+  }
+}
+
 class _TopProcessesCard extends StatelessWidget {
   const _TopProcessesCard({
     required this.time,
@@ -3173,10 +3521,14 @@ class _ChartCard extends StatelessWidget {
     this.color,
     this.action,
     this.fit = false,
+    this.appLegend,
   });
 
   final String title;
   final Widget child;
+
+  /// The apps of a stacked chart, under the title (and the devices).
+  final Widget? appLegend;
 
   /// The child takes the height it needs instead of the charts' height.
   final bool fit;
@@ -3281,6 +3633,10 @@ class _ChartCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       _DeviceLegend(entries: devices),
                     ],
+                    if (appLegend != null) ...[
+                      const SizedBox(height: 2),
+                      appLegend!,
+                    ],
                   ],
                 );
               },
@@ -3294,7 +3650,8 @@ class _ChartCard extends StatelessWidget {
               SizedBox(
                 height:
                     ChartHeight.of(context) -
-                    (devices.isEmpty ? 0 : _DeviceLegend.height + 2),
+                    (devices.isEmpty ? 0 : _DeviceLegend.height + 2) -
+                    (appLegend == null ? 0 : _AppLegend.height + 2),
                 child: child,
               ),
           ],

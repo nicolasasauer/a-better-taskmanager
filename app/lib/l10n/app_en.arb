@@ -2839,13 +2839,37 @@
       }
     }
   },
-  "focusChipHint": "The app's share is drawn as a wide line in the CPU, memory and disk charts, and its rows stand out in the lists. Click to stop highlighting.",
+  "focusChipHint": "The app's area stands out in the stacked CPU, memory, disk and GPU charts (a wide line where it isn't among the five shown), and its rows stand out in the lists. Click to stop highlighting.",
   "@focusChipHint": {
     "description": "Tooltip of the highlight chip in live spans."
   },
-  "focusChipStoredHint": "Longer spans show averages from the history, so the app's line is drawn for the live spans only; its rows still stand out in the lists. Click to stop highlighting.",
+  "focusChipStoredHint": "Longer spans show averages from the history: the app's area stands out where it is among the five apps shown; its rows still stand out in the lists. Click to stop highlighting.",
   "@focusChipStoredHint": {
     "description": "Tooltip of the highlight chip in stored (longer) spans."
+  },
+  "stackTooltipTitle": "By app",
+  "@stackTooltipTitle": {
+    "description": "Heading of a stacked chart's tooltip: the apps' shares at the pointed-at moment, as stacked."
+  },
+  "stackOther": "Other",
+  "@stackOther": {
+    "description": "The grey layer of a stacked chart: all apps not shown on their own, added up."
+  },
+  "stackOtherHint": "All other apps added up. The chart shows the five apps that used the most in the visible span on their own; they keep their place and colour while you scroll or zoom a little.",
+  "@stackOtherHint": {
+    "description": "Tooltip of 'Other' in a stacked chart's legend."
+  },
+  "stackStoredHint": "The history keeps only the busiest processes of each moment, so in longer spans the apps can add up to less than the total line.",
+  "@stackStoredHint": {
+    "description": "Added to the tooltip of 'Other' in stored (longer) spans."
+  },
+  "stackLegendHint": "Point at an app here or at its area in a chart to highlight it in all charts.",
+  "@stackLegendHint": {
+    "description": "Tooltip of an app in a stacked chart's legend."
+  },
+  "stackNoApps": "No app used it in this span",
+  "@stackNoApps": {
+    "description": "Legend of a stacked chart while no app used the resource in the visible span (e.g. an idle disk)."
   },
   "overviewSummary": "Summary",
   "overviewSummaryHint": "CPU and memory over time – a tile above shows all charts of its resource.",

@@ -88,6 +88,22 @@ Future<List<HistoryProcess>> historyProcessesAt({
   toleranceMs: toleranceMs,
 );
 
+/// What the `limit` busiest apps used between `from_ms` and `to_ms`, in the
+/// spans of [`history_points`]: CPU (percent), memory (bytes), disk (bytes
+/// per second) and GPU (percent), in this order. The background service's
+/// history fills spans the app didn't record.
+Future<List<HistoryAppPoints>> historyAppPoints({
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+  required int maxPoints,
+  required int limit,
+}) => RustLib.instance.api.crateApiHistoryHistoryAppPoints(
+  fromMs: fromMs,
+  toMs: toMs,
+  maxPoints: maxPoints,
+  limit: limit,
+);
+
 /// Stored events between `from_ms` and `to_ms`, oldest first. The
 /// background service's file events (big new files, growing caches) are
 /// added, unless the app noticed the same itself.
@@ -102,6 +118,56 @@ Future<List<HistoryEvent>> historyEvents({
 /// Timestamp of the oldest stored data, if any.
 Future<PlatformInt64?> historyOldestMs() =>
     RustLib.instance.api.crateApiHistoryHistoryOldestMs();
+
+/// What the apps used over a window, span by span (see
+/// `HistoryStore::app_points`).
+class HistoryAppPoints {
+  /// Start of each span with stored processes, oldest first.
+  final Int64List timestampsMs;
+
+  /// The busiest apps over the window, busiest first.
+  final List<HistoryAppSeries> apps;
+
+  /// All other stored apps, added up per span.
+  final Float32List rest;
+
+  const HistoryAppPoints({
+    required this.timestampsMs,
+    required this.apps,
+    required this.rest,
+  });
+
+  @override
+  int get hashCode => timestampsMs.hashCode ^ apps.hashCode ^ rest.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HistoryAppPoints &&
+          runtimeType == other.runtimeType &&
+          timestampsMs == other.timestampsMs &&
+          apps == other.apps &&
+          rest == other.rest;
+}
+
+/// One app's values, one per span of [`HistoryAppPoints::timestamps_ms`].
+class HistoryAppSeries {
+  final String name;
+  final Float32List values;
+
+  const HistoryAppSeries({required this.name, required this.values});
+
+  @override
+  int get hashCode => name.hashCode ^ values.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HistoryAppSeries &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          values == other.values;
+}
 
 /// One drive, adapter or GPU engine type over time.
 class HistoryDeviceSeries {

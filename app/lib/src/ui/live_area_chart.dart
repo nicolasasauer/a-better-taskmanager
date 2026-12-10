@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/app_stacks.dart';
 import '../model/devices.dart';
 import '../model/monitor_controller.dart';
 import '../util/format.dart';
@@ -58,6 +59,8 @@ class LiveAreaChart extends StatefulWidget {
     this.lineStyle = ChartLineStyle.smooth,
     this.lines = const [],
     this.focus,
+    this.stack,
+    this.onHoverApp,
   });
 
   /// Points ordered from oldest to newest.
@@ -159,6 +162,15 @@ class LiveAreaChart extends StatefulWidget {
   /// steps back (muted towards grey); `null` for no highlight.
   final ChartLine? focus;
 
+  /// The load split by app, drawn as stacked areas under [points] (then
+  /// drawn as a line only: the total, which the apps can stay below).
+  final ChartStack? stack;
+
+  /// Called with the app whose area is under the pointer when it changes,
+  /// and with `null` over "Other", outside the areas or when the pointer
+  /// leaves, so all charts can highlight it.
+  final ValueChanged<String?>? onHoverApp;
+
   @override
   State<LiveAreaChart> createState() => _LiveAreaChartState();
 }
@@ -172,6 +184,15 @@ const minZoomDrag = 8.0;
 class _LiveAreaChartState extends State<LiveAreaChart> {
   double? _hoverX;
 
+  /// The app last reported to [LiveAreaChart.onHoverApp].
+  String? _hoverApp;
+
+  void _reportApp(String? app) {
+    if (app == _hoverApp) return;
+    _hoverApp = app;
+    widget.onHoverApp?.call(app);
+  }
+
   /// The moment last reported to [LiveAreaChart.onHoverMoment].
   int? _hoverMs;
 
@@ -179,9 +200,20 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
   /// whether left of its moment.
   (Rect, bool)? _tooltip;
 
-  void _hoverAt(double? x, _ChartGeometry geometry, List<ChartPoint> points) {
+  void _hoverAt(
+    double? x,
+    _ChartGeometry geometry,
+    List<ChartPoint> points, {
+    double? y,
+  }) {
     setState(() => _hoverX = x);
     if (x == null) _tooltip = null;
+    final stack = widget.stack;
+    _reportApp(
+      x == null || y == null || stack == null
+          ? null
+          : stack.appAt(geometry.msFor(x), geometry.valueFor(y)),
+    );
     final i = x == null ? null : geometry.indexAt(x, points);
     final ms = i == null ? null : points[i].timestampMs;
     if (ms == _hoverMs) return;
@@ -231,14 +263,18 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
     };
     final valueLabel =
         widget.valueLabel ?? (double v) => formatPercent(v, locale);
+    final stack = widget.stack;
     final maxValue = widget.autoScale
         ? widget.ceiling(
-            [
-              ...points,
-              ...peaks,
-              for (final l in lines) ...l.points,
-              ...?focus?.points,
-            ].fold(0.0, (m, p) => math.max(m, p.value)),
+            math.max(
+              [
+                ...points,
+                ...peaks,
+                for (final l in lines) ...l.points,
+                ...?focus?.points,
+              ].fold(0.0, (m, p) => math.max(m, p.value)),
+              stack?.highest(endMs - widget.window.inMilliseconds, endMs) ?? 0,
+            ),
           )
         : 100.0;
     final axisLabel = widget.axisLabel ?? valueLabel;
@@ -326,7 +362,12 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                 widget.onMouseInside?.call(true);
               }
             },
-            onHover: (e) => _hoverAt(e.localPosition.dx, geometry, points),
+            onHover: (e) => _hoverAt(
+              e.localPosition.dx,
+              geometry,
+              points,
+              y: e.localPosition.dy,
+            ),
             onExit: (e) {
               _hoverAt(null, geometry, points);
               if (e.kind == PointerDeviceKind.mouse) {
@@ -395,6 +436,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                         peaks: peaks,
                         lines: lines,
                         focus: focus,
+                        stack: stack,
                         geometry: geometry,
                         lineStyle: widget.lineStyle,
                         color: widget.color,
@@ -528,6 +570,10 @@ class _ChartGeometry {
 
   Offset pointFor(ChartPoint p) => Offset(xFor(p.timestampMs), yFor(p.value));
 
+  /// The value at pixel row [y].
+  double valueFor(double y) =>
+      plot.height <= 0 ? 0 : (plot.bottom - y) / plot.height * maxValue;
+
   /// The timestamp at pixel column [x].
   int msFor(double x) {
     if (plot.width <= 0) return newestMs;
@@ -559,6 +605,7 @@ class _AreaChartPainter extends CustomPainter {
     required this.peaks,
     required this.lines,
     required this.focus,
+    required this.stack,
     required this.geometry,
     required this.lineStyle,
     required this.color,
@@ -579,6 +626,7 @@ class _AreaChartPainter extends CustomPainter {
   final List<ChartPoint> peaks;
   final List<ChartLine> lines;
   final ChartLine? focus;
+  final ChartStack? stack;
   final _ChartGeometry geometry;
   final ChartLineStyle lineStyle;
   final Color color;
@@ -711,6 +759,7 @@ class _AreaChartPainter extends CustomPainter {
       );
     }
 
+    _paintStack(canvas);
     if (lines.isNotEmpty) {
       _paintLines(canvas);
       _paintFocus(canvas);
@@ -719,6 +768,7 @@ class _AreaChartPainter extends CustomPainter {
     if (points.isEmpty) return;
     // With an app highlighted, the total steps back.
     final color = _muted(this.color);
+    final stacked = stack != null && !stack!.isEmpty;
 
     final n = points.length;
     final line = _lineThrough(points, plot.width);
@@ -729,18 +779,21 @@ class _AreaChartPainter extends CustomPainter {
       ..lineTo(geometry.xFor(points.last.timestampMs), plot.bottom)
       ..lineTo(geometry.xFor(points.first.timestampMs), plot.bottom)
       ..close();
-    canvas.drawPath(
-      area,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            color.withValues(alpha: 0.35),
-            color.withValues(alpha: 0.04),
-          ],
-        ).createShader(plot),
-    );
+    // Over stacked apps the total is a line only: the apps fill the area.
+    if (!stacked) {
+      canvas.drawPath(
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              color.withValues(alpha: 0.35),
+              color.withValues(alpha: 0.04),
+            ],
+          ).createShader(plot),
+      );
+    }
     canvas.drawPath(
       line,
       Paint()
@@ -790,9 +843,57 @@ class _AreaChartPainter extends CustomPainter {
   }
 
   /// [c] as it shows behind a highlighted app: towards grey and lighter.
-  Color _muted(Color c) => focus == null
+  Color _muted(Color c) => focus == null && stack?.highlighted == null
       ? c
       : Color.lerp(c, colors.textSecondary, 0.65)!.withValues(alpha: 0.7);
+
+  /// The apps' areas, stacked bottom up, each with a thin edge on top so
+  /// neighbours stay apart without colour alone. With an app highlighted,
+  /// its area is strong and the others step back.
+  void _paintStack(Canvas canvas) {
+    final stack = this.stack;
+    if (stack == null || stack.isEmpty) return;
+    final plot = geometry.plot;
+    final (start, end) = stack.visible(
+      geometry.newestMs - geometry.window.inMilliseconds,
+      geometry.newestMs,
+    );
+    if (end - start < 1) return;
+    final xs = [
+      for (var j = start; j < end; j++) geometry.xFor(stack.timestampsMs[j]),
+    ];
+    final highlighted = stack.highlightedLayer;
+    canvas.save();
+    canvas.clipRect(plot);
+    for (var i = 0; i < stack.tops.length; i++) {
+      final top = stack.tops[i];
+      final below = i == 0 ? null : stack.tops[i - 1];
+      final path = Path()..moveTo(xs.first, geometry.yFor(top[start]));
+      for (var j = start + 1; j < end; j++) {
+        path.lineTo(xs[j - start], geometry.yFor(top[j]));
+      }
+      final edge = Path.from(path);
+      for (var j = end - 1; j >= start; j--) {
+        path.lineTo(xs[j - start], geometry.yFor(below?[j] ?? 0));
+      }
+      path.close();
+      final base = stack.colors[i];
+      final strong = highlighted == null || highlighted == i;
+      final fill = strong
+          ? base.withValues(alpha: highlighted == i ? 0.8 : 0.5)
+          : Color.lerp(base, colors.textSecondary, 0.7)!.withValues(alpha: 0.3);
+      canvas.drawPath(path, Paint()..color = fill);
+      canvas.drawPath(
+        edge,
+        Paint()
+          ..color = strong ? base : fill
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = highlighted == i ? 2 : 1
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+    canvas.restore();
+  }
 
   /// The highlighted app's line, wide and with a ring of the surface around
   /// it so it stays visible on the area below; a dot at the hovered moment
@@ -800,6 +901,8 @@ class _AreaChartPainter extends CustomPainter {
   void _paintFocus(Canvas canvas) {
     final focus = this.focus;
     if (focus == null || focus.points.isEmpty) return;
+    // An app with its own area is highlighted there.
+    if (stack?.highlightedLayer != null) return;
     final plot = geometry.plot;
     final path = _lineThrough(focus.points, plot.width);
     canvas.save();
@@ -906,6 +1009,7 @@ class _AreaChartPainter extends CustomPainter {
       !identical(old.peaks, peaks) ||
       !listEquals(old.lines, lines) ||
       old.focus != focus ||
+      old.stack != stack ||
       old.hoverIndex != hoverIndex ||
       old.hoverMarkerX != hoverMarkerX ||
       old.dragSpan != dragSpan ||
@@ -1251,6 +1355,140 @@ class ChartLine {
 
   @override
   int get hashCode => Object.hash(points.length, color, dash?.length);
+}
+
+/// Areas stacked on each other: the apps of an [AppStack] (bottom first)
+/// with "Other" on top, in chart units (e.g. memory in percent of the RAM).
+@immutable
+class ChartStack {
+  const ChartStack._(
+    this.source,
+    this.timestampsMs,
+    this.apps,
+    this.colors,
+    this.tops,
+    this.highlighted,
+    this.tolerance,
+  );
+
+  /// [stack] scaled by [scale] into chart units, each app in its fixed
+  /// colour ([colorOf]) and "Other" in [otherColor]; [highlighted] (an app
+  /// name) is drawn strong and the other areas step back.
+  factory ChartStack.of(
+    AppStack stack, {
+    required Color Function(String app) colorOf,
+    required Color otherColor,
+    double scale = 1,
+    String? highlighted,
+    int tolerance = 5000,
+  }) {
+    final n = stack.timestampsMs.length;
+    final tops = <Float64List>[];
+    var sum = Float64List(n);
+    for (final layer in [...stack.values, stack.other]) {
+      final top = Float64List(n);
+      for (var j = 0; j < n; j++) {
+        top[j] = sum[j] + layer[j] * scale;
+      }
+      tops.add(top);
+      sum = top;
+    }
+    return ChartStack._(
+      stack,
+      stack.timestampsMs,
+      [...stack.names, null],
+      [for (final name in stack.names) colorOf(name), otherColor],
+      tops,
+      highlighted?.toLowerCase(),
+      tolerance,
+    );
+  }
+
+  /// What the stack was made from, for its tooltip.
+  final AppStack source;
+
+  final Int64List timestampsMs;
+
+  /// The app of each layer, bottom first; `null` for "Other".
+  final List<String?> apps;
+  final List<Color> colors;
+
+  /// The upper edge of each layer, one value per moment.
+  final List<Float64List> tops;
+
+  /// The highlighted app (lower case), if any.
+  final String? highlighted;
+
+  /// How far (in milliseconds) a moment of the stack may lie from a
+  /// pointed-at time to count for it.
+  final int tolerance;
+
+  bool get isEmpty => timestampsMs.isEmpty;
+
+  /// The layer of the [highlighted] app, if it has one.
+  int? get highlightedLayer {
+    final h = highlighted;
+    if (h == null) return null;
+    for (var i = 0; i < apps.length; i++) {
+      if (apps[i]?.toLowerCase() == h) return i;
+    }
+    return null;
+  }
+
+  /// The moments to draw for [fromMs] to [toMs]: those inside and one on
+  /// each side, as `[start, end)`.
+  (int, int) visible(int fromMs, int toMs) {
+    int lowerBound(int ms) {
+      var lo = 0;
+      var hi = timestampsMs.length;
+      while (lo < hi) {
+        final mid = (lo + hi) >> 1;
+        if (timestampsMs[mid] < ms) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      return lo;
+    }
+
+    return (
+      math.max(0, lowerBound(fromMs) - 1),
+      math.min(timestampsMs.length, lowerBound(toMs + 1) + 1),
+    );
+  }
+
+  /// The top of the stack's highest moment from [fromMs] to [toMs].
+  double highest(int fromMs, int toMs) {
+    if (tops.isEmpty) return 0;
+    final (start, end) = visible(fromMs, toMs);
+    var max = 0.0;
+    for (var j = start; j < end; j++) {
+      max = math.max(max, tops.last[j]);
+    }
+    return max;
+  }
+
+  /// The app whose area holds [value] at the moment closest to [atMs], or
+  /// `null` over "Other", above the stack or without a moment near.
+  String? appAt(int atMs, double value) {
+    final i = source.indexAt(atMs, tolerance: tolerance);
+    if (i == null || value < 0) return null;
+    for (var layer = 0; layer < tops.length; layer++) {
+      if (value <= tops[layer][i]) return apps[layer];
+    }
+    return null;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChartStack &&
+      identical(other.source, source) &&
+      other.highlighted == highlighted &&
+      listEquals(other.colors, colors);
+
+  @override
+  int get hashCode => Object.hash(identityHashCode(source), highlighted);
 }
 
 /// [path] cut into dashes and gaps of [pattern] lengths.

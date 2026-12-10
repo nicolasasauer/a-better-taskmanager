@@ -196,6 +196,68 @@ void main() {
     expect(chart.markers, [now - 30 * 60000]);
   });
 
+  testWidgets('a stored span stacks the apps from the history', (tester) async {
+    HistoryAppPoints apps(List<(String, double)> each, double rest) =>
+        HistoryAppPoints(
+          timestampsMs: Int64List.fromList([
+            for (var i = 0; i < 60; i++) now - hour + i * 60000,
+          ]),
+          apps: [
+            for (final (name, value) in each)
+              HistoryAppSeries(
+                name: name,
+                values: Float32List.fromList(List.filled(60, value)),
+              ),
+          ],
+          rest: Float32List.fromList(List.filled(60, rest)),
+        );
+    history.storedApps = [
+      apps([('cl.exe', 6), ('explorer.exe', 1), ('a', 0.5)], 0.25),
+      apps([('cl.exe', 300.0 * (1 << 20))], 0),
+      apps([], 0),
+      apps([], 0),
+    ];
+    await pump(tester);
+    await tester.tap(find.text('1 h'));
+    await tester.pumpAndSettle();
+
+    final stack = cpuChart(tester).stack!;
+    expect(stack.apps, ['cl.exe', 'explorer.exe', 'a', null]);
+    expect(stack.tops.last.first, 7.75);
+    expect(stack.timestampsMs, hasLength(60));
+    // The history keeps the busiest processes only: "Other" says so.
+    final other = find.descendant(
+      of: find.byKey(const Key('chart-cpu')),
+      matching: find.text('Other'),
+    );
+    expect(other, findsOneWidget);
+    final tip = tester.widget<Tooltip>(
+      find.ancestor(of: other, matching: find.byType(Tooltip)).first,
+    );
+    expect(tip.message, contains('only the busiest processes'));
+
+    // Hovering a minute lists its apps, as stacked.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    final rect = tester.getRect(find.byType(LiveAreaChart).first);
+    await mouse.moveTo(Offset(rect.center.dx, rect.bottom - 24));
+    await tester.pumpAndSettle();
+    final popup = find.byKey(const Key('chart-tooltip-stack'));
+    expect(popup, findsOneWidget);
+    expect(
+      find.descendant(of: popup, matching: find.text('explorer.exe')),
+      findsOneWidget,
+    );
+    expect(controller.hoveredApp.value, 'cl.exe');
+
+    // A disk without apps in the span says so, keeping its place.
+    await tester.tap(find.byKey(const Key('stat-disk')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app-legend-empty')), findsOneWidget);
+    expect(find.text('No app used it in this span'), findsOneWidget);
+  });
+
   testWidgets('clicking a stored moment loads its processes', (tester) async {
     await pump(tester);
     await tester.tap(find.text('1 h'));

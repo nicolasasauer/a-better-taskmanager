@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 
 import '../rust/api/monitor.dart';
+import 'app_stacks.dart';
 import 'monitor_controller.dart' show ChartPoint;
 
 /// What a process contributed to, for "who caused this?" lookups.
@@ -72,6 +73,7 @@ class ProcessHistory {
   final Map<int, String> _names = {};
   final Map<int, int> _lastSeenMs = {};
   final Map<(String, ProcessMetric), _AppSeries> _apps = {};
+  final _stacks = LiveAppStacks(metrics: ProcessMetric.values.length);
 
   int get length => _frames.length;
   bool get isEmpty => _frames.isEmpty;
@@ -80,12 +82,22 @@ class ProcessHistory {
   /// newest one are ignored.
   void add(int timestampMs, List<ProcessSample> processes) {
     if (_frames.isNotEmpty && timestampMs < _frames.last.timestampMs) return;
-    _frames.addLast(_Frame(timestampMs, processes));
+    final frame = _Frame(timestampMs, processes);
+    _frames.addLast(frame);
     for (final p in processes) {
       _names[p.pid] = p.name;
       _lastSeenMs[p.pid] = timestampMs;
     }
+    _stacks.add(
+      timestampMs,
+      [for (final p in processes) p.name],
+      [
+        for (final m in ProcessMetric.values)
+          [for (var i = 0; i < processes.length; i++) frame.valueAt(m, i)],
+      ],
+    );
     final oldest = timestampMs - retention.inMilliseconds;
+    _stacks.dropBefore(oldest);
     var dropped = false;
     while (_frames.first.timestampMs < oldest) {
       _frames.removeFirst();
@@ -197,6 +209,16 @@ class ProcessHistory {
     if (changed) series.points = List.unmodifiable(points);
     return series.points;
   }
+
+  /// [metric] per app (processes added up by program name) in the lists
+  /// from [fromMs] to [toMs], the busiest apps on their own and the rest as
+  /// "Other"; see [LiveAppStacks.stack] for [previous] and the caching.
+  AppStack appStack(
+    ProcessMetric metric,
+    int fromMs,
+    int toMs, {
+    List<String> previous = const [],
+  }) => _stacks.stack(metric.index, fromMs, toMs, previous: previous);
 
   /// The disk rate of all processes in the list that covers [timestampMs],
   /// with the interval it is an average over: from the list before it (or

@@ -98,6 +98,14 @@ class MonitorController extends ChangeNotifier {
   /// across restarts.
   final ValueNotifier<String?> focusedApp = ValueNotifier(null);
 
+  /// The app whose area in a stacked chart is under the pointer, or `null`:
+  /// highlighted in all charts while pointed at, ahead of [focusedApp].
+  final ValueNotifier<String?> hoveredApp = ValueNotifier(null);
+
+  /// The app the charts highlight now: the one pointed at, else the chosen
+  /// one.
+  String? get highlightedApp => hoveredApp.value ?? focusedApp.value;
+
   /// Highlights the app [name] everywhere, or ends the highlight when it is
   /// already the highlighted one (or [name] is `null`).
   void toggleFocus(String? name) {
@@ -507,6 +515,7 @@ class MonitorController extends ChangeNotifier {
     _subscription.cancel();
     processes.dispose();
     focusedApp.dispose();
+    hoveredApp.dispose();
     super.dispose();
   }
 }

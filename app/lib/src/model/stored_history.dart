@@ -1,7 +1,11 @@
+import 'package:flutter/foundation.dart';
+
 import '../rust/api/history.dart';
+import 'app_stacks.dart';
 import 'events.dart';
 import 'devices.dart';
 import 'monitor_controller.dart';
+import 'process_history.dart' show ProcessMetric;
 
 /// Averages and peaks of one metric over a time window.
 class StoredSeries {
@@ -24,6 +28,7 @@ class StoredWindow {
     this.events = const [],
     this.oldestMs,
     List<HistoryDeviceSeries> devices = const [],
+    this._apps = const [],
   }) : _points = points,
        drives = _devices(devices, 0),
        adapters = _devices(devices, 1),
@@ -47,6 +52,46 @@ class StoredWindow {
   final int fromMs;
   final int toMs;
   final List<HistoryPointSample> _points;
+  final List<HistoryAppPoints> _apps;
+
+  /// Which entry of the stored app points holds a metric.
+  static const _appMetrics = [
+    ProcessMetric.cpu,
+    ProcessMetric.memory,
+    ProcessMetric.disk,
+    ProcessMetric.gpu,
+  ];
+
+  final _stacks = <ProcessMetric, (int, AppStack)>{};
+
+  /// [metric] per app over the window (CPU, memory, disk or GPU), the
+  /// busiest apps on their own and the rest as "Other"; empty for another
+  /// metric or history without processes. The same object is returned
+  /// while [previous] stays the same.
+  AppStack appStack(ProcessMetric metric, {List<String> previous = const []}) {
+    final index = _appMetrics.indexOf(metric);
+    if (index < 0 || index >= _apps.length) return AppStack.empty;
+    final key = Object.hashAll(previous);
+    final hit = _stacks[metric];
+    if (hit != null && hit.$1 == key) return hit.$2;
+    final points = _apps[index];
+    final stack = points.timestampsMs.isEmpty
+        ? AppStack.empty
+        : AppStack.of(
+            timestampsMs: Int64List.fromList([
+              for (final t in points.timestampsMs) t.toInt(),
+            ]),
+            apps: {
+              for (final a in points.apps)
+                a.name.toLowerCase(): (a.name, a.values),
+            },
+            rest: points.rest,
+            previous: previous,
+          );
+    _stacks[metric] = (key, stack);
+    return stack;
+  }
+
   final List<MonitorEvent> events;
 
   /// When the oldest stored data was recorded, if any.

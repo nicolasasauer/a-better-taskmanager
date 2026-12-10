@@ -16,6 +16,9 @@ class FakeHistory implements HistoryService {
   List<HistoryPointSample> stored = [];
   List<HistoryProcess> storedProcesses = [];
   List<HistoryDeviceSeries> storedDevices = [];
+
+  /// Per metric (CPU, memory, disk, GPU); empty for none.
+  List<HistoryAppPoints> storedApps = [];
   List<MonitorEvent> storedEvents = [];
 
   /// The queries made, as `(fromMs, toMs)`.
@@ -54,6 +57,14 @@ class FakeHistory implements HistoryService {
     int toMs,
     int maxPoints,
   ) async => storedDevices;
+
+  @override
+  Future<List<HistoryAppPoints>> appPoints(
+    int fromMs,
+    int toMs,
+    int maxPoints, {
+    int limit = 12,
+  }) async => storedApps;
 
   @override
   Future<List<HistoryPointSample>> points(

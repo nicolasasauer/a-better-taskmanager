@@ -1049,16 +1049,17 @@ void main() {
     expect(find.text('Paging between memory and disk'), findsNothing);
     await _open(tester, 'stat-pressure');
     expect(find.text('Paging between memory and disk'), findsOneWidget);
-    // Said in the first line too, with the program using the most memory.
+    // Said in the first line too, at the red light.
     expect(
       find.descendant(
         of: find.byKey(const Key('status-headline')),
         matching: find.text(
-          'Memory is running out – the system is moving it to the disk',
+          'At its limit: memory is full, the system moves it to the disk',
         ),
       ),
       findsOneWidget,
     );
+    expect(find.byKey(const Key('traffic-light-strained-on')), findsOneWidget);
     final tooltip = tester.widget<Tooltip>(
       find.descendant(of: tile, matching: find.byType(Tooltip)).first,
     );
@@ -1638,17 +1639,25 @@ void main() {
       of: find.byKey(const Key('status-headline')),
       matching: find.text(text),
     );
+    String line(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const Key('status-line'))).data!;
+    String detail(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const Key('status-detail'))).data!;
 
-    testWidgets('says all is quiet, in English and German', (tester) async {
+    testWidgets('says all is quiet with a green light, in English and German', (
+      tester,
+    ) async {
       await tester.pumpWidget(shell());
       stream.add(sample(t: 0, cpu: 10, processes: [process(1, 'idle')]));
       await tester.pumpAndSettle();
       expect(inStatus('All quiet'), findsOneWidget);
-      expect(
-        inStatus('Nothing is putting much load on the computer right now.'),
-        findsOneWidget,
-      );
+      expect(inStatus('Nothing is slowing the computer down.'), findsOneWidget);
+      expect(find.byKey(const Key('traffic-light-calm-on')), findsOneWidget);
       expect(find.byKey(const Key('status-open-process')), findsNothing);
+      expect(
+        tester.getSemantics(find.byKey(const Key('traffic-light'))).label,
+        'Status: All quiet',
+      );
 
       await tester.pumpWidget(shell(locale: const Locale('de')));
       await tester.pumpAndSettle();
@@ -1661,6 +1670,7 @@ void main() {
       stream.add(sample(t: 0, cpu: 10, processes: [process(1, 'idle')]));
       await tester.pumpAndSettle();
       final tiles = tester.getRect(find.byKey(const Key('kpi-strip')));
+      final status = tester.getRect(find.byKey(const Key('status-headline')));
       for (var t = 1000; t <= 6000; t += 1000) {
         stream.add(
           sample(
@@ -1676,14 +1686,58 @@ void main() {
         );
       }
       await tester.pumpAndSettle();
-      expect(inStatus('The processor is very busy (95%)'), findsOneWidget);
       // Its processes added up.
-      expect(inStatus('Mostly compiler (80.0%)'), findsOneWidget);
+      expect(inStatus('At its limit: compiler uses 80% CPU'), findsOneWidget);
+      expect(
+        find.byKey(const Key('traffic-light-strained-on')),
+        findsOneWidget,
+      );
+      expect(
+        inStatus('This is probably why the computer is slow.'),
+        findsOneWidget,
+      );
       expect(tester.getRect(find.byKey(const Key('kpi-strip'))), tiles);
+      expect(tester.getRect(find.byKey(const Key('status-headline'))), status);
 
       await tester.tap(find.byKey(const Key('status-open-process')));
       await tester.pumpAndSettle();
       expect(find.byType(ProcessDetailsSheet), findsOneWidget);
+    });
+
+    testWidgets('names two loads in one sentence, in German too', (
+      tester,
+    ) async {
+      Future<void> feed() async {
+        for (var t = 0; t <= 3000; t += 1000) {
+          stream.add(
+            sample(
+              t: t,
+              cpu: 85,
+              drives: [drive('0 C:', active: 100, read: 50 << 20)],
+              processes: [
+                process(1, 'chrome', cpu: 62),
+                process(2, 'backup', write: 40 << 20),
+              ],
+            ),
+          );
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpWidget(shell());
+      await feed();
+      expect(
+        line(tester),
+        'At its limit: Disk 0 (C:) is 100% active, mostly backup, '
+        'chrome uses 62% CPU',
+      );
+      await tester.pumpWidget(shell(locale: const Locale('de')));
+      await tester.pumpAndSettle();
+      expect(
+        line(tester),
+        'Am Limit: Datenträger 0 (C:) ist zu 100 % aktiv, vor allem '
+        'durch backup, chrome nutzt 62 % der CPU',
+      );
     });
 
     testWidgets('shows a load at once and keeps it until clearly lower', (
@@ -1706,16 +1760,42 @@ void main() {
       await feed(0, 5000, 10);
       expect(inStatus('All quiet'), findsOneWidget);
       // Two seconds of load are enough.
-      await feed(6000, 8000, 95);
-      expect(inStatus('The processor is very busy (95%)'), findsOneWidget);
+      await feed(6000, 8000, 85);
+      expect(inStatus('Busy: game uses 85% CPU'), findsOneWidget);
+      expect(find.byKey(const Key('traffic-light-busy-on')), findsOneWidget);
       // Just below the limit: still said.
-      await feed(9000, 11000, 80);
-      expect(inStatus('The processor is very busy (80%)'), findsOneWidget);
-      await feed(12000, 14000, 70);
+      await feed(9000, 11000, 75);
+      expect(inStatus('Busy: game uses 75% CPU'), findsOneWidget);
+      await feed(12000, 14000, 65);
       expect(inStatus('All quiet'), findsOneWidget);
       // Below the limit from quiet: not said.
-      await feed(15000, 17000, 80);
+      await feed(15000, 17000, 75);
       expect(inStatus('All quiet'), findsOneWidget);
+    });
+
+    testWidgets('changes at most once a second', (tester) async {
+      await tester.pumpWidget(shell());
+      stream.add(sample(t: 0, cpu: 10, processes: [process(1, 'game')]));
+      await tester.pumpAndSettle();
+      expect(inStatus('All quiet'), findsOneWidget);
+      // A load from 100 ms on, sampled ten times a second.
+      for (var t = 100; t <= 900; t += 100) {
+        stream.add(
+          sample(
+            t: t,
+            cpu: 99,
+            processes: t % 500 == 0 ? [process(1, 'game', cpu: 99)] : null,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(inStatus('All quiet'), findsOneWidget, reason: 'at $t ms');
+      }
+      stream.add(
+        sample(t: 1000, cpu: 99, processes: [process(1, 'game', cpu: 99)]),
+      );
+      await tester.pumpAndSettle();
+      // Averaged over the last two seconds, with the quiet start.
+      expect(line(tester), startsWith('Busy: game uses'));
     });
 
     testWidgets('names a drive at its limit', (tester) async {
@@ -1732,10 +1812,65 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(
-        inStatus('Disk 0 (C:) is at its limit (100% active)'),
+        inStatus('At its limit: Disk 0 (C:) is 100% active, mostly backup'),
         findsOneWidget,
       );
-      expect(inStatus('Mostly backup (40.0 MB/s)'), findsOneWidget);
+    });
+
+    testWidgets('describes the moment picked and the span shown while paused', (
+      tester,
+    ) async {
+      await tester.pumpWidget(shell());
+      bool spike(int t) => t >= 25000 && t <= 35000;
+      for (var t = 0; t <= 120000; t += 1000) {
+        stream.add(
+          sample(
+            t: t,
+            cpu: spike(t) ? 95 : 10,
+            processes: [
+              process(1, 'idle', cpu: 1),
+              if (spike(t)) process(2, 'spike', cpu: 90),
+            ],
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(inStatus('All quiet'), findsOneWidget);
+      final status = tester.getRect(find.byKey(const Key('status-headline')));
+      await tester.tap(find.text('5 min'));
+      await tester.pumpAndSettle();
+
+      // Paused: the span shown, with the spike in it.
+      await tester.tap(find.byKey(const Key('pause-toggle')));
+      await tester.pumpAndSettle();
+      expect(detail(tester), startsWith('From '));
+      expect(detail(tester), endsWith(', the span shown'));
+      expect(
+        line(tester),
+        matches(r'^Busy: the processor was at its limit at .+ \(spike\)$'),
+      );
+
+      // A moment in the spike: what was measured then, in the past tense.
+      final chart = tester.getRect(find.byType(LiveAreaChart).first);
+      const left = 72.0, right = 8.0;
+      final x =
+          chart.left +
+          left +
+          (chart.width - left - right) * (30000 - (120000 - 300000)) / 300000;
+      await tester.tapAt(Offset(x, chart.center.dy));
+      await tester.pumpAndSettle();
+      expect(line(tester), 'At its limit: spike used 90% CPU');
+      expect(detail(tester), startsWith('At '));
+      expect(detail(tester), endsWith(', the moment you picked'));
+      // The process has ended: nothing to open.
+      expect(find.byKey(const Key('status-open-process')), findsNothing);
+      expect(tester.getRect(find.byKey(const Key('status-headline'))), status);
+
+      // Back to live: live again.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tap(find.byKey(const Key('pause-toggle')));
+      await tester.pumpAndSettle();
+      expect(inStatus('All quiet'), findsOneWidget);
     });
   });
 

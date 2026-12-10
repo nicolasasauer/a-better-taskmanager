@@ -15,9 +15,11 @@ import '../model/memory_pressure.dart';
 import '../model/monitor_controller.dart';
 import '../model/own_process.dart';
 import '../model/process_history.dart';
+import '../model/status_summary.dart';
 import '../model/stored_history.dart';
 import '../rust/api/history.dart';
 import '../rust/api/monitor.dart';
+import '../rust/api/status.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
 import 'core_charts.dart';
@@ -28,6 +30,7 @@ import 'live_area_chart.dart';
 import 'motion.dart';
 import 'process_colors.dart';
 import 'sparkline.dart';
+import 'status_headline.dart';
 import 'update_gate.dart';
 
 /// Sampling intervals offered to the user.
@@ -83,9 +86,13 @@ class DashboardPage extends StatefulWidget {
     this.history,
     this.onOpenProcesses,
     this.onOpenProcess,
+    this.summarizeStatus,
   });
 
   final MonitorController controller;
+
+  /// Decides the status line; the Rust core if not given.
+  final StatusSummarizer? summarizeStatus;
 
   /// Opens the details of a running process (from the busiest processes
   /// of a moment).
@@ -118,8 +125,8 @@ class DashboardPageState extends State<DashboardPage> {
 
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
 
-  /// The load the status line names now, for its hysteresis.
-  _Busy? _busy;
+  /// Keeps the status line calm (see [StatusTracker]).
+  late final _status = StatusTracker(summarize: widget.summarizeStatus);
 
   /// What is shown below the key figures: the summary or one resource.
   late OverviewSection _section = _settings.overviewSection;
@@ -469,139 +476,89 @@ class DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  /// The answer to "what is going on?" in one line, from the last few
-  /// seconds: what is at its limit and which program is behind it, or that
-  /// all is quiet.
-  Widget _statusHeadline(BuildContext context, SystemSample latest) {
+  /// The answer to "what is going on?" in one line, with a traffic light:
+  /// live, from the last two seconds (decided at most once a second, with
+  /// hysteresis in the core); while paused, about the moment picked or the
+  /// span shown.
+  Widget _statusHeadline(
+    BuildContext context, {
+    required StatusSpan span,
+    required bool stored,
+    required StoredWindow? window,
+    required String Function(int ms) clock,
+  }) {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final newest = latest.timestampMs;
-    // Averaged over two seconds, so a single spike doesn't count, yet a
-    // load that stays shows at once.
-    double? recent(List<ChartPoint> points) {
-      var sum = 0.0;
-      var n = 0;
-      for (final p in points.reversed) {
-        if (p.timestampMs < newest - 2000) break;
-        sum += p.value;
-        n++;
-      }
-      return n == 0 ? null : sum / n;
-    }
-
-    final processes = controller.processes.value ?? const <ProcessSample>[];
-    // The program behind a resource: its processes added up by name, and
-    // its busiest process (for the details).
-    (ProcessSample, double)? busiest(double Function(ProcessSample) value) {
-      final sums = <String, double>{};
-      final top = <String, ProcessSample>{};
-      for (final p in processes) {
-        final v = value(p);
-        if (v <= 0) continue;
-        sums[p.name] = (sums[p.name] ?? 0) + v;
-        if (top[p.name] case final t? when value(t) >= v) continue;
-        top[p.name] = p;
-      }
-      if (sums.isEmpty) return null;
-      final name = sums.entries.reduce((a, b) => b.value > a.value ? b : a).key;
-      return (top[name]!, sums[name]!);
-    }
-
-    String percent(double v) => formatPercent(v, locale);
-    String bytes(double v) => formatBytes(v.round(), locale);
-    String rate(double v) => l10n.perSecond(bytes(v));
-    double memory(ProcessSample p) => p.memoryBytes.toDouble();
-
-    final cpu = recent(controller.cpu);
-    final disk = recent(controller.driveChart);
-    final gpu = recent(controller.gpuChart);
-    final pressure = controller.memoryPressure;
-    // Once said, a load is said until it is clearly lower again, so the
-    // line doesn't flicker at the limit.
-    double limit(_Busy busy, double enter) =>
-        _busy == busy ? enter - 10 : enter;
-    final drive = switch (controller.latestDrives) {
-      final drives? => DrivePoint.of(0, drives).busiest,
-      null => null,
-    };
-
-    final (
-      Color,
-      IconData,
-      String,
-      (ProcessSample, double)?,
-      String Function(double),
-    )
-    status;
-    _Busy? busy;
-    if (pressure == MemoryPressure.swapping) {
-      status = (
-        StatusColors.critical,
-        Icons.error,
-        l10n.statusMemorySwapping,
-        busiest(memory),
-        bytes,
+    final StatusSummary summary;
+    if (span is LiveSpan) {
+      summary = _status.live(
+        controller.latest?.timestampMs ?? 0,
+        () => memoryReadings(controller, span),
       );
-    } else if (cpu != null && cpu >= limit(_Busy.cpu, 85)) {
-      busy = _Busy.cpu;
-      status = (
-        StatusColors.warning,
-        Icons.warning_rounded,
-        l10n.statusCpuBusy(percent(cpu)),
-        busiest((p) => p.cpuPercent),
-        (v) => formatPercentPrecise(v, locale),
-      );
-    } else if (disk != null && disk >= limit(_Busy.disk, 90) && drive != null) {
-      busy = _Busy.disk;
-      status = (
-        StatusColors.warning,
-        Icons.warning_rounded,
-        l10n.statusDiskBusy(driveLabel(l10n, drive), percent(disk)),
-        busiest(
-          (p) => (p.diskReadBytesPerSec + p.diskWriteBytesPerSec).toDouble(),
-        ),
-        rate,
-      );
-    } else if (pressure == MemoryPressure.tight) {
-      status = (
-        StatusColors.warning,
-        Icons.warning_rounded,
-        l10n.statusMemoryTight,
-        busiest(memory),
-        bytes,
-      );
-    } else if (gpu != null && gpu >= limit(_Busy.gpu, 90)) {
-      busy = _Busy.gpu;
-      status = (
-        StatusColors.warning,
-        Icons.warning_rounded,
-        l10n.statusGpuBusy(percent(gpu)),
-        busiest((p) => p.gpuPercent ?? 0),
-        percent,
+    } else if (stored) {
+      summary = _status.past(
+        (span, identityHashCode(window), identityHashCode(_storedTop)),
+        () => window == null
+            ? emptyStatusReadings(span)
+            : storedReadings(window, span, processes: _storedTop),
       );
     } else {
-      status = (
-        StatusColors.good,
-        Icons.check_circle,
-        l10n.statusCalm,
-        null,
-        percent,
-      );
+      summary = _status.past((
+        span,
+        controller.events.length,
+      ), () => memoryReadings(controller, span));
     }
-    final (color, icon, title, culprit, format) = status;
-    _busy = busy;
-    return _StatusHeadline(
-      icon: Icon(icon, color: color, size: 28),
-      title: title,
-      detail: culprit == null
-          ? l10n.statusCalmDetail
-          : l10n.statusMostly(culprit.$1.name, format(culprit.$2)),
-      openTooltip: culprit == null
-          ? null
-          : l10n.statusOpenProcess(culprit.$1.name),
-      onOpen: culprit == null || widget.onOpenProcess == null
-          ? null
-          : () => widget.onOpenProcess!(culprit.$1),
+    final past = span is! LiveSpan;
+    final text = statusText(
+      l10n,
+      locale,
+      summary,
+      past: past,
+      clock: clock,
+      driveName: (name) => driveLabel(
+        l10n,
+        controller.lastDrive(name) ??
+            DriveSample(
+              name: name,
+              activePercent: 0,
+              readBytesPerSec: 0,
+              writeBytesPerSec: 0,
+            ),
+      ),
+    );
+    // The first program named, if it still runs (a pid is only the same
+    // process with the same name).
+    ProcessSample? open;
+    for (final c in summary.causes) {
+      final w = c.culprit;
+      if (w == null) continue;
+      for (final p in controller.processes.value ?? const <ProcessSample>[]) {
+        if (p.pid == w.pid && p.name == w.name) {
+          open = p;
+          break;
+        }
+      }
+      break;
+    }
+    final onOpen = widget.onOpenProcess;
+    return StatusHeadline(
+      level: summary.level,
+      line: text.line,
+      full: text.full,
+      detail: switch (span) {
+        MomentSpan(:final ms) => l10n.statusAtMoment(clock(ms)),
+        RangeSpan(:final fromMs, :final toMs) => l10n.statusInRange(
+          clock(fromMs),
+          clock(toMs),
+        ),
+        LiveSpan() => switch (summary.level) {
+          StatusLevel.calm => l10n.statusCalmDetail,
+          StatusLevel.busy => l10n.statusExplainBusy,
+          StatusLevel.strained => l10n.statusExplainStrained,
+        },
+      },
+      openLabel: open == null ? null : l10n.statusOpenProcess(open.name),
+      onOpen: open == null || onOpen == null ? null : () => onOpen(open!),
     );
   }
 
@@ -1881,7 +1838,17 @@ class DashboardPageState extends State<DashboardPage> {
           // Builds every chart, so a tile can scroll to any of them.
           scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
           children: [
-            _statusHeadline(context, latest),
+            _statusHeadline(
+              context,
+              span: _selectedMs != null
+                  ? MomentSpan(_selectedMs!)
+                  : paused
+                  ? RangeSpan(endMs - rangeMs, endMs)
+                  : const LiveSpan(),
+              stored: stored,
+              window: window,
+              clock: clock,
+            ),
             const SizedBox(height: 12),
             _TileGrid(tiles: tiles),
             const SizedBox(height: 16),
@@ -4040,83 +4007,6 @@ class _EventsCardState extends State<_EventsCard> {
   }
 }
 
-/// The overview's first line: what is going on, and the program behind it.
-class _StatusHeadline extends StatelessWidget {
-  const _StatusHeadline({
-    required this.icon,
-    required this.title,
-    required this.detail,
-    this.openTooltip,
-    this.onOpen,
-  });
-
-  final Widget icon;
-  final String title;
-  final String detail;
-  final String? openTooltip;
-
-  /// Opens the details of the program named in [detail].
-  final VoidCallback? onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final tokens = AppTokens.of(context);
-    Widget detailText = Text(
-      detail,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: text.bodyMedium?.copyWith(
-        color: onOpen == null ? tokens.muted : tokens.accent,
-      ),
-    );
-    if (onOpen != null) {
-      detailText = Tooltip(
-        message: openTooltip ?? '',
-        child: InkWell(
-          key: const Key('status-open-process'),
-          onTap: onOpen,
-          borderRadius: BorderRadius.circular(4),
-          child: detailText,
-        ),
-      );
-    }
-    // A fixed height, so a change of state doesn't move what is below.
-    return Semantics(
-      liveRegion: true,
-      container: true,
-      child: SizedBox(
-        key: const Key('status-headline'),
-        height: 52,
-        child: Row(
-          children: [
-            const SizedBox(width: 4),
-            icon,
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Flexible(child: detailText),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Names what is shown below the key figures, with a way back to the
 /// summary.
 class _SectionHeader extends StatelessWidget {
@@ -4169,6 +4059,3 @@ class _SectionHeader extends StatelessWidget {
     );
   }
 }
-
-/// A load the status line can name.
-enum _Busy { cpu, disk, gpu }

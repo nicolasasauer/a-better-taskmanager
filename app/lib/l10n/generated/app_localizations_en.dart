@@ -183,6 +183,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chartTooltipProcesses => 'Busiest processes';
 
   @override
+  String get chartTooltipProcessesMemory => 'Most memory';
+
+  @override
+  String get chartTooltipProcessesSwap => 'Most swapped out';
+
+  @override
   String get chartTooltipClickHint => 'Click for details';
 
   @override
@@ -2616,8 +2622,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diskFlowTitle => 'Disk flow now';
 
   @override
+  String diskFlowAt(String time) {
+    return 'Disk flow at $time';
+  }
+
+  @override
   String get diskFlowHint =>
-      'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. The width of a band is its data rate. Click a program for its details.';
+      'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. Point at a moment in the disk charts above to see the flow then. The width of a band is its data rate. Click a program for its details.';
 
   @override
   String diskFlowTotals(String read, String write) {

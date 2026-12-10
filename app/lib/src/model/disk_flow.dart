@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../rust/api/monitor.dart';
+import 'devices.dart';
+import 'process_history.dart' show ProcessDisk;
 
 /// What a node in the disk flow stands for.
 enum FlowNodeKind { drive, process, others, unattributed }
@@ -112,6 +114,28 @@ DiskFlow diskFlow({
   required List<ProcessSample> processes,
   int top = 6,
   double minBytesPerSec = 1024,
+}) => diskFlowOf(
+  drives: drives,
+  processes: [
+    for (final p in processes)
+      (
+        pid: p.pid,
+        name: p.name,
+        read: p.diskReadBytesPerSec,
+        write: p.diskWriteBytesPerSec,
+      ),
+  ],
+  top: top,
+  minBytesPerSec: minBytesPerSec,
+);
+
+/// [diskFlow] from what each process read and wrote, e.g. a past moment
+/// from [ProcessHistory.diskAt].
+DiskFlow diskFlowOf({
+  required List<DriveSample> drives,
+  required Iterable<ProcessDisk> processes,
+  int top = 6,
+  double minBytesPerSec = 1024,
 }) {
   final readDrives = [
     for (final d in drives)
@@ -128,8 +152,8 @@ DiskFlow diskFlow({
   // the busiest one's ID, for its details.
   final programs = <String, _Program>{};
   for (final p in processes) {
-    final read = p.diskReadBytesPerSec.toDouble();
-    final write = p.diskWriteBytesPerSec.toDouble();
+    final read = p.read.toDouble();
+    final write = p.write.toDouble();
     if (read + write <= 0) continue;
     final g = programs.putIfAbsent(p.name, () => _Program(p.name, p.pid));
     if (read + write > g.busiest) {
@@ -252,4 +276,49 @@ class _Program {
 
   /// The traffic of the busiest process, whose [pid] is kept.
   double busiest = 0;
+}
+
+/// Each drive's reading averaged over the samples in [points] taken after
+/// [fromMs] up to [toMs], the interval a process list covers, so drives and
+/// programs describe the same span. With no sample in it, the one nearest
+/// to [toMs]; `null` without any.
+List<DriveSample>? drivesOver(List<DrivePoint> points, int fromMs, int toMs) {
+  if (points.isEmpty) return null;
+  final inside = [
+    for (final p in points)
+      if (p.timestampMs > fromMs && p.timestampMs <= toMs) p,
+  ];
+  if (inside.isEmpty) {
+    var best = points.first;
+    for (final p in points) {
+      if ((p.timestampMs - toMs).abs() < (best.timestampMs - toMs).abs()) {
+        best = p;
+      }
+    }
+    return best.drives;
+  }
+  if (inside.length == 1) return inside.single.drives;
+  final sums = <String, (DriveSample, double, double, double)>{};
+  for (final p in inside) {
+    for (final d in p.drives) {
+      final (_, active, read, write) = sums[d.name] ?? (d, 0.0, 0.0, 0.0);
+      sums[d.name] = (
+        d,
+        active + d.activePercent,
+        read + d.readBytesPerSec.toDouble(),
+        write + d.writeBytesPerSec.toDouble(),
+      );
+    }
+  }
+  final n = inside.length;
+  return [
+    for (final (d, active, read, write) in sums.values)
+      DriveSample(
+        name: d.name,
+        model: d.model,
+        activePercent: active / n,
+        readBytesPerSec: (read / n).round(),
+        writeBytesPerSec: (write / n).round(),
+      ),
+  ];
 }

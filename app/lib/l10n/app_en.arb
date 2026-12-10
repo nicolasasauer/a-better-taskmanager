@@ -131,6 +131,14 @@
   "topProcessesAt": "Busiest processes at {time}",
   "noBusyProcesses": "None",
   "chartTooltipProcesses": "Busiest processes",
+  "chartTooltipProcessesMemory": "Most memory",
+  "@chartTooltipProcessesMemory": {
+    "description": "Heading of the processes in the memory chart's tooltip: those using the most memory."
+  },
+  "chartTooltipProcessesSwap": "Most swapped out",
+  "@chartTooltipProcessesSwap": {
+    "description": "Heading of the processes in the paging and swap charts' tooltips: those with the most memory moved out of RAM."
+  },
   "chartTooltipClickHint": "Click for details",
   "chartTooltipCount": "×{count}",
   "unattributedDisk": "Not attributed to a process",
@@ -2623,10 +2631,20 @@
     }
   },
   "diskFlowTitle": "Disk flow now",
+  "diskFlowAt": "Disk flow at {time}",
+  "@diskFlowAt": {
+    "description": "Card title while it shows the disk traffic of a past moment, pointed at or selected in a disk chart.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "14:03:22"
+      }
+    }
+  },
   "@diskFlowTitle": {
     "description": "Card title: disk traffic as flows between drives and programs."
   },
-  "diskFlowHint": "Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. The width of a band is its data rate. Click a program for its details.",
+  "diskFlowHint": "Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. Point at a moment in the disk charts above to see the flow then. The width of a band is its data rate. Click a program for its details.",
   "@diskFlowHint": {
     "description": "Explains the disk flow card."
   },

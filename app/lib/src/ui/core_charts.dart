@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -21,7 +22,14 @@ class CoreCharts extends StatefulWidget {
     required this.endMs,
     required this.color,
     this.height,
+    this.onMouseInside,
   });
+
+  /// Called with `true` when a mouse enters a chart and `false` when it
+  /// leaves (not for touch), so the caller holds the view still while the
+  /// user looks at it, as in the other charts: the moment pointed at stays
+  /// under the pointer instead of moving away with the data.
+  final ValueChanged<bool>? onMouseInside;
 
   /// Sorted by time; each with the usage of every core.
   final List<SystemSample> samples;
@@ -111,80 +119,95 @@ class _CoreChartsState extends State<CoreCharts> {
           setState(() => _hoverMs = ms.round());
         }
 
-        return Semantics(
-          label: l10n.perCoreChartsLabel(cores),
-          child: Wrap(
-            key: const Key('core-charts'),
-            spacing: gap,
-            runSpacing: runGap,
-            children: [
-              for (var i = 0; i < cores; i++)
-                if (i < current.cpuPerCore.length ? current.cpuPerCore[i] : 0.0
-                    case final value)
-                  SizedBox(
-                    width: width,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          height: labelHeight,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  l10n.coreLabel(i),
-                                  style: text.labelMedium?.copyWith(
-                                    color: colors.textSecondary,
+        // Around all charts, so the view isn't let go between two of them.
+        return MouseRegion(
+          onEnter: (e) {
+            if (e.kind == PointerDeviceKind.mouse) {
+              widget.onMouseInside?.call(true);
+            }
+          },
+          onExit: (e) {
+            if (e.kind == PointerDeviceKind.mouse) {
+              widget.onMouseInside?.call(false);
+            }
+          },
+          child: Semantics(
+            label: l10n.perCoreChartsLabel(cores),
+            child: Wrap(
+              key: const Key('core-charts'),
+              spacing: gap,
+              runSpacing: runGap,
+              children: [
+                for (var i = 0; i < cores; i++)
+                  if (i < current.cpuPerCore.length
+                          ? current.cpuPerCore[i]
+                          : 0.0
+                      case final value)
+                    SizedBox(
+                      width: width,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            height: labelHeight,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l10n.coreLabel(i),
+                                    style: text.labelMedium?.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                              // A full core in the chart's colour, so it
-                              // stands out among the others.
-                              Text(
-                                formatPercent(value, locale),
-                                key: Key('core-value-$i'),
-                                style: text.labelMedium?.copyWith(
-                                  fontWeight: value >= CoreCharts.fullPercent
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: value >= CoreCharts.fullPercent
-                                      ? widget.color
-                                      : null,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                                // A full core in the chart's colour, so it
+                                // stands out among the others.
+                                Text(
+                                  formatPercent(value, locale),
+                                  key: Key('core-value-$i'),
+                                  style: text.labelMedium?.copyWith(
+                                    fontWeight: value >= CoreCharts.fullPercent
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: value >= CoreCharts.fullPercent
+                                        ? widget.color
+                                        : null,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        MouseRegion(
-                          onHover: (e) => hover(e.localPosition),
-                          onExit: (_) => setState(() => _hoverMs = null),
-                          child: GestureDetector(
-                            onTapDown: (e) => hover(e.localPosition),
-                            child: CustomPaint(
-                              key: Key('core-chart-$i'),
-                              size: Size(width, chartHeight),
-                              painter: _CorePainter(
-                                full: value >= CoreCharts.fullPercent,
-                                samples: shown,
-                                core: i,
-                                fromMs: fromMs,
-                                windowMs: widget.window.inMilliseconds,
-                                color: widget.color,
-                                grid: colors.grid,
-                                hoverMs: _hoverMs,
+                          const SizedBox(height: 2),
+                          MouseRegion(
+                            onHover: (e) => hover(e.localPosition),
+                            onExit: (_) => setState(() => _hoverMs = null),
+                            child: GestureDetector(
+                              onTapDown: (e) => hover(e.localPosition),
+                              child: CustomPaint(
+                                key: Key('core-chart-$i'),
+                                size: Size(width, chartHeight),
+                                painter: _CorePainter(
+                                  full: value >= CoreCharts.fullPercent,
+                                  samples: shown,
+                                  core: i,
+                                  fromMs: fromMs,
+                                  windowMs: widget.window.inMilliseconds,
+                                  color: widget.color,
+                                  grid: colors.grid,
+                                  hoverMs: _hoverMs,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-            ],
+              ],
+            ),
           ),
         );
       },

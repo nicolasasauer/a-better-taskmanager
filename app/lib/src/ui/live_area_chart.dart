@@ -52,6 +52,9 @@ class LiveAreaChart extends StatefulWidget {
     this.onZoom,
     this.onZoomAt,
     this.onMouseInside,
+    this.onHoverMoment,
+    this.onPin,
+    this.showTooltip = true,
     this.lineStyle = ChartLineStyle.smooth,
     this.lines = const [],
     this.focus,
@@ -130,6 +133,21 @@ class LiveAreaChart extends StatefulWidget {
   /// the user looks at it.
   final ValueChanged<bool>? onMouseInside;
 
+  /// Called with the timestamp of the point under the pointer when it
+  /// changes, and with `null` when the pointer leaves, so other views can
+  /// show the same moment.
+  final ValueChanged<int?>? onHoverMoment;
+
+  /// Called on a click, before [onSelect], with where the tooltip was (in
+  /// global coordinates) and whether it was left of the pointed-at moment:
+  /// the details can open in its place, as if the tooltip stayed put and
+  /// grew.
+  final void Function(Rect tooltip, bool leftOfMoment)? onPin;
+
+  /// Shows the tooltip while hovering; off while the details of a clicked
+  /// moment float in its place.
+  final bool showTooltip;
+
   /// How the points are joined.
   final ChartLineStyle lineStyle;
 
@@ -153,6 +171,23 @@ const minZoomDrag = 8.0;
 
 class _LiveAreaChartState extends State<LiveAreaChart> {
   double? _hoverX;
+
+  /// The moment last reported to [LiveAreaChart.onHoverMoment].
+  int? _hoverMs;
+
+  /// Where the tooltip was last laid out, in the chart's coordinates, and
+  /// whether left of its moment.
+  (Rect, bool)? _tooltip;
+
+  void _hoverAt(double? x, _ChartGeometry geometry, List<ChartPoint> points) {
+    setState(() => _hoverX = x);
+    if (x == null) _tooltip = null;
+    final i = x == null ? null : geometry.indexAt(x, points);
+    final ms = i == null ? null : points[i].timestampMs;
+    if (ms == _hoverMs) return;
+    _hoverMs = ms;
+    widget.onHoverMoment?.call(ms);
+  }
 
   /// Start and current x of a drag that selects a span to zoom into.
   (double, double)? _drag;
@@ -291,9 +326,9 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                 widget.onMouseInside?.call(true);
               }
             },
-            onHover: (e) => setState(() => _hoverX = e.localPosition.dx),
+            onHover: (e) => _hoverAt(e.localPosition.dx, geometry, points),
             onExit: (e) {
-              setState(() => _hoverX = null);
+              _hoverAt(null, geometry, points);
               if (e.kind == PointerDeviceKind.mouse) {
                 widget.onMouseInside?.call(false);
               }
@@ -309,7 +344,16 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                   ? null
                   : (d) {
                       final i = geometry.indexAt(d.localPosition.dx, points);
-                      if (i != null) select(points[i].timestampMs);
+                      if (i == null) return;
+                      final box = context.findRenderObject();
+                      if (_tooltip case (final rect, final left)
+                          when widget.showTooltip && box is RenderBox) {
+                        widget.onPin?.call(
+                          rect.shift(box.localToGlobal(Offset.zero)),
+                          left,
+                        );
+                      }
+                      select(points[i].timestampMs);
                     },
               onHorizontalDragStart: zoom == null
                   ? null
@@ -378,8 +422,9 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                       ),
                     ),
                   ),
-                  if (hoverIndex != null)
+                  if (hoverIndex != null && widget.showTooltip)
                     _Tooltip(
+                      onPlaced: (rect, left) => _tooltip = (rect, left),
                       anchor: geometry.pointFor(points[hoverIndex]),
                       bounds: size,
                       colors: colors,
@@ -879,6 +924,7 @@ class _AreaChartPainter extends CustomPainter {
 
 class _Tooltip extends StatelessWidget {
   const _Tooltip({
+    this.onPlaced,
     required this.anchor,
     required this.bounds,
     required this.colors,
@@ -892,6 +938,9 @@ class _Tooltip extends StatelessWidget {
   final Size bounds;
   final ChartColors colors;
   final String text;
+
+  /// Told where the tooltip is laid out, see [_TooltipLayout.onPlaced].
+  final void Function(Rect rect, bool leftOfAnchor)? onPlaced;
 
   /// Shown under [text] as a table.
   final List<ChartTooltipRow> rows;
@@ -917,7 +966,7 @@ class _Tooltip extends StatelessWidget {
     return Positioned.fill(
       child: IgnorePointer(
         child: CustomSingleChildLayout(
-          delegate: _TooltipLayout(anchor, width),
+          delegate: _TooltipLayout(anchor, width, onPlaced: onPlaced),
           child: DecoratedBox(
             key: const Key('chart-tooltip'),
             decoration: BoxDecoration(
@@ -1029,10 +1078,14 @@ class ChartTooltipRow {
 /// right near the left edge – and keeps it inside the chart where it fits
 /// (a tooltip taller than the chart runs over its lower edge).
 class _TooltipLayout extends SingleChildLayoutDelegate {
-  _TooltipLayout(this.anchor, this.width);
+  _TooltipLayout(this.anchor, this.width, {this.onPlaced});
 
   final Offset anchor;
   final double width;
+
+  /// Told where the tooltip went and whether left of [anchor], so a click
+  /// can open the details in its place.
+  final void Function(Rect rect, bool leftOfAnchor)? onPlaced;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
@@ -1046,6 +1099,10 @@ class _TooltipLayout extends SingleChildLayoutDelegate {
     final top = (anchor.dy - 20)
         .clamp(0.0, math.max(0.0, size.height - child.height))
         .toDouble();
+    onPlaced?.call(
+      Offset(left, top) & child,
+      left + child.width / 2 < anchor.dx,
+    );
     return Offset(left, top);
   }
 

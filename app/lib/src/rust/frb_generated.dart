@@ -15,6 +15,7 @@ import 'api/monitor.dart';
 import 'api/process_details.dart';
 import 'api/services.dart';
 import 'api/startup.dart';
+import 'api/status.dart';
 import 'api/storage.dart';
 
 import 'dart:async';
@@ -81,7 +82,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -824030738;
+  int get rustContentHash => -229637485;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -311,6 +312,11 @@ abstract class RustLibApi extends BaseApi {
 
   List<LargeFileInfo> crateApiStorageStorageLargestFiles({
     required int generation,
+  });
+
+  StatusSummary crateApiStatusSummarizeStatus({
+    required StatusReadings readings,
+    StatusSummary? previous,
   });
 
   Future<ActionOutcome> crateApiActionsSuspendProcess({
@@ -2134,6 +2140,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  StatusSummary crateApiStatusSummarizeStatus({
+    required StatusReadings readings,
+    StatusSummary? previous,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_status_readings(readings, serializer);
+          sse_encode_opt_box_autoadd_status_summary(previous, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_status_summary,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiStatusSummarizeStatusConstMeta,
+        argValues: [readings, previous],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStatusSummarizeStatusConstMeta =>
+      const TaskConstMeta(
+        debugName: "summarize_status",
+        argNames: ["readings", "previous"],
+      );
+
+  @override
   Future<ActionOutcome> crateApiActionsSuspendProcess({
     required int pid,
     required PlatformInt64 startTimeS,
@@ -2149,7 +2185,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 59,
+            funcId: 60,
             port: port_,
           );
         },
@@ -2179,7 +2215,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 60,
+            funcId: 61,
             port: port_,
           );
         },
@@ -2206,7 +2242,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 61,
+            funcId: 62,
             port: port_,
           );
         },
@@ -2242,7 +2278,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 62,
+            funcId: 63,
             port: port_,
           );
         },
@@ -2274,7 +2310,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 63,
+              funcId: 64,
               port: port_,
             );
           },
@@ -2440,6 +2476,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  StatusCulprit dco_decode_box_autoadd_status_culprit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_status_culprit(raw);
+  }
+
+  @protected
+  StatusEventKind dco_decode_box_autoadd_status_event_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_status_event_kind(raw);
+  }
+
+  @protected
+  StatusReadings dco_decode_box_autoadd_status_readings(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_status_readings(raw);
+  }
+
+  @protected
+  StatusSummary dco_decode_box_autoadd_status_summary(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_status_summary(raw);
+  }
+
+  @protected
   StorageChangesInfo dco_decode_box_autoadd_storage_changes_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_storage_changes_info(raw);
@@ -2579,6 +2639,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   double dco_decode_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
+  double dco_decode_f_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
   }
@@ -3073,6 +3139,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<StatusCause> dco_decode_list_status_cause(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_status_cause).toList();
+  }
+
+  @protected
+  List<StatusDrive> dco_decode_list_status_drive(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_status_drive).toList();
+  }
+
+  @protected
+  List<StatusEvent> dco_decode_list_status_event(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_status_event).toList();
+  }
+
+  @protected
+  List<StatusProcess> dco_decode_list_status_process(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_status_process).toList();
+  }
+
+  @protected
   List<StorageChangeInfo> dco_decode_list_storage_change_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_storage_change_info).toList();
@@ -3181,6 +3271,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ScanUpdate? dco_decode_opt_box_autoadd_scan_update(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_scan_update(raw);
+  }
+
+  @protected
+  StatusCulprit? dco_decode_opt_box_autoadd_status_culprit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_status_culprit(raw);
+  }
+
+  @protected
+  StatusEventKind? dco_decode_opt_box_autoadd_status_event_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_status_event_kind(raw);
+  }
+
+  @protected
+  StatusSummary? dco_decode_opt_box_autoadd_status_summary(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_status_summary(raw);
   }
 
   @protected
@@ -3472,6 +3580,138 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  StatusCause dco_decode_status_cause(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return StatusCause(
+      kind: dco_decode_status_cause_kind(arr[0]),
+      level: dco_decode_status_level(arr[1]),
+      value: dco_decode_f_64(arr[2]),
+      drive: dco_decode_opt_String(arr[3]),
+      culprit: dco_decode_opt_box_autoadd_status_culprit(arr[4]),
+      count: dco_decode_u_32(arr[5]),
+      atMs: dco_decode_opt_box_autoadd_i_64(arr[6]),
+      background: dco_decode_opt_box_autoadd_status_event_kind(arr[7]),
+    );
+  }
+
+  @protected
+  StatusCauseKind dco_decode_status_cause_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return StatusCauseKind.values[raw as int];
+  }
+
+  @protected
+  StatusCulprit dco_decode_status_culprit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return StatusCulprit(
+      pid: dco_decode_u_32(arr[0]),
+      name: dco_decode_String(arr[1]),
+      value: dco_decode_f_64(arr[2]),
+      background: dco_decode_opt_box_autoadd_status_event_kind(arr[3]),
+    );
+  }
+
+  @protected
+  StatusDrive dco_decode_status_drive(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return StatusDrive(
+      name: dco_decode_String(arr[0]),
+      activePercent: dco_decode_f_32(arr[1]),
+    );
+  }
+
+  @protected
+  StatusEvent dco_decode_status_event(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return StatusEvent(
+      timestampMs: dco_decode_i_64(arr[0]),
+      kind: dco_decode_status_event_kind(arr[1]),
+      process: dco_decode_opt_String(arr[2]),
+      pid: dco_decode_opt_box_autoadd_u_32(arr[3]),
+      percent: dco_decode_opt_box_autoadd_f_32(arr[4]),
+      drive: dco_decode_opt_String(arr[5]),
+    );
+  }
+
+  @protected
+  StatusEventKind dco_decode_status_event_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return StatusEventKind.values[raw as int];
+  }
+
+  @protected
+  StatusLevel dco_decode_status_level(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return StatusLevel.values[raw as int];
+  }
+
+  @protected
+  StatusMemoryPressure dco_decode_status_memory_pressure(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return StatusMemoryPressure.values[raw as int];
+  }
+
+  @protected
+  StatusProcess dco_decode_status_process(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return StatusProcess(
+      pid: dco_decode_u_32(arr[0]),
+      name: dco_decode_String(arr[1]),
+      cpuPercent: dco_decode_f_32(arr[2]),
+      memoryBytes: dco_decode_i_64(arr[3]),
+      diskBytesPerSec: dco_decode_i_64(arr[4]),
+      gpuPercent: dco_decode_f_32(arr[5]),
+    );
+  }
+
+  @protected
+  StatusReadings dco_decode_status_readings(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    return StatusReadings(
+      live: dco_decode_bool(arr[0]),
+      fromMs: dco_decode_i_64(arr[1]),
+      toMs: dco_decode_i_64(arr[2]),
+      cpuPercent: dco_decode_opt_box_autoadd_f_32(arr[3]),
+      memory: dco_decode_status_memory_pressure(arr[4]),
+      drives: dco_decode_list_status_drive(arr[5]),
+      gpuPercent: dco_decode_opt_box_autoadd_f_32(arr[6]),
+      networkBytesPerSec: dco_decode_opt_box_autoadd_i_64(arr[7]),
+      processes: dco_decode_list_status_process(arr[8]),
+      events: dco_decode_list_status_event(arr[9]),
+    );
+  }
+
+  @protected
+  StatusSummary dco_decode_status_summary(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return StatusSummary(
+      level: dco_decode_status_level(arr[0]),
+      causes: dco_decode_list_status_cause(arr[1]),
+    );
+  }
+
+  @protected
   StorageChangeInfo dco_decode_storage_change_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -3733,6 +3973,38 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  StatusCulprit sse_decode_box_autoadd_status_culprit(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_status_culprit(deserializer));
+  }
+
+  @protected
+  StatusEventKind sse_decode_box_autoadd_status_event_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_status_event_kind(deserializer));
+  }
+
+  @protected
+  StatusReadings sse_decode_box_autoadd_status_readings(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_status_readings(deserializer));
+  }
+
+  @protected
+  StatusSummary sse_decode_box_autoadd_status_summary(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_status_summary(deserializer));
+  }
+
+  @protected
   StorageChangesInfo sse_decode_box_autoadd_storage_changes_info(
     SseDeserializer deserializer,
   ) {
@@ -3892,6 +4164,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   double sse_decode_f_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat32();
+  }
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
   }
 
   @protected
@@ -4629,6 +4907,56 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<StatusCause> sse_decode_list_status_cause(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <StatusCause>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_status_cause(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<StatusDrive> sse_decode_list_status_drive(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <StatusDrive>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_status_drive(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<StatusEvent> sse_decode_list_status_event(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <StatusEvent>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_status_event(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<StatusProcess> sse_decode_list_status_process(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <StatusProcess>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_status_process(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<StorageChangeInfo> sse_decode_list_storage_change_info(
     SseDeserializer deserializer,
   ) {
@@ -4810,6 +5138,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_scan_update(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  StatusCulprit? sse_decode_opt_box_autoadd_status_culprit(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_status_culprit(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  StatusEventKind? sse_decode_opt_box_autoadd_status_event_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_status_event_kind(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  StatusSummary? sse_decode_opt_box_autoadd_status_summary(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_status_summary(deserializer));
     } else {
       return null;
     }
@@ -5217,6 +5584,159 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  StatusCause sse_decode_status_cause(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_status_cause_kind(deserializer);
+    var var_level = sse_decode_status_level(deserializer);
+    var var_value = sse_decode_f_64(deserializer);
+    var var_drive = sse_decode_opt_String(deserializer);
+    var var_culprit = sse_decode_opt_box_autoadd_status_culprit(deserializer);
+    var var_count = sse_decode_u_32(deserializer);
+    var var_atMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_background = sse_decode_opt_box_autoadd_status_event_kind(
+      deserializer,
+    );
+    return StatusCause(
+      kind: var_kind,
+      level: var_level,
+      value: var_value,
+      drive: var_drive,
+      culprit: var_culprit,
+      count: var_count,
+      atMs: var_atMs,
+      background: var_background,
+    );
+  }
+
+  @protected
+  StatusCauseKind sse_decode_status_cause_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return StatusCauseKind.values[inner];
+  }
+
+  @protected
+  StatusCulprit sse_decode_status_culprit(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_pid = sse_decode_u_32(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_value = sse_decode_f_64(deserializer);
+    var var_background = sse_decode_opt_box_autoadd_status_event_kind(
+      deserializer,
+    );
+    return StatusCulprit(
+      pid: var_pid,
+      name: var_name,
+      value: var_value,
+      background: var_background,
+    );
+  }
+
+  @protected
+  StatusDrive sse_decode_status_drive(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_activePercent = sse_decode_f_32(deserializer);
+    return StatusDrive(name: var_name, activePercent: var_activePercent);
+  }
+
+  @protected
+  StatusEvent sse_decode_status_event(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_timestampMs = sse_decode_i_64(deserializer);
+    var var_kind = sse_decode_status_event_kind(deserializer);
+    var var_process = sse_decode_opt_String(deserializer);
+    var var_pid = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_percent = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_drive = sse_decode_opt_String(deserializer);
+    return StatusEvent(
+      timestampMs: var_timestampMs,
+      kind: var_kind,
+      process: var_process,
+      pid: var_pid,
+      percent: var_percent,
+      drive: var_drive,
+    );
+  }
+
+  @protected
+  StatusEventKind sse_decode_status_event_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return StatusEventKind.values[inner];
+  }
+
+  @protected
+  StatusLevel sse_decode_status_level(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return StatusLevel.values[inner];
+  }
+
+  @protected
+  StatusMemoryPressure sse_decode_status_memory_pressure(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return StatusMemoryPressure.values[inner];
+  }
+
+  @protected
+  StatusProcess sse_decode_status_process(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_pid = sse_decode_u_32(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_cpuPercent = sse_decode_f_32(deserializer);
+    var var_memoryBytes = sse_decode_i_64(deserializer);
+    var var_diskBytesPerSec = sse_decode_i_64(deserializer);
+    var var_gpuPercent = sse_decode_f_32(deserializer);
+    return StatusProcess(
+      pid: var_pid,
+      name: var_name,
+      cpuPercent: var_cpuPercent,
+      memoryBytes: var_memoryBytes,
+      diskBytesPerSec: var_diskBytesPerSec,
+      gpuPercent: var_gpuPercent,
+    );
+  }
+
+  @protected
+  StatusReadings sse_decode_status_readings(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_live = sse_decode_bool(deserializer);
+    var var_fromMs = sse_decode_i_64(deserializer);
+    var var_toMs = sse_decode_i_64(deserializer);
+    var var_cpuPercent = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_memory = sse_decode_status_memory_pressure(deserializer);
+    var var_drives = sse_decode_list_status_drive(deserializer);
+    var var_gpuPercent = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_networkBytesPerSec = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_processes = sse_decode_list_status_process(deserializer);
+    var var_events = sse_decode_list_status_event(deserializer);
+    return StatusReadings(
+      live: var_live,
+      fromMs: var_fromMs,
+      toMs: var_toMs,
+      cpuPercent: var_cpuPercent,
+      memory: var_memory,
+      drives: var_drives,
+      gpuPercent: var_gpuPercent,
+      networkBytesPerSec: var_networkBytesPerSec,
+      processes: var_processes,
+      events: var_events,
+    );
+  }
+
+  @protected
+  StatusSummary sse_decode_status_summary(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_level = sse_decode_status_level(deserializer);
+    var var_causes = sse_decode_list_status_cause(deserializer);
+    return StatusSummary(level: var_level, causes: var_causes);
+  }
+
+  @protected
   StorageChangeInfo sse_decode_storage_change_info(
     SseDeserializer deserializer,
   ) {
@@ -5522,6 +6042,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_status_culprit(
+    StatusCulprit self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_status_culprit(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_status_event_kind(
+    StatusEventKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_status_event_kind(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_status_readings(
+    StatusReadings self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_status_readings(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_status_summary(
+    StatusSummary self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_status_summary(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_storage_changes_info(
     StorageChangesInfo self,
     SseSerializer serializer,
@@ -5657,6 +6213,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_f_32(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putFloat32(self);
+  }
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
   }
 
   @protected
@@ -6276,6 +6838,54 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_status_cause(
+    List<StatusCause> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_status_cause(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_status_drive(
+    List<StatusDrive> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_status_drive(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_status_event(
+    List<StatusEvent> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_status_event(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_status_process(
+    List<StatusProcess> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_status_process(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_storage_change_info(
     List<StorageChangeInfo> self,
     SseSerializer serializer,
@@ -6447,6 +7057,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_scan_update(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_status_culprit(
+    StatusCulprit? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_status_culprit(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_status_event_kind(
+    StatusEventKind? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_status_event_kind(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_status_summary(
+    StatusSummary? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_status_summary(self, serializer);
     }
   }
 
@@ -6786,6 +7435,115 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_status_cause(StatusCause self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_status_cause_kind(self.kind, serializer);
+    sse_encode_status_level(self.level, serializer);
+    sse_encode_f_64(self.value, serializer);
+    sse_encode_opt_String(self.drive, serializer);
+    sse_encode_opt_box_autoadd_status_culprit(self.culprit, serializer);
+    sse_encode_u_32(self.count, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.atMs, serializer);
+    sse_encode_opt_box_autoadd_status_event_kind(self.background, serializer);
+  }
+
+  @protected
+  void sse_encode_status_cause_kind(
+    StatusCauseKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_status_culprit(StatusCulprit self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.pid, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_f_64(self.value, serializer);
+    sse_encode_opt_box_autoadd_status_event_kind(self.background, serializer);
+  }
+
+  @protected
+  void sse_encode_status_drive(StatusDrive self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_f_32(self.activePercent, serializer);
+  }
+
+  @protected
+  void sse_encode_status_event(StatusEvent self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.timestampMs, serializer);
+    sse_encode_status_event_kind(self.kind, serializer);
+    sse_encode_opt_String(self.process, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.pid, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.percent, serializer);
+    sse_encode_opt_String(self.drive, serializer);
+  }
+
+  @protected
+  void sse_encode_status_event_kind(
+    StatusEventKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_status_level(StatusLevel self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_status_memory_pressure(
+    StatusMemoryPressure self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_status_process(StatusProcess self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.pid, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_f_32(self.cpuPercent, serializer);
+    sse_encode_i_64(self.memoryBytes, serializer);
+    sse_encode_i_64(self.diskBytesPerSec, serializer);
+    sse_encode_f_32(self.gpuPercent, serializer);
+  }
+
+  @protected
+  void sse_encode_status_readings(
+    StatusReadings self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.live, serializer);
+    sse_encode_i_64(self.fromMs, serializer);
+    sse_encode_i_64(self.toMs, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.cpuPercent, serializer);
+    sse_encode_status_memory_pressure(self.memory, serializer);
+    sse_encode_list_status_drive(self.drives, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.gpuPercent, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.networkBytesPerSec, serializer);
+    sse_encode_list_status_process(self.processes, serializer);
+    sse_encode_list_status_event(self.events, serializer);
+  }
+
+  @protected
+  void sse_encode_status_summary(StatusSummary self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_status_level(self.level, serializer);
+    sse_encode_list_status_cause(self.causes, serializer);
   }
 
   @protected

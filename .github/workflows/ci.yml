@@ -63,6 +63,8 @@ jobs:
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze
+      # The widget tests load the Rust core (test/flutter_test_config.dart).
+      - run: cargo build -p tm_bridge
       - run: flutter test
       - run: flutter build ${{ matrix.target }} --release
       - name: Add the background service and the MCP server to the build

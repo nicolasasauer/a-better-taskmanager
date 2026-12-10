@@ -405,7 +405,7 @@ Desktop extras: `window_manager`, `tray_manager`, `hotkey_manager`.
 | **1 – MVP Windows/Linux** ✅ | Tiered sampling (100 ms), process list (incl. read/write rate per process, frozen order on hover) + tree, app grouping, ring buffer/timeline with per-process history and spike drill-down, swap usage + paging activity + memory-pressure indicator, end process/priority, UI localisation (English + German) | A usable task manager, with a better overview than the original |
 | **2 – Deep insights** 🚧 | Optional privileged agent (ETW/eBPF), "Capabilities" page, network/disk/GPU per app, disk active time, per-file I/O, storage analyser (MFT + USN journal) with space history, RAM treemap, event markers, SQLite history | The "why" questions become answerable |
 | **3 – Remote & Android** | Agent as a server (TLS, QR-code pairing), Android app as viewer + basic local view | A well-rounded cross-platform product |
-| **4 – Intelligence** | "What's going on?" summary, anomalies, leak detection, rules/notifications, snapshot comparison | Unique selling point |
+| **4 – Intelligence** 🚧 | "What's going on?" summary ✅, anomalies, leak detection, rules/notifications, snapshot comparison | Unique selling point |
 
 ✅ done · 🚧 in progress · no mark: not started
 
@@ -437,6 +437,11 @@ Done:
 - **AI assistants (MCP), stage 1:** the optional server `tm-mcp` lets an assistant read the system, processes,
   connections, the history and its events, file users, startup programs and services; reading and each command
   can be turned off in the settings.
+- **"What's going on?"** (from phase 4, needs no rights): the overview's first line is a traffic light and one
+  sentence naming what slows the computer and the program behind it ("Busy: Chrome uses 62 % CPU, Disk 0 (C:) is
+  100 % active"), from CPU, memory pressure, drives, GPU, network and the event markers. Scrolled back, it describes
+  the moment picked or the span shown, in the past tense. The rules live in `tm_core::status` (thresholds with
+  hysteresis, the named program kept while it is about as busy); the line is decided at most once a second.
 - **Stacked areas per app** (section 2.6): CPU, memory, disk and GPU show the five busiest apps of the visible
   span plus a grey "Other", in the fixed app colours, under the total line. The five stay in place while scrolling
   and zooming (a newcomer must have used a quarter more than the app it replaces); pointing at an area or a legend
@@ -447,7 +452,6 @@ Done:
   that survive a restart, layouts from phone to wide screen.
 
 Open, **without admin rights** (next):
-- "What's going on?" summary sentence + traffic light (phase 4 in the roadmap, but it needs no rights).
 - RAM breakdown (treemap: apps, cache, compressed, standby) and memory compression.
 - CPU breakdown: user vs. kernel time per process, system-wide DPC/ISR time.
 - Temperatures, clock speeds, fans, battery (where readable without a driver).

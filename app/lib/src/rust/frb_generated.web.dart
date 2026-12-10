@@ -18,6 +18,7 @@ import 'api/monitor.dart';
 import 'api/process_details.dart';
 import 'api/services.dart';
 import 'api/startup.dart';
+import 'api/status.dart';
 import 'api/storage.dart';
 
 import 'dart:async';
@@ -95,6 +96,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ScanUpdate dco_decode_box_autoadd_scan_update(dynamic raw);
 
   @protected
+  StatusCulprit dco_decode_box_autoadd_status_culprit(dynamic raw);
+
+  @protected
+  StatusEventKind dco_decode_box_autoadd_status_event_kind(dynamic raw);
+
+  @protected
+  StatusReadings dco_decode_box_autoadd_status_readings(dynamic raw);
+
+  @protected
+  StatusSummary dco_decode_box_autoadd_status_summary(dynamic raw);
+
+  @protected
   StorageChangesInfo dco_decode_box_autoadd_storage_changes_info(dynamic raw);
 
   @protected
@@ -138,6 +151,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double dco_decode_f_32(dynamic raw);
+
+  @protected
+  double dco_decode_f_64(dynamic raw);
 
   @protected
   FileActivityInfo dco_decode_file_activity_info(dynamic raw);
@@ -302,6 +318,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<StartupEntry> dco_decode_list_startup_entry(dynamic raw);
 
   @protected
+  List<StatusCause> dco_decode_list_status_cause(dynamic raw);
+
+  @protected
+  List<StatusDrive> dco_decode_list_status_drive(dynamic raw);
+
+  @protected
+  List<StatusEvent> dco_decode_list_status_event(dynamic raw);
+
+  @protected
+  List<StatusProcess> dco_decode_list_status_process(dynamic raw);
+
+  @protected
   List<StorageChangeInfo> dco_decode_list_storage_change_info(dynamic raw);
 
   @protected
@@ -348,6 +376,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScanUpdate? dco_decode_opt_box_autoadd_scan_update(dynamic raw);
+
+  @protected
+  StatusCulprit? dco_decode_opt_box_autoadd_status_culprit(dynamic raw);
+
+  @protected
+  StatusEventKind? dco_decode_opt_box_autoadd_status_event_kind(dynamic raw);
+
+  @protected
+  StatusSummary? dco_decode_opt_box_autoadd_status_summary(dynamic raw);
 
   @protected
   StorageChangesInfo? dco_decode_opt_box_autoadd_storage_changes_info(
@@ -437,6 +474,39 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StartupSourceKind dco_decode_startup_source_kind(dynamic raw);
+
+  @protected
+  StatusCause dco_decode_status_cause(dynamic raw);
+
+  @protected
+  StatusCauseKind dco_decode_status_cause_kind(dynamic raw);
+
+  @protected
+  StatusCulprit dco_decode_status_culprit(dynamic raw);
+
+  @protected
+  StatusDrive dco_decode_status_drive(dynamic raw);
+
+  @protected
+  StatusEvent dco_decode_status_event(dynamic raw);
+
+  @protected
+  StatusEventKind dco_decode_status_event_kind(dynamic raw);
+
+  @protected
+  StatusLevel dco_decode_status_level(dynamic raw);
+
+  @protected
+  StatusMemoryPressure dco_decode_status_memory_pressure(dynamic raw);
+
+  @protected
+  StatusProcess dco_decode_status_process(dynamic raw);
+
+  @protected
+  StatusReadings dco_decode_status_readings(dynamic raw);
+
+  @protected
+  StatusSummary dco_decode_status_summary(dynamic raw);
 
   @protected
   StorageChangeInfo dco_decode_storage_change_info(dynamic raw);
@@ -538,6 +608,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ScanUpdate sse_decode_box_autoadd_scan_update(SseDeserializer deserializer);
 
   @protected
+  StatusCulprit sse_decode_box_autoadd_status_culprit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StatusEventKind sse_decode_box_autoadd_status_event_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StatusReadings sse_decode_box_autoadd_status_readings(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StatusSummary sse_decode_box_autoadd_status_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   StorageChangesInfo sse_decode_box_autoadd_storage_changes_info(
     SseDeserializer deserializer,
   );
@@ -583,6 +673,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double sse_decode_f_32(SseDeserializer deserializer);
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
   FileActivityInfo sse_decode_file_activity_info(SseDeserializer deserializer);
@@ -793,6 +886,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<StatusCause> sse_decode_list_status_cause(SseDeserializer deserializer);
+
+  @protected
+  List<StatusDrive> sse_decode_list_status_drive(SseDeserializer deserializer);
+
+  @protected
+  List<StatusEvent> sse_decode_list_status_event(SseDeserializer deserializer);
+
+  @protected
+  List<StatusProcess> sse_decode_list_status_process(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<StorageChangeInfo> sse_decode_list_storage_change_info(
     SseDeserializer deserializer,
   );
@@ -851,6 +958,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScanUpdate? sse_decode_opt_box_autoadd_scan_update(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StatusCulprit? sse_decode_opt_box_autoadd_status_culprit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StatusEventKind? sse_decode_opt_box_autoadd_status_event_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StatusSummary? sse_decode_opt_box_autoadd_status_summary(
     SseDeserializer deserializer,
   );
 
@@ -958,6 +1080,41 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   StartupSourceKind sse_decode_startup_source_kind(
     SseDeserializer deserializer,
   );
+
+  @protected
+  StatusCause sse_decode_status_cause(SseDeserializer deserializer);
+
+  @protected
+  StatusCauseKind sse_decode_status_cause_kind(SseDeserializer deserializer);
+
+  @protected
+  StatusCulprit sse_decode_status_culprit(SseDeserializer deserializer);
+
+  @protected
+  StatusDrive sse_decode_status_drive(SseDeserializer deserializer);
+
+  @protected
+  StatusEvent sse_decode_status_event(SseDeserializer deserializer);
+
+  @protected
+  StatusEventKind sse_decode_status_event_kind(SseDeserializer deserializer);
+
+  @protected
+  StatusLevel sse_decode_status_level(SseDeserializer deserializer);
+
+  @protected
+  StatusMemoryPressure sse_decode_status_memory_pressure(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StatusProcess sse_decode_status_process(SseDeserializer deserializer);
+
+  @protected
+  StatusReadings sse_decode_status_readings(SseDeserializer deserializer);
+
+  @protected
+  StatusSummary sse_decode_status_summary(SseDeserializer deserializer);
 
   @protected
   StorageChangeInfo sse_decode_storage_change_info(
@@ -1084,6 +1241,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_status_culprit(
+    StatusCulprit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_status_event_kind(
+    StatusEventKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_status_readings(
+    StatusReadings self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_status_summary(
+    StatusSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_storage_changes_info(
     StorageChangesInfo self,
     SseSerializer serializer,
@@ -1151,6 +1332,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_file_activity_info(
@@ -1435,6 +1619,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_status_cause(
+    List<StatusCause> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_status_drive(
+    List<StatusDrive> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_status_event(
+    List<StatusEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_status_process(
+    List<StatusProcess> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_storage_change_info(
     List<StorageChangeInfo> self,
     SseSerializer serializer,
@@ -1512,6 +1720,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_scan_update(
     ScanUpdate? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_status_culprit(
+    StatusCulprit? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_status_event_kind(
+    StatusEventKind? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_status_summary(
+    StatusSummary? self,
     SseSerializer serializer,
   );
 
@@ -1661,6 +1887,51 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     StartupSourceKind self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_status_cause(StatusCause self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_status_cause_kind(
+    StatusCauseKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_status_culprit(StatusCulprit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_status_drive(StatusDrive self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_status_event(StatusEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_status_event_kind(
+    StatusEventKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_status_level(StatusLevel self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_status_memory_pressure(
+    StatusMemoryPressure self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_status_process(StatusProcess self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_status_readings(
+    StatusReadings self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_status_summary(StatusSummary self, SseSerializer serializer);
 
   @protected
   void sse_encode_storage_change_info(

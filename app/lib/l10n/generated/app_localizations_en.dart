@@ -2831,34 +2831,251 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusCalm => 'All quiet';
 
   @override
-  String get statusCalmDetail =>
-      'Nothing is putting much load on the computer right now.';
+  String get statusCalmDetail => 'Nothing is slowing the computer down.';
 
   @override
-  String statusCpuBusy(String percent) {
-    return 'The processor is very busy ($percent)';
+  String statusLevel(String level) {
+    String _temp0 = intl.Intl.selectLogic(level, {
+      'strained': 'At its limit',
+      'busy': 'Busy',
+      'other': 'All quiet',
+    });
+    return '$_temp0';
   }
 
   @override
-  String get statusMemorySwapping =>
-      'Memory is running out – the system is moving it to the disk';
-
-  @override
-  String get statusMemoryTight => 'Memory is getting tight';
-
-  @override
-  String statusDiskBusy(String drive, String percent) {
-    return '$drive is at its limit ($percent active)';
+  String statusTrafficLight(String level) {
+    return 'Status: $level';
   }
 
   @override
-  String statusGpuBusy(String percent) {
-    return 'The graphics card is fully busy ($percent)';
+  String statusWithCauses(String level, String causes) {
+    return '$level: $causes';
   }
 
   @override
-  String statusMostly(String process, String value) {
-    return 'Mostly $process ($value)';
+  String statusCalmWithNotes(String level, String notes) {
+    return '$level – $notes';
+  }
+
+  @override
+  String get statusExplainBusy => 'The computer may react more slowly.';
+
+  @override
+  String get statusExplainStrained =>
+      'This is probably why the computer is slow.';
+
+  @override
+  String statusAtMoment(String time) {
+    return 'At $time, the moment you picked';
+  }
+
+  @override
+  String statusInRange(String from, String to) {
+    return 'From $from to $to, the span shown';
+  }
+
+  @override
+  String statusCauseCpu(String tense, String app, String percent) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': '$app used $percent CPU',
+      'other': '$app uses $percent CPU',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseCpuNoApp(String tense, String percent) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': 'the processor was $percent busy',
+      'other': 'the processor is $percent busy',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseDisk(
+    String tense,
+    String drive,
+    String percent,
+    String app,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': '$drive was $percent active, mostly $app',
+      'other': '$drive is $percent active, mostly $app',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseDiskNoApp(String tense, String drive, String percent) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': '$drive was $percent active',
+      'other': '$drive is $percent active',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseMemorySwapping(String tense, String app, String bytes) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': 'memory was full – $app used $bytes',
+      'other': 'memory is full – $app uses $bytes',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseMemorySwappingNoApp(String tense) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': 'memory was full, the system moved it to the disk',
+      'other': 'memory is full, the system moves it to the disk',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseMemoryTight(String tense, String app, String bytes) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': 'memory was tight – $app used $bytes',
+      'other': 'memory is getting tight – $app uses $bytes',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseMemoryTightNoApp(String tense) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': 'memory was tight',
+      'other': 'memory is getting tight',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseGpu(String tense, String app, String percent) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': '$app kept the graphics card $percent busy',
+      'other': '$app keeps the graphics card $percent busy',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseGpuNoApp(String tense, String percent) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': 'the graphics card was $percent busy',
+      'other': 'the graphics card is $percent busy',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseNetwork(String tense, String rate) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': 'the network moved $rate',
+      'other': 'the network moves $rate',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseCpuSpikes(int count, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'the processor was at its limit $count times, hardest at $time',
+      one: 'the processor was at its limit at $time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseDiskSpells(int count, String drive, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$drive was fully busy $count times, hardest at $time',
+      one: '$drive was fully busy at $time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseSwapping(int count, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'memory ran out $count times, first at $time',
+      one: 'memory ran out at $time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseSwapGrowth(int count, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'memory was moved to the disk $count times, first at $time',
+      one: 'memory was moved to the disk at $time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseCrash(int count, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count programs crashed, the last at $time',
+      one: 'a program crashed at $time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statusCauseBackground(String tense, String work, String time) {
+    String _temp0 = intl.Intl.selectLogic(tense, {
+      'past': '$work ran at $time',
+      'other': '$work is running',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get statusDiskGeneric => 'the disk';
+
+  @override
+  String statusWork(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'antivirusScan': 'a virus scan',
+      'systemUpdate': 'a system update',
+      'searchIndexing': 'search indexing',
+      'other': 'system maintenance',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusWorkShort(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'antivirusScan': 'virus scan',
+      'systemUpdate': 'system update',
+      'searchIndexing': 'search indexing',
+      'other': 'maintenance',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String statusAppDoing(String app, String work) {
+    return '$app ($work)';
+  }
+
+  @override
+  String statusCauseWithApp(String text, String app) {
+    return '$text ($app)';
   }
 
   @override

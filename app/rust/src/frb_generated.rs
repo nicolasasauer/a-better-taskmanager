@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -824030738;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -229637485;
 
 // Section: executor
 
@@ -2072,6 +2072,41 @@ fn wire__crate__api__storage__storage_largest_files_impl(
         },
     )
 }
+fn wire__crate__api__status__summarize_status_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "summarize_status",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_readings = <crate::api::status::StatusReadings>::sse_decode(&mut deserializer);
+            let api_previous =
+                <Option<crate::api::status::StatusSummary>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::status::summarize_status(
+                    api_readings,
+                    api_previous,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__actions__suspend_process_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -2607,6 +2642,13 @@ impl SseDecode for f32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_f32::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_f64::<NativeEndian>().unwrap()
     }
 }
 
@@ -3412,6 +3454,56 @@ impl SseDecode for Vec<crate::api::startup::StartupEntry> {
     }
 }
 
+impl SseDecode for Vec<crate::api::status::StatusCause> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::status::StatusCause>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::status::StatusDrive> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::status::StatusDrive>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::status::StatusEvent> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::status::StatusEvent>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::status::StatusProcess> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::status::StatusProcess>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::storage::StorageChangeInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3617,6 +3709,45 @@ impl SseDecode for Option<crate::api::storage::ScanUpdate> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::storage::ScanUpdate>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::status::StatusCulprit> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::status::StatusCulprit>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::status::StatusEventKind> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::status::StatusEventKind>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::status::StatusSummary> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::status::StatusSummary>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -4096,6 +4227,211 @@ impl SseDecode for crate::api::startup::StartupSourceKind {
     }
 }
 
+impl SseDecode for crate::api::status::StatusCause {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <crate::api::status::StatusCauseKind>::sse_decode(deserializer);
+        let mut var_level = <crate::api::status::StatusLevel>::sse_decode(deserializer);
+        let mut var_value = <f64>::sse_decode(deserializer);
+        let mut var_drive = <Option<String>>::sse_decode(deserializer);
+        let mut var_culprit = <Option<crate::api::status::StatusCulprit>>::sse_decode(deserializer);
+        let mut var_count = <u32>::sse_decode(deserializer);
+        let mut var_atMs = <Option<i64>>::sse_decode(deserializer);
+        let mut var_background =
+            <Option<crate::api::status::StatusEventKind>>::sse_decode(deserializer);
+        return crate::api::status::StatusCause {
+            kind: var_kind,
+            level: var_level,
+            value: var_value,
+            drive: var_drive,
+            culprit: var_culprit,
+            count: var_count,
+            at_ms: var_atMs,
+            background: var_background,
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::StatusCauseKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::status::StatusCauseKind::Cpu,
+            1 => crate::api::status::StatusCauseKind::Disk,
+            2 => crate::api::status::StatusCauseKind::MemorySwapping,
+            3 => crate::api::status::StatusCauseKind::MemoryTight,
+            4 => crate::api::status::StatusCauseKind::Gpu,
+            5 => crate::api::status::StatusCauseKind::Network,
+            6 => crate::api::status::StatusCauseKind::CpuSpikes,
+            7 => crate::api::status::StatusCauseKind::DiskBusySpells,
+            8 => crate::api::status::StatusCauseKind::Swapping,
+            9 => crate::api::status::StatusCauseKind::SwapGrowth,
+            10 => crate::api::status::StatusCauseKind::Background,
+            11 => crate::api::status::StatusCauseKind::Crash,
+            _ => unreachable!("Invalid variant for StatusCauseKind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::StatusCulprit {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_pid = <u32>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_value = <f64>::sse_decode(deserializer);
+        let mut var_background =
+            <Option<crate::api::status::StatusEventKind>>::sse_decode(deserializer);
+        return crate::api::status::StatusCulprit {
+            pid: var_pid,
+            name: var_name,
+            value: var_value,
+            background: var_background,
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::StatusDrive {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_activePercent = <f32>::sse_decode(deserializer);
+        return crate::api::status::StatusDrive {
+            name: var_name,
+            active_percent: var_activePercent,
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::StatusEvent {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_timestampMs = <i64>::sse_decode(deserializer);
+        let mut var_kind = <crate::api::status::StatusEventKind>::sse_decode(deserializer);
+        let mut var_process = <Option<String>>::sse_decode(deserializer);
+        let mut var_pid = <Option<u32>>::sse_decode(deserializer);
+        let mut var_percent = <Option<f32>>::sse_decode(deserializer);
+        let mut var_drive = <Option<String>>::sse_decode(deserializer);
+        return crate::api::status::StatusEvent {
+            timestamp_ms: var_timestampMs,
+            kind: var_kind,
+            process: var_process,
+            pid: var_pid,
+            percent: var_percent,
+            drive: var_drive,
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::StatusEventKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::status::StatusEventKind::CpuSpike,
+            1 => crate::api::status::StatusEventKind::DiskBusy,
+            2 => crate::api::status::StatusEventKind::Swapping,
+            3 => crate::api::status::StatusEventKind::SwapGrew,
+            4 => crate::api::status::StatusEventKind::ProcessStarted,
+            5 => crate::api::status::StatusEventKind::ProcessEnded,
+            6 => crate::api::status::StatusEventKind::AntivirusScan,
+            7 => crate::api::status::StatusEventKind::SystemUpdate,
+            8 => crate::api::status::StatusEventKind::SearchIndexing,
+            9 => crate::api::status::StatusEventKind::Maintenance,
+            10 => crate::api::status::StatusEventKind::CrashReport,
+            11 => crate::api::status::StatusEventKind::BigFile,
+            12 => crate::api::status::StatusEventKind::CacheGrew,
+            _ => unreachable!("Invalid variant for StatusEventKind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::StatusLevel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::status::StatusLevel::Calm,
+            1 => crate::api::status::StatusLevel::Busy,
+            2 => crate::api::status::StatusLevel::Strained,
+            _ => unreachable!("Invalid variant for StatusLevel: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::StatusMemoryPressure {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::status::StatusMemoryPressure::Relaxed,
+            1 => crate::api::status::StatusMemoryPressure::Tight,
+            2 => crate::api::status::StatusMemoryPressure::Swapping,
+            _ => unreachable!("Invalid variant for StatusMemoryPressure: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::StatusProcess {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_pid = <u32>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_cpuPercent = <f32>::sse_decode(deserializer);
+        let mut var_memoryBytes = <i64>::sse_decode(deserializer);
+        let mut var_diskBytesPerSec = <i64>::sse_decode(deserializer);
+        let mut var_gpuPercent = <f32>::sse_decode(deserializer);
+        return crate::api::status::StatusProcess {
+            pid: var_pid,
+            name: var_name,
+            cpu_percent: var_cpuPercent,
+            memory_bytes: var_memoryBytes,
+            disk_bytes_per_sec: var_diskBytesPerSec,
+            gpu_percent: var_gpuPercent,
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::StatusReadings {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_live = <bool>::sse_decode(deserializer);
+        let mut var_fromMs = <i64>::sse_decode(deserializer);
+        let mut var_toMs = <i64>::sse_decode(deserializer);
+        let mut var_cpuPercent = <Option<f32>>::sse_decode(deserializer);
+        let mut var_memory = <crate::api::status::StatusMemoryPressure>::sse_decode(deserializer);
+        let mut var_drives = <Vec<crate::api::status::StatusDrive>>::sse_decode(deserializer);
+        let mut var_gpuPercent = <Option<f32>>::sse_decode(deserializer);
+        let mut var_networkBytesPerSec = <Option<i64>>::sse_decode(deserializer);
+        let mut var_processes = <Vec<crate::api::status::StatusProcess>>::sse_decode(deserializer);
+        let mut var_events = <Vec<crate::api::status::StatusEvent>>::sse_decode(deserializer);
+        return crate::api::status::StatusReadings {
+            live: var_live,
+            from_ms: var_fromMs,
+            to_ms: var_toMs,
+            cpu_percent: var_cpuPercent,
+            memory: var_memory,
+            drives: var_drives,
+            gpu_percent: var_gpuPercent,
+            network_bytes_per_sec: var_networkBytesPerSec,
+            processes: var_processes,
+            events: var_events,
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::StatusSummary {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_level = <crate::api::status::StatusLevel>::sse_decode(deserializer);
+        let mut var_causes = <Vec<crate::api::status::StatusCause>>::sse_decode(deserializer);
+        return crate::api::status::StatusSummary {
+            level: var_level,
+            causes: var_causes,
+        };
+    }
+}
+
 impl SseDecode for crate::api::storage::StorageChangeInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4329,11 +4665,11 @@ fn pde_ffi_dispatcher_primary_impl(
         54 => wire__crate__api__storage__storage_changes_impl(port, ptr, rust_vec_len, data_len),
         55 => wire__crate__api__storage__storage_clean_impl(port, ptr, rust_vec_len, data_len),
         56 => wire__crate__api__storage__storage_cleanup_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__actions__suspend_process_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__storage__take_file_activity_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__agent__uninstall_agent_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__storage__volume_space_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__actions__suspend_process_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__storage__take_file_activity_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__agent__uninstall_agent_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__storage__volume_space_impl(port, ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__monitor__watch_system_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4358,6 +4694,7 @@ fn pde_ffi_dispatcher_sync_impl(
         51 => wire__crate__api__monitor__set_sample_interval_impl(ptr, rust_vec_len, data_len),
         57 => wire__crate__api__storage__storage_folder_impl(ptr, rust_vec_len, data_len),
         58 => wire__crate__api__storage__storage_largest_files_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__status__summarize_status_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5861,6 +6198,284 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::startup::StartupSourceKind>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusCause {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.kind.into_into_dart().into_dart(),
+            self.level.into_into_dart().into_dart(),
+            self.value.into_into_dart().into_dart(),
+            self.drive.into_into_dart().into_dart(),
+            self.culprit.into_into_dart().into_dart(),
+            self.count.into_into_dart().into_dart(),
+            self.at_ms.into_into_dart().into_dart(),
+            self.background.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusCause
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusCause>
+    for crate::api::status::StatusCause
+{
+    fn into_into_dart(self) -> crate::api::status::StatusCause {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusCauseKind {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Cpu => 0.into_dart(),
+            Self::Disk => 1.into_dart(),
+            Self::MemorySwapping => 2.into_dart(),
+            Self::MemoryTight => 3.into_dart(),
+            Self::Gpu => 4.into_dart(),
+            Self::Network => 5.into_dart(),
+            Self::CpuSpikes => 6.into_dart(),
+            Self::DiskBusySpells => 7.into_dart(),
+            Self::Swapping => 8.into_dart(),
+            Self::SwapGrowth => 9.into_dart(),
+            Self::Background => 10.into_dart(),
+            Self::Crash => 11.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusCauseKind
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusCauseKind>
+    for crate::api::status::StatusCauseKind
+{
+    fn into_into_dart(self) -> crate::api::status::StatusCauseKind {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusCulprit {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.pid.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.value.into_into_dart().into_dart(),
+            self.background.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusCulprit
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusCulprit>
+    for crate::api::status::StatusCulprit
+{
+    fn into_into_dart(self) -> crate::api::status::StatusCulprit {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusDrive {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.active_percent.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusDrive
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusDrive>
+    for crate::api::status::StatusDrive
+{
+    fn into_into_dart(self) -> crate::api::status::StatusDrive {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusEvent {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.timestamp_ms.into_into_dart().into_dart(),
+            self.kind.into_into_dart().into_dart(),
+            self.process.into_into_dart().into_dart(),
+            self.pid.into_into_dart().into_dart(),
+            self.percent.into_into_dart().into_dart(),
+            self.drive.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusEvent
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusEvent>
+    for crate::api::status::StatusEvent
+{
+    fn into_into_dart(self) -> crate::api::status::StatusEvent {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusEventKind {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::CpuSpike => 0.into_dart(),
+            Self::DiskBusy => 1.into_dart(),
+            Self::Swapping => 2.into_dart(),
+            Self::SwapGrew => 3.into_dart(),
+            Self::ProcessStarted => 4.into_dart(),
+            Self::ProcessEnded => 5.into_dart(),
+            Self::AntivirusScan => 6.into_dart(),
+            Self::SystemUpdate => 7.into_dart(),
+            Self::SearchIndexing => 8.into_dart(),
+            Self::Maintenance => 9.into_dart(),
+            Self::CrashReport => 10.into_dart(),
+            Self::BigFile => 11.into_dart(),
+            Self::CacheGrew => 12.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusEventKind
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusEventKind>
+    for crate::api::status::StatusEventKind
+{
+    fn into_into_dart(self) -> crate::api::status::StatusEventKind {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusLevel {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Calm => 0.into_dart(),
+            Self::Busy => 1.into_dart(),
+            Self::Strained => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusLevel
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusLevel>
+    for crate::api::status::StatusLevel
+{
+    fn into_into_dart(self) -> crate::api::status::StatusLevel {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusMemoryPressure {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Relaxed => 0.into_dart(),
+            Self::Tight => 1.into_dart(),
+            Self::Swapping => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusMemoryPressure
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusMemoryPressure>
+    for crate::api::status::StatusMemoryPressure
+{
+    fn into_into_dart(self) -> crate::api::status::StatusMemoryPressure {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusProcess {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.pid.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.cpu_percent.into_into_dart().into_dart(),
+            self.memory_bytes.into_into_dart().into_dart(),
+            self.disk_bytes_per_sec.into_into_dart().into_dart(),
+            self.gpu_percent.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusProcess
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusProcess>
+    for crate::api::status::StatusProcess
+{
+    fn into_into_dart(self) -> crate::api::status::StatusProcess {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusReadings {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.live.into_into_dart().into_dart(),
+            self.from_ms.into_into_dart().into_dart(),
+            self.to_ms.into_into_dart().into_dart(),
+            self.cpu_percent.into_into_dart().into_dart(),
+            self.memory.into_into_dart().into_dart(),
+            self.drives.into_into_dart().into_dart(),
+            self.gpu_percent.into_into_dart().into_dart(),
+            self.network_bytes_per_sec.into_into_dart().into_dart(),
+            self.processes.into_into_dart().into_dart(),
+            self.events.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusReadings
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusReadings>
+    for crate::api::status::StatusReadings
+{
+    fn into_into_dart(self) -> crate::api::status::StatusReadings {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusSummary {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.level.into_into_dart().into_dart(),
+            self.causes.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusSummary
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusSummary>
+    for crate::api::status::StatusSummary
+{
+    fn into_into_dart(self) -> crate::api::status::StatusSummary {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::storage::StorageChangeInfo {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -6303,6 +6918,13 @@ impl SseEncode for f32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_f32::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_f64::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -6885,6 +7507,46 @@ impl SseEncode for Vec<crate::api::startup::StartupEntry> {
     }
 }
 
+impl SseEncode for Vec<crate::api::status::StatusCause> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::status::StatusCause>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::status::StatusDrive> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::status::StatusDrive>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::status::StatusEvent> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::status::StatusEvent>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::status::StatusProcess> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::status::StatusProcess>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::storage::StorageChangeInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -7069,6 +7731,36 @@ impl SseEncode for Option<crate::api::storage::ScanUpdate> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::storage::ScanUpdate>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::status::StatusCulprit> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::status::StatusCulprit>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::status::StatusEventKind> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::status::StatusEventKind>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::status::StatusSummary> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::status::StatusSummary>::sse_encode(value, serializer);
         }
     }
 }
@@ -7457,6 +8149,173 @@ impl SseEncode for crate::api::startup::StartupSourceKind {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::status::StatusCause {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::status::StatusCauseKind>::sse_encode(self.kind, serializer);
+        <crate::api::status::StatusLevel>::sse_encode(self.level, serializer);
+        <f64>::sse_encode(self.value, serializer);
+        <Option<String>>::sse_encode(self.drive, serializer);
+        <Option<crate::api::status::StatusCulprit>>::sse_encode(self.culprit, serializer);
+        <u32>::sse_encode(self.count, serializer);
+        <Option<i64>>::sse_encode(self.at_ms, serializer);
+        <Option<crate::api::status::StatusEventKind>>::sse_encode(self.background, serializer);
+    }
+}
+
+impl SseEncode for crate::api::status::StatusCauseKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::status::StatusCauseKind::Cpu => 0,
+                crate::api::status::StatusCauseKind::Disk => 1,
+                crate::api::status::StatusCauseKind::MemorySwapping => 2,
+                crate::api::status::StatusCauseKind::MemoryTight => 3,
+                crate::api::status::StatusCauseKind::Gpu => 4,
+                crate::api::status::StatusCauseKind::Network => 5,
+                crate::api::status::StatusCauseKind::CpuSpikes => 6,
+                crate::api::status::StatusCauseKind::DiskBusySpells => 7,
+                crate::api::status::StatusCauseKind::Swapping => 8,
+                crate::api::status::StatusCauseKind::SwapGrowth => 9,
+                crate::api::status::StatusCauseKind::Background => 10,
+                crate::api::status::StatusCauseKind::Crash => 11,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::status::StatusCulprit {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.pid, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <f64>::sse_encode(self.value, serializer);
+        <Option<crate::api::status::StatusEventKind>>::sse_encode(self.background, serializer);
+    }
+}
+
+impl SseEncode for crate::api::status::StatusDrive {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <f32>::sse_encode(self.active_percent, serializer);
+    }
+}
+
+impl SseEncode for crate::api::status::StatusEvent {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.timestamp_ms, serializer);
+        <crate::api::status::StatusEventKind>::sse_encode(self.kind, serializer);
+        <Option<String>>::sse_encode(self.process, serializer);
+        <Option<u32>>::sse_encode(self.pid, serializer);
+        <Option<f32>>::sse_encode(self.percent, serializer);
+        <Option<String>>::sse_encode(self.drive, serializer);
+    }
+}
+
+impl SseEncode for crate::api::status::StatusEventKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::status::StatusEventKind::CpuSpike => 0,
+                crate::api::status::StatusEventKind::DiskBusy => 1,
+                crate::api::status::StatusEventKind::Swapping => 2,
+                crate::api::status::StatusEventKind::SwapGrew => 3,
+                crate::api::status::StatusEventKind::ProcessStarted => 4,
+                crate::api::status::StatusEventKind::ProcessEnded => 5,
+                crate::api::status::StatusEventKind::AntivirusScan => 6,
+                crate::api::status::StatusEventKind::SystemUpdate => 7,
+                crate::api::status::StatusEventKind::SearchIndexing => 8,
+                crate::api::status::StatusEventKind::Maintenance => 9,
+                crate::api::status::StatusEventKind::CrashReport => 10,
+                crate::api::status::StatusEventKind::BigFile => 11,
+                crate::api::status::StatusEventKind::CacheGrew => 12,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::status::StatusLevel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::status::StatusLevel::Calm => 0,
+                crate::api::status::StatusLevel::Busy => 1,
+                crate::api::status::StatusLevel::Strained => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::status::StatusMemoryPressure {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::status::StatusMemoryPressure::Relaxed => 0,
+                crate::api::status::StatusMemoryPressure::Tight => 1,
+                crate::api::status::StatusMemoryPressure::Swapping => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::status::StatusProcess {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.pid, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <f32>::sse_encode(self.cpu_percent, serializer);
+        <i64>::sse_encode(self.memory_bytes, serializer);
+        <i64>::sse_encode(self.disk_bytes_per_sec, serializer);
+        <f32>::sse_encode(self.gpu_percent, serializer);
+    }
+}
+
+impl SseEncode for crate::api::status::StatusReadings {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.live, serializer);
+        <i64>::sse_encode(self.from_ms, serializer);
+        <i64>::sse_encode(self.to_ms, serializer);
+        <Option<f32>>::sse_encode(self.cpu_percent, serializer);
+        <crate::api::status::StatusMemoryPressure>::sse_encode(self.memory, serializer);
+        <Vec<crate::api::status::StatusDrive>>::sse_encode(self.drives, serializer);
+        <Option<f32>>::sse_encode(self.gpu_percent, serializer);
+        <Option<i64>>::sse_encode(self.network_bytes_per_sec, serializer);
+        <Vec<crate::api::status::StatusProcess>>::sse_encode(self.processes, serializer);
+        <Vec<crate::api::status::StatusEvent>>::sse_encode(self.events, serializer);
+    }
+}
+
+impl SseEncode for crate::api::status::StatusSummary {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::status::StatusLevel>::sse_encode(self.level, serializer);
+        <Vec<crate::api::status::StatusCause>>::sse_encode(self.causes, serializer);
     }
 }
 

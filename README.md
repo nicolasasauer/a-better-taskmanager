@@ -90,7 +90,7 @@ cd app && flutter run -d linux        # or -d windows
 
 # Tests
 cargo test --workspace
-cd app && flutter test
+cargo build -p tm_bridge && cd app && flutter test   # the widget tests load the Rust core
 cd app && flutter test integration_test -d linux   # real Rust backend
 
 # After changing app/rust/src/api/: regenerate the bindings

@@ -32,6 +32,7 @@ mod sensors;
 mod services;
 mod snapshot;
 mod startup;
+pub mod status;
 pub mod storage;
 pub mod storage_history;
 

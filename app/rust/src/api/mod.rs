@@ -11,4 +11,5 @@ pub mod monitor;
 pub mod process_details;
 pub mod services;
 pub mod startup;
+pub mod status;
 pub mod storage;

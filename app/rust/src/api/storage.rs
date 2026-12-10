@@ -97,6 +97,8 @@ pub(crate) fn record_volume_space() {
     let spawned = std::thread::Builder::new()
         .name("volume-space".into())
         .spawn(|| {
+            // Started from the sampling thread: don't inherit its priority.
+            tm_core::storage::lower_priority();
             let volumes: Vec<(String, u64, u64)> = tm_core::storage::volumes()
                 .into_iter()
                 .map(|v| (v.mount_point, v.total_bytes, v.available_bytes))

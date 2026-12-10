@@ -25,6 +25,7 @@ pub mod nt_process;
 mod paging;
 #[cfg(windows)]
 mod pdh;
+pub mod priority;
 mod process;
 pub mod process_details;
 mod services;

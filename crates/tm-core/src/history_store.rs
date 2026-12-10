@@ -67,6 +67,17 @@ pub enum DeviceKind {
     Network = 1,
     /// A GPU engine type's usage (its busiest engine), 0–100.
     GpuEngine = 2,
+    /// The hottest sensor of a chip, in °C (see [`temperature_key`]).
+    Temperature = 3,
+    /// A fan's speed, in RPM.
+    Fan = 4,
+    /// The CPU's clock in MHz: the average over all cores (`average`) and
+    /// the fastest core (`fastest`).
+    CpuClock = 5,
+    /// A battery's charge, 0–100.
+    BatteryCharge = 6,
+    /// Power into or out of a battery, in watts.
+    BatteryPower = 7,
 }
 
 impl DeviceKind {
@@ -75,6 +86,11 @@ impl DeviceKind {
             0 => Some(Self::DriveActive),
             1 => Some(Self::Network),
             2 => Some(Self::GpuEngine),
+            3 => Some(Self::Temperature),
+            4 => Some(Self::Fan),
+            5 => Some(Self::CpuClock),
+            6 => Some(Self::BatteryCharge),
+            7 => Some(Self::BatteryPower),
             _ => None,
         }
     }
@@ -108,6 +124,16 @@ pub fn gpu_engine_key(gpu_id: &str, kind: crate::gpu::GpuEngineKind) -> String {
     };
     format!("{gpu_id}\u{0}{name}")
 }
+
+/// Key of a chip's temperature line: what it measures (camelCase, as the
+/// app's enum names it), a NUL, and the chip's id.
+pub fn temperature_key(kind: crate::SensorKind, chip: &str) -> String {
+    format!("{}\u{0}{chip}", kind.name())
+}
+
+/// Keys of the two CPU clock lines.
+pub const CLOCK_AVERAGE: &str = "average";
+pub const CLOCK_FASTEST: &str = "fastest";
 
 /// Device totals at one moment; `None` where the platform has no value.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -223,7 +249,63 @@ fn device_values(s: &SystemSnapshot) -> Vec<DeviceValue> {
             });
         }
     }
+    if let Some(sensors) = &s.sensors {
+        sensor_values(sensors, &mut out);
+    }
     out
+}
+
+/// The sensors as they are kept: one temperature per chip (its hottest
+/// sensor), each fan, the CPU clock (average and fastest core) and each
+/// battery's charge and power.
+fn sensor_values(s: &crate::SensorsSnapshot, out: &mut Vec<DeviceValue>) {
+    for (chip, model, kind, celsius) in s.hottest_per_chip() {
+        out.push(DeviceValue {
+            kind: DeviceKind::Temperature,
+            device: temperature_key(kind, chip),
+            label: model.map(Into::into),
+            value: celsius,
+        });
+    }
+    for f in &s.fans {
+        out.push(DeviceValue {
+            kind: DeviceKind::Fan,
+            device: f.id.clone(),
+            label: (!f.label.is_empty()).then(|| f.label.clone()),
+            value: f.rpm as f32,
+        });
+    }
+    if let Some(clock) = &s.cpu_clock {
+        for (key, mhz) in [
+            (CLOCK_AVERAGE, clock.average_mhz()),
+            (CLOCK_FASTEST, clock.fastest_mhz()),
+        ] {
+            if let Some(mhz) = mhz {
+                out.push(DeviceValue {
+                    kind: DeviceKind::CpuClock,
+                    device: key.into(),
+                    label: None,
+                    value: mhz as f32,
+                });
+            }
+        }
+    }
+    for b in &s.batteries {
+        out.push(DeviceValue {
+            kind: DeviceKind::BatteryCharge,
+            device: b.id.clone(),
+            label: b.model.clone(),
+            value: b.charge_percent,
+        });
+        if let Some(w) = b.power_watts {
+            out.push(DeviceValue {
+                kind: DeviceKind::BatteryPower,
+                device: b.id.clone(),
+                label: b.model.clone(),
+                value: w,
+            });
+        }
+    }
 }
 
 /// The busiest processes of a list, each once.
@@ -1088,9 +1170,10 @@ const PROCESSES_PER_LIST: f64 = 25.0;
 const BYTES_PER_BUCKET: f64 = 110.0;
 const PROCESSES_PER_BUCKET: f64 = 22.0;
 const BYTES_PER_BUCKET_PROCESS: f64 = 56.0;
-/// Drives, adapters and GPU engine types stored one by one: a typical PC
-/// has a drive or two, an adapter or two and a few engine types.
-const DEVICES: f64 = 4.0;
+/// Drives, adapters, GPU engine types and sensors stored one by one: a
+/// typical PC has a drive or two, an adapter or two, a few engine types,
+/// a few temperature chips, a fan or two and the CPU clock's two lines.
+const DEVICES: f64 = 9.0;
 const BYTES_PER_DEVICE_VALUE: f64 = 75.0;
 const BYTES_PER_BUCKET_DEVICE: f64 = 88.0;
 
@@ -1319,6 +1402,16 @@ mod tests {
                     dev(DeviceKind::DriveActive, "1 E:", None, 1.0),
                     dev(DeviceKind::Network, "Ethernet", None, 15.0),
                     dev(DeviceKind::GpuEngine, "gpu0\u{0}graphics", Some("GPU"), 3.0),
+                    dev(
+                        DeviceKind::Temperature,
+                        "cpu\u{0}coretemp",
+                        None,
+                        40.0 + cpu / 2.0,
+                    ),
+                    dev(DeviceKind::Fan, "nct6798:1", Some("CPU fan"), 800.0),
+                    dev(DeviceKind::CpuClock, CLOCK_AVERAGE, None, 2400.0),
+                    dev(DeviceKind::CpuClock, CLOCK_FASTEST, None, 4700.0),
+                    dev(DeviceKind::BatteryCharge, "BAT0", Some("5B10W51867"), 84.0),
                 ]
             },
             processes,
@@ -1357,19 +1450,103 @@ mod tests {
                 (DeviceKind::DriveActive, "1 E:"),
                 (DeviceKind::Network, "Ethernet"),
                 (DeviceKind::GpuEngine, "gpu0\u{0}graphics"),
+                (DeviceKind::Temperature, "cpu\u{0}coretemp"),
+                (DeviceKind::Fan, "nct6798:1"),
+                (DeviceKind::CpuClock, "average"),
+                (DeviceKind::CpuClock, "fastest"),
+                (DeviceKind::BatteryCharge, "BAT0"),
             ]
         );
         assert_eq!(series[0].label.as_deref(), Some("NVMe SSD"));
         assert_eq!(series[0].points.len(), 4);
         assert_eq!(series[0].points[1].max, 45.0, "the spike survives");
+        assert_eq!(series[5].label.as_deref(), Some("CPU fan"));
+        assert_eq!(series[4].points[1].max, 85.0, "the hottest moment survives");
 
         // After the full data is gone, the minute buckets still hold it.
         store.maintain(10 * MIN).unwrap();
         let series = store.device_points(0, 120_000, 2).unwrap();
-        assert_eq!(series.len(), 4);
+        assert_eq!(series.len(), 9);
+        assert_eq!(series[4].points[0].max, 85.0);
         assert_eq!(series[0].points.len(), 2);
         assert_eq!(series[0].points[0].max, 45.0);
         assert!((series[0].points[1].avg - 5.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn keeps_the_sensors_of_a_sample() {
+        use crate::{BatteryReading, BatteryState, CpuClock, FanReading, SensorKind};
+        let temp = |chip: &str, kind, label: &str, celsius| crate::TemperatureReading {
+            chip: chip.into(),
+            model: None,
+            kind,
+            label: label.into(),
+            celsius,
+            high_celsius: None,
+            critical_celsius: None,
+        };
+        let snapshot = SystemSnapshot {
+            timestamp_ms: 1000,
+            cpu: crate::CpuSnapshot {
+                total: 1.0,
+                per_core: vec![1.0],
+            },
+            memory: crate::MemorySnapshot {
+                used: 1,
+                total: 2,
+                swap_used: 0,
+                swap_total: 0,
+            },
+            process_count: 0,
+            processes: Some(Vec::new()),
+            paging: None,
+            drives: None,
+            networks: None,
+            gpus: None,
+            sensors: Some(crate::SensorsSnapshot {
+                temperatures: vec![
+                    temp("coretemp", SensorKind::Cpu, "Core 0", 52.0),
+                    temp("coretemp", SensorKind::Cpu, "Core 1", 61.0),
+                    temp("acpitz", SensorKind::System, "", 28.0),
+                ],
+                fans: vec![FanReading {
+                    id: "nct6798:1".into(),
+                    label: String::new(),
+                    rpm: 812,
+                }],
+                cpu_clock: Some(CpuClock {
+                    per_core_mhz: vec![800, 4700],
+                    max_mhz: None,
+                }),
+                batteries: vec![BatteryReading {
+                    id: "BAT0".into(),
+                    model: None,
+                    charge_percent: 84.0,
+                    state: BatteryState::Discharging,
+                    power_watts: Some(7.25),
+                    health_percent: Some(80.0),
+                }],
+                on_ac_power: Some(false),
+            }),
+        };
+        let values: Vec<_> = Record::of(&snapshot)
+            .device_values
+            .into_iter()
+            .map(|d| (d.kind, d.device, d.value))
+            .collect();
+        assert_eq!(
+            values,
+            [
+                // One line per chip: its hottest sensor.
+                (DeviceKind::Temperature, "cpu\u{0}coretemp".into(), 61.0),
+                (DeviceKind::Temperature, "system\u{0}acpitz".into(), 28.0),
+                (DeviceKind::Fan, "nct6798:1".into(), 812.0),
+                (DeviceKind::CpuClock, "average".into(), 2750.0),
+                (DeviceKind::CpuClock, "fastest".into(), 4700.0),
+                (DeviceKind::BatteryCharge, "BAT0".into(), 84.0),
+                (DeviceKind::BatteryPower, "BAT0".into(), 7.25),
+            ]
+        );
     }
 
     fn proc(pid: u32, name: &str, cpu: f32) -> ProcessRecord {

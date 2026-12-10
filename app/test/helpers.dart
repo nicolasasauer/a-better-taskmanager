@@ -40,6 +40,7 @@ SystemSample sample({
   List<DriveSample>? drives,
   List<NetworkSample>? networks,
   List<GpuSample>? gpus,
+  SensorsSample? sensors,
   int swapUsed = 0,
   int swapTotal = 0,
   List<double> cores = const [10, 90],
@@ -57,6 +58,7 @@ SystemSample sample({
   drives: drives,
   networks: networks,
   gpus: gpus,
+  sensors: sensors,
 );
 
 GpuSample gpu(
@@ -77,6 +79,62 @@ GpuSample gpu(
   dedicatedTotalBytes: vramTotal,
   sharedUsedBytes: sharedUsed,
   sharedTotalBytes: sharedTotal,
+);
+
+TemperatureSample temperature(
+  String chip,
+  double celsius, {
+  SensorPlace place = SensorPlace.cpu,
+  String label = '',
+  String? model,
+  double? high,
+  double? critical,
+}) => TemperatureSample(
+  chip: chip,
+  model: model,
+  place: place,
+  label: label,
+  celsius: celsius,
+  highCelsius: high,
+  criticalCelsius: critical,
+);
+
+/// A laptop's sensors: CPU and drive temperatures, one fan, the clock of
+/// four cores and a battery on its way down.
+SensorsSample laptopSensors({
+  double cpu = 61,
+  bool fans = true,
+  bool battery = true,
+}) => SensorsSample(
+  temperatures: [
+    temperature('coretemp', cpu - 7, label: 'Package id 0', high: 100),
+    temperature('coretemp', cpu - 9, label: 'Core 0'),
+    temperature('coretemp', cpu, label: 'Core 1'),
+    temperature(
+      'nvme',
+      41.85,
+      place: SensorPlace.drive,
+      label: 'Composite',
+      model: 'Samsung SSD 980 PRO 1TB',
+    ),
+  ],
+  fans: [if (fans) FanSample(id: 'thinkpad:1', label: '', rpm: 2450)],
+  cpuClock: CpuClockSample(
+    perCoreMhz: Uint32List.fromList([800, 4700, 3200, 2400]),
+    maxMhz: 4900,
+  ),
+  batteries: [
+    if (battery)
+      BatterySample(
+        id: 'BAT0',
+        model: null,
+        chargePercent: 84,
+        state: BatteryChargeState.discharging,
+        powerWatts: 7.25,
+        healthPercent: 80,
+      ),
+  ],
+  onAcPower: battery ? false : null,
 );
 
 DriveSample drive(

@@ -11,6 +11,10 @@ pub enum CapabilityFeature {
     ConnectionsPerProcess,
     FileLocks,
     GpuPerProcess,
+    Temperatures,
+    Fans,
+    CpuClock,
+    Battery,
     EndOtherProcesses,
     ServicesView,
     ServicesControl,
@@ -43,6 +47,13 @@ pub enum CapabilityReason {
     NeedsService,
     ServiceStopped,
     Planned,
+    /// The computer doesn't report this sensor.
+    NoSensors,
+    NoBattery,
+    /// Windows reports it only to elevated programs or through a driver.
+    NeedsElevatedService,
+    /// Windows: only the ACPI thermal zones.
+    ThermalZonesOnly,
 }
 
 pub struct CapabilityEntry {
@@ -88,6 +99,10 @@ fn feature(f: Feature) -> CapabilityFeature {
         Feature::ConnectionsPerProcess => C::ConnectionsPerProcess,
         Feature::FileLocks => C::FileLocks,
         Feature::GpuPerProcess => C::GpuPerProcess,
+        Feature::Temperatures => C::Temperatures,
+        Feature::Fans => C::Fans,
+        Feature::CpuClock => C::CpuClock,
+        Feature::Battery => C::Battery,
         Feature::EndOtherProcesses => C::EndOtherProcesses,
         Feature::ServicesView => C::ServicesView,
         Feature::ServicesControl => C::ServicesControl,
@@ -116,5 +131,9 @@ fn reason(r: Reason) -> CapabilityReason {
         Reason::NeedsService => C::NeedsService,
         Reason::ServiceStopped => C::ServiceStopped,
         Reason::Planned => C::Planned,
+        Reason::NoSensors => C::NoSensors,
+        Reason::NoBattery => C::NoBattery,
+        Reason::NeedsElevatedService => C::NeedsElevatedService,
+        Reason::ThermalZonesOnly => C::ThermalZonesOnly,
     }
 }

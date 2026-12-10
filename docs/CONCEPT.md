@@ -288,7 +288,8 @@ Status: based on research and experience. Every row will be confirmed with a pro
 | Open connections per process (who talks to whom) | ✅ | ✅ | ⚠️ own processes only | ✅ all |
 | **Bandwidth per process** | ❌ | ✅ (ETW) | ❌ | ✅ (eBPF) |
 | GPU usage & VRAM per process | ✅ (performance counters) | ✅ | ⚠️ vendor-dependent, own processes only | ✅ vendor-dependent |
-| Temperatures, fans | ⚠️ few sensors only | ⚠️ more sensors¹ | ✅ (hwmon) | ✅ |
+| Temperatures, fans | ⚠️ ACPI thermal zones only, no fans | ⚠️ more sensors¹ (planned) | ✅ (hwmon, thermal zones) | ✅ |
+| CPU clock per core, battery (charge, power, health) | ✅ | ✅ | ✅ (cpufreq, power_supply) | ✅ |
 | End own processes / priority | ✅ | ✅ | ✅ | ✅ |
 | End other users'/elevated processes, raise priority | ❌ | ✅ | ❌ | ✅ |
 | View services/startup items | ✅ | ✅ | ✅ | ✅ |
@@ -354,6 +355,7 @@ The Windows Task Manager samples every **1 s** by default ("Normal"); its fastes
 | CPU total, RAM, later disk/network totals | **100 ms (10 Hz)** | 10× faster |
 | CPU per core | 100 ms, displayed lightly smoothed | 10× faster |
 | Process list (enumeration is the expensive part) | 500 ms – 1 s | as fast as its fastest setting |
+| Temperatures, fans, CPU clock, battery | with the process list (1 s) | – |
 | Chart rendering | 60 fps (interpolated) | – |
 
 - **History keeps the full resolution:** 1 h at 100 ms = 36,000 points per series, trivial in RAM. The 7-day
@@ -429,6 +431,11 @@ Done:
   resume, CPU cores (affinity), open folder, look up online and connections.
   The details also show how many cores a process keeps busy and (Linux) on which logical cores its threads
   ran in the last second; Windows tells that only via ETW (elevated service).
+- **Sensors** (without a driver or admin rights): temperatures (each component's hottest sensor), fans,
+  CPU clock per core and battery (charge, power, health) in their own overview section, recorded in the
+  history; Linux reads hwmon, thermal zones, cpufreq and power_supply, Windows the ACPI thermal zones,
+  the processor performance counter and the battery driver. Fans and the CPU's own temperature sensors on
+  Windows need a kernel driver or elevated rights (planned for the service); the capabilities page says so.
 - **Background service, stage 1:** `tm-agent` installs from the app and records the history while the app is
   closed; the app reads it.
 - **Releases:** one workflow builds the Windows zip and MSIX, the Linux tar.gz, the macOS zip and the
@@ -445,7 +452,6 @@ Open, **without admin rights** (next):
 - Stacked area charts per app (the visualisation concept, section 2.6; fixed app colours and highlighting are done).
 - RAM breakdown (treemap: apps, cache, compressed, standby) and memory compression.
 - CPU breakdown: user vs. kernel time per process, system-wide DPC/ISR time.
-- Temperatures, clock speeds, fans, battery (where readable without a driver).
 - Automatic storage analysis (e.g. once a day at low priority), so the storage history fills without a click;
   a chart of a folder's size over the analyses.
 - Scheduled tasks as event markers.

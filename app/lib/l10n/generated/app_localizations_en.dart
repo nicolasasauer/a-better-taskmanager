@@ -2866,4 +2866,214 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get networkSent => 'Sent';
+
+  @override
+  String get sensors => 'Sensors';
+
+  @override
+  String get sensorsHint =>
+      'Temperatures, fans, CPU clock and battery – as far as this computer reports them without a driver or administrator rights.';
+
+  @override
+  String get sensorsCardTitle => 'All sensors';
+
+  @override
+  String get sensorsNone =>
+      'This computer reports no temperatures, fans, clock or battery. That is common in virtual machines.';
+
+  @override
+  String sensorsNotReported(String list) {
+    return 'Not reported by this computer: $list. “What works on this computer” says why.';
+  }
+
+  @override
+  String get temperatureTitle => 'Temperature (hottest sensor per component)';
+
+  @override
+  String get temperatureHint =>
+      'Each line is the hottest sensor of a component – a CPU has one per core. CPUs and graphics cards run hot by design; from about 95 °C they slow themselves down to cool off (throttling). Drives stay below about 70 °C.';
+
+  @override
+  String temperatureLimits(String high, String critical) {
+    return 'high from $high, critical at $critical';
+  }
+
+  @override
+  String temperatureCritical(String critical) {
+    return 'critical at $critical';
+  }
+
+  @override
+  String get warmthWarm => 'warm';
+
+  @override
+  String get warmthHot => 'hot';
+
+  @override
+  String get clockTitle => 'CPU clock';
+
+  @override
+  String get clockHint =>
+      'How fast the cores run right now. CPUs slow down when idle to save power and speed up under load. A clock that stays low under full load can mean the CPU is too hot or saving battery.';
+
+  @override
+  String get clockAverage => 'Average of all cores';
+
+  @override
+  String get clockFastest => 'Fastest core';
+
+  @override
+  String clockOfMax(String current, String max) {
+    return '$current (up to $max)';
+  }
+
+  @override
+  String clockCores(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cores',
+      one: '1 core',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fansTitle => 'Fans';
+
+  @override
+  String fanNumber(String number) {
+    return 'Fan $number';
+  }
+
+  @override
+  String rpm(String value) {
+    return '$value RPM';
+  }
+
+  @override
+  String get fansHint =>
+      'Fans speed up as the computer gets warmer. A fan at 0 RPM may simply be resting while it\'s cool (fan stop).';
+
+  @override
+  String get batteryTitle => 'Battery';
+
+  @override
+  String get batteryHint =>
+      'Charge of the battery. The power says how fast it is being charged or drained; the health how much of its capacity when new is left.';
+
+  @override
+  String get batteryCharging => 'charging';
+
+  @override
+  String get batteryDischarging => 'on battery';
+
+  @override
+  String get batteryFull => 'full';
+
+  @override
+  String get batteryNotCharging => 'plugged in, not charging';
+
+  @override
+  String get batteryUnknown => 'state unknown';
+
+  @override
+  String batteryPowerIn(String watts) {
+    return '$watts into the battery';
+  }
+
+  @override
+  String batteryPowerOut(String watts) {
+    return 'drawing $watts';
+  }
+
+  @override
+  String batteryHealth(String percent) {
+    return 'health $percent';
+  }
+
+  @override
+  String get batteryHealthHint =>
+      'Capacity when full, compared with when the battery was new. Batteries lose capacity with age and charge cycles; below about 80 % they run noticeably shorter.';
+
+  @override
+  String sensorTileClock(String value) {
+    return 'Clock $value';
+  }
+
+  @override
+  String sensorTileBattery(String percent) {
+    return 'Battery $percent';
+  }
+
+  @override
+  String sensorTileFan(String value) {
+    return 'Fan $value';
+  }
+
+  @override
+  String get placeCpu => 'CPU';
+
+  @override
+  String get placeGpu => 'Graphics card';
+
+  @override
+  String get placeDrive => 'Drive';
+
+  @override
+  String get placeBattery => 'Battery';
+
+  @override
+  String get placeSystem => 'System';
+
+  @override
+  String get placeWireless => 'Wi-Fi';
+
+  @override
+  String get placeOther => 'Sensor';
+
+  @override
+  String get missingTemperatures => 'temperatures';
+
+  @override
+  String get missingFans => 'fans';
+
+  @override
+  String get missingClock => 'CPU clock';
+
+  @override
+  String get missingBattery => 'battery';
+
+  @override
+  String get capTemperatures => 'Temperatures (CPU, graphics card, drives)';
+
+  @override
+  String get capFans => 'Fan speeds';
+
+  @override
+  String get capCpuClock => 'Current CPU clock per core';
+
+  @override
+  String get capBattery => 'Battery charge, power and health';
+
+  @override
+  String get capReasonNoSensors =>
+      'This computer doesn\'t report it (common in virtual machines and some laptops).';
+
+  @override
+  String get capReasonNoBattery => 'No battery found.';
+
+  @override
+  String get capReasonNeedsElevatedService =>
+      'Windows reports this only to programs with administrator rights or through a hardware driver. Planned for the background service with elevated rights.';
+
+  @override
+  String get capReasonThermalZonesOnly =>
+      'Only the ACPI thermal zones that Windows shares with every program. The CPU\'s, graphics card\'s and drives\' own sensors need the background service with elevated rights (planned).';
+
+  @override
+  String get otherSensors => 'Other sensors';
+
+  @override
+  String get temperaturesTitle => 'Temperatures';
 }

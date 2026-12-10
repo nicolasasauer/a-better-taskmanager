@@ -14,6 +14,7 @@ import '../model/memory_pressure.dart';
 import '../model/monitor_controller.dart';
 import '../model/own_process.dart';
 import '../model/process_history.dart';
+import '../model/sensors.dart';
 import '../model/stored_history.dart';
 import '../rust/api/history.dart';
 import '../rust/api/monitor.dart';
@@ -26,6 +27,7 @@ import 'event_track.dart';
 import 'live_area_chart.dart';
 import 'motion.dart';
 import 'process_colors.dart';
+import 'sensors_view.dart';
 import 'sparkline.dart';
 import 'update_gate.dart';
 
@@ -644,6 +646,33 @@ class DashboardPageState extends State<DashboardPage> {
     );
   }
 
+  Widget _sensorTile(BuildContext context, SensorsSample sensors) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final (value, detail) = sensorTileText(l10n, sensors, locale);
+    // The sparkline follows the value: temperature, else clock, else
+    // battery, else fans.
+    final (spark, sparkMax) = sensors.temperatures.isNotEmpty
+        ? (controller.temperatureChart, null)
+        : sensors.cpuClock != null
+        ? (controller.clockChart, null)
+        : sensors.batteries.isNotEmpty
+        ? (controller.batteryChart, 100.0)
+        : (controller.fanChart, null);
+    return _StatTile(
+      key: const Key('stat-sensors'),
+      label: l10n.sensors,
+      value: value,
+      detail: detail,
+      color: ChartColors.of(context).sensors,
+      spark: spark,
+      sparkMax: sparkMax,
+      tooltip: l10n.sensorsHint,
+      selected: _section == OverviewSection.sensors,
+      onTap: () => _toggleSection(OverviewSection.sensors),
+    );
+  }
+
   /// Pauses the charts at the newest sample, or goes back to live.
   void togglePause() {
     final newest = controller.latest?.timestampMs;
@@ -844,7 +873,11 @@ class DashboardPageState extends State<DashboardPage> {
         OverviewChart.diskActive || OverviewChart.disk => ProcessMetric.disk,
         OverviewChart.gpu => ProcessMetric.gpu,
         OverviewChart.paging || OverviewChart.swap => ProcessMetric.swap,
-        OverviewChart.network => null,
+        OverviewChart.network ||
+        OverviewChart.temperature ||
+        OverviewChart.clock ||
+        OverviewChart.fans ||
+        OverviewChart.battery => null,
       };
       // The highlighted app's share, from the process lists kept in memory
       // (live spans only: stored spans are averages over minutes).
@@ -1059,6 +1092,7 @@ class DashboardPageState extends State<DashboardPage> {
     final legend = stored ? l10n.chartLegendHint : null;
     final drives = controller.latestDrives;
     final gpus = controller.latestGpus;
+    final sensors = controller.latestSensors;
     final busiestDrive = drives == null ? null : DrivePoint.of(0, drives);
     final windows = Theme.of(context).platform == TargetPlatform.windows;
     final hasSwap = latest.swapTotalBytes > 0;
@@ -1151,6 +1185,8 @@ class DashboardPageState extends State<DashboardPage> {
         ),
       _networkTile(context),
       if (gpus?.isNotEmpty ?? true) _gpuTile(context, gpus),
+      if (sensors != null && hasAnySensor(sensors))
+        _sensorTile(context, sensors),
       _StatTile(
         key: const Key('stat-processes'),
         label: l10n.processes,
@@ -1395,6 +1431,88 @@ class DashboardPageState extends State<DashboardPage> {
     final perDrive = driveEntries.isNotEmpty;
     final perAdapter = networkEntries.isNotEmpty && !directions;
     final perEngine = gpuEntries.isNotEmpty;
+
+    // Sensors: live from the controller, stored spans from the history.
+    final liveSensors = controller.latestSensors;
+    final tempSeries = stored
+        ? window?.temperatures ?? const <DeviceSeries>[]
+        : controller.temperatureSeries;
+    final fanSeries = stored
+        ? window?.fans ?? const <DeviceSeries>[]
+        : controller.fanSeries;
+    final clockSeries = stored
+        ? window?.clock ?? const <DeviceSeries>[]
+        : controller.clockSeries;
+    final batterySeries = stored
+        ? window?.batteryCharge ?? const <DeviceSeries>[]
+        : controller.batterySeries;
+    final hasTemperatures =
+        (liveSensors?.temperatures.isNotEmpty ?? false) ||
+        tempSeries.isNotEmpty;
+    final hasFans =
+        (liveSensors?.fans.isNotEmpty ?? false) || fanSeries.isNotEmpty;
+    final hasClock = liveSensors?.cpuClock != null || clockSeries.isNotEmpty;
+    final hasBattery =
+        (liveSensors?.batteries.isNotEmpty ?? false) ||
+        batterySeries.isNotEmpty;
+    // What the readings and the stored series say about a sensor (a
+    // drive's model, a fan's label), also once it is gone.
+    final sensorLabels = <String, String>{
+      for (final s in [...tempSeries, ...fanSeries, ...batterySeries])
+        if (s.label != null) s.key: s.label!,
+      for (final t in liveSensors?.temperatures ?? const <TemperatureSample>[])
+        if (t.model != null) temperatureKey(t.place, t.chip): t.model!,
+      for (final f in liveSensors?.fans ?? const <FanSample>[])
+        if (f.label.isNotEmpty) f.id: f.label,
+      for (final b in liveSensors?.batteries ?? const <BatterySample>[])
+        if (b.model != null) b.id: b.model!,
+    };
+    String celsius(double v) => formatCelsius(v, locale);
+    String mhz(double v) => formatMhz(v, locale);
+    String rpm(double v) => l10n.rpm(formatCount(v.round(), locale));
+    final tempKeys = [for (final s in tempSeries) s.key];
+    final (tempLines, tempEntries, tempTooltip) = devicesOf(
+      tempSeries,
+      colors.sensors,
+      (key) => key == otherDevicesKey
+          ? l10n.otherSensors
+          : temperatureLabel(
+              l10n,
+              key,
+              model: sensorLabels[key],
+              keys: tempKeys,
+            ),
+      celsius,
+    );
+    final (fanLines, fanEntries, fanTooltip) = devicesOf(
+      fanSeries,
+      colors.sensors,
+      (key) => key == otherDevicesKey
+          ? l10n.otherSensors
+          : fanLabel(l10n, key, label: sensorLabels[key] ?? ''),
+      rpm,
+    );
+    final (clockLines, clockEntries, clockTooltip) = devicesOf(
+      clockSeries,
+      colors.sensors,
+      (key) => key == clockFastestKey ? l10n.clockFastest : l10n.clockAverage,
+      mhz,
+    );
+    final (batteryLines, batteryEntries, batteryTooltip) = devicesOf(
+      batterySeries,
+      colors.sensors,
+      (key) => sensorLabels[key] ?? l10n.batteryTitle,
+      percent,
+    );
+    final storedClock = stored
+        ? storedMaxOf([
+            for (final s in clockSeries)
+              if (s.key == clockAverageKey) s,
+          ])
+        : null;
+    final storedBattery = stored
+        ? storedMaxOf(batterySeries.take(1).toList())
+        : null;
 
     Widget chartCard(
       OverviewChart which, {
@@ -1661,6 +1779,114 @@ class DashboardPageState extends State<DashboardPage> {
             ),
           ),
         ),
+      if (hasTemperatures)
+        (
+          OverviewChart.temperature,
+          chartCard(
+            OverviewChart.temperature,
+            value: current(
+              controller.temperatureChart,
+              stored ? storedMaxOf(window?.temperatures ?? const []) : null,
+              celsius,
+            ),
+            title: l10n.temperatureTitle,
+            tooltip: l10n.temperatureHint,
+            color: colors.sensors,
+            devices: tempEntries,
+            chart: chart(
+              OverviewChart.temperature,
+              controller.temperatureChart,
+              colors.sensors,
+              lines: tempLines,
+              rows: tempTooltip,
+              history: stored
+                  ? storedMaxOf(window?.temperatures ?? const [])
+                  : null,
+              autoScale: true,
+              valueLabel: celsius,
+            ),
+          ),
+        ),
+      if (hasClock)
+        (
+          OverviewChart.clock,
+          chartCard(
+            OverviewChart.clock,
+            value: current(controller.clockChart, storedClock, mhz),
+            title: l10n.clockTitle,
+            tooltip: l10n.clockHint,
+            color: colors.sensors,
+            devices: clockEntries,
+            chart: chart(
+              OverviewChart.clock,
+              controller.clockChart,
+              colors.sensors,
+              lines: clockLines,
+              rows: clockTooltip,
+              history: storedClock,
+              autoScale: true,
+              valueLabel: mhz,
+            ),
+          ),
+        ),
+      if (hasFans)
+        (
+          OverviewChart.fans,
+          chartCard(
+            OverviewChart.fans,
+            value: current(
+              controller.fanChart,
+              stored ? storedMaxOf(window?.fans ?? const []) : null,
+              rpm,
+            ),
+            title: l10n.fansTitle,
+            tooltip: l10n.fansHint,
+            color: colors.sensors,
+            devices: fanEntries,
+            chart: chart(
+              OverviewChart.fans,
+              controller.fanChart,
+              colors.sensors,
+              lines: fanLines,
+              rows: fanTooltip,
+              history: stored ? storedMaxOf(window?.fans ?? const []) : null,
+              autoScale: true,
+              valueLabel: rpm,
+            ),
+          ),
+        ),
+      if (hasBattery)
+        (
+          OverviewChart.battery,
+          chartCard(
+            OverviewChart.battery,
+            value: current(controller.batteryChart, storedBattery, percent),
+            title: l10n.batteryTitle,
+            tooltip: l10n.batteryHint,
+            color: colors.sensors,
+            devices: batteryEntries,
+            chart: chart(
+              OverviewChart.battery,
+              controller.batteryChart,
+              colors.sensors,
+              lines: batteryLines,
+              rows: batteryTooltip,
+              history: storedBattery,
+              tooltipValue: (p) {
+                final b = controller
+                    .sensorsAt(p.timestampMs)
+                    ?.sensors
+                    .batteries
+                    .firstOrNull;
+                return [
+                  percent(p.value),
+                  if (b != null) batteryStateLabel(l10n, b.state),
+                  if (b != null) ?batteryPowerLabel(l10n, b, locale),
+                ].join(' · ');
+              },
+            ),
+          ),
+        ),
     ];
 
     // The devices with their resource.
@@ -1671,6 +1897,15 @@ class DashboardPageState extends State<DashboardPage> {
       if (gpus case final gpus?
           when gpus.isNotEmpty && _section == OverviewSection.gpu)
         _GpusCard(gpus: gpus, color: colors.gpu),
+      if (_section == OverviewSection.sensors)
+        SensorsCard(
+          // The moment looked at while paused (as long as it is in
+          // memory), else now.
+          sensors: paused
+              ? controller.sensorsAt(endMs)?.sensors ?? sensors
+              : sensors,
+          color: colors.sensors,
+        ),
     ];
 
     return LayoutBuilder(
@@ -1808,6 +2043,7 @@ class DashboardPageState extends State<DashboardPage> {
                 OverviewSection.disk => l10n.disk,
                 OverviewSection.network => l10n.network,
                 OverviewSection.gpu => l10n.gpu,
+                OverviewSection.sensors => l10n.sensors,
               },
               hint: summary
                   ? l10n.overviewSummaryHint
@@ -1898,7 +2134,20 @@ class DashboardPageState extends State<DashboardPage> {
 const momentPopoverWidth = 600.0;
 
 /// The charts of the overview, e.g. for [DashboardPageState.showChart].
-enum OverviewChart { cpu, memory, paging, swap, diskActive, disk, network, gpu }
+enum OverviewChart {
+  cpu,
+  memory,
+  paging,
+  swap,
+  diskActive,
+  disk,
+  network,
+  gpu,
+  temperature,
+  clock,
+  fans,
+  battery,
+}
 
 /// The resource [chart] belongs to.
 OverviewSection sectionOf(OverviewChart chart) => switch (chart) {
@@ -1909,6 +2158,10 @@ OverviewSection sectionOf(OverviewChart chart) => switch (chart) {
   OverviewChart.diskActive || OverviewChart.disk => OverviewSection.disk,
   OverviewChart.network => OverviewSection.network,
   OverviewChart.gpu => OverviewSection.gpu,
+  OverviewChart.temperature ||
+  OverviewChart.clock ||
+  OverviewChart.fans ||
+  OverviewChart.battery => OverviewSection.sensors,
 };
 
 /// Whether [section] shows [chart]: the summary CPU and memory, a

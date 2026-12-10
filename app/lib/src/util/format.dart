@@ -62,3 +62,25 @@ String formatTimeOfDay(int timestampMs, String locale) =>
 String formatWeekdayDate(int timestampMs, String locale) =>
     DateFormat.MMMEd(locale)
         .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));
+
+/// Formats a temperature in degrees Celsius without decimals, e.g. `61 °C`
+/// (with a narrow no-break space).
+String formatCelsius(double celsius, String locale) =>
+    '${NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: 0).format(celsius)}\u202f°C';
+
+/// Formats a clock speed: GHz with two decimals from 1 GHz, else MHz,
+/// e.g. `3.20 GHz` / `3,20 GHz`, `800 MHz`.
+String formatMhz(double mhz, String locale) => mhz >= 1000
+    ? '${NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: 2).format(mhz / 1000)}\u00a0GHz'
+    : '${NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: 0).format(mhz)}\u00a0MHz';
+
+/// Formats a power in watts with one decimal, e.g. `7.3 W` / `7,3 W`.
+String formatWatts(double watts, String locale) =>
+    '${NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: 1).format(watts)}\u00a0W';
+
+/// Formats a whole number with [locale]'s grouping, e.g. `1,250` / `1.250`.
+String formatCount(num value, String locale) =>
+    NumberFormat.decimalPatternDigits(
+      locale: locale,
+      decimalDigits: 0,
+    ).format(value);

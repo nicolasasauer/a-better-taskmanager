@@ -2,7 +2,7 @@
 //! with the rights the app runs with, which only partly, and why.
 
 use crate::agent::{agent_state, AgentState};
-use crate::{services, startup_items, GpuReader, ServiceError};
+use crate::{services, startup_items, GpuReader, SensorReader, ServiceError};
 
 /// A feature the Capabilities page reports on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,6 +14,13 @@ pub enum Feature {
     ConnectionsPerProcess,
     FileLocks,
     GpuPerProcess,
+    /// Temperatures of CPU, graphics card, drives and board.
+    Temperatures,
+    Fans,
+    /// The current clock of each core.
+    CpuClock,
+    /// Battery charge, power and wear.
+    Battery,
     EndOtherProcesses,
     ServicesView,
     ServicesControl,
@@ -58,6 +65,15 @@ pub enum Reason {
     ServiceStopped,
     /// Planned for a later version of the background service.
     Planned,
+    /// The computer doesn't report this sensor (common in virtual machines).
+    NoSensors,
+    NoBattery,
+    /// Windows reports it only to elevated programs or through a kernel
+    /// driver: planned for the elevated background service.
+    NeedsElevatedService,
+    /// Windows: only the ACPI thermal zones; the CPU's, graphics card's and
+    /// drives' own sensors need the elevated background service.
+    ThermalZonesOnly,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,6 +98,19 @@ pub fn capabilities() -> Capabilities {
         elevated,
         others_readable: others_readable(),
         gpus: GpuReader::new().read().gpus.len(),
+        sensors: {
+            let mut reader = SensorReader::new();
+            reader.read();
+            // Rates (the clock on Windows) need two readings.
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let s = reader.read();
+            Sensors {
+                temperatures: s.temperatures.len(),
+                fans: s.fans.len(),
+                clock: s.cpu_clock.is_some(),
+                batteries: s.batteries.len(),
+            }
+        },
         services: services().map(|list| {
             let controllable = list.iter().filter(|s| s.can_control).count();
             let user = list.iter().filter(|s| s.user_service).count();
@@ -108,11 +137,21 @@ struct Probe {
     /// Linux: other users' `/proc/<pid>` details can be read.
     others_readable: bool,
     gpus: usize,
+    sensors: Sensors,
     /// (all, controllable, user services)
     services: Result<(usize, usize, usize), ServiceError>,
     /// (all, changeable)
     startup: (usize, usize),
     agent: AgentState,
+}
+
+/// How many sensors of each kind were found.
+#[derive(Default)]
+struct Sensors {
+    temperatures: usize,
+    fans: usize,
+    clock: bool,
+    batteries: usize,
 }
 
 fn evaluate(p: &Probe, windows: bool) -> Vec<CapabilityItem> {
@@ -157,6 +196,30 @@ fn evaluate(p: &Probe, windows: bool) -> Vec<CapabilityItem> {
         (_, false) => item(Feature::GpuPerProcess, Partial, Reason::DriverDependent),
     };
 
+    let sensors = &p.sensors;
+    let temperatures = match (sensors.temperatures, windows) {
+        (0, true) => item(Feature::Temperatures, Missing, Reason::NeedsElevatedService),
+        (0, false) => item(Feature::Temperatures, Missing, Reason::NoSensors),
+        // Without a driver Windows only shows the ACPI thermal zones.
+        (_, true) => item(Feature::Temperatures, Partial, Reason::ThermalZonesOnly),
+        (_, false) => item(Feature::Temperatures, Available, Reason::None),
+    };
+    let fans = match (sensors.fans, windows) {
+        (_, true) => item(Feature::Fans, Missing, Reason::NeedsElevatedService),
+        (0, false) => item(Feature::Fans, Missing, Reason::NoSensors),
+        _ => item(Feature::Fans, Available, Reason::None),
+    };
+    let clock = if sensors.clock {
+        item(Feature::CpuClock, Available, Reason::None)
+    } else {
+        item(Feature::CpuClock, Missing, Reason::NoSensors)
+    };
+    let battery = if sensors.batteries > 0 {
+        item(Feature::Battery, Available, Reason::None)
+    } else {
+        item(Feature::Battery, Missing, Reason::NoBattery)
+    };
+
     let (services_view, services_control) = match p.services {
         Err(_) => (
             item(Feature::ServicesView, Missing, Reason::NoServiceManager),
@@ -194,6 +257,10 @@ fn evaluate(p: &Probe, windows: bool) -> Vec<CapabilityItem> {
         others(Feature::ConnectionsPerProcess),
         others(Feature::FileLocks),
         gpu,
+        temperatures,
+        fans,
+        clock,
+        battery,
         admin_only(Feature::EndOtherProcesses),
         services_view,
         services_control,
@@ -270,6 +337,12 @@ mod tests {
             elevated: false,
             others_readable: false,
             gpus: 1,
+            sensors: Sensors {
+                temperatures: 3,
+                fans: 1,
+                clock: true,
+                batteries: 0,
+            },
             services: Ok((100, 0, 0)),
             startup: (5, 3),
             agent: AgentState::NotInstalled,
@@ -418,9 +491,64 @@ mod tests {
     }
 
     #[test]
+    fn sensors_are_explained_per_platform() {
+        let linux = evaluate(&probe(), false);
+        assert_eq!(
+            find(&linux, Feature::Temperatures),
+            (Availability::Available, Reason::None)
+        );
+        assert_eq!(
+            find(&linux, Feature::Fans),
+            (Availability::Available, Reason::None)
+        );
+        assert_eq!(
+            find(&linux, Feature::Battery),
+            (Availability::Missing, Reason::NoBattery)
+        );
+        // Windows without a driver: the ACPI zones, no fans.
+        let windows = evaluate(&probe(), true);
+        assert_eq!(
+            find(&windows, Feature::Temperatures),
+            (Availability::Partial, Reason::ThermalZonesOnly)
+        );
+        assert_eq!(
+            find(&windows, Feature::Fans),
+            (Availability::Missing, Reason::NeedsElevatedService)
+        );
+        // A virtual machine reports nothing.
+        let vm = Probe {
+            sensors: Sensors::default(),
+            ..probe()
+        };
+        let items = evaluate(&vm, false);
+        for feature in [Feature::Temperatures, Feature::Fans, Feature::CpuClock] {
+            assert_eq!(
+                find(&items, feature),
+                (Availability::Missing, Reason::NoSensors),
+                "{feature:?}"
+            );
+        }
+        assert_eq!(
+            find(&evaluate(&vm, true), Feature::Temperatures),
+            (Availability::Missing, Reason::NeedsElevatedService)
+        );
+        let laptop = Probe {
+            sensors: Sensors {
+                batteries: 1,
+                ..Sensors::default()
+            },
+            ..probe()
+        };
+        assert_eq!(
+            find(&evaluate(&laptop, false), Feature::Battery).0,
+            Availability::Available
+        );
+    }
+
+    #[test]
     fn checks_this_computer() {
         let report = capabilities();
-        assert_eq!(report.items.len(), 18);
+        assert_eq!(report.items.len(), 22);
         assert_eq!(
             report.items[0].availability,
             Availability::Available,

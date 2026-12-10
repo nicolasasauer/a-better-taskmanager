@@ -128,6 +128,64 @@ void main() {
     expect(find.byKey(const Key('cap-elevate-hint')), findsOne);
   });
 
+  testWidgets('says which sensors work and why the others don\'t', (
+    tester,
+  ) async {
+    source.report = CapabilityReport(
+      elevated: false,
+      entries: [
+        cap(
+          CapabilityFeature.temperatures,
+          CapabilityStatus.partial,
+          CapabilityReason.thermalZonesOnly,
+        ),
+        cap(
+          CapabilityFeature.fans,
+          CapabilityStatus.missing,
+          CapabilityReason.needsElevatedService,
+        ),
+        cap(CapabilityFeature.cpuClock, CapabilityStatus.available),
+        cap(
+          CapabilityFeature.battery,
+          CapabilityStatus.missing,
+          CapabilityReason.noBattery,
+        ),
+      ],
+    );
+    await pumpPage(tester, windows: true);
+    expect(find.text('Temperatures (CPU, graphics card, drives)'), findsOne);
+    expect(
+      find.textContaining('Partly · Only the ACPI thermal zones'),
+      findsOne,
+    );
+    expect(find.text('Fan speeds'), findsOne);
+    expect(
+      find.textContaining(
+        'Not available · Windows reports this only to programs with '
+        'administrator rights or through a hardware driver.',
+      ),
+      findsOne,
+    );
+    expect(find.text('Current CPU clock per core'), findsOne);
+    expect(find.text('Not available · No battery found.'), findsOne);
+    // No hint to run as administrator: that wouldn't unlock them.
+    expect(find.byKey(const Key('cap-elevate-hint')), findsNothing);
+
+    await pumpPage(
+      tester,
+      locale: const Locale('de'),
+      size: const Size(360, 1600),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Lüfterdrehzahlen'), findsOne);
+    await tester.scrollUntilVisible(
+      find.textContaining('Kein Akku gefunden.'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Kein Akku gefunden.'), findsOne);
+  });
+
   testWidgets('speaks of administrator rights on Windows, in German', (
     tester,
   ) async {

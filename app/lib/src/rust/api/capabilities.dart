@@ -46,6 +46,10 @@ enum CapabilityFeature {
   connectionsPerProcess,
   fileLocks,
   gpuPerProcess,
+  temperatures,
+  fans,
+  cpuClock,
+  battery,
   endOtherProcesses,
   servicesView,
   servicesControl,
@@ -72,6 +76,16 @@ enum CapabilityReason {
   needsService,
   serviceStopped,
   planned,
+
+  /// The computer doesn't report this sensor.
+  noSensors,
+  noBattery,
+
+  /// Windows reports it only to elevated programs or through a driver.
+  needsElevatedService,
+
+  /// Windows: only the ACPI thermal zones.
+  thermalZonesOnly,
 }
 
 class CapabilityReport {

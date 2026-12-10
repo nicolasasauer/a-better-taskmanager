@@ -28,6 +28,7 @@ mod pdh;
 pub mod priority;
 mod process;
 pub mod process_details;
+mod sensors;
 mod services;
 mod snapshot;
 mod startup;
@@ -47,6 +48,10 @@ pub use history_store::{HistoryRecorder, HistoryStore, Record, Retention};
 pub use network::{NetworkReader, NetworkSnapshot};
 pub use paging::{PagingReader, PagingSnapshot};
 pub use process::ProcessSnapshot;
+pub use sensors::{
+    BatteryReading, BatteryState, CpuClock, FanReading, SensorKind, SensorReader, SensorsSnapshot,
+    TemperatureReading,
+};
 pub use services::{
     control_service, services, ServiceAction, ServiceError, ServiceInfo, ServiceStartMode,
     ServiceState,

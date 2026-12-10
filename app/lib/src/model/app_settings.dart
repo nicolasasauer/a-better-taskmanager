@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'history.dart';
@@ -46,8 +49,48 @@ class AppSettings extends ChangeNotifier {
   AppSettings.inMemory() : this(MemorySettingsStore());
 
   /// Loads the settings stored on this device.
-  static Future<AppSettings> load() async =>
-      AppSettings(_PrefsStore(await SharedPreferences.getInstance()));
+  static Future<AppSettings> load() => loadFrom(
+    open: () async => _PrefsStore(await SharedPreferences.getInstance()),
+    setAside: _setAsideSettingsFile,
+  );
+
+  /// Opens the settings with [open]. If they can't be read (on Linux and
+  /// Windows a file cut short, e.g. by a power loss, can't be parsed), the
+  /// file is put aside with [setAside] and opened again; if that fails too,
+  /// the app runs with settings kept in memory. Never throws: the app must
+  /// start either way.
+  @visibleForTesting
+  static Future<AppSettings> loadFrom({
+    required Future<SettingsStore> Function() open,
+    required Future<void> Function() setAside,
+  }) async {
+    try {
+      return AppSettings(await open());
+    } catch (e) {
+      debugPrint('Settings could not be read: $e');
+    }
+    try {
+      await setAside();
+      return AppSettings(await open());
+    } catch (e) {
+      debugPrint('Settings are kept in memory only: $e');
+      return AppSettings.inMemory();
+    }
+  }
+
+  /// Renames the settings file of shared_preferences (Linux, Windows) to
+  /// `shared_preferences.json.damaged-<time>`.
+  static Future<void> _setAsideSettingsFile() async {
+    final dir = await getApplicationSupportDirectory();
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}shared_preferences.json',
+    );
+    if (await file.exists()) {
+      await file.rename(
+        '${file.path}.damaged-${DateTime.now().millisecondsSinceEpoch}',
+      );
+    }
+  }
 
   final SettingsStore _store;
 

@@ -680,10 +680,39 @@ fn u64_of(v: i64) -> u64 {
 
 impl HistoryStore {
     /// Opens (or creates) the database in `dir`.
+    ///
+    /// A damaged file (not a database, or corrupt) is renamed to
+    /// `history.sqlite3.damaged-<time>` and a new history is started, so a
+    /// single bad write doesn't stop recording for good.
     pub fn open(dir: &Path, retention: Retention) -> Result<Self> {
         let path = dir.join(DATABASE_FILE);
-        let conn = Connection::open(&path)?;
-        Self::init(conn, Some(path), retention)
+        match Connection::open(&path)
+            .map_err(HistoryError::from)
+            .and_then(|conn| Self::init(conn, Some(path.clone()), retention))
+        {
+            Err(HistoryError(rusqlite::Error::SqliteFailure(e, _)))
+                if matches!(
+                    e.code,
+                    rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt
+                ) =>
+            {
+                let stamp = crate::collector::now_ms();
+                let mut aside = path.clone().into_os_string();
+                aside.push(format!(".damaged-{stamp}"));
+                std::fs::rename(&path, &aside)
+                    .map_err(|_| HistoryError(rusqlite::Error::SqliteFailure(e, None)))?;
+                // Its log goes along (a new database must not replay it).
+                for suffix in ["-wal", "-shm"] {
+                    let mut side = path.clone().into_os_string();
+                    side.push(suffix);
+                    let mut side_aside = aside.clone();
+                    side_aside.push(suffix);
+                    let _ = std::fs::rename(side, side_aside);
+                }
+                Self::init(Connection::open(&path)?, Some(path), retention)
+            }
+            other => other,
+        }
     }
 
     /// Opens an existing database for reading only – the background
@@ -862,25 +891,34 @@ impl HistoryStore {
         let bucket = BUCKET.as_millis() as u64;
         let done_until = now_ms / bucket * bucket;
         let tx = self.conn.transaction()?;
-        let from: Option<i64> = tx
+        let stored: Option<i64> = tx
             .query_row(
                 "SELECT value FROM meta WHERE key = 'downsampled_until'",
                 [],
                 |r| r.get(0),
             )
             .optional()?;
-        let from = match from {
-            Some(v) => v,
-            None => tx
-                .query_row("SELECT MIN(ts) FROM samples", [], |r| {
-                    r.get::<_, Option<i64>>(0)
-                })?
-                .map(|ts| ts / bucket as i64 * bucket as i64)
-                .unwrap_or(i64_of(done_until)),
-        };
         let to = i64_of(done_until);
+        let oldest = |tx: &rusqlite::Transaction<'_>| -> Result<Option<i64>> {
+            Ok(tx.query_row("SELECT MIN(ts) FROM samples", [], |r| r.get(0))?)
+        };
+        let b = bucket as i64;
+        let from = match stored {
+            Some(v) if v <= to => v,
+            // Beyond now: the clock went back (or had jumped ahead). Without
+            // this nothing would be downsampled until the clock catches up.
+            // Redo the minutes still at full resolution (idempotent); the
+            // first one only if all of it is still there.
+            Some(_) => oldest(&tx)?
+                .map(|ts| (ts + b - 1).div_euclid(b) * b)
+                .unwrap_or(to)
+                .min(to),
+            None => oldest(&tx)?.map(|ts| ts / b * b).unwrap_or(to),
+        };
         if from < to {
             downsample(&tx, from, to, bucket as i64)?;
+        }
+        if from < to || stored.is_some_and(|v| v > to) {
             tx.execute(
                 "INSERT OR REPLACE INTO meta VALUES ('downsampled_until', ?1)",
                 [to],
@@ -1341,8 +1379,15 @@ impl HistoryStore {
     }
 }
 
-/// Aggregates `[from, to)` into one-minute buckets.
+/// Aggregates `[from, to)` into one-minute buckets, replacing buckets done
+/// before (after the clock went back, a minute is downsampled again).
 fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -> Result<()> {
+    for table in ["samples_min", "device_min", "processes_min"] {
+        tx.execute(
+            &format!("DELETE FROM {table} WHERE ts >= ?1 AND ts < ?2"),
+            [from, to],
+        )?;
+    }
     tx.execute(
         "INSERT OR REPLACE INTO samples_min
          SELECT ts / ?3 * ?3, COUNT(*), AVG(cpu), MAX(cpu), AVG(mem_used), MAX(mem_used),
@@ -2272,6 +2317,106 @@ mod tests {
         // Beyond the downsampled retention everything goes.
         store.maintain(5 * MIN + 3_600_000).unwrap();
         assert!(store.points(0, 5 * MIN, 5).unwrap().is_empty());
+    }
+
+    /// The clock once jumped far ahead (a wrong RTC, a VM resumed with a stale
+    /// time) and was corrected: the minutes recorded after the correction
+    /// must still be downsampled, or the long history stays empty until the
+    /// clock catches up with the wrong time.
+    #[test]
+    fn keeps_downsampling_after_the_clock_jumped_ahead_and_back() {
+        let retention = Retention {
+            full: Duration::from_secs(600),
+            downsampled: Duration::from_secs(7 * 24 * 3600),
+        };
+        let mut store = HistoryStore::open_in_memory(retention).unwrap();
+        let year = 365 * 24 * 60 * MIN;
+        store.record(&[record(year, 10.0, vec![proc(1, "a", 1.0)])]).unwrap();
+        store.maintain(year + MIN).unwrap();
+
+        // Corrected: ten minutes recorded at the real time.
+        let records: Vec<Record> = (0..600u64)
+            .map(|s| record(s * 1000, 30.0, vec![proc(1, "a", 5.0)]))
+            .collect();
+        store.record(&records).unwrap();
+        store.maintain(10 * MIN).unwrap();
+        // Later the full resolution is gone; the minutes must remain.
+        store.maintain(30 * MIN).unwrap();
+        let points = store.points(0, 10 * MIN, 10).unwrap();
+        assert_eq!(points.len(), 10, "minute buckets after the correction");
+        assert_eq!(points[0].cpu_max, 30.0);
+        assert!(!store.processes_at(5 * MIN, Duration::ZERO).unwrap().is_empty());
+    }
+
+    /// The clock went back a few minutes (e.g. an NTP correction) after
+    /// those minutes were downsampled: downsampling them again neither loses
+    /// the new samples nor stores a process or device twice.
+    #[test]
+    fn downsamples_minutes_again_without_duplicates_after_the_clock_went_back() {
+        let retention = Retention {
+            full: Duration::from_secs(3600),
+            downsampled: Duration::from_secs(7 * 24 * 3600),
+        };
+        let mut store = HistoryStore::open_in_memory(retention).unwrap();
+        let first: Vec<Record> = (0..600u64)
+            .map(|s| record(s * 1000, 10.0, vec![proc(1, "a", 5.0)]))
+            .collect();
+        store.record(&first).unwrap();
+        store.maintain(10 * MIN).unwrap();
+        // Back by five minutes; the repeated minutes get new samples.
+        let again = |range: std::ops::Range<u64>| -> Vec<Record> {
+            range
+                .map(|s| record(s * 1000 + 500, 90.0, vec![proc(1, "a", 5.0)]))
+                .collect()
+        };
+        store.record(&again(300..480)).unwrap();
+        store.maintain(8 * MIN).unwrap();
+        store.record(&again(480..600)).unwrap();
+        store.maintain(11 * MIN).unwrap();
+
+        let count = |sql: &str| -> i64 { store.conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+        assert_eq!(
+            count("SELECT COUNT(*) FROM processes_min WHERE ts = 360000"),
+            1,
+            "a process once per minute"
+        );
+        assert_eq!(
+            count("SELECT COUNT(*) FROM device_min WHERE ts = 360000 AND device = 'Ethernet'"),
+            1,
+            "a device once per minute"
+        );
+        store.maintain(2 * 60 * MIN).unwrap();
+        let points = store.points(0, 10 * MIN, 10).unwrap();
+        assert_eq!(points.len(), 10);
+        assert_eq!(points[6].cpu_max, 90.0, "the samples after the change count");
+    }
+
+    /// A damaged file (power loss, a disk error) must not stop recording for
+    /// good: it is set aside for inspection and a new history starts.
+    #[test]
+    fn sets_a_damaged_database_aside_and_starts_anew() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(DATABASE_FILE);
+        std::fs::write(&path, vec![0x5a; 64 * 1024]).unwrap();
+        let mut store = HistoryStore::open(dir.path(), Retention::default()).unwrap();
+        store.record(&[record(1000, 10.0, Vec::new())]).unwrap();
+        assert_eq!(store.points(0, 2000, 1).unwrap().len(), 1);
+        let aside: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("history.sqlite3.damaged"))
+            .collect();
+        assert_eq!(aside.len(), 1, "the damaged file is kept: {aside:?}");
+    }
+
+    /// An unreadable folder is an error, not a reason to move anything.
+    #[test]
+    fn a_missing_folder_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("does-not-exist");
+        assert!(HistoryStore::open(&missing, Retention::default()).is_err());
+        assert!(!missing.exists());
     }
 
     #[test]

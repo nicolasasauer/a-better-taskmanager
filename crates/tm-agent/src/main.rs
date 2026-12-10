@@ -87,6 +87,47 @@ fn store_file_changes(
     }
 }
 
+/// The slow part of recording, at background priority: checks how full
+/// the drives are every [SPACE_CHECK] and stores what the file journal
+/// noticed, until `done` is set; then stops the journal and stores what is
+/// left.
+fn side_work(
+    recorder: &HistoryRecorder,
+    mut space: Option<tm_core::storage_history::StorageHistory>,
+    journal: Option<(FileJournal, mpsc::Receiver<FileChanges>)>,
+    done: &AtomicBool,
+) {
+    tm_core::storage::lower_priority();
+    let mounts: Vec<String> = tm_core::storage::volumes()
+        .into_iter()
+        .map(|v| v.mount_point)
+        .collect();
+    let mut last_space: Option<Instant> = None;
+    let nap = Duration::from_millis(200);
+    while !done.load(Ordering::Relaxed) {
+        if let Some(space) = space.as_mut() {
+            if last_space.is_none_or(|t| t.elapsed() >= SPACE_CHECK) {
+                record_space(space);
+                last_space = Some(Instant::now());
+            }
+        }
+        match &journal {
+            Some((_, changes)) => {
+                if let Ok((activity, recent)) = changes.recv_timeout(nap) {
+                    store_file_changes(recorder, space.as_mut(), &mounts, activity, recent);
+                }
+            }
+            None => std::thread::sleep(nap),
+        }
+    }
+    if let Some((journal, changes)) = journal {
+        drop(journal); // keeps where it read up to
+        for (activity, recent) in changes.try_iter() {
+            store_file_changes(recorder, space.as_mut(), &mounts, activity, recent);
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
@@ -132,71 +173,65 @@ fn run_cli(args: &[String]) -> Result<(), String> {
 
 /// Samples every [INTERVAL] and records into the history in `data` until
 /// `stop` is set or `until` has passed.
+///
+/// Sampling runs on this thread, slightly above normal priority, so the
+/// history has no gaps exactly when the computer struggles; everything
+/// slower (drive space, the file journal) runs on a second thread at
+/// background priority (see [side_work]).
 pub fn record(data: &Path, stop: &AtomicBool, until: Option<Duration>) -> Result<(), String> {
     let history = agent::history_dir(data);
     std::fs::create_dir_all(&history).map_err(|e| format!("{}: {e}", history.display()))?;
     let store = HistoryStore::open(&history, Retention::default()).map_err(|e| e.to_string())?;
     let recorder = HistoryRecorder::start(store).map_err(|e| e.to_string())?;
     let mut collector = Collector::new().map_err(|e| e.to_string())?;
-    tm_core::storage::lower_priority();
     // How full each drive is, next to the history (the app reads it too).
-    let mut space = tm_core::storage_history::StorageHistory::open(&history).ok();
-    let mut last_space: Option<Instant> = None;
+    let space = tm_core::storage_history::StorageHistory::open(&history).ok();
     // Big new files and growing caches, on the whole of each drive.
     let journal = start_file_journal(data);
-    let mounts: Vec<String> = tm_core::storage::volumes()
-        .into_iter()
-        .map(|v| v.mount_point)
-        .collect();
+    let done = AtomicBool::new(false);
 
-    let started = Instant::now();
-    let mut status = AgentStatus {
-        version: env!("CARGO_PKG_VERSION").to_string(),
-        pid: std::process::id(),
-        started_ms: agent::now_ms(),
-        heartbeat_ms: 0,
-    };
-    let mut next = Instant::now();
-    let mut last_heartbeat: Option<Instant> = None;
-    while !stop.load(Ordering::Relaxed) && until.is_none_or(|u| started.elapsed() < u) {
-        recorder.record(Record::of(&collector.sample()));
-        if let Some(space) = space.as_mut() {
-            if last_space.is_none_or(|t| t.elapsed() >= SPACE_CHECK) {
-                record_space(space);
-                last_space = Some(Instant::now());
+    std::thread::scope(|scope| {
+        let side = std::thread::Builder::new()
+            .name("tm-agent-side".into())
+            .spawn_scoped(scope, || side_work(&recorder, space, journal, &done));
+        if let Err(e) = side {
+            eprintln!("tm-agent: drive space and file changes are not recorded: {e}");
+        }
+        tm_core::priority::raise_for_sampling();
+
+        let started = Instant::now();
+        let mut status = AgentStatus {
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            pid: std::process::id(),
+            started_ms: agent::now_ms(),
+            heartbeat_ms: 0,
+        };
+        let mut next = Instant::now();
+        let mut last_heartbeat: Option<Instant> = None;
+        while !stop.load(Ordering::Relaxed) && until.is_none_or(|u| started.elapsed() < u) {
+            recorder.record(Record::of(&collector.sample()));
+            if last_heartbeat.is_none_or(|t| t.elapsed() >= HEARTBEAT) {
+                status.heartbeat_ms = agent::now_ms();
+                // A failed write only makes the app think we're stopped.
+                let _ = status.write(data);
+                last_heartbeat = Some(Instant::now());
+            }
+            next += INTERVAL;
+            let now = Instant::now();
+            if next > now {
+                // Short naps, so a stop request is answered quickly.
+                let mut left = next - now;
+                while left > Duration::ZERO && !stop.load(Ordering::Relaxed) {
+                    let nap = left.min(Duration::from_millis(200));
+                    std::thread::sleep(nap);
+                    left = left.saturating_sub(nap);
+                }
+            } else {
+                next = now; // Fell behind (e.g. suspend): don't burst.
             }
         }
-        if let Some((_, changes)) = &journal {
-            while let Ok((activity, recent)) = changes.try_recv() {
-                store_file_changes(&recorder, space.as_mut(), &mounts, activity, recent);
-            }
-        }
-        if last_heartbeat.is_none_or(|t| t.elapsed() >= HEARTBEAT) {
-            status.heartbeat_ms = agent::now_ms();
-            // A failed write only makes the app think we're stopped.
-            let _ = status.write(data);
-            last_heartbeat = Some(Instant::now());
-        }
-        next += INTERVAL;
-        let now = Instant::now();
-        if next > now {
-            // Short naps, so a stop request is answered quickly.
-            let mut left = next - now;
-            while left > Duration::ZERO && !stop.load(Ordering::Relaxed) {
-                let nap = left.min(Duration::from_millis(200));
-                std::thread::sleep(nap);
-                left = left.saturating_sub(nap);
-            }
-        } else {
-            next = now; // Fell behind (e.g. suspend): don't burst.
-        }
-    }
-    if let Some((journal, changes)) = journal {
-        drop(journal); // keeps where it read up to
-        for (activity, recent) in changes.try_iter() {
-            store_file_changes(&recorder, space.as_mut(), &mounts, activity, recent);
-        }
-    }
+        done.store(true, Ordering::Relaxed);
+    });
     drop(recorder); // writes what is buffered
     AgentStatus::remove(data);
     Ok(())

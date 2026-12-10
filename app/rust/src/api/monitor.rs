@@ -271,6 +271,8 @@ pub fn watch_system(sink: StreamSink<SystemSample>) -> anyhow::Result<()> {
     std::thread::Builder::new()
         .name("tm-collector".into())
         .spawn(move || {
+            // On time even under full load; slow work stays off this thread.
+            tm_core::priority::raise_for_sampling();
             let mut next = Instant::now();
             loop {
                 next += Duration::from_millis(sample_interval_ms().into());

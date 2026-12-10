@@ -44,6 +44,15 @@ Future<void> _go(WidgetTester tester, IconData icon) async {
 /// readme_screenshots_test.dart), scrolled into view first.
 Future<void> _selectBuild(WidgetTester tester) async {
   final chart = find.byKey(const Key('chart-cpu'));
+  await tester.scrollUntilVisible(
+    chart,
+    200,
+    scrollable: find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .first,
+  );
   await tester.ensureVisible(chart);
   await tester.pumpAndSettle();
   final rect = tester.getRect(chart);

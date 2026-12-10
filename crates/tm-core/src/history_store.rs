@@ -331,6 +331,128 @@ pub struct StoredProcess {
     pub swap: Option<u64>,
 }
 
+/// What an app's share in [`HistoryStore::app_points`] measures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppMetric {
+    /// CPU, 0–100 of the whole machine.
+    Cpu,
+    /// Memory in bytes.
+    Memory,
+    /// Disk read + write, bytes per second.
+    Disk,
+    /// GPU, 0–100.
+    Gpu,
+    /// Bytes not in RAM.
+    Swap,
+}
+
+/// The apps (processes added up by program name, case-insensitively) over
+/// a time window, span by span: what each used on average in a span.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AppPoints {
+    /// Start of each span that has stored processes, oldest first.
+    pub timestamps_ms: Vec<u64>,
+    /// Each app with one value per span (0 where it didn't run), the
+    /// busiest over the whole window first.
+    pub apps: Vec<AppSeries>,
+    /// All apps left out of [`AppPoints::apps`] (see
+    /// [`AppPoints::keep_top`]), added up per span.
+    pub rest: Vec<f32>,
+}
+
+/// One app in [`AppPoints`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct AppSeries {
+    /// The program name as stored (the first spelling seen).
+    pub name: String,
+    pub values: Vec<f32>,
+}
+
+impl AppPoints {
+    /// Keeps the `limit` busiest apps and adds the others to
+    /// [`AppPoints::rest`].
+    pub fn keep_top(&mut self, limit: usize) {
+        if self.apps.len() <= limit {
+            return;
+        }
+        if self.rest.len() != self.timestamps_ms.len() {
+            self.rest = vec![0.0; self.timestamps_ms.len()];
+        }
+        for app in self.apps.drain(limit..) {
+            for (r, v) in self.rest.iter_mut().zip(app.values) {
+                *r += v;
+            }
+        }
+    }
+
+    /// Adds the spans of `other` (e.g. the background service's history)
+    /// that this one doesn't have; where both have a span, this one wins.
+    pub fn merge(self, other: AppPoints) -> AppPoints {
+        if other.timestamps_ms.is_empty() {
+            return self;
+        }
+        if self.timestamps_ms.is_empty() {
+            return other;
+        }
+        use std::collections::BTreeMap;
+        // Span start → (app key → (name, value)), rest.
+        type Span = (HashMap<String, (String, f32)>, f32);
+        let mut spans: BTreeMap<u64, Span> = BTreeMap::new();
+        let mut add = |points: AppPoints, overwrite: bool| {
+            let mut fresh = std::collections::HashSet::new();
+            for (i, &ts) in points.timestamps_ms.iter().enumerate() {
+                if !overwrite && spans.contains_key(&ts) {
+                    continue;
+                }
+                fresh.insert(ts);
+                let span = spans.entry(ts).or_default();
+                span.1 += points.rest.get(i).copied().unwrap_or(0.0);
+                for app in &points.apps {
+                    let v = app.values[i];
+                    if v > 0.0 {
+                        span.0
+                            .entry(app.name.to_lowercase())
+                            .or_insert_with(|| (app.name.clone(), 0.0))
+                            .1 += v;
+                    }
+                }
+            }
+        };
+        add(self, true);
+        add(other, false);
+        let timestamps_ms: Vec<u64> = spans.keys().copied().collect();
+        let rest = spans.values().map(|s| s.1).collect();
+        let mut apps: HashMap<String, AppSeries> = HashMap::new();
+        for (i, (_, (values, _))) in spans.into_iter().enumerate() {
+            for (key, (name, v)) in values {
+                apps.entry(key)
+                    .or_insert_with(|| AppSeries {
+                        name,
+                        values: vec![0.0; timestamps_ms.len()],
+                    })
+                    .values[i] = v;
+            }
+        }
+        let mut apps: Vec<AppSeries> = apps.into_values().collect();
+        sort_busiest_first(&mut apps);
+        AppPoints {
+            timestamps_ms,
+            apps,
+            rest,
+        }
+    }
+}
+
+/// Sorts by the sum of the values, highest first; by name on a tie.
+fn sort_busiest_first(apps: &mut [AppSeries]) {
+    let total = |a: &AppSeries| a.values.iter().map(|&v| f64::from(v)).sum::<f64>();
+    apps.sort_by(|a, b| {
+        total(b)
+            .total_cmp(&total(a))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+}
+
 /// The database could not be opened or written.
 #[derive(Debug)]
 pub struct HistoryError(rusqlite::Error);
@@ -874,6 +996,127 @@ impl HistoryStore {
                 })
             })
             .collect()
+    }
+
+    /// What each app used between `from_ms` and `to_ms`, in the spans of
+    /// [`HistoryStore::points`]: per span, the app's processes added up in
+    /// each stored process list (or minute), averaged over the lists of the
+    /// span. Only the busiest processes of each list are stored, so the apps
+    /// together can stay below the system total.
+    pub fn app_points(
+        &self,
+        from_ms: u64,
+        to_ms: u64,
+        max_points: u32,
+        metrics: &[AppMetric],
+    ) -> Result<Vec<AppPoints>> {
+        if to_ms <= from_ms || max_points == 0 || metrics.is_empty() {
+            return Ok(vec![AppPoints::default(); metrics.len()]);
+        }
+        let span = i64_of(((to_ms - from_ms) / u64::from(max_points)).max(1));
+        let (from, to) = (i64_of(from_ms), i64_of(to_ms));
+        let oldest_full: Option<i64> =
+            self.conn
+                .query_row("SELECT MIN(ts) FROM processes", [], |r| r.get(0))?;
+        let split = match oldest_full {
+            Some(ts) if ts > from => from + (ts - from) / span * span,
+            Some(_) => from,
+            None => to + 1,
+        };
+        // All metrics in one pass over the rows, added up here: cheaper than
+        // grouping by name in SQL.
+        let columns = metrics
+            .iter()
+            .map(|m| match m {
+                AppMetric::Cpu => "cpu",
+                AppMetric::Memory => "mem",
+                AppMetric::Disk => "disk",
+                AppMetric::Gpu => "gpu",
+                AppMetric::Swap if self.has_swap => "swap",
+                AppMetric::Swap => "NULL",
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        let n = metrics.len();
+        // Span index → (start, process lists in it, the last list's time,
+        // app key → (name, sum per metric)).
+        type Span = (i64, i64, i64, HashMap<String, (String, Vec<f64>)>);
+        let mut spans: std::collections::BTreeMap<i64, Span> = Default::default();
+        let mut add = |table: &str, lower: i64, upper: i64| -> Result<()> {
+            let mut stmt = self.conn.prepare_cached(&format!(
+                "SELECT ts, name, {columns} FROM {table}
+                 WHERE ts >= ?1 AND ts < ?2 ORDER BY ts"
+            ))?;
+            let mut rows = stmt.query(params![lower, upper])?;
+            while let Some(r) = rows.next()? {
+                let ts: i64 = r.get(0)?;
+                let s = spans
+                    .entry((ts - from) / span)
+                    .or_insert_with(|| (ts, 0, i64::MIN, HashMap::new()));
+                if s.2 != ts {
+                    // Rows come by time: a new list.
+                    s.1 += 1;
+                    s.2 = ts;
+                }
+                let rusqlite::types::ValueRef::Text(raw) = r.get_ref(1)? else {
+                    continue;
+                };
+                let name = String::from_utf8_lossy(raw);
+                // Most names are lower case already; look up without a copy.
+                let sums = match s.3.get_mut(name.as_ref()) {
+                    Some(app) => &mut app.1,
+                    None => {
+                        let key = name.to_lowercase();
+                        &mut s
+                            .3
+                            .entry(key)
+                            .or_insert_with(|| (name.into_owned(), vec![0.0; n]))
+                            .1
+                    }
+                };
+                for (k, sum) in sums.iter_mut().enumerate() {
+                    *sum += r.get::<_, Option<f64>>(2 + k)?.unwrap_or(0.0);
+                }
+            }
+            Ok(())
+        };
+        if split > from {
+            add("processes_min", from, split.min(to + 1))?;
+        }
+        if split <= to {
+            add("processes", split, to + 1)?;
+        }
+        let timestamps_ms: Vec<u64> = spans.values().map(|s| u64_of(s.0)).collect();
+        let mut apps: Vec<HashMap<String, AppSeries>> = vec![HashMap::new(); n];
+        for (i, (_, lists, _, sums)) in spans.into_values().enumerate() {
+            let lists = lists.max(1) as f64;
+            for (key, (name, values)) in sums {
+                for (k, sum) in values.into_iter().enumerate() {
+                    if sum <= 0.0 {
+                        continue;
+                    }
+                    apps[k]
+                        .entry(key.clone())
+                        .or_insert_with(|| AppSeries {
+                            name: name.clone(),
+                            values: vec![0.0; timestamps_ms.len()],
+                        })
+                        .values[i] = (sum / lists) as f32;
+                }
+            }
+        }
+        Ok(apps
+            .into_iter()
+            .map(|apps| {
+                let mut apps: Vec<AppSeries> = apps.into_values().collect();
+                sort_busiest_first(&mut apps);
+                AppPoints {
+                    rest: vec![0.0; timestamps_ms.len()],
+                    timestamps_ms: timestamps_ms.clone(),
+                    apps,
+                }
+            })
+            .collect())
     }
 
     /// The processes stored for the moment closest to `ts_ms`: the process
@@ -1573,6 +1816,160 @@ mod tests {
             .unwrap();
         assert_eq!(rows, 3, "idle in two buckets, build in one");
         assert_eq!(store.oldest_ms().unwrap(), Some(10 * MIN));
+    }
+
+    #[test]
+    fn app_points_add_up_an_apps_processes_per_span() {
+        let mut store = HistoryStore::open_in_memory(Retention::default()).unwrap();
+        // Two minutes, a process list every 3 s; "Code" runs as two
+        // processes (one spelled differently), "build" only in the first
+        // minute.
+        let mut records = Vec::new();
+        for i in 0..40u64 {
+            let ts = 10 * MIN + i * 3000;
+            let mut procs = vec![proc(1, "Code", 10.0), proc(2, "code", 5.0)];
+            if i < 20 {
+                procs.push(proc(3, "build", 60.0));
+            }
+            records.push(record(ts, 80.0, procs));
+        }
+        store.record(&records).unwrap();
+
+        let [points, memory]: [AppPoints; 2] = store
+            .app_points(10 * MIN, 12 * MIN, 2, &[AppMetric::Cpu, AppMetric::Memory])
+            .unwrap()
+            .try_into()
+            .unwrap();
+        assert_eq!(points.timestamps_ms, vec![10 * MIN, 11 * MIN]);
+        let names: Vec<&str> = points.apps.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["build", "Code"], "busiest first, one entry per app");
+        assert_eq!(points.apps[0].values, vec![60.0, 0.0]);
+        assert_eq!(points.apps[1].values, vec![15.0, 15.0]);
+        assert_eq!(points.rest, vec![0.0, 0.0]);
+
+        // Memory in bytes, per span the sum of the app's processes.
+        let code = memory.apps.iter().find(|a| a.name == "Code").unwrap();
+        assert_eq!(code.values[0], ((1u64 << 20) + (2u64 << 20)) as f32);
+
+        // Downsampled minutes give the same averages.
+        store.maintain(12 * MIN + 1).unwrap();
+        store.conn.execute("DELETE FROM processes", []).unwrap();
+        let minutes = store
+            .app_points(10 * MIN, 12 * MIN, 2, &[AppMetric::Cpu])
+            .unwrap()
+            .remove(0);
+        let build = minutes.apps.iter().find(|a| a.name == "build").unwrap();
+        assert!((build.values[0] - 60.0).abs() < 0.01, "{:?}", build.values);
+        let code = minutes
+            .apps
+            .iter()
+            .find(|a| a.name.eq_ignore_ascii_case("code"))
+            .unwrap();
+        assert!((code.values[1] - 15.0).abs() < 0.01, "{:?}", code.values);
+    }
+
+    #[test]
+    fn app_points_keep_the_busiest_and_merge_by_span() {
+        let series = |name: &str, values: &[f32]| AppSeries {
+            name: name.into(),
+            values: values.to_vec(),
+        };
+        let mut points = AppPoints {
+            timestamps_ms: vec![0, 10],
+            apps: vec![
+                series("a", &[5.0, 5.0]),
+                series("b", &[3.0, 1.0]),
+                series("c", &[1.0, 2.0]),
+            ],
+            rest: vec![0.0, 0.0],
+        };
+        points.keep_top(1);
+        assert_eq!(points.apps.len(), 1);
+        assert_eq!(points.rest, vec![4.0, 3.0]);
+
+        let service = AppPoints {
+            timestamps_ms: vec![10, 20],
+            apps: vec![series("A", &[9.0, 9.0]), series("d", &[0.0, 1.0])],
+            rest: vec![0.0, 0.5],
+        };
+        let merged = points.merge(service);
+        assert_eq!(merged.timestamps_ms, vec![0, 10, 20]);
+        let a = merged.apps.iter().find(|a| a.name == "a").unwrap();
+        assert_eq!(a.values, vec![5.0, 5.0, 9.0], "own span wins, same app");
+        assert_eq!(merged.rest, vec![4.0, 3.0, 0.5]);
+        assert_eq!(merged.apps[0].name, "a");
+    }
+
+    /// Measures [`HistoryStore::app_points`] on a full default history:
+    /// one hour of process lists every 3 s and seven days of minutes, 30
+    /// processes each. Run with `cargo test -p tm-core --release --
+    /// --ignored --nocapture app_points_timing`.
+    #[test]
+    #[ignore]
+    fn app_points_timing() {
+        let mut store = HistoryStore::open_in_memory(Retention::default()).unwrap();
+        let now = 8 * 24 * 60 * MIN;
+        let names: Vec<String> = (0..60).map(|i| format!("app{i}")).collect();
+        let list = |k: u64| -> Vec<ProcessRecord> {
+            (0..30u32)
+                .map(|j| {
+                    let pid = 100 + (j + k as u32 % 7) % 60;
+                    proc(pid, &names[pid as usize % 60], (j % 9) as f32)
+                })
+                .collect()
+        };
+        // Seven days of minutes, written directly into the bucket table.
+        let tx = store.conn.transaction().unwrap();
+        {
+            let mut insert = tx
+                .prepare(
+                    "INSERT INTO processes_min (ts, pid, name, cpu, mem, disk, gpu, swap)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, NULL)",
+                )
+                .unwrap();
+            for m in 0..7 * 24 * 60u64 {
+                let ts = now - 3_600_000 - (m + 1) * MIN;
+                for p in list(m) {
+                    insert
+                        .execute(params![
+                            i64_of(ts),
+                            p.pid,
+                            p.name,
+                            p.cpu,
+                            i64_of(p.memory),
+                            i64_of(p.disk)
+                        ])
+                        .unwrap();
+                }
+            }
+        }
+        tx.commit().unwrap();
+        let records: Vec<Record> = (0..1200u64)
+            .map(|i| record(now - 3_600_000 + i * 3000, 50.0, list(i)))
+            .collect();
+        store.record(&records).unwrap();
+
+        for (label, range) in [
+            ("1 h", 3_600_000u64),
+            ("24 h", 24 * 3_600_000),
+            ("7 days", 7 * 24 * 3_600_000),
+        ] {
+            let start = Instant::now();
+            let all = [
+                AppMetric::Cpu,
+                AppMetric::Memory,
+                AppMetric::Disk,
+                AppMetric::Gpu,
+            ];
+            let points = store.app_points(now - range, now, 720, &all).unwrap();
+            let points = &points[0];
+            let elapsed = start.elapsed();
+            println!(
+                "app_points {label}, four metrics: {elapsed:?} for {} spans, {} apps",
+                points.timestamps_ms.len(),
+                points.apps.len()
+            );
+        }
     }
 
     #[test]

@@ -179,6 +179,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GrowthStepInfo dco_decode_growth_step_info(dynamic raw);
 
   @protected
+  HistoryAppPoints dco_decode_history_app_points(dynamic raw);
+
+  @protected
+  HistoryAppSeries dco_decode_history_app_series(dynamic raw);
+
+  @protected
   HistoryDeviceSeries dco_decode_history_device_series(dynamic raw);
 
   @protected
@@ -240,6 +246,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GrowthStepInfo> dco_decode_list_growth_step_info(dynamic raw);
+
+  @protected
+  List<HistoryAppPoints> dco_decode_list_history_app_points(dynamic raw);
+
+  @protected
+  List<HistoryAppSeries> dco_decode_list_history_app_series(dynamic raw);
 
   @protected
   List<HistoryDeviceSeries> dco_decode_list_history_device_series(dynamic raw);
@@ -612,6 +624,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GrowthStepInfo sse_decode_growth_step_info(SseDeserializer deserializer);
 
   @protected
+  HistoryAppPoints sse_decode_history_app_points(SseDeserializer deserializer);
+
+  @protected
+  HistoryAppSeries sse_decode_history_app_series(SseDeserializer deserializer);
+
+  @protected
   HistoryDeviceSeries sse_decode_history_device_series(
     SseDeserializer deserializer,
   );
@@ -691,6 +709,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GrowthStepInfo> sse_decode_list_growth_step_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<HistoryAppPoints> sse_decode_list_history_app_points(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<HistoryAppSeries> sse_decode_list_history_app_series(
     SseDeserializer deserializer,
   );
 
@@ -1176,6 +1204,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_history_app_points(
+    HistoryAppPoints self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_history_app_series(
+    HistoryAppSeries self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_history_device_series(
     HistoryDeviceSeries self,
     SseSerializer serializer,
@@ -1283,6 +1323,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_growth_step_info(
     List<GrowthStepInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_history_app_points(
+    List<HistoryAppPoints> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_history_app_series(
+    List<HistoryAppSeries> self,
     SseSerializer serializer,
   );
 

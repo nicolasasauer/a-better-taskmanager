@@ -2797,11 +2797,32 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get focusChipHint =>
-      'Der Anteil der App erscheint als breite Linie in den Diagrammen für CPU, Arbeitsspeicher und Datenträger, ihre Zeilen heben sich in den Listen ab. Klicken beendet die Hervorhebung.';
+      'Die Fläche der App hebt sich in den gestapelten Diagrammen für CPU, Arbeitsspeicher, Datenträger und GPU ab (eine breite Linie, wo sie nicht unter den fünf gezeigten ist), ihre Zeilen heben sich in den Listen ab. Klicken beendet die Hervorhebung.';
 
   @override
   String get focusChipStoredHint =>
-      'Längere Zeiträume zeigen Mittelwerte aus dem Verlauf, daher erscheint die Linie der App nur in den Live-Zeiträumen; ihre Zeilen heben sich in den Listen weiter ab. Klicken beendet die Hervorhebung.';
+      'Längere Zeiträume zeigen Mittelwerte aus dem Verlauf: Die Fläche der App hebt sich ab, wo sie unter den fünf gezeigten Apps ist; ihre Zeilen heben sich in den Listen weiter ab. Klicken beendet die Hervorhebung.';
+
+  @override
+  String get stackTooltipTitle => 'Nach App';
+
+  @override
+  String get stackOther => 'Andere';
+
+  @override
+  String get stackOtherHint =>
+      'Alle übrigen Apps zusammengezählt. Das Diagramm zeigt die fünf Apps einzeln, die im sichtbaren Zeitraum am meisten genutzt haben; sie behalten Platz und Farbe, wenn Sie ein wenig scrollen oder zoomen.';
+
+  @override
+  String get stackStoredHint =>
+      'Der Verlauf speichert je Zeitpunkt nur die aktivsten Prozesse, daher können die Apps in längeren Zeiträumen zusammen unter der Linie der Gesamtlast bleiben.';
+
+  @override
+  String get stackLegendHint =>
+      'Zeigen Sie hier auf eine App oder im Diagramm auf ihre Fläche, um sie in allen Diagrammen hervorzuheben.';
+
+  @override
+  String get stackNoApps => 'Im Zeitraum von keiner App genutzt';
 
   @override
   String get overviewSummary => 'Überblick';

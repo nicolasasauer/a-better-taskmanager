@@ -1,7 +1,7 @@
 # QA report – December 2026
 
-Systematic QA of Afterlag on 2026-12-10, on `main` after PRs #65–#67 (export, fuzzy search, columns,
-status sentence, stacked areas). PR #64 (sensors) was still open and is **not** covered.
+Systematic QA of Afterlag on 2026-12-10, on `main` after PRs #64–#67 (sensors, export, fuzzy search,
+columns, status sentence, stacked areas). The sensors (#64) merged last and got a shorter, code-reading check.
 
 **In short:** 30 bugs were found. 27 are fixed, each with a test that failed before the fix. 3 are
 left open, with the reason given below. Everything that only a real Windows or macOS machine can
@@ -20,7 +20,7 @@ show is listed as a checklist at the end.
 | Security basics | MCP server (JSON-RPC robustness, path arguments), CSV export (formula injection), agent IPC files | tests in `tm-mcp`, `export.rs` |
 
 **Final state:** `cargo test --workspace`, `cargo clippy -D warnings`, `cargo fmt --check`,
-`flutter analyze`, `dart format --set-exit-if-changed` and `flutter test` all pass (Rust: 213 tests, Flutter: 399).
+`flutter analyze`, `dart format --set-exit-if-changed` and `flutter test` all pass (Rust: 226 tests, Flutter: 410).
 
 Note for local runs: since #65 the Flutter tests load the Rust core, so run `cargo build -p tm_bridge`
 before `flutter test`. CI does this already.
@@ -47,6 +47,7 @@ Results: ✅ passed · 🔧 bug found and fixed · ⚠️ bug found, not fixed �
 | Export (CSV/JSON) | quoting, control characters, formula injection | 🔧 formulas were still evaluated by spreadsheets |
 | Fuzzy search | very long pasted queries, 3000 processes | 🔧 ~0.7 s per pass for a 300-letter word |
 | Localisation EN/DE | key sets of both ARB files, placeholders, hard-coded strings, every page in DE at three sizes | 🔧 two hard-coded strings; ✅ identical key sets |
+| Sensors (#64): temperatures, fans, clock, battery | no battery (desktop), no sensors (VM), a battery with `charge_full = 0`, placeholder temperatures (0, −273, 255 °C), unconnected fans at 0 RPM | ✅ by code and the PR's fixture trees (`tests/fixtures/sensors/{vm,desktop,laptop,laptop-charge}`); 🪟 Windows counters |
 | Light/dark, window sizes | 360×640, 800×600, 1920×1080, both themes, with extreme data | ✅ no overflow or exception |
 | Units and numbers | byte units at boundaries, percent of the machine, totals against parts | 🔧 `1,048,575 B` showed "1,024.0 KB"; 🔧 see per-process CPU |
 | App minimised for hours | bounded buffers, timers | ✅ the windows are time-bounded; ⚠️ the app-name table grows (see section 4) |
@@ -131,6 +132,7 @@ These code paths cannot run on Linux. Please check them on a real machine.
 - [ ] Keyboard only: Ctrl+F, Down, Up, Delete, Tab, Enter on the processes page; Narrator reads the row and the dialog.
 - [ ] Startup items and services: disable/enable a startup entry and a service (with and without admin); the UAC prompt appears where needed.
 - [ ] Sleep and resume for an hour with the app open: charts resume, there are no gaps in the service's history apart from the sleep itself, and no burst of samples.
+- [ ] Sensors without admin: temperatures, fans and battery match HWiNFO or the BIOS; a desktop without a battery shows no battery tile; unplugging a laptop switches the state at once.
 - [ ] 128+ logical processors (or a VM with many vCPUs): the per-core chart layout and affinity dialog work (processor groups above 64!).
 
 **macOS** (CI-only platform so far)

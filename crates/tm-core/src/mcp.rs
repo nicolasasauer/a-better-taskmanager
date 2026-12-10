@@ -221,6 +221,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn reads_a_file_with_windows_line_endings() {
+        let s = McpSettings::parse("access=read\r\nhistory_dir=/d\r\n");
+        assert_eq!(s.history_dir.as_deref(), Some(std::path::Path::new("/d")));
+    }
+
+    #[test]
     fn off_by_default() {
         let s = McpSettings::default();
         assert_eq!(s.access, McpAccess::Off);

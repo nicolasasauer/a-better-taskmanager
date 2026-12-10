@@ -23,6 +23,9 @@ class TimeWindow<T> {
     }
   }
 
+  /// Forgets every value (e.g. after the clock was set back).
+  void clear() => _items.clear();
+
   int get length => _items.length;
   bool get isEmpty => _items.isEmpty;
   T? get latest => _items.isEmpty ? null : _items.last;

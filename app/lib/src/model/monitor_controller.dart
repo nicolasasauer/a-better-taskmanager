@@ -421,8 +421,20 @@ class MonitorController extends ChangeNotifier {
       ? 0
       : s.memoryUsedBytes / s.memoryTotalBytes * 100;
 
+  /// How far a sample may be older than the one before before the clock
+  /// counts as set back; smaller steps are jitter and are ignored.
+  static const clockStepBackMs = 1000;
+
   void _onSample(SystemSample sample) {
-    final previous = _history.latest;
+    var previous = _history.latest;
+    if (previous != null &&
+        sample.timestampMs < previous.timestampMs - clockStepBackMs) {
+      // The clock was set back: start the windows afresh, or every new
+      // sample would count as old and the charts would freeze until the
+      // clock caught up.
+      _clearWindows();
+      previous = null;
+    }
     // Process lists are kept in compact form in [processHistory]; the
     // system history doesn't hold on to them.
     _history.add(sample.processes == null ? sample : _withoutProcesses(sample));
@@ -542,6 +554,35 @@ class MonitorController extends ChangeNotifier {
     );
     if (list != null) _detectEvents(sample, list);
     notifyListeners();
+  }
+
+  void _clearWindows() {
+    for (final w in <TimeWindow<Object?>>[
+      _history,
+      _cpuPoints,
+      _memoryPoints,
+      _pagingPoints,
+      _networkPoints,
+      _drivePoints,
+      _gpuPoints,
+      _swapPoints,
+    ]) {
+      w.clear();
+    }
+    processHistory.clear();
+    _lastProcessListMs = null;
+    _swap = const [];
+    _paging = const [];
+    _pagingChart = const [];
+    _network = const [];
+    _networkChart = const [];
+    _drive = const [];
+    _driveChart = const [];
+    _driveDisk = const [];
+    _gpu = const [];
+    _gpuChart = const [];
+    _processDisk = const [];
+    _disk = const [];
   }
 
   void _detectEvents(SystemSample sample, List<ProcessSample> list) {

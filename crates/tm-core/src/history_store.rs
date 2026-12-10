@@ -413,6 +413,17 @@ pub struct StoredProcess {
     pub swap: Option<u64>,
 }
 
+/// The processes stored for one moment (see
+/// [`HistoryStore::processes_between`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProcessesAt {
+    pub timestamp_ms: u64,
+    /// A one-minute summary (average CPU and disk; highest memory, GPU and
+    /// swap) instead of a single moment.
+    pub minute: bool,
+    pub processes: Vec<StoredProcess>,
+}
+
 /// What an app's share in [`HistoryStore::app_points`] measures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppMetric {
@@ -1242,6 +1253,63 @@ impl HistoryStore {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Every stored process list between `from_ms` and `to_ms`, oldest
+    /// first and busiest by CPU first within a moment: the full-resolution
+    /// lists where they are still kept, the one-minute summaries before that
+    /// (as in [`HistoryStore::points`], a moment never comes from both).
+    /// For an export; the history keeps only the busiest processes of each
+    /// moment.
+    pub fn processes_between(&self, from_ms: u64, to_ms: u64) -> Result<Vec<ProcessesAt>> {
+        if to_ms <= from_ms {
+            return Ok(Vec::new());
+        }
+        let (from, to) = (i64_of(from_ms), i64_of(to_ms));
+        let oldest_full: Option<i64> =
+            self.conn
+                .query_row("SELECT MIN(ts) FROM processes", [], |r| r.get(0))?;
+        let split = match oldest_full {
+            Some(ts) => ts.max(from),
+            None => to + 1,
+        };
+        let swap = if self.has_swap { "swap" } else { "NULL" };
+        let mut out: Vec<ProcessesAt> = Vec::new();
+        let mut read = |table: &str, minute: bool, lower: i64, upper: i64| -> Result<()> {
+            let mut stmt = self.conn.prepare_cached(&format!(
+                "SELECT ts, pid, name, cpu, mem, disk, gpu, {swap} FROM {table}
+                 WHERE ts >= ?1 AND ts < ?2 ORDER BY ts, cpu DESC, pid"
+            ))?;
+            let mut rows = stmt.query([lower, upper])?;
+            while let Some(r) = rows.next()? {
+                let ts = u64_of(r.get(0)?);
+                let process = StoredProcess {
+                    pid: r.get(1)?,
+                    name: r.get(2)?,
+                    cpu: r.get::<_, f64>(3)? as f32,
+                    memory: u64_of(r.get(4)?),
+                    disk: u64_of(r.get(5)?),
+                    gpu: r.get::<_, Option<f64>>(6)?.map(|v| v as f32),
+                    swap: r.get::<_, Option<i64>>(7)?.map(u64_of),
+                };
+                match out.last_mut() {
+                    Some(last) if last.timestamp_ms == ts => last.processes.push(process),
+                    _ => out.push(ProcessesAt {
+                        timestamp_ms: ts,
+                        minute,
+                        processes: vec![process],
+                    }),
+                }
+            }
+            Ok(())
+        };
+        if split > from {
+            read("processes_min", true, from, split.min(to + 1))?;
+        }
+        if split <= to {
+            read("processes", false, split, to + 1)?;
+        }
+        Ok(out)
+    }
+
     /// Timestamp of the oldest stored data, if any.
     pub fn oldest_ms(&self) -> Result<Option<u64>> {
         let oldest: Option<i64> = self.conn.query_row(
@@ -1802,6 +1870,36 @@ mod tests {
             gpu: None,
             swap: None,
         }
+    }
+
+    #[test]
+    fn processes_between_reads_minutes_then_full_lists() {
+        let mut store = HistoryStore::open_in_memory(Retention {
+            full: Duration::from_secs(120),
+            downsampled: Duration::from_secs(3600),
+        })
+        .unwrap();
+        let records: Vec<_> = (0..12)
+            .map(|m| record(m * MIN, 10.0, vec![proc(1, "a", 5.0), proc(2, "b", 9.0)]))
+            .collect();
+        store.record(&records).unwrap();
+        // Everything older than two minutes becomes minute summaries.
+        store.maintain(12 * MIN).unwrap();
+
+        let all = store.processes_between(0, 12 * MIN).unwrap();
+        assert!(all.first().unwrap().minute);
+        assert!(!all.last().unwrap().minute);
+        assert!(all
+            .windows(2)
+            .all(|w| w[0].timestamp_ms < w[1].timestamp_ms));
+        // Busiest first within a moment.
+        let names: Vec<_> = all[0].processes.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["b", "a"]);
+
+        let recent = store.processes_between(11 * MIN, 12 * MIN).unwrap();
+        assert_eq!(recent.len(), 1);
+        assert_eq!(recent[0].timestamp_ms, 11 * MIN);
+        assert!(store.processes_between(5, 5).unwrap().is_empty());
     }
 
     #[test]

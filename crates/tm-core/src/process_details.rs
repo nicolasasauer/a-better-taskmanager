@@ -104,6 +104,65 @@ pub fn details(process: ProcessRef) -> Result<ProcessDetails, ActionError> {
     })
 }
 
+/// What the process list's search looks at beyond name and path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SearchInfo {
+    pub pid: u32,
+    pub start_time_s: u64,
+    /// Program and arguments joined by spaces; empty if unreadable.
+    pub command_line: String,
+    /// The company in the program file's version resource (Windows).
+    pub publisher: Option<String>,
+}
+
+/// Command line and publisher of each of `processes` that still runs, read
+/// in one pass. `publisher_of` looks up a program file's publisher, so the
+/// caller can cache it per path. Cheap enough to run once per new process
+/// while a search is active, not on every tick.
+pub fn search_info(
+    processes: &[ProcessRef],
+    mut publisher_of: impl FnMut(&str) -> Option<String>,
+) -> Vec<SearchInfo> {
+    let Ok(mut system) = System::new() else {
+        return Vec::new();
+    };
+    let pids: Vec<Pid> = processes.iter().map(|p| Pid::from_u32(p.pid)).collect();
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&pids),
+        true,
+        ProcessRefreshKind::nothing()
+            .with_cmd(UpdateKind::Always)
+            .with_exe(UpdateKind::Always),
+    );
+    processes
+        .iter()
+        .filter_map(|r| {
+            let p = system.process(Pid::from_u32(r.pid))?;
+            if p.start_time() != r.start_time_s {
+                return None;
+            }
+            let command_line = p
+                .cmd()
+                .iter()
+                .map(|a| a.to_string_lossy())
+                .collect::<Vec<_>>()
+                .join(" ");
+            let publisher = p.exe().and_then(|e| publisher_of(&e.to_string_lossy()));
+            Some(SearchInfo {
+                pid: r.pid,
+                start_time_s: r.start_time_s,
+                command_line,
+                publisher,
+            })
+        })
+        .collect()
+}
+
+/// The publisher of a program file (see [`file_info::company`]).
+pub fn publisher(exe_path: &str) -> Option<String> {
+    file_info::company(std::path::Path::new(exe_path))
+}
+
 /// Where one thread ran last and how much CPU time it has used so far.
 /// Two readings a moment apart show which logical CPUs the process kept
 /// busy in between.
@@ -266,6 +325,32 @@ mod tests {
             pid: std::process::id(),
             start_time_s: system.process(pid).unwrap().start_time(),
         }
+    }
+
+    #[test]
+    fn search_info_reads_the_command_line_and_skips_reused_pids() {
+        let mut asked = Vec::new();
+        let infos = search_info(
+            &[
+                me(),
+                ProcessRef {
+                    pid: std::process::id(),
+                    start_time_s: 1,
+                },
+            ],
+            |path| {
+                asked.push(path.to_string());
+                Some("Maker".into())
+            },
+        );
+        assert_eq!(infos.len(), 1, "the second has the wrong start time");
+        let info = &infos[0];
+        assert_eq!(info.pid, std::process::id());
+        // The test binary's own arguments are there.
+        let arg0 = std::env::args().next().unwrap();
+        assert!(info.command_line.contains(&arg0), "{}", info.command_line);
+        assert_eq!(info.publisher.as_deref(), Some("Maker"));
+        assert_eq!(asked.len(), 1);
     }
 
     #[test]

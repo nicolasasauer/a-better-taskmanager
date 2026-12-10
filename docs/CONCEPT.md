@@ -457,6 +457,11 @@ Done:
   (one pass over the stored processes for all four resources). Network per app needs per-process bandwidth (ETW/eBPF).
 - **Comfort:** dark/light toggle (or follow the system), explorable charts (zoom, event hover), live panel, program icons, settings
   that survive a restart, layouts from phone to wide screen.
+- **Export, search, columns:** the process list and the history (system totals and per-process values over a
+  chosen range) export as CSV or JSON, always free, with every column documented (`docs/EXPORT.md`); the process
+  search is fuzzy (name, path, command line, publisher, PID; typos and word starts; matches highlighted, Escape
+  clears, the order stays put while typing); the process list's columns can be shown, hidden, reordered and reset,
+  and are remembered.
 
 Open, **without admin rights** (next):
 - RAM breakdown (treemap: apps, cache, compressed, standby) and memory compression.
@@ -464,7 +469,7 @@ Open, **without admin rights** (next):
 - Automatic storage analysis (e.g. once a day at low priority), so the storage history fills without a click;
   a chart of a folder's size over the analyses.
 - Scheduled tasks as event markers.
-- Export (CSV/JSON), fuzzy search, configurable columns, mini overlay / tray widget.
+- Mini overlay / tray widget.
 - MCP stage 2: commands that change something (end, suspend, priority), off by default and confirmed in the app;
   the storage history as a command.
 - Phase 4: anomalies, leak detection, rules/notifications, snapshot comparison.

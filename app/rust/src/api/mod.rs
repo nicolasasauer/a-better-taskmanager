@@ -3,6 +3,7 @@ pub mod agent;
 pub mod app;
 pub mod capabilities;
 pub mod connections;
+pub mod export;
 pub mod file_locks;
 pub mod history;
 pub mod icons;

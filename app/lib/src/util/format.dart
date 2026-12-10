@@ -84,3 +84,8 @@ String formatCount(num value, String locale) =>
       locale: locale,
       decimalDigits: 0,
     ).format(value);
+
+/// A short date, e.g. `Dec 7` (`7. Dez.`).
+String formatShortDate(int timestampMs, String locale) =>
+    DateFormat.MMMd(locale)
+        .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));

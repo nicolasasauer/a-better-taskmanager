@@ -206,11 +206,14 @@ impl Collector {
 }
 
 /// Our GPU reading per process (busiest engine, all engine types) where
-/// the GPUs report engine use; the process list's own value otherwise. A GPU
-/// without engine figures (NVIDIA, nouveau, radeon on Linux) says nothing
-/// about processes: they stay unknown instead of reading 0 %.
+/// the GPUs report engine use. Without a GPU, or one without engine figures
+/// (NVIDIA, nouveau, radeon on Linux), nothing is known about processes:
+/// they read unknown instead of the 0 % sysinfo gives.
 fn apply_gpu(list: &mut [ProcessSnapshot], gpu: &crate::gpu::GpuReading) {
     if !gpu.gpus.iter().any(|g| !g.engines.is_empty()) {
+        for p in list.iter_mut() {
+            p.gpu_percent = None;
+        }
         return;
     }
     for p in list.iter_mut() {
@@ -347,6 +350,13 @@ mod tests {
         };
         apply_gpu(&mut list, &nvidia);
         assert_eq!(list[0].gpu_percent, None, "unknown, not 0 %");
+        // No GPU at all (a VM, a server): sysinfo's 0 % says nothing either.
+        let mut list = vec![ProcessSnapshot {
+            gpu_percent: Some(0.0),
+            ..process(1)
+        }];
+        apply_gpu(&mut list, &GpuReading::default());
+        assert_eq!(list[0].gpu_percent, None, "no GPU: unknown");
 
         let amd = GpuReading {
             gpus: vec![card(vec![GpuEngine {

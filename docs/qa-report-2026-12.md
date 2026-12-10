@@ -20,7 +20,7 @@ show is listed as a checklist at the end.
 | Security basics | MCP server (JSON-RPC robustness, path arguments), CSV export (formula injection), agent IPC files | tests in `tm-mcp`, `export.rs` |
 
 **Final state:** `cargo test --workspace`, `cargo clippy -D warnings`, `cargo fmt --check`,
-`flutter analyze`, `dart format --set-exit-if-changed` and `flutter test` all pass (Flutter: 400 tests).
+`flutter analyze`, `dart format --set-exit-if-changed` and `flutter test` all pass (Rust: 213 tests, Flutter: 399).
 
 Note for local runs: since #65 the Flutter tests load the Rust core, so run `cargo build -p tm_bridge`
 before `flutter test`. CI does this already.

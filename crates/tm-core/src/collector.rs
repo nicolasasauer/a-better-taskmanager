@@ -142,6 +142,10 @@ impl Collector {
     }
 
     fn refresh_processes(&mut self) -> Vec<ProcessSnapshot> {
+        // From the start of one refresh to the next: a refresh that takes a
+        // good part of the tick (thousands of processes, a slow machine)
+        // must not make the next tick look early.
+        let now = Instant::now();
         self.system.refresh_processes_specifics(
             ProcessesToUpdate::All,
             true,
@@ -152,7 +156,6 @@ impl Collector {
                 .with_gpu_usage()
                 .with_exe(UpdateKind::OnlyIfNotSet),
         );
-        let now = Instant::now();
         let elapsed = self.last_process_refresh.map(|t| now - t);
         self.last_process_refresh = Some(now);
 
@@ -315,6 +318,36 @@ mod tests {
             lists += usize::from(s.processes.is_some());
         }
         assert!(lists >= 9, "{lists} of 10 ticks had a process list");
+    }
+
+    /// A refresh that takes a good part of the tick (thousands of
+    /// processes, a slow machine; the macOS CI runner at 200 ms ticks): the
+    /// next tick is still due, as the time counts from the refresh's start.
+    #[test]
+    fn a_list_on_every_tick_when_the_refresh_takes_most_of_a_tick() {
+        let mut c = Collector::new().expect("collector should initialise");
+        c.set_process_interval(Duration::ZERO);
+        let _ = c.sample();
+        let started = Instant::now();
+        for _ in 0..5 {
+            let _ = c.sample();
+        }
+        let refresh = started.elapsed() / 5;
+        // Longer than a refresh, but by less than the slack (half a tick).
+        let step = refresh * 3 / 2;
+        c.set_process_interval(step);
+        let _ = c.sample();
+        let mut next = Instant::now();
+        let mut lists = 0;
+        for _ in 0..10 {
+            next += step;
+            std::thread::sleep(next.saturating_duration_since(Instant::now()));
+            lists += usize::from(c.sample().processes.is_some());
+        }
+        assert!(
+            lists >= 9,
+            "{lists} of 10 ticks of {step:?} had a process list"
+        );
     }
 
     #[test]

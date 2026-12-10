@@ -95,10 +95,11 @@ task manager, process explorer, system monitor, resource monitor, cpu usage, why
 
 `store/images/en/box-art-1x1.png` (1:1 box art) and `store/images/en/poster-2x3.png` (2:3 poster art).
 
-### What's new (first release)
+### What's new (1.0.5)
 
-First release in the Microsoft Store: history with explanations, apps instead of process lists, file locks,
-startup programs, services and storage cleanup.
+A Better Taskmanager is now called Afterlag – same app, new name.
+- Program file and working folder in the process details open in Explorer with one click.
+- Lighter in the background: smaller caches for file changes, and fewer samples while the window is minimised.
 
 ### Copyright and trademark
 
@@ -181,10 +182,11 @@ Task-Manager, Taskmanager, Prozess-Explorer, Systemmonitor, Ressourcenmonitor, C
 
 `store/images/de/box-art-1x1.png` (1:1 Box Art) und `store/images/de/poster-2x3.png` (2:3 Poster).
 
-### Neuigkeiten (erstes Release)
+### Neuigkeiten (1.0.5)
 
-Erste Version im Microsoft Store: Verlauf mit Erklärungen, Apps statt Prozesslisten, Dateisperren, Autostart,
-Dienste und Aufräumen.
+A Better Taskmanager heißt jetzt Afterlag – gleiche App, neuer Name.
+- Programmdatei und Arbeitsordner in den Prozessdetails öffnen sich mit einem Klick im Explorer.
+- Sparsamer im Hintergrund: kleinere Zwischenspeicher für Dateiänderungen, und minimiert misst die App seltener.
 
 ### Copyright und Marken
 

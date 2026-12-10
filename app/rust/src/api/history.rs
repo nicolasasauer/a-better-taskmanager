@@ -372,6 +372,73 @@ pub fn history_processes_at(
         .collect())
 }
 
+/// What the apps used over a window, span by span (see
+/// `HistoryStore::app_points`).
+pub struct HistoryAppPoints {
+    /// Start of each span with stored processes, oldest first.
+    pub timestamps_ms: Vec<i64>,
+    /// The busiest apps over the window, busiest first.
+    pub apps: Vec<HistoryAppSeries>,
+    /// All other stored apps, added up per span.
+    pub rest: Vec<f32>,
+}
+
+/// One app's values, one per span of [`HistoryAppPoints::timestamps_ms`].
+pub struct HistoryAppSeries {
+    pub name: String,
+    pub values: Vec<f32>,
+}
+
+/// What the `limit` busiest apps used between `from_ms` and `to_ms`, in the
+/// spans of [`history_points`]: CPU (percent), memory (bytes), disk (bytes
+/// per second) and GPU (percent), in this order. The background service's
+/// history fills spans the app didn't record.
+pub fn history_app_points(
+    from_ms: i64,
+    to_ms: i64,
+    max_points: u32,
+    limit: u32,
+) -> anyhow::Result<Vec<HistoryAppPoints>> {
+    use tm_core::history_store::{AppMetric, AppPoints};
+    const METRICS: [AppMetric; 4] = [
+        AppMetric::Cpu,
+        AppMetric::Memory,
+        AppMetric::Disk,
+        AppMetric::Gpu,
+    ];
+    let (from, to) = (u64_of(from_ms), u64_of(to_ms));
+    let own = with_reader(|store| Ok(store.app_points(from, to, max_points, &METRICS)?));
+    let service = with_agent(|store| store.app_points(from, to, max_points, &METRICS).ok());
+    let all: Vec<AppPoints> = match (own, service) {
+        (Ok(own), None) => own,
+        (Ok(own), Some(service)) => own
+            .into_iter()
+            .zip(service)
+            .map(|(own, service)| own.merge(service))
+            .collect(),
+        (Err(_), Some(service)) => service,
+        (Err(e), None) => return Err(e),
+    };
+    Ok(all
+        .into_iter()
+        .map(|mut points| {
+            points.keep_top(limit as usize);
+            HistoryAppPoints {
+                timestamps_ms: points.timestamps_ms.into_iter().map(i64_of).collect(),
+                apps: points
+                    .apps
+                    .into_iter()
+                    .map(|a| HistoryAppSeries {
+                        name: a.name,
+                        values: a.values,
+                    })
+                    .collect(),
+                rest: points.rest,
+            }
+        })
+        .collect())
+}
+
 /// Stored events between `from_ms` and `to_ms`, oldest first. The
 /// background service's file events (big new files, growing caches) are
 /// added, unless the app noticed the same itself.

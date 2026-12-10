@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
@@ -479,7 +480,7 @@ void main() {
     },
   );
 
-  testWidgets('hovering a chart lists the busiest processes of that moment', (
+  testWidgets('hovering a chart lists the apps stacked at that moment', (
     tester,
   ) async {
     await tester.pumpWidget(shell());
@@ -504,10 +505,10 @@ void main() {
     final rect = tester.getRect(find.byType(LiveAreaChart).first);
     await mouse.moveTo(Offset(rect.right - 20, rect.center.dy));
     await tester.pumpAndSettle();
-    final popup = find.byKey(const Key('chart-tooltip-processes'));
+    final popup = find.byKey(const Key('chart-tooltip-stack'));
     expect(popup, findsOneWidget);
     expect(
-      find.descendant(of: popup, matching: find.text('Busiest processes')),
+      find.descendant(of: popup, matching: find.text('By app')),
       findsOneWidget,
     );
     final names = tester
@@ -516,10 +517,11 @@ void main() {
         )
         .map((t) => t.data)
         .toList();
-    // Ordered by CPU, processes of one name added up, with the value beside
-    // each name.
-    expect(names.indexOf('compiler'), lessThan(names.indexOf('idle')));
-    expect(names, contains(' ×2'));
+    // As stacked, from the top down: "Other", then the apps, the busiest
+    // at the bottom; processes of one name added up, with the value
+    // beside each name.
+    expect(names.indexOf('Other'), lessThan(names.indexOf('idle')));
+    expect(names.indexOf('idle'), lessThan(names.indexOf('compiler')));
     expect(names.any((n) => n != null && n.startsWith('49')), isTrue);
 
     // The popup follows the mouse and stays inside the chart.
@@ -534,6 +536,121 @@ void main() {
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
     expect(popup, findsNothing);
+  });
+
+  testWidgets('CPU and memory stack the busiest apps; pointing at one '
+      'highlights it in all charts', (tester) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          cpu: 60,
+          processes: [
+            process(1, 'compiler', cpu: 40, memory: 4 << 30),
+            process(2, 'compiler', cpu: 5, memory: 1 << 30),
+            for (var i = 0; i < 6; i++)
+              process(10 + i, 'tool$i', cpu: 1.0 + i, memory: (i + 1) << 20),
+          ],
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    LiveAreaChart chartOf(String key) => tester.widget<LiveAreaChart>(
+      find.descendant(
+        of: find.byKey(Key(key)),
+        matching: find.byType(LiveAreaChart),
+      ),
+    );
+    final cpu = chartOf('chart-cpu').stack!;
+    // The five busiest at their own, the busiest at the bottom, the rest as
+    // "Other" on top.
+    expect(cpu.apps, ['compiler', 'tool5', 'tool4', 'tool3', 'tool2', null]);
+    expect(cpu.tops.first.last, 45);
+    expect(cpu.tops.last.last, closeTo(45 + 6 + 5 + 4 + 3 + 2 + 1, 1e-9));
+    // Memory in percent of the RAM: 5 of 16 GiB.
+    final memory = chartOf('chart-memory').stack!;
+    expect(memory.apps.first, 'compiler');
+    expect(memory.tops.first.last, closeTo(5 / 16 * 100, 1e-9));
+
+    // Each chart names its apps next to their colours.
+    final legend = find.descendant(
+      of: find.byKey(const Key('chart-cpu')),
+      matching: find.byKey(const Key('app-legend')),
+    );
+    expect(
+      find.descendant(of: legend, matching: find.text('compiler')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: legend, matching: find.text('Other')),
+      findsOneWidget,
+    );
+
+    // Pointing at the compiler's area (the bottom of the CPU chart)
+    // highlights it in the memory chart too, and the tooltip marks it.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    final rect = tester.getRect(find.byType(LiveAreaChart).first);
+    await mouse.moveTo(Offset(rect.right - 30, rect.bottom - 30));
+    await tester.pumpAndSettle();
+    expect(controller.hoveredApp.value, 'compiler');
+    expect(controller.focusedApp.value, isNull, reason: 'not chosen');
+    expect(chartOf('chart-memory').stack!.highlightedLayer, 0);
+    final tooltip = find.byKey(const Key('chart-tooltip-stack'));
+    final name = tester.widget<Text>(
+      find.descendant(of: tooltip, matching: find.text('compiler')),
+    );
+    expect(name.style?.fontWeight, FontWeight.w700);
+
+    // Up in "Other", or away: no app is highlighted.
+    await mouse.moveTo(Offset(rect.right - 30, rect.top + 12));
+    await tester.pumpAndSettle();
+    expect(controller.hoveredApp.value, isNull);
+    await mouse.moveTo(Offset(rect.right - 30, rect.bottom - 30));
+    await tester.pumpAndSettle();
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(controller.hoveredApp.value, isNull);
+    expect(chartOf('chart-memory').stack!.highlightedLayer, isNull);
+
+    // Pointing at an app in the legend does the same.
+    await mouse.moveTo(
+      tester.getCenter(
+        find.descendant(of: legend, matching: find.text('tool3')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.hoveredApp.value, 'tool3');
+    expect(chartOf('chart-cpu').stack!.highlightedLayer, 3);
+  });
+
+  testWidgets('a stacked chart keeps its apps in place as time goes on', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    final random = math.Random(3);
+    List<String?> apps() => tester
+        .widget<LiveAreaChart>(find.byType(LiveAreaChart).first)
+        .stack!
+        .apps;
+    final seen = <String>{};
+    for (var t = 0; t <= 90000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          processes: [
+            // Seven programs of nearly the same load, varying each second.
+            for (var i = 0; i < 7; i++)
+              process(i, 'app$i', cpu: 5 + random.nextDouble()),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      if (t >= 5000) seen.add(apps().join(','));
+    }
+    expect(seen, hasLength(1));
   });
 
   testWidgets('disk traffic no process accounts for is named, and so is '
@@ -572,7 +689,7 @@ void main() {
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(Offset(rect.right - 40, rect.center.dy));
     await tester.pumpAndSettle();
-    final popup = find.byKey(const Key('chart-tooltip-processes'));
+    final popup = find.byKey(const Key('chart-tooltip-stack'));
     expect(
       find.descendant(
         of: popup,

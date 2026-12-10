@@ -224,4 +224,37 @@ void main() {
     controller.dispose();
     await stream.close();
   });
+
+  test('keeps charting after the clock is set back', () async {
+    final stream = StreamController<SystemSample>();
+    final controller = MonitorController(stream.stream);
+    stream
+      ..add(sample(t: 600000, cpu: 10, processes: [process(1, 'a')]))
+      ..add(sample(t: 601000, cpu: 20, processes: [process(1, 'a')]))
+      // Set back by five minutes (a manual change, an NTP step).
+      ..add(sample(t: 300000, cpu: 99, processes: [process(2, 'b')]))
+      ..add(sample(t: 301000, cpu: 98, processes: [process(2, 'b')]));
+    await pumpEventQueue();
+
+    expect(controller.latest!.cpuTotal, 98);
+    expect(controller.cpu.map((p) => p.value), [99, 98]);
+    expect(controller.processHistory.length, 2);
+    expect(controller.processes.value!.single.name, 'b');
+
+    controller.dispose();
+    await stream.close();
+  });
+
+  test('a small step back (jitter) keeps the history', () async {
+    final stream = StreamController<SystemSample>();
+    final controller = MonitorController(stream.stream);
+    stream
+      ..add(sample(t: 10000, cpu: 10))
+      ..add(sample(t: 10100, cpu: 20))
+      ..add(sample(t: 10050, cpu: 30));
+    await pumpEventQueue();
+    expect(controller.cpu.map((p) => p.value), [10, 20]);
+    controller.dispose();
+    await stream.close();
+  });
 }

@@ -439,12 +439,17 @@ fn plain(v: &Value) -> String {
     }
 }
 
-/// A CSV field, quoted where needed (RFC 4180). A leading `=`, `+`, `-` or
-/// `@` is kept as is, but the field is quoted, so spreadsheets that are set
-/// to evaluate it still see a text cell.
+/// A CSV field, quoted where needed (RFC 4180). Text starting with `=`,
+/// `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a
+/// spreadsheet shows it as text instead of evaluating it (OWASP: CSV
+/// injection; quotes alone don't help, they are gone after the import).
 fn csv_field(s: &str) -> String {
+    let s: std::borrow::Cow<str> = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{s}").into()
+    } else {
+        s.into()
+    };
     let needs_quotes = s.chars().any(|c| matches!(c, ',' | '"' | '\r' | '\n'))
-        || s.starts_with(['=', '+', '-', '@'])
         || s.starts_with(' ')
         || s.ends_with(' ');
     if needs_quotes {
@@ -603,9 +608,18 @@ mod tests {
 
     #[test]
     fn csv_keeps_formulas_from_being_evaluated() {
-        assert_eq!(csv_field("=cmd|' /C calc'!A0"), "\"=cmd|' /C calc'!A0\"");
-        assert_eq!(csv_field("-x"), "\"-x\"");
+        // Quotes are CSV syntax and gone after the import: a spreadsheet
+        // still evaluates a quoted "=…". A leading ' makes it text (OWASP,
+        // CSV injection); a process can give itself any name.
+        assert_eq!(csv_field("=cmd|' /C calc'!A0"), "'=cmd|' /C calc'!A0");
+        assert_eq!(csv_field("=HYPERLINK(\"x\")"), "\"'=HYPERLINK(\"\"x\"\")\"");
+        assert_eq!(csv_field("-x"), "'-x");
+        assert_eq!(csv_field("+1"), "'+1");
+        assert_eq!(csv_field("@SUM(A1)"), "'@SUM(A1)");
+        assert_eq!(csv_field("\tx"), "'\tx");
+        assert_eq!(csv_field("\rx"), "\"'\rx\"");
         assert_eq!(csv_field("plain"), "plain");
+        assert_eq!(csv_field("a-b"), "a-b");
     }
 
     #[test]

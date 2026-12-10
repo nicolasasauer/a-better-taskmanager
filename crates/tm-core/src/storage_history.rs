@@ -532,14 +532,16 @@ impl StorageHistory {
         let mut written = 0;
         {
             let mut last = tx.prepare_cached(
-                "SELECT at_ms, total, free FROM space WHERE volume = ?1
+                // The newest row up to now: one from the future (the clock
+                // was ahead) must not make every check due.
+                "SELECT at_ms, total, free FROM space WHERE volume = ?1 AND at_ms <= ?2
                  ORDER BY at_ms DESC LIMIT 1",
             )?;
             let mut insert =
                 tx.prepare_cached("INSERT OR REPLACE INTO space VALUES (?1, ?2, ?3, ?4)")?;
             for (volume, total, free) in volumes {
                 let previous = last
-                    .query_row([volume], |r| {
+                    .query_row(params![volume, i64_of(at_ms)], |r| {
                         Ok((u64_of(r.get(0)?), u64_of(r.get(1)?), u64_of(r.get(2)?)))
                     })
                     .optional()?;
@@ -547,7 +549,6 @@ impl StorageHistory {
                     None => true,
                     Some((when, t, f)) => {
                         at_ms.saturating_sub(when) >= SPACE_EVERY.as_millis() as u64
-                            || at_ms < when
                             || t != *total
                             || f.abs_diff(*free) >= SPACE_CHANGE
                     }
@@ -944,6 +945,19 @@ mod tests {
         let g = h.growth(&root, 1, 1, 1, 16 * MB).unwrap();
         assert_eq!(g.steps.len(), 1);
         assert_eq!(g.steps[0].by_group, vec![-100 * m, 0]);
+    }
+
+    /// A row written while the clock was far ahead must not make every
+    /// later check (every 5 s) write a row until the clock catches up.
+    #[test]
+    fn a_row_from_the_future_does_not_force_writes() {
+        let mut h = StorageHistory::open_in_memory().unwrap();
+        let day = 24 * 60 * MIN;
+        assert_eq!(h.record_space(10 * day, &vol(50 * GB)).unwrap(), 1);
+        // The clock is corrected.
+        assert_eq!(h.record_space(day, &vol(50 * GB)).unwrap(), 1);
+        assert_eq!(h.record_space(day + 5_000, &vol(50 * GB)).unwrap(), 0);
+        assert_eq!(h.record_space(day + 10_000, &vol(50 * GB)).unwrap(), 0);
     }
 
     #[test]

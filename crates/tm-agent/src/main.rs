@@ -167,9 +167,34 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             other => return Err(format!("unknown argument {other}")),
         }
     }
-    let stop = std::sync::Arc::new(AtomicBool::new(false));
-    record(&data, &stop, until)
+    stop_on_signals();
+    record(&data, &STOP, until)
 }
+
+/// Set when the service is asked to stop (see [stop_on_signals]).
+static STOP: AtomicBool = AtomicBool::new(false);
+
+/// systemd stops the service with SIGTERM (on a stop, a restart and every
+/// shutdown), a terminal with SIGINT: both end the loop in [record], so
+/// what is buffered is written and the heartbeat removed instead of the
+/// process being killed on the spot.
+#[cfg(unix)]
+fn stop_on_signals() {
+    extern "C" fn on_signal(_: libc::c_int) {
+        // Only an atomic store: safe in a signal handler.
+        STOP.store(true, Ordering::Relaxed);
+    }
+    let handler: extern "C" fn(libc::c_int) = on_signal;
+    for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+        // SAFETY: installs a handler that only stores to an atomic.
+        unsafe {
+            libc::signal(signal, handler as libc::sighandler_t);
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn stop_on_signals() {}
 
 /// Samples every [INTERVAL] and records into the history in `data` until
 /// `stop` is set or `until` has passed.

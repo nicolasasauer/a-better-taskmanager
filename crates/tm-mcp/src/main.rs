@@ -47,8 +47,11 @@ fn main() {
     let mut server = server::Server::new();
     let stdin = std::io::stdin().lock();
     let mut stdout = std::io::stdout().lock();
-    for line in stdin.lines() {
+    for line in stdin.split(b'\n') {
+        // Only a read error ends the server; a line that isn't UTF-8 is
+        // answered with a parse error like any other bad line.
         let Ok(line) = line else { break };
+        let line = String::from_utf8_lossy(&line);
         if line.trim().is_empty() {
             continue;
         }

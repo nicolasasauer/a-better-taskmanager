@@ -233,6 +233,14 @@ class LiveAppStacks {
     );
   }
 
+  /// Forgets every list and name.
+  void clear() {
+    _frames.clear();
+    _ids.clear();
+    _names.clear();
+    _cache.clear();
+  }
+
   /// Forgets the lists taken before [timestampMs].
   void dropBefore(int timestampMs) {
     var n = 0;

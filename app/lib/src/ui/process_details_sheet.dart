@@ -109,11 +109,18 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
     _load();
     _loadAllowed();
     _readCores();
-    _coreTimer = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => _readCores(),
-    );
+    _coreTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _coreTick++;
+      _readCores();
+    });
   }
+
+  /// Timer ticks so far, and the tick of the last reading: a reading that
+  /// took longer than a tick (full load) is not asked for again meanwhile
+  /// (usability principle 9), and the next one covers the ticks between.
+  int _coreTick = 0;
+  int? _coreReadAt;
+  bool _coreReading = false;
 
   @override
   void dispose() {
@@ -129,7 +136,17 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
   }
 
   Future<void> _readCores() async {
-    final threads = await widget.actions.threadCpus(_process);
+    if (_coreReading) return;
+    _coreReading = true;
+    final tick = _coreTick;
+    final List<ThreadCpuSample>? threads;
+    try {
+      threads = await widget.actions.threadCpus(_process);
+    } finally {
+      _coreReading = false;
+    }
+    final ticks = tick - (_coreReadAt ?? tick - 1);
+    _coreReadAt = tick;
     if (!mounted) return;
     if (threads == null) {
       // Not available here, or the process is gone: stop asking.
@@ -145,7 +162,7 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
     final use = _activity.update(
       threads,
       _coreCount,
-      intervalMs: _coreInterval.inMilliseconds,
+      intervalMs: _coreInterval.inMilliseconds * ticks,
     );
     setState(() {
       _threadsKnown = true;
@@ -452,7 +469,7 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
             Expanded(
               child: _ValueTile(
                 label: l10n.columnDisk,
-                value: dash('${formatBytes(disk, locale)}/s'),
+                value: dash(l10n.perSecond(formatBytes(disk, locale))),
               ),
             ),
             const SizedBox(width: 12),

@@ -3,6 +3,13 @@ import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('ceilings cope with values that are not numbers', () {
+    expect(niceCeiling(double.nan), 1);
+    expect(niceCeiling(double.infinity), 1);
+    expect(niceBytesCeiling(double.nan), 1024);
+    expect(niceBytesCeiling(double.infinity), 1024);
+  });
+
   test('niceCeiling rounds up to 1, 2 or 5 times a power of ten', () {
     expect(niceCeiling(0), 1);
     expect(niceCeiling(3), 5);

@@ -60,11 +60,29 @@ pub(super) fn priority(pid: u32) -> Result<Priority, ActionError> {
 pub(super) fn set_priority(pid: u32, priority: Priority) -> Result<(), ActionError> {
     let id = libc::id_t::try_from(pid).map_err(|_| ActionError::NotFound)?;
     // SAFETY: setpriority has no memory-safety preconditions.
-    if unsafe { libc::setpriority(libc::PRIO_PROCESS, id, nice_of(priority)) } == 0 {
-        Ok(())
-    } else {
-        Err(last_error())
+    if unsafe { libc::setpriority(libc::PRIO_PROCESS, id, nice_of(priority)) } != 0 {
+        return Err(last_error());
     }
+    // Linux sets it for one thread only: the others follow.
+    for tid in other_threads(pid) {
+        // SAFETY: as above; a thread that ended meanwhile just fails.
+        unsafe { libc::setpriority(libc::PRIO_PROCESS, tid, nice_of(priority)) };
+    }
+    Ok(())
+}
+
+/// The process's threads other than its main one (Linux); empty elsewhere.
+/// Nice values and CPU masks belong to threads there, not to processes.
+fn other_threads(pid: u32) -> Vec<libc::id_t> {
+    if !cfg!(target_os = "linux") {
+        return Vec::new();
+    }
+    std::fs::read_dir(format!("/proc/{pid}/task"))
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.ok()?.file_name().to_str()?.parse::<libc::id_t>().ok())
+        .filter(|&tid| tid != pid)
+        .collect()
 }
 
 fn signal(pid: u32, signal: libc::c_int) -> Result<(), ActionError> {
@@ -114,12 +132,17 @@ pub(super) fn set_affinity(pid: u32, cpus: &[usize]) -> Result<(), ActionError> 
             }
             libc::CPU_SET(cpu, &mut set);
         }
-        if libc::sched_setaffinity(to_pid(pid)?, std::mem::size_of::<libc::cpu_set_t>(), &set) == 0
-        {
-            Ok(())
-        } else {
-            Err(last_error())
+        let size = std::mem::size_of::<libc::cpu_set_t>();
+        if libc::sched_setaffinity(to_pid(pid)?, size, &set) != 0 {
+            return Err(last_error());
         }
+        // Per thread on Linux: the others follow (one that ended just fails).
+        for tid in other_threads(pid) {
+            if let Ok(tid) = libc::pid_t::try_from(tid) {
+                libc::sched_setaffinity(tid, size, &set);
+            }
+        }
+        Ok(())
     }
 }
 

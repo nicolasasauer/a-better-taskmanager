@@ -138,3 +138,72 @@ fn opens_only_https_addresses() {
     assert!(open_in_browser("file:///etc/passwd").is_err());
     assert!(open_in_browser("https://example.com/a b").is_err());
 }
+
+/// Linux applies a nice value and a CPU mask to one thread: a process's
+/// existing threads must all get them, or "Low priority" on a browser or a
+/// game barely changes anything.
+#[cfg(target_os = "linux")]
+#[test]
+fn priority_and_affinity_reach_every_thread() {
+    // A child with a few threads; skipped where Python is missing.
+    let Ok(mut child) = Command::new("python3")
+        .args([
+            "-c",
+            "import threading,time\n\
+             for _ in range(3): threading.Thread(target=time.sleep, args=(60,), daemon=True).start()\n\
+             time.sleep(60)",
+        ])
+        .spawn()
+    else {
+        return;
+    };
+    let pid = child.id();
+    let tasks = || -> Vec<u32> {
+        std::fs::read_dir(format!("/proc/{pid}/task"))
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().to_str()?.parse().ok())
+            .collect()
+    };
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while tasks().len() < 4 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(tasks().len() >= 4, "the child has its threads");
+    let process = reference(pid);
+
+    set_priority(process, Priority::BelowNormal).unwrap();
+    for tid in tasks() {
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/task/{tid}/stat")).unwrap();
+        let nice: i32 = stat
+            .rsplit(") ")
+            .next()
+            .unwrap()
+            .split(' ')
+            .nth(16)
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert_eq!(nice, 10, "thread {tid}");
+    }
+
+    let all = affinity(process).unwrap();
+    if all.len() > 1 {
+        set_affinity(process, &all[..1]).unwrap();
+        for tid in tasks() {
+            // SAFETY: an all-zero set is valid; the size is passed.
+            let first_only = unsafe {
+                let mut set: libc::cpu_set_t = std::mem::zeroed();
+                assert_eq!(
+                    libc::sched_getaffinity(tid as i32, std::mem::size_of_val(&set), &mut set),
+                    0
+                );
+                (0..libc::CPU_SETSIZE as usize)
+                    .filter(|&c| libc::CPU_ISSET(c, &set))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(first_only, all[..1].to_vec(), "thread {tid}");
+        }
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+}

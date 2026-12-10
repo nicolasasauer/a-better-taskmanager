@@ -36,6 +36,9 @@ import 'process_menu.dart';
 /// Actions on a process are offered on right-click, long-press, the "more"
 /// button at the end of each row, and the Delete key for the selected row.
 /// A double-click or Enter opens the details of a process.
+/// Height of a row in the process list.
+const double _rowExtent = 36;
+
 class ProcessesPage extends StatefulWidget {
   const ProcessesPage({
     super.key,
@@ -121,8 +124,15 @@ class _ProcessesPageState extends State<ProcessesPage> {
   }
 
   /// Escape in the search field: clears the text; when it's empty already,
-  /// the shell moves the focus back to the page.
+  /// the shell moves the focus back to the page. Down: on to the list, with
+  /// its first row selected (keyboard-only use, usability principle 6).
   KeyEventResult _onSearchKey(FocusNode node, KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.arrowDown &&
+        _lastShown.isNotEmpty) {
+      _moveSelection(1);
+      return KeyEventResult.handled;
+    }
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.escape ||
         _search.text.isEmpty) {
@@ -166,6 +176,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
     if (widget.searchFocus == null) _searchFocus.dispose();
     _search.dispose();
     _listFocus.dispose();
+    _listScroll.dispose();
     _doubleClickTimer?.cancel();
     super.dispose();
   }
@@ -237,6 +248,33 @@ class _ProcessesPageState extends State<ProcessesPage> {
       actions: widget.actions,
       onShowConnections: widget.onShowConnections,
     );
+  }
+
+  final _listScroll = ScrollController();
+
+  /// Up/Down in the list: the row above or below the selected one (the
+  /// first without a selection), scrolled into view.
+  void _moveSelection(int by) {
+    if (_lastShown.isEmpty) return;
+    final at = _lastShown.indexWhere((r) => r.key == _selectedKey);
+    final next = at < 0 ? 0 : (at + by).clamp(0, _lastShown.length - 1);
+    setState(() => _selectedKey = _lastShown[next].key);
+    _listFocus.requestFocus();
+    if (_listScroll.hasClients) {
+      final position = _listScroll.position;
+      final top = next * _rowExtent;
+      if (top < position.pixels) {
+        _listScroll.jumpTo(top);
+      } else if (top + _rowExtent >
+          position.pixels + position.viewportDimension) {
+        _listScroll.jumpTo(
+          (top + _rowExtent - position.viewportDimension).clamp(
+            0,
+            position.maxScrollExtent,
+          ),
+        );
+      }
+    }
   }
 
   /// Enter: details of the selected process.
@@ -393,6 +431,14 @@ class _ProcessesPageState extends State<ProcessesPage> {
                                   _endSelected,
                               const SingleActivator(LogicalKeyboardKey.enter):
                                   _detailsOfSelected,
+                              const SingleActivator(
+                                LogicalKeyboardKey.arrowDown,
+                              ): () =>
+                                  _moveSelection(1),
+                              const SingleActivator(
+                                LogicalKeyboardKey.arrowUp,
+                              ): () =>
+                                  _moveSelection(-1),
                             },
                             child: Focus(
                               focusNode: _listFocus,
@@ -402,8 +448,9 @@ class _ProcessesPageState extends State<ProcessesPage> {
                                 builder: (context, focused, _) =>
                                     ListView.builder(
                                       key: const Key('process-list'),
+                                      controller: _listScroll,
                                       itemCount: shown.length,
-                                      itemExtent: 36,
+                                      itemExtent: _rowExtent,
                                       itemBuilder: (context, i) => _ProcessRow(
                                         row: shown[i],
                                         columns: columns,

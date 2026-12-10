@@ -89,6 +89,15 @@ class ProcessHistory {
   int get length => _frames.length;
   bool get isEmpty => _frames.isEmpty;
 
+  /// Forgets every stored list (e.g. after the clock was set back).
+  void clear() {
+    _frames.clear();
+    _names.clear();
+    _lastSeenMs.clear();
+    _apps.clear();
+    _stacks.clear();
+  }
+
   /// Stores the process list taken at [timestampMs]. Older lists than the
   /// newest one are ignored.
   void add(int timestampMs, List<ProcessSample> processes) {

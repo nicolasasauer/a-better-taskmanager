@@ -720,6 +720,14 @@ fn events(args: &Value, ctx: &Context, settings: &McpSettings) -> Result<Value, 
 
 fn file_users(args: &Value) -> Result<Value, String> {
     let path = str_arg(args, "path").ok_or("path is required")?;
+    // Network shares and device paths (\\host\share, //host/share, \\?\,
+    // \\.\) are refused: on Windows even looking at one authenticates to
+    // that host with the user's credentials.
+    if path.starts_with(r"\\") || path.starts_with("//") {
+        return Err(
+            "Only files and folders on this computer's local drives can be checked.".into(),
+        );
+    }
     let report = tm_core::file_users(Path::new(path)).map_err(|e| e.to_string())?;
     let mut out = json!({
         "path": path,
@@ -975,6 +983,22 @@ fn iso(ms: u64) -> String {
 mod tests {
     use super::*;
     use tm_core::history_store::{Retention, StoredEvent};
+
+    /// An assistant (maybe steered by a web page it read) must not make
+    /// this computer contact another one: on Windows, touching a network
+    /// path authenticates to that host and hands it the user's NTLM hash.
+    #[test]
+    fn file_users_refuses_network_and_device_paths() {
+        for path in [
+            r"\\attacker.example\share\x",
+            "//attacker.example/share/x",
+            r"\\?\UNC\attacker.example\share",
+            r"\\.\pipe\x",
+        ] {
+            let e = file_users(&json!({ "path": path })).unwrap_err();
+            assert!(e.contains("local"), "{path}: {e}");
+        }
+    }
 
     #[test]
     fn history_points_are_named_by_their_interval() {

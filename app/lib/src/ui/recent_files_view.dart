@@ -238,7 +238,7 @@ class _RecentFilesViewState extends State<RecentFilesView> {
     final day = _midnight(ms);
     final today = _midnight(nowMs);
     if (day == today) return l10n.storageFilesToday;
-    if (day == today.subtract(const Duration(days: 1))) {
+    if (day == previousDay(today)) {
       return l10n.storageFilesYesterday;
     }
     return formatWeekdayDate(ms, locale);

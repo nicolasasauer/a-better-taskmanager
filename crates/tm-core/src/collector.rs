@@ -91,13 +91,7 @@ impl Collector {
         let mut processes = processes_due.then(|| self.refresh_processes());
         let gpu = processes_due.then(|| self.gpus.read());
         if let (Some(list), Some(gpu)) = (&mut processes, &gpu) {
-            // Our reading per process (busiest engine, all engine types)
-            // where we have one; the process list's own value otherwise.
-            if !gpu.gpus.is_empty() {
-                for p in list.iter_mut() {
-                    p.gpu_percent = Some(gpu.per_process.get(&p.pid).copied().unwrap_or(0.0));
-                }
-            }
+            apply_gpu(list, gpu);
         }
         // Paging rates are averages, so reading them as often as the process
         // list is enough and keeps the 100 ms tick cheap.
@@ -211,6 +205,19 @@ impl Collector {
     }
 }
 
+/// Our GPU reading per process (busiest engine, all engine types) where
+/// the GPUs report engine use; the process list's own value otherwise. A GPU
+/// without engine figures (NVIDIA, nouveau, radeon on Linux) says nothing
+/// about processes: they stay unknown instead of reading 0 %.
+fn apply_gpu(list: &mut [ProcessSnapshot], gpu: &crate::gpu::GpuReading) {
+    if !gpu.gpus.iter().any(|g| !g.engines.is_empty()) {
+        return;
+    }
+    for p in list.iter_mut() {
+        p.gpu_percent = Some(gpu.per_process.get(&p.pid).copied().unwrap_or(0.0));
+    }
+}
+
 /// `start_s`, computed by sysinfo from the boot time `boot_then`, as it
 /// reads with the boot time `boot_now` (they differ after a clock step).
 fn shift_start(start_s: u64, boot_then: u64, boot_now: u64) -> u64 {
@@ -261,6 +268,98 @@ pub(crate) fn now_ms() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// After the clock was stepped (NTP after boot or resume, a manual
+    /// change), the kernel's boot time moves; actions check a process with a
+    /// fresh reading, so the listed start time must move with it, or every
+    /// action fails with "changed".
+    #[test]
+    fn start_times_follow_a_clock_step() {
+        assert_eq!(shift_start(1_000, 500, 500), 1_000);
+        assert_eq!(shift_start(1_000, 500, 530), 1_030, "clock stepped ahead");
+        assert_eq!(shift_start(1_000, 500, 470), 970, "clock stepped back");
+        assert_eq!(shift_start(0, 500, 530), 0, "unknown stays unknown");
+    }
+
+    #[test]
+    fn own_cpu_percent_is_a_share_of_the_machine() {
+        let second = Duration::from_secs(1);
+        assert_eq!(own_cpu_percent(1000, second, 4), 25.0);
+        assert_eq!(own_cpu_percent(4000, second, 4), 100.0);
+        assert_eq!(own_cpu_percent(9000, second, 4), 100.0, "clamped");
+        assert_eq!(own_cpu_percent(500, second, 1), 50.0);
+        assert_eq!(own_cpu_percent(10, Duration::ZERO, 4), 0.0);
+        assert_eq!(own_cpu_percent(10, second, 0), 0.0);
+        assert!((own_cpu_percent(1000, second, 128) - 0.78125).abs() < 1e-6);
+    }
+
+    /// The background service samples once a second with a one-second
+    /// process interval: every sample must carry a process list, not every
+    /// other one (the refresh itself takes time).
+    #[test]
+    fn a_list_on_every_tick_when_ticks_match_the_process_interval() {
+        let mut c = Collector::new().expect("collector should initialise");
+        let step = Duration::from_millis(200);
+        c.set_process_interval(step);
+        let mut next = Instant::now();
+        let mut lists = 0;
+        for _ in 0..10 {
+            next += step;
+            std::thread::sleep(next.saturating_duration_since(Instant::now()));
+            let s = c.sample();
+            // Like a slow refresh with thousands of processes.
+            std::thread::sleep(Duration::from_millis(30));
+            lists += usize::from(s.processes.is_some());
+        }
+        assert!(lists >= 9, "{lists} of 10 ticks had a process list");
+    }
+
+    #[test]
+    fn gpu_per_process_only_where_the_gpu_reports_engines() {
+        use crate::gpu::{GpuEngine, GpuEngineKind, GpuReading, GpuSnapshot};
+        let process = |pid| ProcessSnapshot {
+            pid,
+            parent_pid: None,
+            name: "p".into(),
+            exe_path: None,
+            cpu_percent: 0.0,
+            memory_bytes: 0,
+            disk_read_bytes_per_sec: 0,
+            disk_write_bytes_per_sec: 0,
+            gpu_percent: None,
+            start_time_s: 0,
+            swap_bytes: None,
+        };
+        let card = |engines: Vec<GpuEngine>| GpuSnapshot {
+            id: "0000:01:00.0".into(),
+            name: "GPU".into(),
+            engines,
+            dedicated_used: None,
+            dedicated_total: None,
+            shared_used: None,
+            shared_total: None,
+        };
+        // NVIDIA on Linux: listed, but without engine figures.
+        let mut list = vec![process(1)];
+        let nvidia = GpuReading {
+            gpus: vec![card(Vec::new())],
+            per_process: HashMap::new(),
+        };
+        apply_gpu(&mut list, &nvidia);
+        assert_eq!(list[0].gpu_percent, None, "unknown, not 0 %");
+
+        let amd = GpuReading {
+            gpus: vec![card(vec![GpuEngine {
+                kind: GpuEngineKind::Graphics,
+                percent: 30.0,
+            }])],
+            per_process: HashMap::from([(1, 30.0)]),
+        };
+        let mut list = vec![process(1), process(2)];
+        apply_gpu(&mut list, &amd);
+        assert_eq!(list[0].gpu_percent, Some(30.0));
+        assert_eq!(list[1].gpu_percent, Some(0.0));
+    }
 
     #[test]
     fn sample_returns_plausible_values() {

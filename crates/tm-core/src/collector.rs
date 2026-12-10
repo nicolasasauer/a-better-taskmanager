@@ -35,6 +35,12 @@ pub struct Collector {
     sensors: SensorReader,
     /// Windows' own process counters at the last process refresh.
     nt_before: HashMap<u32, NtProcess>,
+    /// Each process's start time and CPU time (ms) at the last process
+    /// refresh (Linux, see [`own_cpu_percent`]).
+    cpu_before: HashMap<u32, (u64, u64)>,
+    /// The kernel's boot time when [`Collector::system`] was created, which
+    /// sysinfo keeps for its start times (see [`shift_start`]).
+    boot_time_s: u64,
 }
 
 impl Collector {
@@ -57,6 +63,8 @@ impl Collector {
             gpus: GpuReader::new(),
             sensors: SensorReader::new(),
             nt_before: HashMap::new(),
+            cpu_before: HashMap::new(),
+            boot_time_s: System::boot_time().unwrap_or(0),
         })
     }
 
@@ -73,9 +81,13 @@ impl Collector {
         self.system.refresh_cpu_usage();
         self.system.refresh_memory();
 
+        // A tick a little early (timer jitter, the time the last refresh
+        // took) still counts: sampling on a grid of the process interval
+        // must give a list on every tick, not on every other one.
+        let slack = (crate::MIN_SAMPLE_INTERVAL / 2).min(self.process_interval / 2);
         let processes_due = self
             .last_process_refresh
-            .is_none_or(|t| t.elapsed() >= self.process_interval);
+            .is_none_or(|t| t.elapsed() + slack >= self.process_interval);
         let mut processes = processes_due.then(|| self.refresh_processes());
         let gpu = processes_due.then(|| self.gpus.read());
         if let (Some(list), Some(gpu)) = (&mut processes, &gpu) {
@@ -152,6 +164,17 @@ impl Collector {
 
         let cpu_count = self.system.cpus().len();
         let nt = crate::nt_process::read();
+        let own_cpu = cfg!(any(target_os = "linux", target_os = "android"));
+        // Linux derives start times from the boot time, which moves when the
+        // clock is stepped; actions compare with a fresh reading.
+        let boot_now = if own_cpu {
+            System::boot_time().unwrap_or(self.boot_time_s)
+        } else {
+            self.boot_time_s
+        };
+        let boot_then = self.boot_time_s;
+        let before = std::mem::take(&mut self.cpu_before);
+        let cpu_now = &mut self.cpu_before;
         let mut list: Vec<ProcessSnapshot> = self
             .system
             .processes()
@@ -159,6 +182,18 @@ impl Collector {
             .filter(|p| is_listed(p))
             .map(|p| {
                 let mut s = ProcessSnapshot::from_sysinfo(p, cpu_count, elapsed);
+                s.start_time_s = shift_start(s.start_time_s, boot_then, boot_now);
+                if own_cpu {
+                    let now = (p.start_time(), p.accumulated_cpu_time());
+                    cpu_now.insert(s.pid, now);
+                    s.cpu_percent = match (before.get(&s.pid), elapsed) {
+                        (Some(&(start, cpu_ms)), Some(elapsed)) if start == now.0 => {
+                            own_cpu_percent(now.1.saturating_sub(cpu_ms), elapsed, cpu_count)
+                        }
+                        // New (or a reused PID): nothing to compare with yet.
+                        _ => 0.0,
+                    };
+                }
                 if let Some(n) = nt.get(&s.pid) {
                     // Windows: private memory outside the working set, from
                     // the counters read for all processes at once.
@@ -174,6 +209,30 @@ impl Collector {
         self.nt_before = nt;
         list
     }
+}
+
+/// `start_s`, computed by sysinfo from the boot time `boot_then`, as it
+/// reads with the boot time `boot_now` (they differ after a clock step).
+fn shift_start(start_s: u64, boot_then: u64, boot_now: u64) -> u64 {
+    if start_s == 0 {
+        return 0; // unknown
+    }
+    (start_s + boot_now).saturating_sub(boot_then)
+}
+
+/// A process's CPU use in percent of the whole machine: `cpu_ms` of CPU
+/// time over `elapsed` on `cpu_count` logical processors.
+///
+/// On Linux sysinfo divides a process's CPU time since the last *process*
+/// refresh by the machine's CPU time since the last *CPU* refresh; the
+/// collector refreshes the CPUs every tick (100 ms) but processes only every
+/// second, so every process read about ten times too high (QA 2026-12).
+fn own_cpu_percent(cpu_ms: u64, elapsed: Duration, cpu_count: usize) -> f32 {
+    let available = elapsed.as_secs_f64() * 1000.0 * cpu_count as f64;
+    if available <= 0.0 {
+        return 0.0;
+    }
+    ((cpu_ms as f64 / available * 100.0) as f32).clamp(0.0, 100.0)
 }
 
 /// The platform's metric sources could not be initialised.

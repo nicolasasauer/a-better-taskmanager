@@ -2331,7 +2331,9 @@ mod tests {
         };
         let mut store = HistoryStore::open_in_memory(retention).unwrap();
         let year = 365 * 24 * 60 * MIN;
-        store.record(&[record(year, 10.0, vec![proc(1, "a", 1.0)])]).unwrap();
+        store
+            .record(&[record(year, 10.0, vec![proc(1, "a", 1.0)])])
+            .unwrap();
         store.maintain(year + MIN).unwrap();
 
         // Corrected: ten minutes recorded at the real time.
@@ -2345,7 +2347,10 @@ mod tests {
         let points = store.points(0, 10 * MIN, 10).unwrap();
         assert_eq!(points.len(), 10, "minute buckets after the correction");
         assert_eq!(points[0].cpu_max, 30.0);
-        assert!(!store.processes_at(5 * MIN, Duration::ZERO).unwrap().is_empty());
+        assert!(!store
+            .processes_at(5 * MIN, Duration::ZERO)
+            .unwrap()
+            .is_empty());
     }
 
     /// The clock went back a few minutes (e.g. an NTP correction) after
@@ -2388,7 +2393,10 @@ mod tests {
         store.maintain(2 * 60 * MIN).unwrap();
         let points = store.points(0, 10 * MIN, 10).unwrap();
         assert_eq!(points.len(), 10);
-        assert_eq!(points[6].cpu_max, 90.0, "the samples after the change count");
+        assert_eq!(
+            points[6].cpu_max, 90.0,
+            "the samples after the change count"
+        );
     }
 
     /// A damaged file (power loss, a disk error) must not stop recording for

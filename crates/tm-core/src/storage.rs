@@ -479,7 +479,11 @@ mod tests {
 
     #[test]
     fn mount_of_matches_whole_folder_names_only() {
-        let m = vec!["/".to_string(), "/home".to_string(), "/media/usb".to_string()];
+        let m = vec![
+            "/".to_string(),
+            "/home".to_string(),
+            "/media/usb".to_string(),
+        ];
         assert_eq!(mount_of(&m, "/home2/a.iso"), Some(&m[0]));
         assert_eq!(mount_of(&m, "/media/usb2/b"), Some(&m[0]));
         assert_eq!(mount_of(&m, "/home/me/c"), Some(&m[1]));

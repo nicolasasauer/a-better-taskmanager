@@ -2853,24 +2853,117 @@
   "overviewBack": "Back to the summary",
   "overviewShowDetails": "Click for all its charts",
   "statusCalm": "All quiet",
-  "statusCalmDetail": "Nothing is putting much load on the computer right now.",
-  "statusCpuBusy": "The processor is very busy ({percent})",
-  "@statusCpuBusy": {
-    "placeholders": { "percent": {"type": "String"} }
+  "statusCalmDetail": "Nothing is slowing the computer down.",
+  "statusLevel": "{level, select, strained{At its limit} busy{Busy} other{All quiet}}",
+  "@statusLevel": {
+    "placeholders": { "level": {"type": "String"} }
   },
-  "statusMemorySwapping": "Memory is running out – the system is moving it to the disk",
-  "statusMemoryTight": "Memory is getting tight",
-  "statusDiskBusy": "{drive} is at its limit ({percent} active)",
-  "@statusDiskBusy": {
-    "placeholders": { "drive": {"type": "String"}, "percent": {"type": "String"} }
+  "statusTrafficLight": "Status: {level}",
+  "@statusTrafficLight": {
+    "placeholders": { "level": {"type": "String"} }
   },
-  "statusGpuBusy": "The graphics card is fully busy ({percent})",
-  "@statusGpuBusy": {
-    "placeholders": { "percent": {"type": "String"} }
+  "statusWithCauses": "{level}: {causes}",
+  "@statusWithCauses": {
+    "placeholders": { "level": {"type": "String"}, "causes": {"type": "String"} }
   },
-  "statusMostly": "Mostly {process} ({value})",
-  "@statusMostly": {
-    "placeholders": { "process": {"type": "String"}, "value": {"type": "String"} }
+  "statusCalmWithNotes": "{level} – {notes}",
+  "@statusCalmWithNotes": {
+    "placeholders": { "level": {"type": "String"}, "notes": {"type": "String"} }
+  },
+  "statusExplainBusy": "The computer may react more slowly.",
+  "statusExplainStrained": "This is probably why the computer is slow.",
+  "statusAtMoment": "At {time}, the moment you picked",
+  "@statusAtMoment": {
+    "placeholders": { "time": {"type": "String"} }
+  },
+  "statusInRange": "From {from} to {to}, the span shown",
+  "@statusInRange": {
+    "placeholders": { "from": {"type": "String"}, "to": {"type": "String"} }
+  },
+  "statusCauseCpu": "{tense, select, past{{app} used {percent} CPU} other{{app} uses {percent} CPU}}",
+  "@statusCauseCpu": {
+    "placeholders": { "tense": {"type": "String"}, "app": {"type": "String"}, "percent": {"type": "String"} }
+  },
+  "statusCauseCpuNoApp": "{tense, select, past{the processor was {percent} busy} other{the processor is {percent} busy}}",
+  "@statusCauseCpuNoApp": {
+    "placeholders": { "tense": {"type": "String"}, "percent": {"type": "String"} }
+  },
+  "statusCauseDisk": "{tense, select, past{{drive} was {percent} active, mostly {app}} other{{drive} is {percent} active, mostly {app}}}",
+  "@statusCauseDisk": {
+    "placeholders": { "tense": {"type": "String"}, "drive": {"type": "String"}, "percent": {"type": "String"}, "app": {"type": "String"} }
+  },
+  "statusCauseDiskNoApp": "{tense, select, past{{drive} was {percent} active} other{{drive} is {percent} active}}",
+  "@statusCauseDiskNoApp": {
+    "placeholders": { "tense": {"type": "String"}, "drive": {"type": "String"}, "percent": {"type": "String"} }
+  },
+  "statusCauseMemorySwapping": "{tense, select, past{memory was full – {app} used {bytes}} other{memory is full – {app} uses {bytes}}}",
+  "@statusCauseMemorySwapping": {
+    "placeholders": { "tense": {"type": "String"}, "app": {"type": "String"}, "bytes": {"type": "String"} }
+  },
+  "statusCauseMemorySwappingNoApp": "{tense, select, past{memory was full, the system moved it to the disk} other{memory is full, the system moves it to the disk}}",
+  "@statusCauseMemorySwappingNoApp": {
+    "placeholders": { "tense": {"type": "String"} }
+  },
+  "statusCauseMemoryTight": "{tense, select, past{memory was tight – {app} used {bytes}} other{memory is getting tight – {app} uses {bytes}}}",
+  "@statusCauseMemoryTight": {
+    "placeholders": { "tense": {"type": "String"}, "app": {"type": "String"}, "bytes": {"type": "String"} }
+  },
+  "statusCauseMemoryTightNoApp": "{tense, select, past{memory was tight} other{memory is getting tight}}",
+  "@statusCauseMemoryTightNoApp": {
+    "placeholders": { "tense": {"type": "String"} }
+  },
+  "statusCauseGpu": "{tense, select, past{{app} kept the graphics card {percent} busy} other{{app} keeps the graphics card {percent} busy}}",
+  "@statusCauseGpu": {
+    "placeholders": { "tense": {"type": "String"}, "app": {"type": "String"}, "percent": {"type": "String"} }
+  },
+  "statusCauseGpuNoApp": "{tense, select, past{the graphics card was {percent} busy} other{the graphics card is {percent} busy}}",
+  "@statusCauseGpuNoApp": {
+    "placeholders": { "tense": {"type": "String"}, "percent": {"type": "String"} }
+  },
+  "statusCauseNetwork": "{tense, select, past{the network moved {rate}} other{the network moves {rate}}}",
+  "@statusCauseNetwork": {
+    "placeholders": { "tense": {"type": "String"}, "rate": {"type": "String"} }
+  },
+  "statusCauseCpuSpikes": "{count, plural, =1{the processor was at its limit at {time}} other{the processor was at its limit {count} times, hardest at {time}}}",
+  "@statusCauseCpuSpikes": {
+    "placeholders": { "count": {"type": "int"}, "time": {"type": "String"} }
+  },
+  "statusCauseDiskSpells": "{count, plural, =1{{drive} was fully busy at {time}} other{{drive} was fully busy {count} times, hardest at {time}}}",
+  "@statusCauseDiskSpells": {
+    "placeholders": { "count": {"type": "int"}, "drive": {"type": "String"}, "time": {"type": "String"} }
+  },
+  "statusCauseSwapping": "{count, plural, =1{memory ran out at {time}} other{memory ran out {count} times, first at {time}}}",
+  "@statusCauseSwapping": {
+    "placeholders": { "count": {"type": "int"}, "time": {"type": "String"} }
+  },
+  "statusCauseSwapGrowth": "{count, plural, =1{memory was moved to the disk at {time}} other{memory was moved to the disk {count} times, first at {time}}}",
+  "@statusCauseSwapGrowth": {
+    "placeholders": { "count": {"type": "int"}, "time": {"type": "String"} }
+  },
+  "statusCauseCrash": "{count, plural, =1{a program crashed at {time}} other{{count} programs crashed, the last at {time}}}",
+  "@statusCauseCrash": {
+    "placeholders": { "count": {"type": "int"}, "time": {"type": "String"} }
+  },
+  "statusCauseBackground": "{tense, select, past{{work} ran at {time}} other{{work} is running}}",
+  "@statusCauseBackground": {
+    "placeholders": { "tense": {"type": "String"}, "work": {"type": "String"}, "time": {"type": "String"} }
+  },
+  "statusDiskGeneric": "the disk",
+  "statusWork": "{kind, select, antivirusScan{a virus scan} systemUpdate{a system update} searchIndexing{search indexing} other{system maintenance}}",
+  "@statusWork": {
+    "placeholders": { "kind": {"type": "String"} }
+  },
+  "statusWorkShort": "{kind, select, antivirusScan{virus scan} systemUpdate{system update} searchIndexing{search indexing} other{maintenance}}",
+  "@statusWorkShort": {
+    "placeholders": { "kind": {"type": "String"} }
+  },
+  "statusAppDoing": "{app} ({work})",
+  "@statusAppDoing": {
+    "placeholders": { "app": {"type": "String"}, "work": {"type": "String"} }
+  },
+  "statusCauseWithApp": "{text} ({app})",
+  "@statusCauseWithApp": {
+    "placeholders": { "text": {"type": "String"}, "app": {"type": "String"} }
   },
   "statusOpenProcess": "Show the details of {process}",
   "@statusOpenProcess": {

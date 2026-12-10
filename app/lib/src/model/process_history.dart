@@ -21,6 +21,17 @@ class ProcessContribution {
   final double value;
 }
 
+/// A process's load: CPU and GPU in percent, memory in bytes, disk (read +
+/// write) in bytes per second.
+typedef ProcessLoad = ({
+  int pid,
+  String name,
+  double cpu,
+  int memory,
+  int disk,
+  double gpu,
+});
+
 /// What a process read from and wrote to the drives, in bytes per second.
 typedef ProcessDisk = ({int pid, String name, int read, int write});
 
@@ -244,6 +255,68 @@ class ProcessHistory {
       ],
     );
   }
+
+  /// Every process in the list that covers [timestampMs], or `null` if no
+  /// list was taken within [tolerance] of it (older than kept).
+  List<ProcessLoad>? processesAt(
+    int timestampMs, {
+    Duration tolerance = const Duration(seconds: 5),
+  }) {
+    final frame = _covering(timestampMs);
+    if (frame == null ||
+        (frame.timestampMs - timestampMs).abs() > tolerance.inMilliseconds) {
+      return null;
+    }
+    return [for (var i = 0; i < frame.pids.length; i++) _load(frame, i)];
+  }
+
+  /// Each process's average over the lists taken from [fromMs] to [toMs]
+  /// (counting 0 for lists it is missing from), or `null` if there are
+  /// none in that span.
+  List<ProcessLoad>? averageIn(int fromMs, int toMs) {
+    final sums = <int, ProcessLoad>{};
+    var n = 0;
+    for (final f in _frames) {
+      if (f.timestampMs < fromMs) continue;
+      if (f.timestampMs > toMs) break;
+      n++;
+      for (var i = 0; i < f.pids.length; i++) {
+        final p = _load(f, i);
+        final sum = sums[p.pid];
+        sums[p.pid] = sum == null
+            ? p
+            : (
+                pid: p.pid,
+                name: p.name,
+                cpu: sum.cpu + p.cpu,
+                memory: sum.memory + p.memory,
+                disk: sum.disk + p.disk,
+                gpu: sum.gpu + p.gpu,
+              );
+      }
+    }
+    if (n == 0) return null;
+    return [
+      for (final p in sums.values)
+        (
+          pid: p.pid,
+          name: p.name,
+          cpu: p.cpu / n,
+          memory: p.memory ~/ n,
+          disk: p.disk ~/ n,
+          gpu: p.gpu / n,
+        ),
+    ];
+  }
+
+  ProcessLoad _load(_Frame f, int i) => (
+    pid: f.pids[i],
+    name: _names[f.pids[i]] ?? '${f.pids[i]}',
+    cpu: f.cpu[i],
+    memory: f.memory[i],
+    disk: f.diskRead[i] + f.diskWrite[i],
+    gpu: f.gpu[i],
+  );
 
   /// The list that covers [timestampMs]: per-process values are averages
   /// over the interval before each list, so that is the first list taken at

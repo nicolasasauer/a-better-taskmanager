@@ -4424,44 +4424,193 @@ abstract class AppLocalizations {
   /// No description provided for @statusCalmDetail.
   ///
   /// In en, this message translates to:
-  /// **'Nothing is putting much load on the computer right now.'**
+  /// **'Nothing is slowing the computer down.'**
   String get statusCalmDetail;
 
-  /// No description provided for @statusCpuBusy.
+  /// No description provided for @statusLevel.
   ///
   /// In en, this message translates to:
-  /// **'The processor is very busy ({percent})'**
-  String statusCpuBusy(String percent);
+  /// **'{level, select, strained{At its limit} busy{Busy} other{All quiet}}'**
+  String statusLevel(String level);
 
-  /// No description provided for @statusMemorySwapping.
+  /// No description provided for @statusTrafficLight.
   ///
   /// In en, this message translates to:
-  /// **'Memory is running out – the system is moving it to the disk'**
-  String get statusMemorySwapping;
+  /// **'Status: {level}'**
+  String statusTrafficLight(String level);
 
-  /// No description provided for @statusMemoryTight.
+  /// No description provided for @statusWithCauses.
   ///
   /// In en, this message translates to:
-  /// **'Memory is getting tight'**
-  String get statusMemoryTight;
+  /// **'{level}: {causes}'**
+  String statusWithCauses(String level, String causes);
 
-  /// No description provided for @statusDiskBusy.
+  /// No description provided for @statusCalmWithNotes.
   ///
   /// In en, this message translates to:
-  /// **'{drive} is at its limit ({percent} active)'**
-  String statusDiskBusy(String drive, String percent);
+  /// **'{level} – {notes}'**
+  String statusCalmWithNotes(String level, String notes);
 
-  /// No description provided for @statusGpuBusy.
+  /// No description provided for @statusExplainBusy.
   ///
   /// In en, this message translates to:
-  /// **'The graphics card is fully busy ({percent})'**
-  String statusGpuBusy(String percent);
+  /// **'The computer may react more slowly.'**
+  String get statusExplainBusy;
 
-  /// No description provided for @statusMostly.
+  /// No description provided for @statusExplainStrained.
   ///
   /// In en, this message translates to:
-  /// **'Mostly {process} ({value})'**
-  String statusMostly(String process, String value);
+  /// **'This is probably why the computer is slow.'**
+  String get statusExplainStrained;
+
+  /// No description provided for @statusAtMoment.
+  ///
+  /// In en, this message translates to:
+  /// **'At {time}, the moment you picked'**
+  String statusAtMoment(String time);
+
+  /// No description provided for @statusInRange.
+  ///
+  /// In en, this message translates to:
+  /// **'From {from} to {to}, the span shown'**
+  String statusInRange(String from, String to);
+
+  /// No description provided for @statusCauseCpu.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{{app} used {percent} CPU} other{{app} uses {percent} CPU}}'**
+  String statusCauseCpu(String tense, String app, String percent);
+
+  /// No description provided for @statusCauseCpuNoApp.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{the processor was {percent} busy} other{the processor is {percent} busy}}'**
+  String statusCauseCpuNoApp(String tense, String percent);
+
+  /// No description provided for @statusCauseDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{{drive} was {percent} active, mostly {app}} other{{drive} is {percent} active, mostly {app}}}'**
+  String statusCauseDisk(
+    String tense,
+    String drive,
+    String percent,
+    String app,
+  );
+
+  /// No description provided for @statusCauseDiskNoApp.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{{drive} was {percent} active} other{{drive} is {percent} active}}'**
+  String statusCauseDiskNoApp(String tense, String drive, String percent);
+
+  /// No description provided for @statusCauseMemorySwapping.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{memory was full – {app} used {bytes}} other{memory is full – {app} uses {bytes}}}'**
+  String statusCauseMemorySwapping(String tense, String app, String bytes);
+
+  /// No description provided for @statusCauseMemorySwappingNoApp.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{memory was full, the system moved it to the disk} other{memory is full, the system moves it to the disk}}'**
+  String statusCauseMemorySwappingNoApp(String tense);
+
+  /// No description provided for @statusCauseMemoryTight.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{memory was tight – {app} used {bytes}} other{memory is getting tight – {app} uses {bytes}}}'**
+  String statusCauseMemoryTight(String tense, String app, String bytes);
+
+  /// No description provided for @statusCauseMemoryTightNoApp.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{memory was tight} other{memory is getting tight}}'**
+  String statusCauseMemoryTightNoApp(String tense);
+
+  /// No description provided for @statusCauseGpu.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{{app} kept the graphics card {percent} busy} other{{app} keeps the graphics card {percent} busy}}'**
+  String statusCauseGpu(String tense, String app, String percent);
+
+  /// No description provided for @statusCauseGpuNoApp.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{the graphics card was {percent} busy} other{the graphics card is {percent} busy}}'**
+  String statusCauseGpuNoApp(String tense, String percent);
+
+  /// No description provided for @statusCauseNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{the network moved {rate}} other{the network moves {rate}}}'**
+  String statusCauseNetwork(String tense, String rate);
+
+  /// No description provided for @statusCauseCpuSpikes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{the processor was at its limit at {time}} other{the processor was at its limit {count} times, hardest at {time}}}'**
+  String statusCauseCpuSpikes(int count, String time);
+
+  /// No description provided for @statusCauseDiskSpells.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{drive} was fully busy at {time}} other{{drive} was fully busy {count} times, hardest at {time}}}'**
+  String statusCauseDiskSpells(int count, String drive, String time);
+
+  /// No description provided for @statusCauseSwapping.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{memory ran out at {time}} other{memory ran out {count} times, first at {time}}}'**
+  String statusCauseSwapping(int count, String time);
+
+  /// No description provided for @statusCauseSwapGrowth.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{memory was moved to the disk at {time}} other{memory was moved to the disk {count} times, first at {time}}}'**
+  String statusCauseSwapGrowth(int count, String time);
+
+  /// No description provided for @statusCauseCrash.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{a program crashed at {time}} other{{count} programs crashed, the last at {time}}}'**
+  String statusCauseCrash(int count, String time);
+
+  /// No description provided for @statusCauseBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'{tense, select, past{{work} ran at {time}} other{{work} is running}}'**
+  String statusCauseBackground(String tense, String work, String time);
+
+  /// No description provided for @statusDiskGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'the disk'**
+  String get statusDiskGeneric;
+
+  /// No description provided for @statusWork.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, antivirusScan{a virus scan} systemUpdate{a system update} searchIndexing{search indexing} other{system maintenance}}'**
+  String statusWork(String kind);
+
+  /// No description provided for @statusWorkShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, antivirusScan{virus scan} systemUpdate{system update} searchIndexing{search indexing} other{maintenance}}'**
+  String statusWorkShort(String kind);
+
+  /// No description provided for @statusAppDoing.
+  ///
+  /// In en, this message translates to:
+  /// **'{app} ({work})'**
+  String statusAppDoing(String app, String work);
+
+  /// No description provided for @statusCauseWithApp.
+  ///
+  /// In en, this message translates to:
+  /// **'{text} ({app})'**
+  String statusCauseWithApp(String text, String app);
 
   /// No description provided for @statusOpenProcess.
   ///

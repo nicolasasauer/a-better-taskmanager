@@ -269,6 +269,39 @@ void main() {
     expect(actions.calls, ['end 30']);
   });
 
+  testWidgets('selects with the keyboard alone: Down from the search, '
+      'arrows, Delete, Enter', (tester) async {
+    await pumpPage(tester, [
+      process(20, 'editor', cpu: 9),
+      process(30, 'shell', cpu: 5),
+      process(40, 'daemon', cpu: 1),
+    ]);
+    await tester.tap(find.byKey(const Key('process-search')));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    // The first row is selected, and the list has the focus.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // stays last
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(find.text('End “shell” (PID 30)?'), findsOneWidget);
+    // Enter alone takes the safe default: Cancel.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(actions.calls, isEmpty);
+    // Still selected; Tab on to "End process", then Enter.
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['end 30']);
+  });
+
   testWidgets('ends all processes of an app group', (tester) async {
     await pumpPage(tester, [
       process(10, 'browser', exe: '/opt/browser'),

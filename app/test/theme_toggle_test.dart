@@ -89,7 +89,7 @@ void main() {
     expect(brightness(tester), Brightness.light);
   });
 
-  testWidgets('samples less often while minimised, as before when shown', (
+  testWidgets('keeps the sampling interval while minimised or hidden', (
     tester,
   ) async {
     final applied = <Duration>[];
@@ -98,36 +98,18 @@ void main() {
       interval: const Duration(milliseconds: 100),
       applied: applied,
     );
-    void lifecycle(List<AppLifecycleState> states) {
-      for (final s in states) {
-        tester.binding.handleAppLifecycleStateChanged(s);
-      }
-    }
-
-    lifecycle([AppLifecycleState.inactive, AppLifecycleState.hidden]);
-    expect(applied, [backgroundSampleInterval]);
-    lifecycle([AppLifecycleState.inactive, AppLifecycleState.resumed]);
-    expect(applied, [
-      backgroundSampleInterval,
-      const Duration(milliseconds: 100),
-    ]);
-  });
-
-  testWidgets('a slow interval stays as it is when minimised', (tester) async {
-    final applied = <Duration>[];
-    await pumpApp(
-      tester,
-      interval: const Duration(seconds: 2),
-      applied: applied,
-    );
     for (final s in [
       AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
       AppLifecycleState.hidden,
       AppLifecycleState.inactive,
       AppLifecycleState.resumed,
     ]) {
       tester.binding.handleAppLifecycleStateChanged(s);
     }
+    // The history is recorded from these samples: hiding the window must
+    // not make it coarser.
     expect(applied, isEmpty);
   });
 }

@@ -61,10 +61,21 @@ class LiveAreaChart extends StatefulWidget {
     this.focus,
     this.stack,
     this.onHoverApp,
+    this.newest,
+    this.newestTick,
   });
 
   /// Points ordered from oldest to newest.
   final List<ChartPoint> points;
+
+  /// The newest reading now, for charts rebuilt less often than samples
+  /// arrive (long spans, see `redrawInterval`): its marker is repainted on
+  /// every [newestTick] without rebuilding the chart, so it shows the
+  /// current reading at the sampling rate. It sits at the right edge: the
+  /// chart is rebuilt before the newest point has moved by a pixel. Not
+  /// used for [lines] or while hovering.
+  final ChartPoint? Function()? newest;
+  final Listenable? newestTick;
 
   /// Visible time span.
   final Duration window;
@@ -319,6 +330,13 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
             }
           }
         }
+        final liveMarker =
+            widget.newest != null &&
+            widget.newestTick != null &&
+            lines.isEmpty &&
+            points.isNotEmpty &&
+            hoverIndex == null &&
+            drag == null;
         var tooltip = hoverIndex == null
             ? null
             : widget.tooltipBuilder?.call(points[hoverIndex]) ??
@@ -432,6 +450,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                     child: CustomPaint(
                       size: size,
                       painter: _AreaChartPainter(
+                        markNewest: !liveMarker,
                         points: points,
                         peaks: peaks,
                         lines: lines,
@@ -464,6 +483,28 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                       ),
                     ),
                   ),
+                  if (liveMarker)
+                    IgnorePointer(
+                      child: CustomPaint(
+                        key: const Key('chart-newest'),
+                        size: size,
+                        painter: _NewestPainter(
+                          newest: widget.newest!,
+                          tick: widget.newestTick!,
+                          geometry: geometry,
+                          drawnTo: _lastDrawn(points, geometry),
+                          color:
+                              widget.focus == null && stack?.highlighted == null
+                              ? widget.color
+                              : Color.lerp(
+                                  widget.color,
+                                  colors.textSecondary,
+                                  0.65,
+                                )!.withValues(alpha: 0.7),
+                          surface: colors.surface,
+                        ),
+                      ),
+                    ),
                   if (hoverIndex != null && widget.showTooltip)
                     _Tooltip(
                       onPlaced: (rect, left) => _tooltip = (rect, left),
@@ -601,6 +642,7 @@ class _ChartGeometry {
 
 class _AreaChartPainter extends CustomPainter {
   _AreaChartPainter({
+    this.markNewest = true,
     required this.points,
     required this.peaks,
     required this.lines,
@@ -623,6 +665,10 @@ class _AreaChartPainter extends CustomPainter {
   });
 
   final List<ChartPoint> points;
+
+  /// Whether to mark the newest point; `false` where [_NewestPainter]
+  /// does it.
+  final bool markNewest;
   final List<ChartPoint> peaks;
   final List<ChartLine> lines;
   final ChartLine? focus;
@@ -817,6 +863,10 @@ class _AreaChartPainter extends CustomPainter {
     }
     canvas.restore();
 
+    if (hoverIndex == null && !markNewest) {
+      _paintFocus(canvas);
+      return;
+    }
     // Without hover, the newest point inside the chart (when zoomed, the
     // points run on past the right edge).
     var marked = hoverIndex ?? n - 1;
@@ -1011,6 +1061,7 @@ class _AreaChartPainter extends CustomPainter {
       old.focus != focus ||
       old.stack != stack ||
       old.hoverIndex != hoverIndex ||
+      old.markNewest != markNewest ||
       old.hoverMarkerX != hoverMarkerX ||
       old.dragSpan != dragSpan ||
       old.selectedX != selectedX ||
@@ -1213,6 +1264,79 @@ class _TooltipLayout extends SingleChildLayoutDelegate {
   @override
   bool shouldRelayout(_TooltipLayout old) =>
       old.anchor != anchor || old.width != width;
+}
+
+/// Where the line through [points] ends inside the chart: the newest point
+/// not past the right edge.
+Offset? _lastDrawn(List<ChartPoint> points, _ChartGeometry geometry) {
+  for (var i = points.length - 1; i >= 0; i--) {
+    final o = geometry.pointFor(points[i]);
+    if (o.dx <= geometry.plot.right + 0.5) {
+      return o.dx < geometry.plot.left - 0.5 ? null : o;
+    }
+  }
+  return null;
+}
+
+/// The marker of the newest reading, repainted on every [tick] without
+/// rebuilding the chart (see [LiveAreaChart.newest]). A short line joins it
+/// to where the chart's line ends, so the two never look apart.
+class _NewestPainter extends CustomPainter {
+  _NewestPainter({
+    required this.newest,
+    required Listenable tick,
+    required this.geometry,
+    required this.drawnTo,
+    required this.color,
+    required this.surface,
+  }) : super(repaint: tick);
+
+  final ChartPoint? Function() newest;
+  final _ChartGeometry geometry;
+  final Offset? drawnTo;
+  final Color color;
+  final Color surface;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = newest();
+    final plot = geometry.plot;
+    final Offset at;
+    if (p == null || p.timestampMs <= geometry.newestMs) {
+      // Nothing newer than the chart: mark where its line ends.
+      if (drawnTo == null) return;
+      at = drawnTo!;
+    } else {
+      at = Offset(
+        math.min(geometry.xFor(p.timestampMs), plot.right),
+        geometry.yFor(p.value),
+      );
+      final from = drawnTo;
+      if (from != null) {
+        canvas.drawLine(
+          from,
+          at,
+          Paint()
+            ..color = color
+            ..strokeWidth = 2
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+    }
+    if (at.dx < plot.left - 0.5) return;
+    canvas.drawCircle(at, 6, Paint()..color = surface);
+    canvas.drawCircle(at, 4, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_NewestPainter old) =>
+      old.geometry.newestMs != geometry.newestMs ||
+      old.geometry.window != geometry.window ||
+      old.geometry.maxValue != geometry.maxValue ||
+      old.geometry.size != geometry.size ||
+      old.drawnTo != drawnTo ||
+      old.color != color ||
+      old.surface != surface;
 }
 
 /// [points] as offsets, at most two per pixel column of [width]: where

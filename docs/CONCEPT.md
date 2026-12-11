@@ -334,10 +334,12 @@ app grouping, charts, connections, GPU per app). The service additionally answer
 - **History**: full resolution for the last hour, downsampled for 7 days (min/average/max per bucket, so
   spikes survive), stored locally in SQLite and never sent anywhere. Both durations are adjustable in the
   settings, which show how much disk space the chosen setting needs.
-- **Keep our own footprint minimal**: target < 1 % CPU, < 100 MB RAM – a task manager that causes load itself isn't credible. Adaptive sampling rate (window minimised → less often).
+- **Keep our own footprint minimal**: target < 1 % CPU, < 100 MB RAM – a task manager that causes load itself isn't credible. Sampling keeps the chosen rate while the window is minimised or hidden – the history is
+  recorded from it and must not get coarser then – but nothing is drawn (December 2026: before, it slowed to 1 s).
   - *Measured (Linux, 4 cores, software rendering, December 2026):* background service ~0.6 % of one core, 5 MiB RAM;
     the app with its window minimised ~2 % at 100 ms sampling (Flutter draws nothing then). Drawing is what costs:
-    charts redraw only as often as they visibly move (every sample over 1 min, about once a second over 15 min), so
+    charts redraw only as often as they visibly move (every sample over 1 min, about once a second over 15 min;
+    the newest reading's marker and value still follow every sample, repainted on their own), so
     over 15 min the visible app went from ~108 % to ~17 % of one core under software rendering (a GPU makes each frame
     far cheaper). The history is written every minute instead of every second (disk writes about a quarter), with process
     lists kept every 3 s (each process's peak in those 3 s) and the upkeep every 5 min: the service writes about

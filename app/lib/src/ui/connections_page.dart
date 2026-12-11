@@ -4,17 +4,21 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../model/app_settings.dart';
 import '../model/connections.dart';
 import '../model/monitor_controller.dart';
+import '../model/table_sort.dart';
 import '../rust/api/connections.dart';
 import '../rust/api/monitor.dart';
 import 'design.dart';
+import 'sortable_table.dart';
 
 /// Open network connections and listening ports with their process: "who
 /// talks to whom?".
 ///
-/// Refreshed every [refreshInterval] while the page is visible. Rows keep a
-/// stable order (by process), so they don't jump between refreshes.
+/// Refreshed every [refreshInterval] while the page is visible. Sorted by
+/// the column clicked (kept in [settings]); rows that column calls equal
+/// keep a stable order (by process), so they don't jump between refreshes.
 class ConnectionsPage extends StatefulWidget {
   const ConnectionsPage({
     super.key,
@@ -22,6 +26,7 @@ class ConnectionsPage extends StatefulWidget {
     this.source = const RustConnectionSource(),
     this.processFilter,
     this.searchFocus,
+    this.settings,
     this.refreshInterval = const Duration(seconds: 2),
   });
 
@@ -34,7 +39,16 @@ class ConnectionsPage extends StatefulWidget {
 
   /// Focus of the search field, so Ctrl+F can jump to it.
   final FocusNode? searchFocus;
+
+  /// Where the sort is kept; `null` keeps it for this page only.
+  final AppSettings? settings;
   final Duration refreshInterval;
+
+  /// Its name for [SortableTable] and the stored sort.
+  static const table = 'connections';
+
+  /// The order of a fresh installation: by process.
+  static const defaultSort = TableSort('name');
 
   @override
   State<ConnectionsPage> createState() => _ConnectionsPageState();
@@ -45,6 +59,9 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
   late final ValueNotifier<int?> _pid =
       widget.processFilter ?? ValueNotifier(null);
   ConnectionFilter _filter = ConnectionFilter.active;
+  late TableSort _sort =
+      widget.settings?.tableSort(ConnectionsPage.table) ??
+      ConnectionsPage.defaultSort;
   List<ConnectionInfo>? _connections;
   Timer? _timer;
   ValueListenable<TickerModeData>? _visible;
@@ -110,7 +127,7 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
                 for (final p in processes ?? const <ProcessSample>[])
                   p.pid: p.name,
               };
-              final shown = arrangeConnections(
+              final shown = filterConnections(
                 connections,
                 names: names,
                 filter: _filter,
@@ -127,7 +144,7 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
                       Space.lg,
                       Space.sm,
                     ),
-                    child: _Toolbar(
+                    child: TableToolbar(
                       compact: compact,
                       search: TextField(
                         key: const Key('connection-search'),
@@ -180,21 +197,27 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
                       ],
                     ),
                   ),
-                  _Header(compact: compact),
-                  const Divider(height: 1),
                   Expanded(
-                    child: shown.isEmpty
-                        ? Center(child: Text(l10n.noConnectionsMatch))
-                        : ListView.builder(
-                            key: const Key('connection-list'),
-                            itemCount: shown.length,
-                            itemExtent: 36,
-                            itemBuilder: (context, i) => _Row(
-                              connection: shown[i],
-                              name: names[shown[i].pid],
-                              compact: compact,
-                            ),
-                          ),
+                    child: SortableTable<ConnectionInfo>(
+                      name: 'connection',
+                      rows: shown,
+                      columns: _columns(context, names, compact),
+                      sort: _sort,
+                      onSort: (sort) {
+                        setState(() => _sort = sort);
+                        widget.settings?.setTableSort(
+                          ConnectionsPage.table,
+                          sort,
+                        );
+                      },
+                      tiebreak: ConnectionOrder(names).stable,
+                      compact: compact,
+                      rowKey: (c) => Key(
+                        'connection-${c.protocol.name}-${c.localAddress}'
+                        '-${c.localPort}-${c.remoteAddress}-${c.remotePort}',
+                      ),
+                      empty: Text(l10n.noConnectionsMatch),
+                    ),
                   ),
                 ],
               );
@@ -204,185 +227,117 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
   }
 }
 
-/// Search field and filters: one row on wide screens, the search field
-/// above the filters on narrow ones.
-class _Toolbar extends StatelessWidget {
-  const _Toolbar({
-    required this.compact,
-    required this.search,
-    required this.controls,
-  });
-
-  final bool compact;
-  final Widget search;
-  final List<Widget> controls;
-
-  @override
-  Widget build(BuildContext context) {
-    final wrapped = Wrap(
-      spacing: Space.lg,
-      runSpacing: Space.sm,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: controls,
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // The filters need about 1000 px; beside them the search field
-        // keeps a usable width only from here on.
-        if (compact || constraints.maxWidth < 1280) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              search,
-              const SizedBox(height: Space.sm),
-              wrapped,
-            ],
-          );
-        }
-        return Row(
-          children: [
-            Expanded(child: search),
-            const SizedBox(width: Space.lg),
-            wrapped,
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _Cols {
-  static const pid = 72.0;
-  static const protocol = 72.0;
-  static const local = 200.0;
-  static const remote = 240.0;
-  static const state = 150.0;
-  static const remoteCompact = 150.0;
-  static const stateCompact = 130.0;
-  static const padding = EdgeInsets.symmetric(horizontal: Space.lg);
-
-  /// Space after each column, so neighbouring cells never touch.
-  static const gap = EdgeInsets.only(right: Space.md);
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.compact});
-
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
+extension on _ConnectionsPageState {
+  /// The list's columns: process, PID, protocol, both ends and the state;
+  /// compact, the process, the remote end and the state.
+  List<TableColumn<ConnectionInfo>> _columns(
+    BuildContext context,
+    Map<int, String> names,
+    bool compact,
+  ) {
     final l10n = AppLocalizations.of(context);
-    final style = Theme.of(context).textTheme.labelMedium;
-    Widget cell(String text, [double? width]) {
-      final t = Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.sm) + _Cols.gap,
-        child: Text(text, style: style, overflow: TextOverflow.ellipsis),
+    final order = ConnectionOrder(names);
+    Widget text(BuildContext context, String text, {bool muted = false}) {
+      final theme = Theme.of(context);
+      return Text(
+        text,
+        overflow: TextOverflow.ellipsis,
+        maxLines: 1,
+        style: muted
+            ? theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              )
+            : theme.textTheme.bodyMedium,
       );
-      return width == null
-          ? Expanded(child: t)
-          : SizedBox(width: width, child: t);
     }
 
-    return Padding(
-      padding: _Cols.padding,
-      child: Row(
-        children: [
-          cell(l10n.columnName),
-          if (!compact) cell(l10n.columnPid, _Cols.pid),
-          if (!compact) cell(l10n.columnProtocol, _Cols.protocol),
-          if (!compact) cell(l10n.columnLocal, _Cols.local),
-          cell(l10n.columnRemote, compact ? _Cols.remoteCompact : _Cols.remote),
-          cell(l10n.columnState, compact ? _Cols.stateCompact : _Cols.state),
-        ],
+    return [
+      TableColumn(
+        id: 'name',
+        label: l10n.columnName,
+        essential: true,
+        compare: order.name,
+        cell: (context, c) => c.pid == null
+            ? const _UnknownOwner()
+            : text(context, names[c.pid] ?? '${c.pid}'),
       ),
-    );
+      TableColumn(
+        id: 'pid',
+        label: l10n.columnPid,
+        width: 72,
+        compare: order.pid,
+        cell: (context, c) => text(context, c.pid == null ? '' : '${c.pid}'),
+      ),
+      TableColumn(
+        id: 'protocol',
+        label: l10n.columnProtocol,
+        width: 88,
+        compare: order.protocol,
+        cell: (context, c) => text(context, c.protocol.name.toUpperCase()),
+      ),
+      TableColumn(
+        id: 'local',
+        label: l10n.columnLocal,
+        width: 200,
+        compare: order.local,
+        cell: (context, c) =>
+            text(context, formatEndpoint(c.localAddress, c.localPort)),
+      ),
+      TableColumn(
+        id: 'remote',
+        label: l10n.columnRemote,
+        width: 240,
+        compactWidth: 150,
+        essential: true,
+        compare: order.remote,
+        cell: (context, c) => switch (reachOf(c)) {
+          null => text(
+            context,
+            c.remoteAddress == null
+                ? '–'
+                : formatEndpoint(c.remoteAddress!, c.remotePort!),
+          ),
+          final reach => _ReachLabel(reach: reach),
+        },
+      ),
+      TableColumn(
+        id: 'state',
+        label: l10n.columnState,
+        width: 150,
+        compactWidth: 130,
+        essential: true,
+        compare: order.state,
+        cell: (context, c) => text(context, stateLabel(l10n, c.state)),
+      ),
+    ];
   }
 }
 
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.connection,
-    required this.name,
-    required this.compact,
-  });
-
-  final ConnectionInfo connection;
-  final String? name;
-  final bool compact;
+/// The process of another user, which the system doesn't name: explained
+/// instead of left blank.
+class _UnknownOwner extends StatelessWidget {
+  const _UnknownOwner();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final c = connection;
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    Widget cell(String text, double? width, {TextStyle? style}) {
-      final t = Padding(
-        padding: _Cols.gap,
-        child: Text(
-          text,
-          overflow: TextOverflow.ellipsis,
-          style: style ?? theme.textTheme.bodyMedium,
-        ),
-      );
-      return width == null
-          ? Expanded(child: t)
-          : SizedBox(width: width, child: t);
-    }
-
-    final Widget process = c.pid == null
-        ? Expanded(
-            child: Tooltip(
-              message: l10n.ownerUnknownHint,
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      l10n.ownerUnknown,
-                      style: muted,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: Space.xs),
-                  Icon(Icons.info_outline, size: 16, color: muted?.color),
-                  const SizedBox(width: Space.md),
-                ],
-              ),
-            ),
-          )
-        : cell(name ?? '${c.pid}', null);
-    return Padding(
-      key: Key(
-        'connection-${c.protocol.name}-${c.localAddress}-${c.localPort}'
-        '-${c.remoteAddress}-${c.remotePort}',
-      ),
-      padding: _Cols.padding,
+    return Tooltip(
+      message: l10n.ownerUnknownHint,
       child: Row(
         children: [
-          process,
-          if (!compact) cell(c.pid == null ? '' : '${c.pid}', _Cols.pid),
-          if (!compact) cell(c.protocol.name.toUpperCase(), _Cols.protocol),
-          if (!compact)
-            cell(formatEndpoint(c.localAddress, c.localPort), _Cols.local),
-          switch (reachOf(c)) {
-            null => cell(
-              c.remoteAddress == null
-                  ? '–'
-                  : formatEndpoint(c.remoteAddress!, c.remotePort!),
-              compact ? _Cols.remoteCompact : _Cols.remote,
+          Flexible(
+            child: Text(
+              l10n.ownerUnknown,
+              style: muted,
+              overflow: TextOverflow.ellipsis,
             ),
-            final reach => SizedBox(
-              width: compact ? _Cols.remoteCompact : _Cols.remote,
-              child: _ReachLabel(reach: reach),
-            ),
-          },
-          cell(
-            stateLabel(l10n, c.state),
-            compact ? _Cols.stateCompact : _Cols.state,
           ),
+          const SizedBox(width: Space.xs),
+          Icon(Icons.info_outline, size: 16, color: muted?.color),
         ],
       ),
     );

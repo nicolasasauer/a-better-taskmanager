@@ -56,12 +56,93 @@ Reach? reachOf(ConnectionInfo c) {
 String formatEndpoint(String address, int port) =>
     address.contains(':') ? '[$address]:$port' : '$address:$port';
 
-/// The connections to show, in a stable order: by process name, then PID,
-/// protocol and addresses, so rows keep their place between refreshes.
+/// Orders addresses by their value: IPv4 numerically, before IPv6;
+/// anything unparsable after both, by its text.
+int compareAddresses(String a, String b) {
+  List<int>? bytes(String s) {
+    try {
+      return s.contains(':')
+          ? Uri.parseIPv6Address(s)
+          : Uri.parseIPv4Address(s);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  final x = bytes(a), y = bytes(b);
+  if (x == null || y == null) {
+    if (x != null) return -1;
+    if (y != null) return 1;
+    return a.compareTo(b);
+  }
+  if (x.length != y.length) return x.length.compareTo(y.length);
+  for (var i = 0; i < x.length; i++) {
+    final c = x[i].compareTo(y[i]);
+    if (c != 0) return c;
+  }
+  return 0;
+}
+
+/// How connections can be ordered: one per column of the list.
+class ConnectionOrder {
+  ConnectionOrder(Map<int, String> names)
+    : _names = {
+        for (final MapEntry(:key, :value) in names.entries)
+          key: value.toLowerCase(),
+      };
+
+  final Map<int, String> _names;
+
+  String _nameOf(ConnectionInfo c) =>
+      c.pid == null ? '' : (_names[c.pid] ?? '');
+
+  /// By process name; connections of unknown owners last.
+  int name(ConnectionInfo a, ConnectionInfo b) {
+    if ((a.pid == null) != (b.pid == null)) return a.pid == null ? 1 : -1;
+    return _nameOf(a).compareTo(_nameOf(b));
+  }
+
+  int pid(ConnectionInfo a, ConnectionInfo b) =>
+      (a.pid ?? -1).compareTo(b.pid ?? -1);
+
+  int protocol(ConnectionInfo a, ConnectionInfo b) =>
+      a.protocol.index.compareTo(b.protocol.index);
+
+  int local(ConnectionInfo a, ConnectionInfo b) {
+    final c = compareAddresses(a.localAddress, b.localAddress);
+    return c != 0 ? c : a.localPort.compareTo(b.localPort);
+  }
+
+  /// By the remote end; listening ports (which have none) last.
+  int remote(ConnectionInfo a, ConnectionInfo b) {
+    final x = a.remoteAddress, y = b.remoteAddress;
+    if ((x == null) != (y == null)) return x == null ? 1 : -1;
+    if (x == null || y == null) return 0;
+    final c = compareAddresses(x, y);
+    return c != 0 ? c : (a.remotePort ?? 0).compareTo(b.remotePort ?? 0);
+  }
+
+  /// Along a connection's life: listening, connecting, connected, closing.
+  int state(ConnectionInfo a, ConnectionInfo b) =>
+      a.state.index.compareTo(b.state.index);
+
+  /// The stable order rows keep between refreshes: by process name, then
+  /// PID, protocol and addresses.
+  int stable(ConnectionInfo a, ConnectionInfo b) {
+    for (final compare in [name, pid, protocol, remote, local]) {
+      final c = compare(a, b);
+      if (c != 0) return c;
+    }
+    return 0;
+  }
+}
+
+/// The connections that pass [filter], [query] and [pid], in their given
+/// order.
 ///
 /// [query] matches the process name, the PID and both endpoints
 /// (case-insensitive); [pid] restricts the list to one process.
-List<ConnectionInfo> arrangeConnections(
+List<ConnectionInfo> filterConnections(
   List<ConnectionInfo> all, {
   required Map<int, String> names,
   ConnectionFilter filter = ConnectionFilter.active,
@@ -82,30 +163,23 @@ List<ConnectionInfo> arrangeConnections(
         remote.contains(q);
   }
 
-  final shown = [
+  return [
     for (final c in all)
       if (_matchesFilter(c, filter) &&
           (pid == null || c.pid == pid) &&
           matches(c))
         c,
   ];
-  int compare(ConnectionInfo a, ConnectionInfo b) {
-    // Unknown owners last.
-    if ((a.pid == null) != (b.pid == null)) return a.pid == null ? 1 : -1;
-    var c = nameOf(a).compareTo(nameOf(b));
-    if (c != 0) return c;
-    c = (a.pid ?? 0).compareTo(b.pid ?? 0);
-    if (c != 0) return c;
-    c = a.protocol.index.compareTo(b.protocol.index);
-    if (c != 0) return c;
-    c = (a.remoteAddress ?? '').compareTo(b.remoteAddress ?? '');
-    if (c != 0) return c;
-    c = (a.remotePort ?? 0).compareTo(b.remotePort ?? 0);
-    if (c != 0) return c;
-    c = a.localAddress.compareTo(b.localAddress);
-    if (c != 0) return c;
-    return a.localPort.compareTo(b.localPort);
-  }
-
-  return shown..sort(compare);
 }
+
+/// The connections to show ([filterConnections]) in the stable order of
+/// [ConnectionOrder.stable].
+List<ConnectionInfo> arrangeConnections(
+  List<ConnectionInfo> all, {
+  required Map<int, String> names,
+  ConnectionFilter filter = ConnectionFilter.active,
+  String query = '',
+  int? pid,
+}) =>
+    filterConnections(all, names: names, filter: filter, query: query, pid: pid)
+      ..sort(ConnectionOrder(names).stable);

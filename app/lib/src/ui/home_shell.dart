@@ -286,6 +286,7 @@ class _HomeShellState extends State<HomeShell> {
               source: widget.connectionSource,
               processFilter: _connectionsProcess,
               searchFocus: _connectionSearchFocus,
+              settings: _settings,
             ),
             FileLocksPage(
               controller: widget.controller,

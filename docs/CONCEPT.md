@@ -518,8 +518,14 @@ Done:
   search is fuzzy (name, path, command line, publisher, PID; typos and word starts; matches highlighted, Escape
   clears, the order stays put while typing); the process list's columns can be shown, hidden, reordered and reset,
   and are remembered.
+- **One table for the lists:** `SortableTable` (columns with width, sort order and cell; a header that sorts
+  by the column clicked, again the other way round; fixed row height; fewer columns where narrow; rows that
+  sort equal keep a stable order) and `TableToolbar` (search and filters). The connections list uses it
+  and keeps its sort; the services list and then the process list are to follow.
 
 Open, **without admin rights** (next):
+- Services list, then process list on `SortableTable` (the process list keeping its tree, app groups and
+  frozen order).
 - RAM breakdown (treemap: apps, cache, compressed, standby) and memory compression.
 - CPU breakdown: user vs. kernel time per process, system-wide DPC/ISR time.
 - Automatic storage analysis (e.g. once a day at low priority), so the storage history fills without a click;

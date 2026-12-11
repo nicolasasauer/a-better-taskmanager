@@ -609,6 +609,19 @@
   "connectionsActive": "Active",
   "connectionsListening": "Listening",
   "connectionsAll": "All",
+  "tableSortBy": "Sort by {column}",
+  "@tableSortBy": {
+    "description": "Screen reader label of a table's column header",
+    "placeholders": { "column": {"type": "String"} }
+  },
+  "tableSortedAscending": "{column}, sorted ascending",
+  "@tableSortedAscending": {
+    "placeholders": { "column": {"type": "String"} }
+  },
+  "tableSortedDescending": "{column}, sorted descending",
+  "@tableSortedDescending": {
+    "placeholders": { "column": {"type": "String"} }
+  },
   "columnProtocol": "Protocol",
   "columnLocal": "Local address",
   "columnRemote": "Remote address",

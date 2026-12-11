@@ -643,6 +643,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionsAll => 'All';
 
   @override
+  String tableSortBy(String column) {
+    return 'Sort by $column';
+  }
+
+  @override
+  String tableSortedAscending(String column) {
+    return '$column, sorted ascending';
+  }
+
+  @override
+  String tableSortedDescending(String column) {
+    return '$column, sorted descending';
+  }
+
+  @override
   String get columnProtocol => 'Protocol';
 
   @override

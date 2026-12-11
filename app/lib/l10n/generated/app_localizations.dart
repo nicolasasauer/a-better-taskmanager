@@ -1061,6 +1061,24 @@ abstract class AppLocalizations {
   /// **'All'**
   String get connectionsAll;
 
+  /// Screen reader label of a table's column header
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by {column}'**
+  String tableSortBy(String column);
+
+  /// No description provided for @tableSortedAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'{column}, sorted ascending'**
+  String tableSortedAscending(String column);
+
+  /// No description provided for @tableSortedDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'{column}, sorted descending'**
+  String tableSortedDescending(String column);
+
   /// No description provided for @columnProtocol.
   ///
   /// In en, this message translates to:

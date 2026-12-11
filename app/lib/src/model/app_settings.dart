@@ -9,6 +9,7 @@ import 'history.dart';
 import 'process_arrangement.dart';
 import 'process_columns.dart';
 import 'system_log.dart' show SystemLogFilter;
+import 'table_sort.dart';
 
 /// Where settings are kept: shared preferences in the app, a map in tests.
 abstract interface class SettingsStore {
@@ -175,6 +176,13 @@ class AppSettings extends ChangeNotifier {
   ChartLineStyle get chartLineStyle =>
       _enum(_lineStyleKey, ChartLineStyle.values, ChartLineStyle.smooth);
   set chartLineStyle(ChartLineStyle value) => _set(_lineStyleKey, value.name);
+
+  /// The column a table (by its name, e.g. `connections`) is sorted by;
+  /// `null` for its default order.
+  TableSort? tableSort(String table) =>
+      TableSort.parse(_store.read('tableSort.$table'));
+  void setTableSort(String table, TableSort sort) =>
+      _set('tableSort.$table', '$sort');
 
   /// Whether the CPU chart shows one small chart per logical processor.
   bool get cpuPerCore => _store.read(_cpuPerCoreKey) == 'true';

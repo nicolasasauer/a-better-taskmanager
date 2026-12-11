@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/connections.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
+import 'package:a_better_taskmanager/src/model/table_sort.dart';
 import 'package:a_better_taskmanager/src/rust/api/connections.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/connections_page.dart';
@@ -106,6 +108,71 @@ void main() {
     await tester.enterText(find.byKey(const Key('connection-search')), 'zzz');
     await tester.pumpAndSettle();
     expect(find.text('No matching connections'), findsOneWidget);
+  });
+
+  testWidgets('sorts by the column clicked, again the other way round, and '
+      'keeps it', (tester) async {
+    final settings = AppSettings.inMemory();
+    Future<void> pump() async {
+      await tester.pumpWidget(
+        localizedApp(
+          Scaffold(
+            body: ConnectionsPage(
+              controller: controller,
+              source: source,
+              settings: settings,
+            ),
+          ),
+        ),
+      );
+      stream.add(
+        sample(t: 0, processes: [process(1, 'browser'), process(2, 'server')]),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // The y of each remote end, top first.
+    List<String> remotes() {
+      final shown = ['93.184.216.34:443', '1.1.1.1:53'];
+      return shown.toList()..sort(
+        (a, b) => tester
+            .getTopLeft(find.text(a))
+            .dy
+            .compareTo(tester.getTopLeft(find.text(b)).dy),
+      );
+    }
+
+    await pump();
+    // By process at first; unknown owners last.
+    expect(remotes(), ['93.184.216.34:443', '1.1.1.1:53']);
+    expect(find.bySemanticsLabel('Name, sorted ascending'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('connection-sort-remote')));
+    await tester.pumpAndSettle();
+    expect(remotes(), ['1.1.1.1:53', '93.184.216.34:443'], reason: 'by value');
+    expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+    await tester.tap(find.byKey(const Key('connection-sort-remote')));
+    await tester.pumpAndSettle();
+    expect(remotes(), ['93.184.216.34:443', '1.1.1.1:53']);
+    expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+    expect(
+      settings.tableSort('connections'),
+      const TableSort('remote', descending: true),
+    );
+
+    // Kept for the next time the page opens.
+    await tester.pumpWidget(const SizedBox());
+    await pump();
+    expect(remotes(), ['93.184.216.34:443', '1.1.1.1:53']);
+    expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+  });
+
+  testWidgets('sorting leaves the header in place (L1)', (tester) async {
+    await pumpPage(tester);
+    final label = find.text('Local address');
+    final before = tester.getTopLeft(label);
+    await tester.tap(find.byKey(const Key('connection-sort-local')));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(label), before);
   });
 
   testWidgets('renders in German', (tester) async {

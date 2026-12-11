@@ -37,6 +37,22 @@ void main() {
     ),
   ];
 
+  test('orders addresses by value, IPv4 before IPv6', () {
+    final sorted = ['::1', '10.0.0.10', 'x', '9.0.0.1', '10.0.0.9', 'fe80::1']
+      ..sort(compareAddresses);
+    expect(sorted, ['9.0.0.1', '10.0.0.9', '10.0.0.10', '::1', 'fe80::1', 'x']);
+  });
+
+  test('orders connections per column; listening ports have no remote', () {
+    final order = ConnectionOrder(names);
+    final byRemote = [...all]..sort(order.remote);
+    expect(byRemote.first.remoteAddress, '1.1.1.1');
+    expect(byRemote.last.state, NetState.listen);
+    final byState = [...all]..sort(order.state);
+    expect(byState.first.state, NetState.listen);
+    expect(byState.last.state, NetState.timeWait);
+  });
+
   test('formats IPv6 endpoints with brackets', () {
     expect(formatEndpoint('1.2.3.4', 80), '1.2.3.4:80');
     expect(formatEndpoint('2001:db8::1', 443), '[2001:db8::1]:443');

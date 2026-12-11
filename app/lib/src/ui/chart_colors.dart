@@ -99,11 +99,3 @@ class ChartColors extends ThemeExtension<ChartColors> {
   ChartColors lerp(ChartColors? other, double t) =>
       t < 0.5 || other == null ? this : other;
 }
-
-/// Status colours (fixed, never themed). They always come with an icon and
-/// a label, never colour alone.
-abstract final class StatusColors {
-  static const good = Color(0xFF0AAC23);
-  static const warning = Color(0xFFFBB315);
-  static const critical = Color(0xFFDC3C3D);
-}

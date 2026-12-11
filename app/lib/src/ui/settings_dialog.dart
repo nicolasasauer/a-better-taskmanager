@@ -7,6 +7,7 @@ import '../model/mcp.dart';
 import '../util/format.dart';
 import 'live_area_chart.dart';
 import 'mcp_dialog.dart';
+import 'design.dart';
 
 /// Opens the settings; returns the chosen history retention, or `null` if
 /// nothing was changed.
@@ -197,7 +198,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: Space.lg),
                     Text(
                       l10n.historyOptionSize(
                         size(widget.history.estimateBytes(apply(option))),
@@ -226,89 +227,85 @@ class _SettingsDialogState extends State<SettingsDialog> {
           children: [
             if (widget.onThemeMode case final setTheme?) ...[
               Text(l10n.appearanceTitle, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.sm),
               // Icons only where the labels still fit beside them (the
               // dialog measures its content, so no LayoutBuilder here).
               Builder(
                 builder: (context) {
                   final icons = MediaQuery.sizeOf(context).width >= 420;
-                  ButtonSegment<ThemeMode> segment(
-                    ThemeMode mode,
-                    IconData icon,
-                    String label,
-                  ) => ButtonSegment(
-                    value: mode,
-                    icon: icons ? Icon(icon) : null,
-                    label: Text(label, maxLines: 1, softWrap: false),
-                  );
-                  return SegmentedButton<ThemeMode>(
+                  return SegmentedToggle<ThemeMode>(
                     key: const Key('theme-mode'),
-                    showSelectedIcon: false,
-                    segments: [
-                      segment(
-                        ThemeMode.system,
-                        Icons.brightness_auto_outlined,
-                        l10n.themeSystem,
-                      ),
-                      segment(
-                        ThemeMode.light,
-                        Icons.light_mode_outlined,
-                        l10n.themeLight,
-                      ),
-                      segment(
-                        ThemeMode.dark,
-                        Icons.dark_mode_outlined,
-                        l10n.themeDark,
-                      ),
+                    options: [
+                      for (final (mode, icon, label) in [
+                        (
+                          ThemeMode.system,
+                          Icons.brightness_auto_outlined,
+                          l10n.themeSystem,
+                        ),
+                        (
+                          ThemeMode.light,
+                          Icons.light_mode_outlined,
+                          l10n.themeLight,
+                        ),
+                        (
+                          ThemeMode.dark,
+                          Icons.dark_mode_outlined,
+                          l10n.themeDark,
+                        ),
+                      ])
+                        ToggleOption(mode, label, icon: icons ? icon : null),
                     ],
-                    selected: {_theme},
-                    onSelectionChanged: (s) {
-                      setState(() => _theme = s.single);
-                      setTheme(s.single);
+                    selected: _theme,
+                    onChanged: (v) {
+                      setState(() => _theme = v);
+                      setTheme(v);
                     },
                   );
                 },
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: Space.xs),
               Text(l10n.appearanceHint, style: secondary),
-              const SizedBox(height: 24),
+              const SizedBox(height: Space.xl),
             ],
             if (widget.onLineStyle case final setLine?) ...[
               Text(l10n.chartLinesTitle, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              SegmentedButton<ChartLineStyle>(
+              const SizedBox(height: Space.sm),
+              SegmentedToggle<ChartLineStyle>(
                 key: const Key('line-style'),
-                showSelectedIcon: false,
-                segments: [
+                options: [
                   for (final (style, label) in [
                     (ChartLineStyle.smooth, l10n.chartLineSmooth),
                     (ChartLineStyle.straight, l10n.chartLineStraight),
                     (ChartLineStyle.step, l10n.chartLineStep),
                   ])
-                    ButtonSegment(
-                      value: style,
-                      icon: CustomPaint(
-                        size: const Size(22, 14),
-                        painter: _LineStyleIcon(
-                          style,
-                          theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      label: Text(label, maxLines: 1, softWrap: false),
+                    ToggleOption(
+                      style,
+                      label,
+                      // The symbols only where the words still fit beside
+                      // them (design review H2).
+                      leading: MediaQuery.sizeOf(context).width < 480
+                          ? null
+                          : CustomPaint(
+                              size: const Size(22, 14),
+                              painter: _LineStyleIcon(
+                                style,
+                                theme.colorScheme.onSurface,
+                              ),
+                            ),
                     ),
                 ],
-                selected: {_line},
-                onSelectionChanged: (s) {
-                  setState(() => _line = s.single);
-                  setLine(s.single);
+                selected: _line,
+                onChanged: (v) {
+                  setState(() => _line = v);
+                  setLine(v);
                 },
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: Space.xs),
               Text(l10n.chartLinesHint, style: secondary),
-              const SizedBox(height: 24),
+              const SizedBox(height: Space.xl),
             ],
             Text(l10n.historyTitle, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.xs),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -317,11 +314,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   size: 16,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: Space.iconGap),
                 Expanded(child: Text(l10n.historyLocalHint, style: secondary)),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
             choice(
               key: const Key('history-full'),
               label: l10n.historyFullLabel,
@@ -331,7 +328,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
               recommended: HistoryRetention.recommended.full,
               apply: (d) => HistoryRetention(d, _draft.downsampled),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.md),
             choice(
               key: const Key('history-downsampled'),
               label: l10n.historyDownsampledLabel,
@@ -341,22 +338,22 @@ class _SettingsDialogState extends State<SettingsDialog> {
               recommended: HistoryRetention.recommended.downsampled,
               apply: (d) => HistoryRetention(_draft.full, d),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
             // The estimate, and what the change costs or saves.
             DecoratedBox(
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: Radii.medium,
               ),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(Space.md),
                 child: Row(
                   children: [
                     Icon(
                       Icons.storage,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: Space.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -382,9 +379,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 ),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: Space.iconGap),
             Text(l10n.historyEstimateHint, style: secondary),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
             // Below each other, so long translations never squeeze the button.
             if (unavailable != null)
               Text(
@@ -410,7 +407,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
               ),
             ),
             if (widget.mcp case final mcp?) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: Space.lg),
               Text(l10n.mcpTitle, style: theme.textTheme.titleMedium),
               ListTile(
                 key: const Key('settings-mcp'),

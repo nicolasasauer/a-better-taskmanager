@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/mcp.dart';
+import 'design.dart';
 
 /// Opens the settings of the MCP server. Changes are saved right away.
 Future<void> showMcpDialog(BuildContext context, McpSource source) =>
@@ -134,13 +135,18 @@ class _McpDialogState extends State<McpDialog> {
     Widget snippet(String id, String text) => DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: Radii.medium,
       ),
       child: Row(
         children: [
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+              padding: const EdgeInsets.fromLTRB(
+                Space.md,
+                Space.sm,
+                Space.xs,
+                Space.sm,
+              ),
               child: SelectableText(
                 text,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -163,6 +169,11 @@ class _McpDialogState extends State<McpDialog> {
 
     final server = _info.serverPath;
     return AlertDialog(
+      // Its content changes with the access level: anchored at the top, it
+      // grows downwards, so the choice just made stays under the pointer
+      // (checklist L1).
+      alignment: Alignment.topCenter,
+      insetPadding: const EdgeInsets.fromLTRB(40, 48, 40, Space.xl),
       icon: const Icon(Icons.smart_toy_outlined),
       title: Text(l10n.mcpTitle),
       scrollable: true,
@@ -173,10 +184,10 @@ class _McpDialogState extends State<McpDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(l10n.mcpIntro, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 8),
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.sm),
+            const SizedBox(height: Space.xs),
             Text(l10n.mcpAccess, style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             // One level instead of two switches: writing without reading,
             // or a server that is on but allows nothing, can't be set.
             SegmentedButton<McpAccessLevel>(
@@ -204,15 +215,15 @@ class _McpDialogState extends State<McpDialog> {
               selected: {_info.access},
               onSelectionChanged: (s) => _change(access: s.single),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: Space.iconGap),
             Text(
               on ? l10n.mcpReadHint : l10n.mcpAccessOffHint,
               key: const Key('mcp-access-hint'),
               style: secondary,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: Space.xxs),
             Text(l10n.mcpWriteLater, style: secondary),
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.xs),
             // Collapsed: most people keep every command.
             ExpansionTile(
               key: const Key('mcp-commands'),
@@ -233,7 +244,7 @@ class _McpDialogState extends State<McpDialog> {
                         key: Key('mcp-tool-$tool'),
                         dense: true,
                         contentPadding: const EdgeInsetsDirectional.only(
-                          start: 16,
+                          start: Space.lg,
                         ),
                         title: Text(name),
                         subtitle: Text(hint),
@@ -246,7 +257,7 @@ class _McpDialogState extends State<McpDialog> {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -255,12 +266,12 @@ class _McpDialogState extends State<McpDialog> {
                   size: 16,
                   color: scheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: Space.iconGap),
                 Expanded(child: Text(l10n.mcpPrivacy, style: secondary)),
               ],
             ),
             if (_error case final error?) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.sm),
               Text(
                 l10n.mcpSaveFailed(error),
                 key: const Key('mcp-error'),
@@ -269,13 +280,13 @@ class _McpDialogState extends State<McpDialog> {
                 ),
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: Space.xl),
             Text(l10n.mcpConnect, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             // Turning access on grows the instructions open below; the
             // dialog doesn't scroll away from the control just used.
             AnimatedSize(
-              duration: const Duration(milliseconds: 220),
+              duration: Motion.of(context, Motion.normal),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
               child: Column(
@@ -298,7 +309,7 @@ class _McpDialogState extends State<McpDialog> {
                       l10n.mcpConnectDesktop,
                       style: theme.textTheme.bodyMedium,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Space.iconGap),
                     snippet(
                       'desktop',
                       const JsonEncoder.withIndent('  ').convert({
@@ -307,12 +318,12 @@ class _McpDialogState extends State<McpDialog> {
                         },
                       }),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: Space.md),
                     Text(
                       l10n.mcpConnectCode,
                       style: theme.textTheme.bodyMedium,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Space.iconGap),
                     snippet('code', 'claude mcp add afterlag -- "$server"'),
                   ],
                 ],

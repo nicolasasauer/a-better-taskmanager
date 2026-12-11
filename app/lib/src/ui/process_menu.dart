@@ -6,6 +6,7 @@ import '../model/process_actions.dart';
 import '../model/process_arrangement.dart';
 import '../rust/api/monitor.dart';
 import 'process_colors.dart';
+import 'design.dart';
 
 enum _MenuAction {
   details,
@@ -254,11 +255,11 @@ Future<bool> confirmEnd(
         children: [
           Text(l10n.confirmEndBody),
           if (descendants > 0) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             Text(l10n.confirmEndTreeBody(descendants)),
           ],
           if (critical) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             Text(
               l10n.criticalProcessWarning,
               style: TextStyle(
@@ -267,7 +268,10 @@ Future<bool> confirmEnd(
               ),
             ),
           ],
-          if (own) ...[const SizedBox(height: 8), Text(l10n.ownProcessWarning)],
+          if (own) ...[
+            const SizedBox(height: Space.sm),
+            Text(l10n.ownProcessWarning),
+          ],
         ],
       ),
       actions: [

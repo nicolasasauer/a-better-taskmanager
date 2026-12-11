@@ -5,7 +5,7 @@ import '../model/sensors.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'app_theme.dart';
-import 'chart_colors.dart';
+import 'design.dart';
 
 /// What [place] is called.
 String placeLabel(AppLocalizations l10n, SensorPlace place) => switch (place) {
@@ -163,9 +163,9 @@ class SensorsCard extends StatelessWidget {
 
     void section(String title, List<Widget> children) {
       sections
-        ..add(const SizedBox(height: 12))
+        ..add(const SizedBox(height: Space.md))
         ..add(Text(title, style: text.labelLarge))
-        ..add(const SizedBox(height: 4))
+        ..add(const SizedBox(height: Space.xs))
         ..addAll(children);
     }
 
@@ -241,28 +241,28 @@ class SensorsCard extends StatelessWidget {
     return Card(
       key: const Key('sensors'),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(Space.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.sensorsCardTitle, style: text.titleSmall),
             ...sections,
             if (missing.length == 4) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.sm),
               Row(
                 children: [
                   Icon(Icons.info_outline, size: 16, color: muted?.color),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: Space.iconGap),
                   Expanded(child: Text(l10n.sensorsNone, style: muted)),
                 ],
               ),
             ] else if (missing.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: Space.md),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.info_outline, size: 16, color: muted?.color),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: Space.iconGap),
                   Expanded(
                     child: Text(
                       l10n.sensorsNotReported(missing.join(', ')),
@@ -292,7 +292,7 @@ class _ValueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: Space.xxs),
       child: Row(
         children: [
           Expanded(
@@ -302,7 +302,7 @@ class _ValueRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: Space.sm),
           Text(value, style: numberStyle(text.bodyMedium)),
         ],
       ),
@@ -340,12 +340,12 @@ class _ChipRow extends StatelessWidget {
         Warmth.normal => (null, null, null),
         Warmth.warm => (
           Icons.warning_amber_rounded,
-          StatusColors.warning,
+          ToneColors.of(context, Tone.warning),
           l10n.warmthWarm,
         ),
         Warmth.hot => (
           Icons.local_fire_department,
-          StatusColors.critical,
+          ToneColors.of(context, Tone.critical),
           l10n.warmthHot,
         ),
       };
@@ -358,7 +358,7 @@ class _ChipRow extends StatelessWidget {
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
                 child: Padding(
-                  padding: const EdgeInsets.only(right: 2),
+                  padding: const EdgeInsets.only(right: Space.xxs),
                   child: Icon(icon, size: 14, color: color),
                 ),
               ),
@@ -382,7 +382,7 @@ class _ChipRow extends StatelessWidget {
         ? sensors.single.label
         : null;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: Space.xxs),
       child: single
           ? Row(
               children: [
@@ -393,7 +393,7 @@ class _ChipRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: Space.sm),
                 reading(sensors.single),
               ],
             )
@@ -401,10 +401,10 @@ class _ChipRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label, style: text.bodyMedium),
-                const SizedBox(height: 2),
+                const SizedBox(height: Space.xxs),
                 Wrap(
-                  spacing: 16,
-                  runSpacing: 2,
+                  spacing: Space.lg,
+                  runSpacing: Space.xxs,
                   children: [for (final t in sensors) reading(t)],
                 ),
               ],
@@ -432,7 +432,7 @@ class _BatteryRow extends StatelessWidget {
       if (health != null) l10n.batteryHealth(formatPercent(health, locale)),
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: Space.xxs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -443,7 +443,7 @@ class _BatteryRow extends StatelessWidget {
                 BatteryChargeState.full => Icons.battery_full,
                 _ => Icons.battery_std,
               }, size: 16),
-              const SizedBox(width: 4),
+              const SizedBox(width: Space.xs),
               Expanded(
                 child: Text(
                   b.model ?? l10n.batteryTitle,
@@ -457,16 +457,16 @@ class _BatteryRow extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: Space.xs),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: Radii.small,
             child: LinearProgressIndicator(
               value: b.chargePercent / 100,
               minHeight: 6,
               color: color,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: Space.xxs),
           Tooltip(
             message: l10n.batteryHealthHint,
             child: Text(details, style: text.bodySmall),

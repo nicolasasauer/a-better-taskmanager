@@ -28,6 +28,7 @@ import 'processes_page.dart';
 import 'settings_dialog.dart';
 import 'startup_page.dart';
 import 'storage_page.dart';
+import 'design.dart';
 
 /// App frame: app bar with the sampling-interval menu, and navigation
 /// between the overview, the process list, the connections, the file lock
@@ -319,7 +320,7 @@ class _HomeShellState extends State<HomeShell> {
             tooltip: dark ? l10n.themeToLight : l10n.themeToDark,
             // The sun turns into the moon and back.
             icon: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
+              duration: Motion.of(context, Motion.slow),
               transitionBuilder: (child, animation) => RotationTransition(
                 turns: Tween(begin: 0.5, end: 1.0).animate(animation),
                 child: FadeTransition(opacity: animation, child: child),
@@ -362,7 +363,7 @@ class _HomeShellState extends State<HomeShell> {
       message: l10n.aboutTooltip,
       child: InkWell(
         key: const Key('about'),
-        borderRadius: BorderRadius.circular(AppTokens.radius),
+        borderRadius: Radii.medium,
         onTap: () => showAbout(
           context,
           actions: widget.processActions,
@@ -371,7 +372,7 @@ class _HomeShellState extends State<HomeShell> {
           packageInfo: widget.packageInfo,
         ),
         child: Padding(
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.all(Space.iconGap),
           child: Image.asset(
             'assets/icon/app_icon.png',
             key: const Key('app-icon'),
@@ -429,7 +430,7 @@ class _HomeShellState extends State<HomeShell> {
                       title: Row(
                         children: [
                           about(size: 24),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: Space.iconGap),
                           Flexible(
                             child: Text(
                               destinations[_page].$3,
@@ -444,7 +445,7 @@ class _HomeShellState extends State<HomeShell> {
                         interval,
                         capabilities,
                         ?settings,
-                        const SizedBox(width: 4),
+                        const SizedBox(width: Space.xs),
                       ],
                     ),
                     body: page,
@@ -601,15 +602,15 @@ class _Rail extends StatelessWidget {
     return SizedBox(
       width: width,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: Space.sm),
         child: Column(
           children: [
             about,
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.md),
             for (final (i, (icon, selectedIcon, label, short))
                 in destinations.indexed)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.symmetric(vertical: Space.xxs),
                 child: Semantics(
                   selected: i == selected,
                   button: true,
@@ -621,9 +622,7 @@ class _Rail extends StatelessWidget {
                     child: Material(
                       key: Key('nav-$i'),
                       color: i == selected ? tokens.subtle : Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppTokens.radius),
-                      ),
+                      shape: RoundedRectangleBorder(borderRadius: Radii.medium),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: () => onSelected(i),
@@ -643,7 +642,7 @@ class _Rail extends StatelessWidget {
                                           ? tokens.text
                                           : tokens.muted,
                                     ),
-                                    const SizedBox(height: 3),
+                                    const SizedBox(height: Space.xs),
                                     // The short name, so the icons don't
                                     // have to be guessed.
                                     Text(
@@ -718,7 +717,7 @@ class _Header extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Container(
       height: 48,
-      padding: const EdgeInsets.only(left: 20, right: 8),
+      padding: const EdgeInsets.only(left: Space.xl, right: Space.sm),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: tokens.border)),
       ),
@@ -737,7 +736,7 @@ class _Header extends StatelessWidget {
                     l10n.searchShortcut,
                     style: text.labelMedium?.copyWith(color: tokens.muted),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: Space.md),
                   Text(
                     l10n.searchShortcutKey,
                     style: numberStyle(text.labelSmall)
@@ -746,7 +745,7 @@ class _Header extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(width: 8),
+          const SizedBox(width: Space.sm),
           ...actions,
         ],
       ),
@@ -770,7 +769,7 @@ class _PageFadeState extends State<_PageFade>
     with SingleTickerProviderStateMixin {
   late final _fade = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 180),
+    duration: Motion.fast,
     value: 1,
   );
 

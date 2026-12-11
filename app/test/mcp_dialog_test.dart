@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'fake_history.dart';
 import 'helpers.dart';
+import 'stable_controls.dart';
 
 const _tools = [
   'system_overview',
@@ -273,5 +274,10 @@ void main() {
       await openSettings(tester, null);
       expect(find.byKey(const Key('settings-mcp')), findsNothing);
     });
+  });
+
+  testWidgets('the access level stays in place (L1)', (tester) async {
+    await openDialog(tester, FakeMcp());
+    await expectStableSegments(tester, find.byKey(const Key('mcp-access')));
   });
 }

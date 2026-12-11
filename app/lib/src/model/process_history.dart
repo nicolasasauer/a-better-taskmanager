@@ -22,6 +22,45 @@ class ProcessContribution {
   final double value;
 }
 
+/// An app's share at a moment: the [ProcessContribution]s of all its
+/// processes added up. [pid] and [name] are those of its busiest process;
+/// [pids] lists all of them, busiest first.
+class AppContribution extends ProcessContribution {
+  const AppContribution(super.pid, super.name, super.value, this.pids);
+
+  final List<int> pids;
+
+  /// How many processes the app had.
+  int get count => pids.length;
+}
+
+/// [processes] added up per app (programs with the same name, compared
+/// without case), busiest app first, at most [count] of them: "rustc.exe
+/// (6) 59 %" instead of six rows of 9.9 %.
+List<AppContribution> groupByApp(
+  Iterable<ProcessContribution> processes, {
+  int count = 5,
+}) {
+  final byApp = <String, List<ProcessContribution>>{};
+  for (final p in processes) {
+    if (p.value <= 0) continue;
+    byApp.putIfAbsent(p.name.toLowerCase(), () => []).add(p);
+  }
+  final apps = [
+    for (final list in byApp.values)
+      () {
+        list.sort((a, b) => b.value.compareTo(a.value));
+        return AppContribution(
+          list.first.pid,
+          list.first.name,
+          list.fold(0.0, (sum, p) => sum + p.value),
+          [for (final p in list) p.pid],
+        );
+      }(),
+  ]..sort((a, b) => b.value.compareTo(a.value));
+  return apps.take(count).toList();
+}
+
 /// A process's load: CPU and GPU in percent, memory in bytes, disk (read +
 /// write) in bytes per second.
 typedef ProcessLoad = ({

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/storage.dart';
 import '../util/format.dart';
+import 'design.dart';
 
 /// Changes below this are not listed (the Rust side filters the same).
 const storageMinChangeBytes = 32 << 20;
@@ -47,25 +48,25 @@ class _StorageChangesViewState extends State<StorageChangesView> {
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Padding(
-            padding: EdgeInsets.all(24),
+            padding: EdgeInsets.all(Space.xl),
             child: Center(child: CircularProgressIndicator()),
           );
         }
         final info = snapshot.data;
         Widget note(IconData icon, String text, Key key) => Padding(
           key: key,
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: Space.sm),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(width: 8),
+              const SizedBox(width: Space.sm),
               Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
             ],
           ),
         );
         final privacy = Padding(
-          padding: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.only(top: Space.md),
           child: Text(l10n.storageChangesPrivacy, style: secondary),
         );
         if (info == null) {
@@ -115,7 +116,7 @@ class _StorageChangesViewState extends State<StorageChangesView> {
               ),
               style: secondary,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             if (changes.isEmpty)
               note(
                 Icons.check_circle_outline,
@@ -178,11 +179,14 @@ class StorageChangeRow extends StatelessWidget {
 
     Widget tag(String text, {String? tooltip}) {
       final chip = Container(
-        margin: const EdgeInsetsDirectional.only(end: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        margin: const EdgeInsetsDirectional.only(end: Space.iconGap),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.iconGap,
+          vertical: 1,
+        ),
         decoration: BoxDecoration(
           color: scheme.secondaryContainer,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: Radii.medium,
         ),
         child: Text(
           text,
@@ -195,7 +199,10 @@ class StorageChangeRow extends StatelessWidget {
     }
 
     final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      padding: const EdgeInsets.symmetric(
+        vertical: Space.iconGap,
+        horizontal: Space.xs,
+      ),
       child: Row(
         children: [
           // Direction as an icon too, not by colour alone.
@@ -203,7 +210,7 @@ class StorageChangeRow extends StatelessWidget {
             grew ? Icons.trending_up : Icons.trending_down,
             color: grew ? scheme.primary : scheme.onSurfaceVariant,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: Space.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,7 +225,7 @@ class StorageChangeRow extends StatelessWidget {
                         style: theme.textTheme.bodyLarge,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: Space.sm),
                     Text(
                       deltaText,
                       style: theme.textTheme.bodyLarge?.copyWith(
@@ -228,9 +235,9 @@ class StorageChangeRow extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: Space.xs),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: Radii.small,
                   child: LinearProgressIndicator(
                     value: share.clamp(0, 1),
                     minHeight: 4,
@@ -238,7 +245,7 @@ class StorageChangeRow extends StatelessWidget {
                     backgroundColor: scheme.surfaceContainerHighest,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: Space.xxs),
                 Row(
                   children: [
                     if (change.before == null) tag(l10n.storageChangeNew),
@@ -278,7 +285,7 @@ class StorageChangeRow extends StatelessWidget {
     if (tap == null) return row;
     return InkWell(
       onTap: tap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: Radii.medium,
       child: Row(
         children: [
           Expanded(child: row),

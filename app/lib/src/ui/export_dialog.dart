@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/export.dart';
 import '../rust/api/monitor.dart';
+import 'design.dart';
 
 /// Asks where to save an export; `null` if cancelled.
 typedef ExportPathPicker = Future<String?> Function(
@@ -197,7 +198,7 @@ class _ExportDialogState extends State<ExportDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(l10n.exportIntro, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.md),
             RadioGroup<ExportContent>(
               groupValue: _content,
               onChanged: (c) {
@@ -224,13 +225,13 @@ class _ExportDialogState extends State<ExportDialog> {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             // Both rows keep their place, so nothing below them jumps when
             // the choice above changes; the one that doesn't apply is off.
             Row(
               children: [
                 Expanded(child: Text(l10n.exportRange)),
-                const SizedBox(width: 16),
+                const SizedBox(width: Space.lg),
                 Expanded(
                   flex: 2,
                   child: DropdownButton<ExportRange>(
@@ -266,7 +267,7 @@ class _ExportDialogState extends State<ExportDialog> {
                 dense: true,
                 controlAffinity: ListTileControlAffinity.leading,
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             Row(
               children: [
                 Expanded(child: Text(l10n.exportFormat)),
@@ -287,7 +288,7 @@ class _ExportDialogState extends State<ExportDialog> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.md),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -296,7 +297,7 @@ class _ExportDialogState extends State<ExportDialog> {
                   size: 16,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: Space.sm),
                 Expanded(
                   child: Text(
                     _format == ExportFormat.csv
@@ -310,7 +311,7 @@ class _ExportDialogState extends State<ExportDialog> {
               ],
             ),
             if (_error != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: Space.md),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -319,7 +320,7 @@ class _ExportDialogState extends State<ExportDialog> {
                     size: 16,
                     color: theme.colorScheme.error,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: Space.sm),
                   Expanded(
                     child: Text(
                       _error!,

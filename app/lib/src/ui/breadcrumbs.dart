@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
+import 'design.dart';
 
 /// One step of the path shown in the header ("Overview / CPU / firefox.exe").
 @immutable
@@ -50,7 +51,7 @@ class BreadcrumbBar extends StatelessWidget {
       if (i > 0) {
         children.add(
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.symmetric(horizontal: Space.iconGap),
             child: Text('/', style: text?.copyWith(color: tokens.muted)),
           ),
         );
@@ -68,12 +69,12 @@ class BreadcrumbBar extends StatelessWidget {
           child: crumb.onTap == null || last
               ? label
               : InkWell(
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: Radii.small,
                   onTap: crumb.onTap,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 2,
-                      vertical: 4,
+                      horizontal: Space.xxs,
+                      vertical: Space.xs,
                     ),
                     child: label,
                   ),

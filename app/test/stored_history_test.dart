@@ -8,6 +8,7 @@ import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/stored_history.dart';
 import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/ui/design.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
@@ -372,13 +373,13 @@ void main() {
   }
 
   String cpuValue(WidgetTester tester) => tester
-      .widget<Text>(
+      .widget<ValueText>(
         find.descendant(
           of: find.byKey(const Key('chart-cpu')),
           matching: find.byKey(const Key('chart-value')),
         ),
       )
-      .data!;
+      .value;
 
   for (final range in ['15 min', '1 h']) {
     testWidgets('$range: the marker and value follow every sample', (

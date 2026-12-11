@@ -317,6 +317,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen oder Strg + Mausrad.';
 
   @override
+  String get selectMomentHintTouch =>
+      'Tippe auf ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen.';
+
+  @override
+  String get timelineSliderLabel => 'Position im Verlauf';
+
+  @override
+  String appGroupCount(int count) {
+    return ' ($count)';
+  }
+
+  @override
   String get diskActivityTitle => 'Datenträgeraktivität (alle Laufwerke)';
 
   @override
@@ -2147,7 +2159,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get actionAffinity => 'CPU-Kerne …';
+  String get actionAffinity => 'CPU-Kerne…';
 
   @override
   String affinityTitle(String name) {
@@ -2192,7 +2204,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get coresActivityHint =>
-      'Jedes Kästchen ist ein logischer Kern: Je voller es ist, desto mehr hat dieser Prozess davon in der letzten Sekunde genutzt. Blasse Kerne sind für ihn nicht erlaubt (siehe CPU-Kerne …).';
+      'Jedes Kästchen ist ein logischer Kern: Je voller es ist, desto mehr hat dieser Prozess davon in der letzten Sekunde genutzt. Blasse Kerne sind für ihn nicht erlaubt (siehe CPU-Kerne…).';
 
   @override
   String get coresWindowsHint =>

@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
+import 'stable_controls.dart';
 import 'process_actions_test.dart' show FakeActions;
 
 const mb = 1 << 20;
@@ -446,7 +447,7 @@ void main() {
       await pumpPage(tester);
       expect(source.autoScan, isEmpty);
       expect(find.text('Last analysed Dec 8 03:00'), findsOneWidget);
-      expect(find.text('Being analysed in the background …'), findsOneWidget);
+      expect(find.text('Being analysed in the background…'), findsOneWidget);
 
       await tester.scrollUntilVisible(
         find.byKey(const Key('storage-auto-scan-hourly')),
@@ -758,7 +759,7 @@ void main() {
       '/': [AnalysisInfo(id: 9, atMs: nowMs, totalBytes: 312 * gb)],
     };
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     expect(find.byKey(const Key('storage-stored-note')), findsNothing);
@@ -775,7 +776,7 @@ void main() {
 
   testWidgets('shows progress, then the largest folders first', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     expect(source.scans, ['/']);
     expect(find.byKey(const Key('storage-scanning')), findsOneWidget);
@@ -820,7 +821,7 @@ void main() {
 
   testWidgets('drills down and back up', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
 
@@ -852,7 +853,7 @@ void main() {
   ) async {
     // A short window, so the folder rows are below the summary and map.
     await pumpPage(tester, size: const Size(1200, 500));
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
 
@@ -882,7 +883,7 @@ void main() {
 
   testWidgets('a map of the folder opens what is clicked', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
 
@@ -905,7 +906,7 @@ void main() {
 
   testWidgets('lists the largest files and opens their folder', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Largest files'));
@@ -921,7 +922,7 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Clean up'));
@@ -944,7 +945,7 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Clean up'));
@@ -1004,7 +1005,7 @@ void main() {
   testWidgets('says when there is nothing to clean up', (tester) async {
     source.suggestions = [];
     await pumpPage(tester, size: const Size(360, 800));
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Clean up'));
@@ -1017,7 +1018,7 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await tester.tap(find.byKey(const Key('storage-cancel')));
     expect(source.cancels, 1);
@@ -1038,12 +1039,12 @@ void main() {
     expect(find.text('That is a file, not a folder.'), findsOneWidget);
     await tester.tap(find.byKey(const Key('storage-new')));
     await tester.pumpAndSettle();
-    expect(find.text('Analyze'), findsNWidgets(2));
+    expect(find.text('Analyse'), findsNWidgets(2));
   });
 
   testWidgets('a replaced result is not shown stale', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     source.generation = 2; // another scan replaced it
@@ -1054,7 +1055,7 @@ void main() {
 
   testWidgets('shows what grew since the previous analysis', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Changes'));
@@ -1105,7 +1106,7 @@ void main() {
   ) async {
     source.changesInfo = null;
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Changes'));
@@ -1160,7 +1161,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Storage'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     // To the overview (which has no live panel) and back.
     await tester.tap(find.byTooltip('Overview'));
@@ -1206,5 +1207,48 @@ void main() {
     expect(source.volumeReads, 1);
     expect(find.text('Was belegt den Speicherplatz?'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('time span, analysis and file order stay in place (L1)', (
+    tester,
+  ) async {
+    source
+      ..spaceOf = {
+        '/': [spacePoint(200, 290), spacePoint(100, 300), spacePoint(2, 312)],
+      }
+      ..analysed = {'/': nowMs - hourMs}
+      ..analysesOf = {
+        '/': [AnalysisInfo(id: 1, atMs: nowMs - hourMs, totalBytes: 300 * gb)],
+      }
+      ..recentFilesOf = {
+        '/': [
+          RecentFileInfo(
+            path: '/home/me/Downloads/game.iso',
+            bytes: 8 * gb,
+            changedMs: nowMs - 30 * hourMs,
+            exists: true,
+            isCache: false,
+          ),
+        ],
+      };
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('storage-history-open-/')));
+    await tester.pumpAndSettle();
+    await expectStableSegments(
+      tester,
+      find.byKey(const Key('storage-history-tabs')),
+    );
+    await expectStableSegments(
+      tester,
+      find.byKey(const Key('storage-files-sort')),
+    );
+    await tester.tap(find.byKey(const Key('storage-history-back')));
+    await tester.pumpAndSettle();
+    for (final key in ['storage-space-range', 'storage-auto-scan']) {
+      final toggle = find.byKey(Key(key));
+      await tester.scrollUntilVisible(toggle, 200);
+      await tester.pumpAndSettle();
+      await expectStableSegments(tester, toggle);
+    }
   });
 }

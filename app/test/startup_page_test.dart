@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
+import 'stable_controls.dart';
 import 'process_actions_test.dart' show FakeActions;
 
 StartupEntry entry(
@@ -284,5 +285,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(source.lists, 1);
     expect(find.text('Chat'), findsOneWidget);
+  });
+
+  testWidgets('"programs / services" stays in place (L1)', (tester) async {
+    await pumpPage(tester);
+    await expectStableSegments(tester, find.byKey(const Key('startup-tabs')));
   });
 }

@@ -15,7 +15,9 @@ import '../model/process_columns.dart';
 import '../model/process_search.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
+import 'app_theme.dart';
 import 'chart_colors.dart';
+import 'design.dart';
 import 'export_dialog.dart';
 import 'process_colors.dart';
 import 'process_details_sheet.dart';
@@ -384,15 +386,28 @@ class _ProcessesPageState extends State<ProcessesPage> {
             final width = constraints.maxWidth;
             // Room for the view labels and the count beside the search.
             final compact = width < 840;
+            // A phone: no program icon and no "⋮" (long-press opens the
+            // menu), and no empty expander slot in the flat list, so the
+            // name keeps room to be read (design review P6).
+            final narrow = width < Breakpoints.medium;
+            final layout = _RowLayout(
+              narrow: narrow,
+              expanders: !narrow || _view != ProcessView.list,
+            );
             final columns = _columns.fitting(
-              width - _Cols.fixed - _Cols.minName,
+              width - layout.fixed - (narrow ? 120 : _Cols.minName),
               unavailable: unavailable,
             );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.lg,
+                    Space.lg,
+                    Space.lg,
+                    Space.sm,
+                  ),
                   child: _toolbar(
                     l10n,
                     width: width,
@@ -411,6 +426,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
                   onSecondaryTapUp: (d) =>
                       _columnsMenu.open(position: d.localPosition),
                   child: _HeaderRow(
+                    layout: layout,
                     columns: columns,
                     sortKey: _sortKey,
                     descending: _descending,
@@ -452,6 +468,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
                                       itemCount: shown.length,
                                       itemExtent: _rowExtent,
                                       itemBuilder: (context, i) => _ProcessRow(
+                                        layout: layout,
                                         row: shown[i],
                                         columns: columns,
                                         search: search,
@@ -492,10 +509,17 @@ class _ProcessesPageState extends State<ProcessesPage> {
   }) {
     final controls = [
       _viewButtons(l10n, compact),
-      const SizedBox(width: 4),
+      const SizedBox(width: Space.xs),
       _columnsButton(l10n, columns, unavailable),
       IconButton(
         key: const Key('process-export'),
+        // As high as the field and the toggle beside it (V2).
+        constraints: BoxConstraints.tightFor(
+          width: ControlSize.of(context),
+          height: ControlSize.of(context),
+        ),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
         tooltip: l10n.exportButton,
         icon: const Icon(Icons.file_download_outlined),
         onPressed: () => _export(search),
@@ -512,11 +536,11 @@ class _ProcessesPageState extends State<ProcessesPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _searchField(l10n),
-          const SizedBox(height: 8),
+          const SizedBox(height: Space.sm),
           Row(
             children: [
               ...controls,
-              const SizedBox(width: 8),
+              const SizedBox(width: Space.sm),
               Expanded(child: countText),
             ],
           ),
@@ -526,9 +550,9 @@ class _ProcessesPageState extends State<ProcessesPage> {
     return Row(
       children: [
         Expanded(child: _searchField(l10n)),
-        const SizedBox(width: 12),
+        const SizedBox(width: Space.md),
         ...controls,
-        if (!compact) ...[const SizedBox(width: 8), countText],
+        if (!compact) ...[const SizedBox(width: Space.sm), countText],
       ],
     );
   }
@@ -543,9 +567,12 @@ class _ProcessesPageState extends State<ProcessesPage> {
       focusNode: _searchFocus,
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: const Icon(Icons.search, size: 18),
         hintText: l10n.searchProcessesHint,
         isDense: true,
+        // As high as the toggles and buttons beside it (V2).
+        constraints: BoxConstraints.tightFor(height: ControlSize.of(context)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.md),
         border: const OutlineInputBorder(),
         // Always there, so the field doesn't change size while typing.
         suffixIcon: IconButton(
@@ -559,31 +586,20 @@ class _ProcessesPageState extends State<ProcessesPage> {
   );
 
   Widget _viewButtons(AppLocalizations l10n, bool compact) =>
-      SegmentedButton<ProcessView>(
+      SegmentedToggle<ProcessView>(
         key: const Key('process-view'),
-        showSelectedIcon: false,
-        segments: [
-          ButtonSegment(
-            value: ProcessView.list,
-            icon: const Icon(Icons.view_list),
-            label: compact ? null : Text(l10n.viewList),
-            tooltip: compact ? l10n.viewList : null,
+        compact: compact,
+        options: [
+          ToggleOption(ProcessView.list, l10n.viewList, icon: Icons.view_list),
+          ToggleOption(
+            ProcessView.tree,
+            l10n.viewTree,
+            icon: Icons.account_tree,
           ),
-          ButtonSegment(
-            value: ProcessView.tree,
-            icon: const Icon(Icons.account_tree),
-            label: compact ? null : Text(l10n.viewTree),
-            tooltip: compact ? l10n.viewTree : null,
-          ),
-          ButtonSegment(
-            value: ProcessView.apps,
-            icon: const Icon(Icons.apps),
-            label: compact ? null : Text(l10n.viewApps),
-            tooltip: compact ? l10n.viewApps : null,
-          ),
+          ToggleOption(ProcessView.apps, l10n.viewApps, icon: Icons.apps),
         ],
-        selected: {_view},
-        onSelectionChanged: (s) => _setView(s.single),
+        selected: _view,
+        onChanged: _setView,
       );
 
   Widget _columnsButton(
@@ -603,6 +619,12 @@ class _ProcessesPageState extends State<ProcessesPage> {
     ],
     builder: (context, controller, _) => IconButton(
       key: const Key('process-columns'),
+      constraints: BoxConstraints.tightFor(
+        width: ControlSize.of(context),
+        height: ControlSize.of(context),
+      ),
+      padding: EdgeInsets.zero,
+      iconSize: 20,
       tooltip: l10n.columnsButton,
       icon: const Icon(Icons.view_column_outlined),
       isSelected: controller.isOpen,
@@ -656,21 +678,31 @@ class _ColumnEditor extends StatelessWidget {
     return SizedBox(
       width: 320,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+        padding: const EdgeInsets.fromLTRB(
+          Space.sm,
+          Space.sm,
+          Space.sm,
+          Space.xs,
+        ),
         child: Column(
           key: const Key('column-editor'),
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: Space.sm),
               child: Text(
                 l10n.columnsButton,
                 style: theme.textTheme.titleSmall,
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+              padding: const EdgeInsets.fromLTRB(
+                Space.sm,
+                Space.xxs,
+                Space.sm,
+                Space.iconGap,
+              ),
               child: Text(l10n.columnsHint, style: muted),
             ),
             for (final (i, c) in order.indexed)
@@ -741,6 +773,26 @@ class _ColumnEditor extends StatelessWidget {
   }
 }
 
+/// Which fixed parts a row has, shared by the header and the rows.
+@immutable
+class _RowLayout {
+  const _RowLayout({required this.narrow, required this.expanders});
+
+  /// A phone: no program icon, no "⋮".
+  final bool narrow;
+
+  /// Rows can be expanded (tree and apps views, or any wide window, so the
+  /// names stay where they are when switching views there).
+  final bool expanders;
+
+  double get toggle => expanders ? _Cols.toggle : 0;
+  double get icon => narrow ? 0 : _Cols.icon;
+  double get menu => narrow ? 0 : _Cols.menu;
+
+  /// Everything in a row besides the name and the configurable columns.
+  double get fixed => 32 + toggle + icon + _Cols.swatch + menu;
+}
+
 /// Column widths shared by the header and the rows (see
 /// [ProcessColumn.width] for the configurable ones).
 class _Cols {
@@ -753,10 +805,7 @@ class _Cols {
   /// The app's colour dot and its gap to the name.
   static const swatch = 14.0;
   static const menu = 36.0;
-  static const padding = EdgeInsets.symmetric(horizontal: 16);
-
-  /// Everything in a row besides the name and the configurable columns.
-  static const fixed = 32 + toggle + icon + swatch + menu;
+  static const padding = EdgeInsets.symmetric(horizontal: Space.lg);
 
   /// Room the name keeps before optional columns are left out.
   static const minName = 200.0;
@@ -764,6 +813,7 @@ class _Cols {
 
 class _HeaderRow extends StatelessWidget {
   const _HeaderRow({
+    required this.layout,
     required this.columns,
     required this.sortKey,
     required this.descending,
@@ -771,6 +821,7 @@ class _HeaderRow extends StatelessWidget {
     required this.frozen,
   });
 
+  final _RowLayout layout;
   final List<ProcessColumn> columns;
   final ProcessSortKey sortKey;
   final bool descending;
@@ -793,7 +844,7 @@ class _HeaderRow extends StatelessWidget {
         key: Key('sort-${key.name}'),
         onTap: () => onSort(key),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: Space.sm),
           child: Row(
             mainAxisAlignment: width == null
                 ? MainAxisAlignment.start
@@ -829,17 +880,17 @@ class _HeaderRow extends StatelessWidget {
       padding: _Cols.padding,
       child: Row(
         children: [
-          const SizedBox(width: _Cols.toggle + _Cols.icon + _Cols.swatch),
+          SizedBox(width: layout.toggle + layout.icon + _Cols.swatch),
           cell(l10n.columnName, ProcessSortKey.name),
           if (frozen)
             Tooltip(
               message: l10n.sortingPausedTooltip,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: Space.sm),
                 child: Row(
                   children: [
                     const Icon(Icons.pause, size: 14),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: Space.xxs),
                     Text(
                       l10n.sortingPaused,
                       key: const Key('sorting-paused'),
@@ -858,7 +909,7 @@ class _HeaderRow extends StatelessWidget {
                   ? (windows ? l10n.notInRamHint : l10n.swapColumnHint)
                   : null,
             ),
-          const SizedBox(width: _Cols.menu),
+          SizedBox(width: layout.menu),
         ],
       ),
     );
@@ -867,6 +918,7 @@ class _HeaderRow extends StatelessWidget {
 
 class _ProcessRow extends StatelessWidget {
   const _ProcessRow({
+    required this.layout,
     required this.row,
     required this.columns,
     required this.search,
@@ -881,6 +933,8 @@ class _ProcessRow extends StatelessWidget {
 
   /// The row belongs to the app highlighted in all charts.
   final bool focused;
+
+  final _RowLayout layout;
 
   final ProcessRow row;
   final List<ProcessColumn> columns;
@@ -905,13 +959,17 @@ class _ProcessRow extends StatelessWidget {
         ? l10n.appGroupLabel(r.label, r.childCount)
         : r.label;
 
+    // Equally wide digits, so values don't wiggle while they change (L4).
+    final figures = text?.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     Widget right(String value) => Text(
       value,
       textAlign: TextAlign.right,
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.fade,
-      style: text,
+      style: figures,
     );
     String rate(int bytes) =>
         bytes == 0 ? '–' : l10n.perSecond(formatBytes(bytes, locale));
@@ -952,8 +1010,9 @@ class _ProcessRow extends StatelessWidget {
         : text;
     return Material(
       key: Key('row-${r.key}'),
+      // The accent marks the selection, as everywhere (V7).
       color: selected
-          ? scheme.secondaryContainer
+          ? scheme.primary.withValues(alpha: 0.14)
           : focused
           ? ProcessColors.of(context, r.iconName).withValues(alpha: 0.14)
           : Colors.transparent,
@@ -973,8 +1032,8 @@ class _ProcessRow extends StatelessWidget {
               children: [
                 SizedBox(width: r.depth * _Cols.indent),
                 SizedBox(
-                  width: _Cols.toggle,
-                  child: r.expandable
+                  width: layout.toggle,
+                  child: r.expandable && layout.expanders
                       ? IconButton(
                           key: Key('toggle-${r.key}'),
                           iconSize: 18,
@@ -990,8 +1049,10 @@ class _ProcessRow extends StatelessWidget {
                         )
                       : null,
                 ),
-                ProcessIcon(name: r.iconName, exePath: r.iconExePath),
-                const SizedBox(width: _Cols.icon - 18),
+                if (!layout.narrow) ...[
+                  ProcessIcon(name: r.iconName, exePath: r.iconExePath),
+                  const SizedBox(width: _Cols.icon - 18),
+                ],
                 ProcessSwatch(name: r.iconName),
                 const SizedBox(width: _Cols.swatch - 8),
                 Expanded(
@@ -1011,26 +1072,28 @@ class _ProcessRow extends StatelessWidget {
                 ),
                 for (final c in columns)
                   SizedBox(width: c.width, child: cell(c)),
-                SizedBox(
-                  width: _Cols.menu,
-                  child: Builder(
-                    builder: (context) => IconButton(
-                      key: Key('row-menu-${r.key}'),
-                      iconSize: 18,
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      tooltip: l10n.moreActions,
-                      icon: const Icon(Icons.more_vert),
-                      onPressed: () {
-                        final box = context.findRenderObject()! as RenderBox;
-                        onMenu(
-                          r,
-                          box.localToGlobal(box.size.center(Offset.zero)),
-                        );
-                      },
+                if (!layout.narrow)
+                  SizedBox(
+                    width: _Cols.menu,
+                    child: Builder(
+                      builder: (context) => IconButton(
+                        key: Key('row-menu-${r.key}'),
+                        iconSize: 18,
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        tooltip: l10n.moreActions,
+                        color: AppTokens.of(context).muted,
+                        icon: const Icon(Icons.more_vert),
+                        onPressed: () {
+                          final box = context.findRenderObject()! as RenderBox;
+                          onMenu(
+                            r,
+                            box.localToGlobal(box.size.center(Offset.zero)),
+                          );
+                        },
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -1182,28 +1245,35 @@ class _BarCell extends StatelessWidget {
   final Color color;
   final String label;
 
+  static const _barHeight = 3.0;
+  static const _barGap = 2.0;
+
   @override
   Widget build(BuildContext context) {
     final colors = ChartColors.of(context);
+    // The bar hangs below the value without lifting it: the value stays on
+    // the same line as the other cells of the row (V9).
     return Padding(
-      padding: const EdgeInsets.only(left: 12),
+      padding: const EdgeInsets.only(left: Space.md),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          const SizedBox(height: _barGap + _barHeight),
           Text(
             label,
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.fade,
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: _barGap),
           ClipRRect(
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(Space.xxs),
             child: LinearProgressIndicator(
               value: fraction.clamp(0, 1).toDouble(),
-              minHeight: 3,
+              minHeight: _barHeight,
               color: color,
               backgroundColor: colors.grid,
             ),

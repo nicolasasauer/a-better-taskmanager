@@ -9,6 +9,7 @@ import '../util/format.dart';
 import 'chart_colors.dart';
 import 'dashboard_page.dart';
 import 'live_area_chart.dart';
+import 'design.dart';
 
 /// Width of the live panel.
 const livePanelWidth = 232.0;
@@ -45,7 +46,12 @@ class LivePanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 0),
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              Space.lg,
+              Space.sm,
+              Space.xs,
+              0,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -89,7 +95,7 @@ class LivePanel extends StatelessWidget {
     final gpu = gpus == null ? null : GpuPoint.of(0, gpus);
     final disk = controller.disk;
     return ListView(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: Space.sm),
       children: [
         _LiveEntry(
           key: const Key('live-cpu'),
@@ -181,7 +187,12 @@ class _LiveEntry extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.sm,
+          Space.lg,
+          Space.sm,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -195,7 +206,7 @@ class _LiveEntry extends StatelessWidget {
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: Space.iconGap),
                 Expanded(
                   child: Text(
                     label,
@@ -211,7 +222,7 @@ class _LiveEntry extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.xs),
             SizedBox(
               height: 36,
               child: CustomPaint(

@@ -13,7 +13,9 @@ import '../model/process_actions.dart';
 import '../model/process_history.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
+import 'app_theme.dart';
 import 'chart_colors.dart';
+import 'design.dart';
 import 'process_colors.dart';
 import 'process_icon.dart';
 import 'process_menu.dart';
@@ -33,15 +35,22 @@ Future<void> showProcessDetails(
     barrierDismissible: true,
     barrierLabel: l10n.close,
     barrierColor: Colors.black26,
-    transitionDuration: const Duration(milliseconds: 200),
+    transitionDuration: Motion.of(context, Motion.normal),
     pageBuilder: (context, _, _) {
       final width = MediaQuery.sizeOf(context).width;
+      final tokens = AppTokens.of(context);
       return Align(
         alignment: Alignment.centerRight,
-        child: SizedBox(
+        child: Container(
           width: width < 600 ? width : math.min(520, width),
+          // Floats above the page: the one shadow of floating things and a
+          // line on its open edge (V6).
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: tokens.border)),
+            boxShadow: Elevation.floating(Theme.of(context).brightness),
+          ),
           child: Material(
-            elevation: 8,
+            color: tokens.panel,
             child: ProcessDetailsSheet(
               process: process,
               controller: controller,
@@ -56,7 +65,7 @@ Future<void> showProcessDetails(
       position: Tween(
         begin: const Offset(1, 0),
         end: Offset.zero,
-      ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+      ).animate(CurvedAnimation(parent: animation, curve: Motion.enter)),
       child: child,
     ),
   );
@@ -309,11 +318,16 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
                   Expanded(
                     child: ListView(
                       key: const Key('details-body'),
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.lg,
+                        Space.sm,
+                        Space.lg,
+                        Space.xl,
+                      ),
                       children: [
                         // Always the same height, so nothing below moves.
                         SizedBox(
-                          height: 24,
+                          height: Space.xl,
                           child: ended
                               ? Text(
                                   l10n.detailsEnded,
@@ -326,11 +340,13 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
                               : null,
                         ),
                         _liveValues(context, current ?? _process, ended),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: Space.xl),
                         _cores(context, current ?? _process, ended),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: Space.xl),
                         _actionButtons(context, ended),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: Space.lg),
+                        const Divider(),
+                        const SizedBox(height: Space.sm),
                         ..._infoRows(context, all ?? const []),
                       ],
                     ),
@@ -355,11 +371,16 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
       _ => null,
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.md,
+        Space.sm,
+        Space.md,
+      ),
       child: Row(
         children: [
           ProcessIcon(name: _process.name, exePath: _process.exePath, size: 32),
-          const SizedBox(width: 12),
+          const SizedBox(width: Space.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -367,7 +388,7 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
                 Row(
                   children: [
                     ProcessSwatch(name: _process.name, size: 10),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: Space.sm),
                     Flexible(
                       child: Text(
                         _process.name,
@@ -431,11 +452,10 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          l10n.detailsHistory('$minutes'),
-          style: Theme.of(context).textTheme.labelMedium
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          l10n.detailsHistory('$minutes').toUpperCase(),
+          style: AppText.tileHeading(context),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: Space.sm),
         Row(
           children: [
             Expanded(
@@ -449,7 +469,7 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
                 spanMs: widget.controller.retention.inMilliseconds,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: Space.lg),
             Expanded(
               child: _SparkTile(
                 key: const Key('details-memory'),
@@ -463,7 +483,7 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.md),
         Row(
           children: [
             Expanded(
@@ -472,7 +492,7 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
                 value: dash(l10n.perSecond(formatBytes(disk, locale))),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: Space.lg),
             Expanded(
               child: _ValueTile(
                 label: windows ? l10n.columnNotInRam : l10n.columnSwap,
@@ -509,8 +529,11 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
       children: [
         Row(
           children: [
-            Text(l10n.detailsCores, style: muted),
-            const SizedBox(width: 4),
+            Text(
+              l10n.detailsCores.toUpperCase(),
+              style: AppText.tileHeading(context),
+            ),
+            const SizedBox(width: Space.xs),
             Tooltip(
               message: l10n.coresActivityHint,
               child: Icon(
@@ -523,14 +546,14 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
             Text(
               ended ? '–' : l10n.coresBusy(busy, '$total'),
               key: const Key('details-cores-busy'),
-              style: theme.textTheme.bodyMedium,
+              style: AppText.caption(context),
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: Space.sm),
         Wrap(
-          spacing: 3,
-          runSpacing: 3,
+          spacing: Space.xs,
+          runSpacing: Space.xs,
           children: [
             for (var i = 0; i < total; i++)
               _CoreCell(
@@ -552,7 +575,7 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
         if (_threadsKnown == false ||
             (_threadsKnown == null &&
                 defaultTargetPlatform == TargetPlatform.windows)) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: Space.sm),
           Text(
             l10n.coresWindowsHint,
             key: const Key('details-cores-note'),
@@ -565,7 +588,6 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
 
   Widget _actionButtons(BuildContext context, bool ended) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final p = _process;
     // Suspending this app or a system process would freeze the computer
     // (or this window) with no way to resume from here.
@@ -574,59 +596,91 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
     final suspended = _info?.state == ProcessRunState.suspended;
     final enabled = !ended && !_busy;
     final path = _info?.exePath ?? p.exePath;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    // Two groups (H4): looking things up first, then what changes the
+    // process – with "End process" last and apart from the rest.
+    final look = [
+      if (path != null)
+        OutlinedButton.icon(
+          key: const Key('details-reveal'),
+          onPressed: _busy ? null : () => _reveal(path),
+          icon: const Icon(Icons.folder_open_outlined),
+          label: Text(l10n.actionReveal),
+        ),
+      OutlinedButton.icon(
+        key: const Key('details-look-up'),
+        onPressed: _busy ? null : _lookUp,
+        icon: const Icon(Icons.travel_explore),
+        label: Text(l10n.actionLookUp),
+      ),
+      if (widget.onShowConnections != null)
+        OutlinedButton.icon(
+          key: const Key('details-connections'),
+          onPressed: enabled
+              ? () {
+                  Navigator.of(context).maybePop();
+                  widget.onShowConnections!(p.pid);
+                }
+              : null,
+          icon: const Icon(Icons.lan_outlined),
+          label: Text(l10n.actionShowConnections),
+        ),
+    ];
+    final change = [
+      Tooltip(
+        message: l10n.suspendHint,
+        child: OutlinedButton.icon(
+          key: const Key('details-suspend'),
+          onPressed: mayPause && !_busy ? _toggleSuspend : null,
+          icon: Icon(suspended ? Icons.play_arrow : Icons.pause),
+          // As wide as the longer label, so "Suspend" ↔ "Resume" moves
+          // nothing (L1).
+          label: Stack(
+            children: [
+              for (final (shown, text) in [
+                (!suspended, l10n.actionSuspend),
+                (suspended, l10n.actionResume),
+              ])
+                Visibility(
+                  visible: shown,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Text(text),
+                ),
+            ],
+          ),
+        ),
+      ),
+      OutlinedButton.icon(
+        key: const Key('details-affinity'),
+        onPressed: enabled ? _chooseCores : null,
+        icon: const Icon(Icons.memory),
+        label: Text(l10n.actionAffinity),
+      ),
+    ];
+    final end = FilledButton.tonalIcon(
+      key: const Key('details-end'),
+      // Marked, not shouting: the critical tone on a light tint of it.
+      style: FilledButton.styleFrom(
+        backgroundColor: ToneColors.of(
+          context,
+          Tone.critical,
+        ).withValues(alpha: 0.14),
+        foregroundColor: ToneColors.of(context, Tone.critical),
+      ),
+      onPressed: enabled ? _end : null,
+      icon: const Icon(Icons.close),
+      label: Text(l10n.actionEndProcess),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Tooltip(
-          message: l10n.suspendHint,
-          child: OutlinedButton.icon(
-            key: const Key('details-suspend'),
-            onPressed: mayPause && !_busy ? _toggleSuspend : null,
-            icon: Icon(suspended ? Icons.play_arrow : Icons.pause),
-            label: Text(suspended ? l10n.actionResume : l10n.actionSuspend),
-          ),
-        ),
-        OutlinedButton.icon(
-          key: const Key('details-affinity'),
-          onPressed: enabled ? _chooseCores : null,
-          icon: const Icon(Icons.memory),
-          label: Text(l10n.actionAffinity),
-        ),
-        if (path != null)
-          OutlinedButton.icon(
-            key: const Key('details-reveal'),
-            onPressed: _busy ? null : () => _reveal(path),
-            icon: const Icon(Icons.folder_open_outlined),
-            label: Text(l10n.actionReveal),
-          ),
-        OutlinedButton.icon(
-          key: const Key('details-look-up'),
-          onPressed: _busy ? null : _lookUp,
-          icon: const Icon(Icons.travel_explore),
-          label: Text(l10n.actionLookUp),
-        ),
-        if (widget.onShowConnections != null)
-          OutlinedButton.icon(
-            key: const Key('details-connections'),
-            onPressed: enabled
-                ? () {
-                    Navigator.of(context).maybePop();
-                    widget.onShowConnections!(p.pid);
-                  }
-                : null,
-            icon: const Icon(Icons.lan_outlined),
-            label: Text(l10n.actionShowConnections),
-          ),
-        OutlinedButton.icon(
-          key: const Key('details-end'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: theme.colorScheme.error,
-          ),
-          onPressed: enabled ? _end : null,
-          icon: const Icon(Icons.close),
-          label: Text(l10n.actionEndProcess),
-        ),
+        Wrap(spacing: Space.sm, runSpacing: Space.sm, children: look),
+        const SizedBox(height: Space.sm),
+        Wrap(spacing: Space.sm, runSpacing: Space.sm, children: change),
+        // Apart from the harmless ones, on a row of its own.
+        const SizedBox(height: Space.lg),
+        end,
       ],
     );
   }
@@ -754,7 +808,7 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
   }
 }
 
-/// A label and a value. The value reads "Reading …" until loaded and "Not
+/// A label and a value. The value reads "Reading…" until loaded and "Not
 /// readable" when the system keeps it back; always at least one line high.
 class _InfoRow extends StatelessWidget {
   const _InfoRow({
@@ -838,7 +892,7 @@ class _InfoRow extends StatelessWidget {
           ),
         ),
         if (hint != null) ...[
-          const SizedBox(width: 4),
+          const SizedBox(width: Space.xs),
           Tooltip(
             message: hint!,
             child: Icon(
@@ -877,7 +931,7 @@ class _InfoRow extends StatelessWidget {
         // Narrow sheets put the label above the value.
         final stacked = constraints.maxWidth < 400;
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: Space.xxs),
           child: stacked
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -892,18 +946,18 @@ class _InfoRow extends StatelessWidget {
                   ],
                 )
               : ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 32),
+                  constraints: const BoxConstraints(minHeight: 28),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: SizedBox(width: 140, child: labelWidget),
+                        padding: const EdgeInsets.only(top: Space.xs),
+                        child: SizedBox(width: 128, child: labelWidget),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: Space.md),
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.only(top: 6),
+                          padding: const EdgeInsets.only(top: Space.xs),
                           child: text,
                         ),
                       ),
@@ -994,29 +1048,33 @@ class _CoreCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A filled track with the use rising in it; no outline, no motion on
+    // each new value (M2).
     return Tooltip(
       message: tooltip,
       child: Opacity(
-        opacity: allowed ? 1 : 0.3,
+        opacity: allowed ? 1 : 0.35,
         child: Container(
           width: size,
           height: size,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(color: allowed ? color : track),
+            borderRadius: BorderRadius.circular(Space.xxs),
+            color: track,
           ),
           alignment: Alignment.bottomCenter,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            height: size * use,
-            color: color.withValues(alpha: 0.75),
-          ),
+          child: Container(height: size * use, color: color),
         ),
       ),
     );
   }
 }
+
+/// The live values of the details: the number font, a size below the
+/// overview's tiles.
+TextStyle? _valueStyle(BuildContext context) =>
+    numberStyle(Theme.of(context).textTheme.titleMedium)
+        ?.copyWith(fontSize: 16, fontWeight: FontWeight.w500);
 
 class _ValueTile extends StatelessWidget {
   const _ValueTile({required this.label, required this.value});
@@ -1026,17 +1084,12 @@ class _ValueTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        Text(value, style: theme.textTheme.titleMedium),
+        Text(label, style: AppText.caption(context)),
+        const SizedBox(height: Space.xxs),
+        ValueText(value, style: _valueStyle(context)),
       ],
     );
   }
@@ -1063,7 +1116,6 @@ class _SparkTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1074,19 +1126,13 @@ class _SparkTile extends StatelessWidget {
               height: 8,
               decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
+            const SizedBox(width: Space.iconGap),
+            Expanded(child: Text(label, style: AppText.caption(context))),
           ],
         ),
-        Text(value, style: theme.textTheme.titleMedium),
-        const SizedBox(height: 4),
+        const SizedBox(height: Space.xxs),
+        ValueText(value, style: _valueStyle(context)),
+        const SizedBox(height: Space.xs),
         SizedBox(
           height: 48,
           width: double.infinity,
@@ -1197,7 +1243,7 @@ class _AffinityDialogState extends State<AffinityDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(l10n.affinityHint),
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.sm),
               CheckboxListTile(
                 key: const Key('affinity-all'),
                 contentPadding: EdgeInsets.zero,
@@ -1213,8 +1259,8 @@ class _AffinityDialogState extends State<AffinityDialog> {
                 }),
               ),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: Space.iconGap,
+                runSpacing: Space.iconGap,
                 children: [
                   for (var i = 0; i < widget.total; i++)
                     FilterChip(

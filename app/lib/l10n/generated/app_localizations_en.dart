@@ -316,6 +316,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Click a chart to see which processes were busy at that moment; drag across it or use Ctrl + mouse wheel to zoom in.';
 
   @override
+  String get selectMomentHintTouch =>
+      'Tap a chart to see which processes were busy at that moment; drag across it to zoom in.';
+
+  @override
+  String get timelineSliderLabel => 'Position in the history';
+
+  @override
+  String appGroupCount(int count) {
+    return ' ($count)';
+  }
+
+  @override
   String get diskActivityTitle => 'Disk activity (all drives)';
 
   @override
@@ -1372,10 +1384,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get storageAnalyze => 'Analyze';
+  String get storageAnalyze => 'Analyse';
 
   @override
-  String get storageChooseFolder => 'Analyze a folder…';
+  String get storageChooseFolder => 'Analyse a folder…';
 
   @override
   String storageScanning(String files, String size) {
@@ -1454,13 +1466,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageStale =>
-      'The result is no longer available. Analyze again.';
+      'The result is no longer available. Analyse again.';
 
   @override
-  String get storageNoVolumes => 'No drives found. Analyze a folder instead.';
+  String get storageNoVolumes => 'No drives found. Analyse a folder instead.';
 
   @override
-  String get storageNewScan => 'Analyze something else';
+  String get storageNewScan => 'Analyse something else';
 
   @override
   String storageShare(String percent) {
@@ -1648,7 +1660,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageChangesFirst =>
-      'This first analysis of the folder is now remembered. Analyze it again later – in a few days, say – to see which folders grew and where caches filled up.';
+      'This first analysis of the folder is now remembered. Analyse it again later – in a few days, say – to see which folders grew and where caches filled up.';
 
   @override
   String storageChangesNone(String size) {
@@ -1842,7 +1854,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cleanupOutdated =>
-      'This result is no longer current – analyze again.';
+      'This result is no longer current – analyse again.';
 
   @override
   String get cleanupFailed => 'Couldn\'t clean this up.';
@@ -2022,7 +2034,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get detailsEnded => 'This process has ended.';
 
   @override
-  String get detailsLoading => 'Reading …';
+  String get detailsLoading => 'Reading…';
 
   @override
   String get detailsNotReadable => 'Not readable';
@@ -2133,7 +2145,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get actionAffinity => 'CPU cores …';
+  String get actionAffinity => 'CPU cores…';
 
   @override
   String affinityTitle(String name) {
@@ -2178,7 +2190,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get coresActivityHint =>
-      'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores …).';
+      'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores…).';
 
   @override
   String get coresWindowsHint =>
@@ -2541,7 +2553,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get storageAnalysingNow => 'Being analysed in the background …';
+  String get storageAnalysingNow => 'Being analysed in the background…';
 
   @override
   String storageAnalysedAt(String time) {
@@ -2577,7 +2589,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'After the next analysis, the folders that grew show here.';
 
   @override
-  String get storageHistoryAll => 'New files and all changes …';
+  String get storageHistoryAll => 'New files and all changes…';
 
   @override
   String get storageHistoryBack => 'Drives';

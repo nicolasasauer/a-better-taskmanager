@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/capabilities.dart';
+import 'design.dart';
 
 /// Opens the page that shows what works on this computer.
 Future<void> showCapabilitiesPage(
@@ -121,18 +122,18 @@ class _CapabilitiesPageState extends State<CapabilitiesPage> {
 
     final children = <Widget>[
       Text(l10n.capTitle, style: theme.textTheme.headlineSmall),
-      const SizedBox(height: 4),
+      const SizedBox(height: Space.xs),
       Text(l10n.capIntro, style: secondary),
-      const SizedBox(height: 8),
+      const SizedBox(height: Space.sm),
       // Reserved, so the content doesn't jump while checking.
       SizedBox(
         height: 4,
         child: _checking ? const LinearProgressIndicator() : null,
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: Space.sm),
       if (report != null) ...[
         _RightsCard(report: report, os: os),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
         if (_agent case final agent?)
           _AgentCard(
             agent: agent,
@@ -142,7 +143,7 @@ class _CapabilitiesPageState extends State<CapabilitiesPage> {
             onInstall: () => _agentAction(install: true),
             onRemove: () => _agentAction(install: false),
           ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Space.md),
         Text(
           l10n.capSummary(
             _count(report, CapabilityStatus.available),
@@ -152,7 +153,7 @@ class _CapabilitiesPageState extends State<CapabilitiesPage> {
           key: const Key('cap-summary'),
           style: theme.textTheme.titleSmall,
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Space.xs),
         for (final entry in report.entries) _Row(entry: entry, os: os),
       ],
     ];
@@ -167,11 +168,11 @@ class _CapabilitiesPageState extends State<CapabilitiesPage> {
             onPressed: _checking ? null : _check,
             icon: const Icon(Icons.refresh),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: Space.sm),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Space.lg),
         children: [
           for (final child in children)
             Center(
@@ -213,7 +214,7 @@ class _RightsCard extends StatelessWidget {
       key: const Key('cap-rights'),
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Space.lg),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -223,7 +224,7 @@ class _RightsCard extends StatelessWidget {
                   : Icons.person_outline,
               color: theme.colorScheme.primary,
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: Space.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -235,7 +236,7 @@ class _RightsCard extends StatelessWidget {
                     style: theme.textTheme.titleMedium,
                   ),
                   if (hint) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: Space.xs),
                     Text(
                       l10n.capElevateHint(os),
                       key: const Key('cap-elevate-hint'),
@@ -303,22 +304,22 @@ class _AgentCard extends StatelessWidget {
       key: const Key('agent-card'),
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Space.lg),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.miscellaneous_services_outlined, color: colors.primary),
-            const SizedBox(width: 12),
+            const SizedBox(width: Space.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(l10n.agentTitle, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: Space.xs),
                   Row(
                     children: [
                       Icon(icon, size: 18, color: color),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: Space.iconGap),
                       Flexible(
                         child: Text(
                           state,
@@ -328,17 +329,17 @@ class _AgentCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: Space.xs),
                   Text(
                     l10n.agentExplain(os),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: Space.md),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: Space.sm,
+                    runSpacing: Space.sm,
                     children: [
                       if (agent.state != AgentRunState.running)
                         FilledButton.icon(
@@ -365,7 +366,7 @@ class _AgentCard extends StatelessWidget {
                     ],
                   ),
                   if (!agent.bundled && !installed) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: Space.sm),
                     Text(
                       l10n.agentNotBundled,
                       key: const Key('agent-not-bundled'),
@@ -375,7 +376,7 @@ class _AgentCard extends StatelessWidget {
                     ),
                   ],
                   if (message case final text?) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: Space.sm),
                     Text(
                       text,
                       key: const Key('agent-message'),
@@ -426,12 +427,12 @@ class _Row extends StatelessWidget {
     final reason = _reason(l10n, entry.reason, os);
     return Padding(
       key: Key('cap-${entry.feature.name}'),
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: Space.sm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: color),
-          const SizedBox(width: 12),
+          const SizedBox(width: Space.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

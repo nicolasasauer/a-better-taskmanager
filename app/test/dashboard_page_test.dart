@@ -5,6 +5,7 @@ import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/own_process.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/ui/design.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
 import 'package:a_better_taskmanager/src/ui/process_details_sheet.dart';
@@ -997,10 +998,10 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(shell(settings: settings));
     await tester.pumpAndSettle();
-    final range = tester.widget<SegmentedButton<Duration>>(
+    final range = tester.widget<SegmentedToggle<Duration>>(
       find.byKey(const Key('chart-range')),
     );
-    expect(range.selected, {const Duration(minutes: 15)});
+    expect(range.selected, const Duration(minutes: 15));
   });
 
   testWidgets('shows memory pressure with swap and commit details', (
@@ -1874,9 +1875,25 @@ void main() {
     });
   });
 
+  testWidgets('a touch screen gets a hint without the mouse wheel', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await tester.pumpWidget(shell());
+    stream.add(sample(t: 1000));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Tap a chart'), findsOneWidget);
+    expect(find.textContaining('mouse wheel'), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('the hint on the charts can be put away, and stays away', (
     tester,
   ) async {
+    // A desktop, where the hint talks about the mouse.
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final settings = AppSettings.inMemory();
     await tester.pumpWidget(shell(settings: settings));
     stream.add(sample(t: 0));

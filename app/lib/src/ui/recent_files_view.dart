@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/storage.dart';
 import '../util/format.dart';
+import 'design.dart';
 
 /// How the new and changed files are ordered.
 enum RecentFilesSort {
@@ -87,7 +88,7 @@ class _RecentFilesViewState extends State<RecentFilesView> {
     final files = widget.files;
     if (files == null) {
       return const Padding(
-        padding: EdgeInsets.all(24),
+        padding: EdgeInsets.all(Space.xl),
         child: Center(child: CircularProgressIndicator()),
       );
     }
@@ -121,42 +122,35 @@ class _RecentFilesViewState extends State<RecentFilesView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
-          spacing: 16,
-          runSpacing: 8,
+          spacing: Space.lg,
+          runSpacing: Space.sm,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            SegmentedButton<RecentFilesSort>(
+            SegmentedToggle<RecentFilesSort>(
               key: const Key('storage-files-sort'),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: RecentFilesSort.relevant,
-                  icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                  label: Text(
-                    l10n.storageFilesSortRelevant,
-                    key: const Key('storage-files-sort-relevant'),
-                  ),
+              options: [
+                ToggleOption(
+                  RecentFilesSort.relevant,
+                  l10n.storageFilesSortRelevant,
+                  icon: Icons.auto_awesome_outlined,
+                  key: const Key('storage-files-sort-relevant'),
                 ),
-                ButtonSegment(
-                  value: RecentFilesSort.newest,
-                  icon: const Icon(Icons.schedule, size: 18),
-                  label: Text(
-                    l10n.storageFilesSortNewest,
-                    key: const Key('storage-files-sort-newest'),
-                  ),
+                ToggleOption(
+                  RecentFilesSort.newest,
+                  l10n.storageFilesSortNewest,
+                  icon: Icons.schedule,
+                  key: const Key('storage-files-sort-newest'),
                 ),
-                ButtonSegment(
-                  value: RecentFilesSort.largest,
-                  icon: const Icon(Icons.straighten, size: 18),
-                  label: Text(
-                    l10n.storageFilesSortLargest,
-                    key: const Key('storage-files-sort-largest'),
-                  ),
+                ToggleOption(
+                  RecentFilesSort.largest,
+                  l10n.storageFilesSortLargest,
+                  icon: Icons.straighten,
+                  key: const Key('storage-files-sort-largest'),
                 ),
               ],
-              selected: {_sort},
-              onSelectionChanged: (s) => setState(() {
-                _sort = s.first;
+              selected: _sort,
+              onChanged: (v) => setState(() {
+                _sort = v;
                 _shown = _page;
               }),
             ),
@@ -170,7 +164,7 @@ class _RecentFilesViewState extends State<RecentFilesView> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
         // Two lines tall in every order, so switching moves nothing.
         Stack(
           children: [
@@ -184,11 +178,16 @@ class _RecentFilesViewState extends State<RecentFilesView> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
         for (final (day, list) in groups) ...[
           if (day != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
+              padding: const EdgeInsets.fromLTRB(
+                Space.xs,
+                Space.sm,
+                Space.xs,
+                Space.iconGap,
+              ),
               child: Text(
                 day,
                 style: theme.textTheme.labelLarge?.copyWith(
@@ -209,7 +208,7 @@ class _RecentFilesViewState extends State<RecentFilesView> {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: Space.sm),
         ],
         if (sorted.length > shown.length)
           Align(
@@ -287,11 +286,11 @@ class RowGroup extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: Radii.medium,
         border: Border.all(color: scheme.outlineVariant.withValues(alpha: .5)),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: Radii.medium,
         child: Column(
           children: [
             for (var i = 0; i < children.length; i++) ...[
@@ -340,11 +339,14 @@ class RecentFileRow extends StatelessWidget {
     final gone = !file.exists;
 
     Widget tag(String text) => Container(
-      margin: const EdgeInsetsDirectional.only(end: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      margin: const EdgeInsetsDirectional.only(end: Space.iconGap),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.iconGap,
+        vertical: 1,
+      ),
       decoration: BoxDecoration(
         color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: Radii.small,
       ),
       child: Text(
         text,
@@ -357,7 +359,12 @@ class RecentFileRow extends StatelessWidget {
     return InkWell(
       onTap: onReveal,
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          Space.md,
+          Space.md,
+          Space.xs,
+          Space.md,
+        ),
         child: Row(
           children: [
             Container(
@@ -367,7 +374,7 @@ class RecentFileRow extends StatelessWidget {
                 color: gone
                     ? scheme.surfaceContainerHighest
                     : scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: Radii.medium,
               ),
               child: Icon(
                 fileKindIcon(name),
@@ -377,7 +384,7 @@ class RecentFileRow extends StatelessWidget {
                     : scheme.onPrimaryContainer,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: Space.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -392,7 +399,7 @@ class RecentFileRow extends StatelessWidget {
                       color: gone ? scheme.onSurfaceVariant : null,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: Space.xxs),
                   Row(
                     children: [
                       if (gone) tag(l10n.storageFilesGone),
@@ -410,7 +417,7 @@ class RecentFileRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: Space.md),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -421,7 +428,7 @@ class RecentFileRow extends StatelessWidget {
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: Space.xxs),
                 Text(when, style: secondary),
               ],
             ),
@@ -497,7 +504,10 @@ class _EmptyState extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       key: const Key('storage-files-empty'),
-      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+      padding: const EdgeInsets.symmetric(
+        vertical: Space.xxl,
+        horizontal: Space.lg,
+      ),
       child: Column(
         children: [
           Icon(
@@ -505,7 +515,7 @@ class _EmptyState extends StatelessWidget {
             size: 40,
             color: theme.colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: Space.md),
           Text(
             text,
             textAlign: TextAlign.center,

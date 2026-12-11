@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
+import 'stable_controls.dart';
 
 class FakeActions implements ProcessActions {
   final calls = <String>[];
@@ -423,6 +424,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(actions.calls, ['suspend 20', 'resume 20']);
       expect(find.text('PID 20 · Running'), findsOneWidget);
+    });
+
+    testWidgets('"Suspend / Resume" stays in place (L1)', (tester) async {
+      await pumpPage(tester, [process(20, 'editor')]);
+      await openDetails(tester, 'editor');
+      await expectStableButton(
+        tester,
+        find.byKey(const Key('details-suspend')),
+        neighbours: [
+          find.byKey(const Key('details-affinity')),
+          find.byKey(const Key('details-end')),
+        ],
+      );
     });
 
     testWidgets('never suspends a system process', (tester) async {

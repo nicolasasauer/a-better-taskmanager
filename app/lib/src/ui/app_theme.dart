@@ -102,6 +102,9 @@ TextStyle? panelHeadingStyle(BuildContext context) =>
       letterSpacing: 0.5,
     );
 
+/// A colour as a light tint for fills (selection, tonal buttons).
+Color tint(Color c) => c.withValues(alpha: 0.16);
+
 /// The app's look in [brightness].
 ThemeData appTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
@@ -117,7 +120,37 @@ ThemeData appTheme(Brightness brightness) {
         seedColor: brandColor,
         brightness: brightness,
       ).copyWith(
+        // Every role from the tokens, so no tint of the seed colour is
+        // left anywhere (design review C4): the accent and its tint for
+        // primary and secondary, amber for tertiary (e.g. "suspended"),
+        // and the critical tone for errors.
         primary: t.accent,
+        onPrimary: dark ? t.page : Colors.white,
+        primaryContainer: Color.alphaBlend(tint(t.accent), t.panel),
+        onPrimaryContainer: t.text,
+        secondary: t.accent,
+        onSecondary: dark ? t.page : Colors.white,
+        secondaryContainer: Color.alphaBlend(tint(t.accent), t.panel),
+        onSecondaryContainer: t.text,
+        tertiary: dark ? const Color(0xFFFBBF24) : const Color(0xFF9A6700),
+        onTertiary: dark ? t.page : Colors.white,
+        tertiaryContainer: Color.alphaBlend(
+          tint(dark ? const Color(0xFFFBBF24) : const Color(0xFF9A6700)),
+          t.panel,
+        ),
+        onTertiaryContainer: t.text,
+        error: dark ? const Color(0xFFF87171) : const Color(0xFFC62828),
+        onError: dark ? t.page : Colors.white,
+        errorContainer: Color.alphaBlend(
+          tint(dark ? const Color(0xFFF87171) : const Color(0xFFC62828)),
+          t.panel,
+        ),
+        onErrorContainer: dark
+            ? const Color(0xFFFCA5A5)
+            : const Color(0xFF8E1B1B),
+        inverseSurface: dark ? t.text : const Color(0xFF1F2430),
+        onInverseSurface: dark ? t.page : t.panel,
+        inversePrimary: t.accent,
         surface: t.page,
         surfaceContainerLowest: t.page,
         surfaceContainerLow: t.panel,

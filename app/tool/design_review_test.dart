@@ -1,0 +1,186 @@
+// Renders the main screens in every look the UI quality checklist asks for
+// (docs/ui-quality-checklist.md): English and German, light and dark,
+// narrow (400 px), medium (900 px) and wide (1440 px).
+//
+//   cd app && flutter test tool/design_review_test.dart --update-goldens
+//
+// The pictures land in app/build/design-review/<tag>/ (not committed; the
+// tag is "current" unless DESIGN_REVIEW_TAG says otherwise, e.g. "before"
+// and "after" for a redesign). Pick the ones worth keeping into
+// docs/design-review/ by hand. Needs the Rust core, like the tests
+// (`cargo build -p tm_bridge`).
+
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'demo.dart';
+
+final _tag = Platform.environment['DESIGN_REVIEW_TAG'] ?? 'current';
+
+/// Only these screens, if set (comma-separated), to iterate faster.
+final _only = Platform.environment['DESIGN_REVIEW_ONLY']?.split(',');
+
+const _widths = {
+  'narrow': Size(400, 860),
+  'medium': Size(900, 800),
+  'wide': Size(1440, 900),
+};
+
+Future<void> _snap(String name) => expectLater(
+  find.byType(MaterialApp),
+  matchesGoldenFile('../build/design-review/$_tag/$name.png'),
+);
+
+Future<void> _go(WidgetTester tester, IconData icon) async {
+  await tester.tap(find.byIcon(icon).first);
+  await tester.pumpAndSettle();
+}
+
+/// Clicks the CPU chart in the middle of the build (see
+/// readme_screenshots_test.dart), scrolled into view first.
+Future<void> _selectBuild(WidgetTester tester) async {
+  final chart = find.byKey(const Key('chart-cpu'));
+  await tester.scrollUntilVisible(
+    chart,
+    200,
+    scrollable: find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .first,
+  );
+  await tester.ensureVisible(chart);
+  await tester.pumpAndSettle();
+  final rect = tester.getRect(chart);
+  const plotLeft = 100.0, plotRight = 25.0;
+  final x = rect.left + plotLeft + (rect.width - plotLeft - plotRight) * 0.3;
+  await tester.tapAt(Offset(x, rect.center.dy));
+  await tester.pumpAndSettle();
+}
+
+/// Opens page [i] from the rail, or from "More" on narrow windows.
+Future<void> _page(WidgetTester tester, int i) async {
+  final direct = find.byKey(Key('nav-$i'));
+  // The bottom bar of narrow windows: its first three pages by their icon.
+  const barIcons = {
+    0: [Icons.dashboard_outlined, Icons.dashboard],
+    1: [Icons.list_alt_outlined, Icons.list_alt],
+    2: [Icons.lan_outlined, Icons.lan],
+  };
+  final inBar = [
+    for (final icon in barIcons[i] ?? const <IconData>[]) find.byIcon(icon),
+  ].where((f) => f.evaluate().isNotEmpty);
+  if (direct.evaluate().isNotEmpty) {
+    await tester.tap(direct.first);
+  } else if (inBar.isNotEmpty) {
+    await tester.tap(inBar.first.first);
+  } else {
+    await tester.tap(find.byKey(const Key('nav-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('nav-more-$i')));
+  }
+  await tester.pumpAndSettle();
+}
+
+/// Taps the button with [key], which narrow windows keep under "More".
+Future<void> _tapMaybeMore(WidgetTester tester, Key key) async {
+  if (find.byKey(key).evaluate().isEmpty) {
+    await tester.tap(find.byKey(const Key('nav-more')));
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(find.byKey(key).first);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  for (final lang in ['en', 'de']) {
+    for (final brightness in Brightness.values) {
+      for (final MapEntry(key: width, value: size) in _widths.entries) {
+        final theme = brightness == Brightness.dark ? 'dark' : 'light';
+        final prefix = '$lang-$theme-$width';
+        bool wanted(String screen) => _only?.contains(screen) ?? true;
+
+        testWidgets(prefix, (tester) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+          try {
+            final stream = await pumpDemo(
+              tester,
+              brightness: brightness,
+              size: size,
+              locale: Locale(lang),
+              sources: DemoSources(),
+            );
+            if (wanted('overview')) await _snap('overview/$prefix');
+            if (wanted('moment')) {
+              await _selectBuild(tester);
+              await _snap('moment/$prefix');
+              // Left open: the next page replaces it. (Closing it with
+              // Escape at 900 px trips a debug-only semantics assertion of
+              // Flutter 3.50 in this tool; the widget tests cover Escape.)
+            }
+            if (wanted('processes') || wanted('apps') || wanted('details')) {
+              await _go(tester, Icons.list_alt_outlined);
+              if (wanted('processes')) await _snap('processes/$prefix');
+              if (wanted('details')) {
+                final row = find.byKey(const Key('row-p:5411'));
+                await tester.ensureVisible(row);
+                await tester.tap(row);
+                await tester.pump(const Duration(milliseconds: 50));
+                await tester.tap(row);
+                await tester.pumpAndSettle();
+                await _snap('details/$prefix');
+                await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+                await tester.pumpAndSettle();
+              }
+              if (wanted('apps')) {
+                final apps = find.descendant(
+                  of: find.byKey(const Key('process-view')),
+                  matching: find.byIcon(Icons.apps),
+                );
+                if (apps.evaluate().isNotEmpty) {
+                  await tester.tap(apps);
+                  await tester.pumpAndSettle();
+                  await _snap('apps/$prefix');
+                }
+              }
+            }
+            // The other pages, each opened from the navigation.
+            for (final (i, screen) in [
+              (2, 'network'),
+              (3, 'locks'),
+              (4, 'startup'),
+              (5, 'storage'),
+            ]) {
+              if (!wanted(screen)) continue;
+              await _page(tester, i);
+              await _snap('$screen/$prefix');
+            }
+            if (wanted('capabilities')) {
+              await _page(tester, 0);
+              await _tapMaybeMore(tester, const Key('capabilities'));
+              await _snap('capabilities/$prefix');
+              await tester
+                  .state<NavigatorState>(find.byType(Navigator).first)
+                  .maybePop();
+              await tester.pumpAndSettle();
+            }
+            if (wanted('settings')) {
+              await _page(tester, 0);
+              await _tapMaybeMore(tester, const Key('settings'));
+              await _snap('settings/$prefix');
+              await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+              await tester.pumpAndSettle();
+            }
+            await stream.close();
+          } finally {
+            debugDefaultTargetPlatformOverride = null;
+          }
+        });
+      }
+    }
+  }
+}

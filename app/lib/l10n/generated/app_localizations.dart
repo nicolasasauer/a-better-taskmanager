@@ -575,6 +575,24 @@ abstract class AppLocalizations {
   /// **'Click a chart to see which processes were busy at that moment; drag across it or use Ctrl + mouse wheel to zoom in.'**
   String get selectMomentHint;
 
+  /// The hint on how to use the charts, on a touch screen (no mouse wheel).
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a chart to see which processes were busy at that moment; drag across it to zoom in.'**
+  String get selectMomentHintTouch;
+
+  /// What the slider under the time spans does: scrolls back through the history.
+  ///
+  /// In en, this message translates to:
+  /// **'Position in the history'**
+  String get timelineSliderLabel;
+
+  /// After an app's name in a short list: how many processes it has (with a leading space).
+  ///
+  /// In en, this message translates to:
+  /// **' ({count})'**
+  String appGroupCount(int count);
+
   /// No description provided for @diskActivityTitle.
   ///
   /// In en, this message translates to:
@@ -2162,13 +2180,13 @@ abstract class AppLocalizations {
   /// No description provided for @storageAnalyze.
   ///
   /// In en, this message translates to:
-  /// **'Analyze'**
+  /// **'Analyse'**
   String get storageAnalyze;
 
   /// No description provided for @storageChooseFolder.
   ///
   /// In en, this message translates to:
-  /// **'Analyze a folder…'**
+  /// **'Analyse a folder…'**
   String get storageChooseFolder;
 
   /// No description provided for @storageScanning.
@@ -2264,19 +2282,19 @@ abstract class AppLocalizations {
   /// No description provided for @storageStale.
   ///
   /// In en, this message translates to:
-  /// **'The result is no longer available. Analyze again.'**
+  /// **'The result is no longer available. Analyse again.'**
   String get storageStale;
 
   /// No description provided for @storageNoVolumes.
   ///
   /// In en, this message translates to:
-  /// **'No drives found. Analyze a folder instead.'**
+  /// **'No drives found. Analyse a folder instead.'**
   String get storageNoVolumes;
 
   /// No description provided for @storageNewScan.
   ///
   /// In en, this message translates to:
-  /// **'Analyze something else'**
+  /// **'Analyse something else'**
   String get storageNewScan;
 
   /// No description provided for @storageShare.
@@ -2534,7 +2552,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageChangesFirst.
   ///
   /// In en, this message translates to:
-  /// **'This first analysis of the folder is now remembered. Analyze it again later – in a few days, say – to see which folders grew and where caches filled up.'**
+  /// **'This first analysis of the folder is now remembered. Analyse it again later – in a few days, say – to see which folders grew and where caches filled up.'**
   String get storageChangesFirst;
 
   /// No description provided for @storageChangesNone.
@@ -2822,7 +2840,7 @@ abstract class AppLocalizations {
   /// No description provided for @cleanupOutdated.
   ///
   /// In en, this message translates to:
-  /// **'This result is no longer current – analyze again.'**
+  /// **'This result is no longer current – analyse again.'**
   String get cleanupOutdated;
 
   /// No description provided for @cleanupFailed.
@@ -3122,7 +3140,7 @@ abstract class AppLocalizations {
   /// Process details: value still loading
   ///
   /// In en, this message translates to:
-  /// **'Reading …'**
+  /// **'Reading…'**
   String get detailsLoading;
 
   /// Process details: value the system doesn't reveal
@@ -3314,7 +3332,7 @@ abstract class AppLocalizations {
   /// Process details: affinity
   ///
   /// In en, this message translates to:
-  /// **'CPU cores …'**
+  /// **'CPU cores…'**
   String get actionAffinity;
 
   /// Affinity dialog
@@ -3380,7 +3398,7 @@ abstract class AppLocalizations {
   /// Process details: tooltip
   ///
   /// In en, this message translates to:
-  /// **'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores …).'**
+  /// **'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores…).'**
   String get coresActivityHint;
 
   /// Process details: note on Windows
@@ -3986,7 +4004,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageAnalysingNow.
   ///
   /// In en, this message translates to:
-  /// **'Being analysed in the background …'**
+  /// **'Being analysed in the background…'**
   String get storageAnalysingNow;
 
   /// No description provided for @storageAnalysedAt.
@@ -4046,7 +4064,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageHistoryAll.
   ///
   /// In en, this message translates to:
-  /// **'New files and all changes …'**
+  /// **'New files and all changes…'**
   String get storageHistoryAll;
 
   /// No description provided for @storageHistoryBack.

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/process_actions.dart';
 import '../model/services.dart';
+import 'design.dart';
 
 enum _Filter { running, all }
 
@@ -187,12 +188,12 @@ class _ServicesViewState extends State<ServicesView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(l10n.servicesTitle, style: theme.textTheme.headlineSmall),
-        const SizedBox(height: 4),
+        const SizedBox(height: Space.xs),
         Text(l10n.servicesIntro, style: secondary),
-        const SizedBox(height: 12),
+        const SizedBox(height: Space.md),
         Wrap(
-          spacing: 12,
-          runSpacing: 8,
+          spacing: Space.md,
+          runSpacing: Space.sm,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             ConstrainedBox(
@@ -208,21 +209,14 @@ class _ServicesViewState extends State<ServicesView> {
                 ),
               ),
             ),
-            SegmentedButton<_Filter>(
+            SegmentedToggle<_Filter>(
               key: const Key('service-filter'),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: _Filter.running,
-                  label: Text(l10n.servicesFilterRunning),
-                ),
-                ButtonSegment(
-                  value: _Filter.all,
-                  label: Text(l10n.servicesFilterAll),
-                ),
+              options: [
+                ToggleOption(_Filter.running, l10n.servicesFilterRunning),
+                ToggleOption(_Filter.all, l10n.servicesFilterAll),
               ],
-              selected: {_filter},
-              onSelectionChanged: (s) => setState(() => _filter = s.first),
+              selected: _filter,
+              onChanged: (v) => setState(() => _filter = v),
             ),
             IconButton(
               key: const Key('service-refresh'),
@@ -232,7 +226,7 @@ class _ServicesViewState extends State<ServicesView> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
         // Reserved, so the list doesn't move while it is read again.
         SizedBox(
           height: 4,
@@ -240,7 +234,7 @@ class _ServicesViewState extends State<ServicesView> {
               ? const LinearProgressIndicator()
               : null,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
         if (list == null)
           Text(l10n.servicesLoading, key: const Key('services-loading'))
         else if (list.unavailable case final reason?)
@@ -249,7 +243,7 @@ class _ServicesViewState extends State<ServicesView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(Icons.info_outline, color: theme.colorScheme.error),
-              const SizedBox(width: 8),
+              const SizedBox(width: Space.sm),
               Expanded(child: Text(l10n.servicesUnavailable(reason))),
             ],
           )
@@ -261,7 +255,7 @@ class _ServicesViewState extends State<ServicesView> {
           ),
           if (!anyControllable && all.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: Space.xs),
               child: Row(
                 key: const Key('services-need-admin'),
                 children: [
@@ -270,7 +264,7 @@ class _ServicesViewState extends State<ServicesView> {
                     size: 16,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: Space.iconGap),
                   Expanded(
                     child: Text(
                       l10n.servicesNeedAdmin,
@@ -284,11 +278,11 @@ class _ServicesViewState extends State<ServicesView> {
             ),
           if (shown.isEmpty && all.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: Space.sm),
               child: Text(l10n.servicesNoMatch),
             ),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
       ],
     );
 
@@ -300,7 +294,7 @@ class _ServicesViewState extends State<ServicesView> {
     );
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
       itemCount: shown.length + 1,
       itemBuilder: (context, i) => centered(
         i == 0
@@ -396,9 +390,14 @@ class _ServiceRow extends StatelessWidget {
     );
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 6),
+      margin: const EdgeInsets.only(bottom: Space.iconGap),
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 4, 8),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          Space.md,
+          Space.sm,
+          Space.xs,
+          Space.sm,
+        ),
         child: LayoutBuilder(
           builder: (context, constraints) {
             // Narrow: the state starts the details instead of taking a
@@ -414,7 +413,7 @@ class _ServiceRow extends StatelessWidget {
                   message: serviceStateLabel(l10n, s.state),
                   child: Icon(icon, color: color),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: Space.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -450,7 +449,7 @@ class _ServiceRow extends StatelessWidget {
                               size: 14,
                               color: secondary?.color,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: Space.xs),
                             Flexible(
                               child: Text(
                                 l10n.startupNeedsAdmin,
@@ -462,14 +461,14 @@ class _ServiceRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: Space.sm),
                 // The state as text, so it never depends on colour alone.
                 SizedBox(
                   width: 24,
                   height: 24,
                   child: pending
                       ? const Padding(
-                          padding: EdgeInsets.all(4),
+                          padding: EdgeInsets.all(Space.xs),
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : null,

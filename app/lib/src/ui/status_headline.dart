@@ -4,7 +4,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../rust/api/status.dart';
 import '../util/format.dart';
 import 'app_theme.dart';
-import 'chart_colors.dart';
+import 'design.dart';
 
 /// At most this many causes are named in the line; the tooltip has all.
 const statusCausesShown = 2;
@@ -110,11 +110,12 @@ const narrowStatusWidth = 480.0;
 }
 
 /// The colour of a traffic light level.
-Color statusColor(StatusLevel level) => switch (level) {
-  StatusLevel.calm => StatusColors.good,
-  StatusLevel.busy => StatusColors.warning,
-  StatusLevel.strained => StatusColors.critical,
-};
+Color statusColor(BuildContext context, StatusLevel level) =>
+    ToneColors.of(context, switch (level) {
+      StatusLevel.calm => Tone.good,
+      StatusLevel.busy => Tone.warning,
+      StatusLevel.strained => Tone.critical,
+    });
 
 /// A small traffic light: red on top, yellow, green at the bottom, the
 /// [level]'s lamp lit. The position tells the level without the colour.
@@ -128,11 +129,9 @@ class TrafficLight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 250);
+    final duration = Motion.of(context, Motion.slow);
     Widget lamp(StatusLevel l) {
-      final color = statusColor(l);
+      final color = statusColor(context, l);
       final on = l == level;
       return AnimatedContainer(
         key: Key('traffic-light-${l.name}${on ? '-on' : ''}'),
@@ -151,7 +150,10 @@ class TrafficLight extends StatelessWidget {
 
     return Container(
       key: const Key('traffic-light'),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.xs,
+        vertical: Space.xs,
+      ),
       decoration: BoxDecoration(
         color: tokens.subtle,
         border: Border.all(color: tokens.border),
@@ -161,9 +163,9 @@ class TrafficLight extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           lamp(StatusLevel.strained),
-          const SizedBox(height: 3),
+          const SizedBox(height: Space.xs),
           lamp(StatusLevel.busy),
-          const SizedBox(height: 3),
+          const SizedBox(height: Space.xs),
           lamp(StatusLevel.calm),
         ],
       ),
@@ -217,13 +219,13 @@ class StatusHeadline extends StatelessWidget {
         height: height,
         child: Row(
           children: [
-            const SizedBox(width: 4),
+            const SizedBox(width: Space.xs),
             Semantics(
               container: true,
               label: l10n.statusTrafficLight(l10n.statusLevel(level.name)),
               child: ExcludeSemantics(child: TrafficLight(level: level)),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: Space.md),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

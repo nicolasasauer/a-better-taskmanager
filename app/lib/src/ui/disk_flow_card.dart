@@ -7,6 +7,7 @@ import '../model/disk_flow.dart';
 import '../model/own_process.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'design.dart';
 
 /// The disk traffic of a moment as flows: which drives deliver data to
 /// which programs (left), and which programs write to which drives (right).
@@ -34,7 +35,7 @@ class DiskFlowCard extends StatefulWidget {
 
   /// How long the change to a new flow takes: short, as the flow changes
   /// every second.
-  static const transition = Duration(milliseconds: 240);
+  static const transition = Motion.normal;
 
   @override
   State<DiskFlowCard> createState() => _DiskFlowCardState();
@@ -130,7 +131,7 @@ class _DiskFlowCardState extends State<DiskFlowCard>
     return Card(
       key: const Key('disk-flow'),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(Space.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -149,7 +150,7 @@ class _DiskFlowCardState extends State<DiskFlowCard>
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: Space.iconGap),
                     Tooltip(
                       message: l10n.diskFlowHint,
                       child: Icon(
@@ -174,19 +175,23 @@ class _DiskFlowCardState extends State<DiskFlowCard>
                 if (constraints.maxWidth < compactWidth) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [heading, const SizedBox(height: 2), totals],
+                    children: [
+                      heading,
+                      const SizedBox(height: Space.xxs),
+                      totals,
+                    ],
                   );
                 }
                 return Row(
                   children: [
                     Expanded(child: heading),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: Space.lg),
                     totals,
                   ],
                 );
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             LayoutBuilder(
               builder: (context, constraints) {
                 final compact = constraints.maxWidth < compactWidth;
@@ -279,7 +284,7 @@ class _DiskFlowCardState extends State<DiskFlowCard>
               },
             ),
             if (flow.estimated) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: Space.iconGap),
               Text(l10n.diskFlowEstimated, style: muted),
             ],
           ],

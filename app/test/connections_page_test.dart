@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'connections_test.dart' show conn;
 import 'helpers.dart';
+import 'stable_controls.dart';
 import 'process_actions_test.dart' show FakeActions;
 
 class FakeSource implements ConnectionSource {
@@ -165,5 +166,13 @@ void main() {
       await pumpPage(tester, locale: const Locale('de'));
       expect(tester.takeException(), isNull, reason: 'at $width px');
     }
+  });
+
+  testWidgets('the filter stays in place (L1)', (tester) async {
+    await pumpPage(tester);
+    await expectStableSegments(
+      tester,
+      find.byKey(const Key('connection-filter')),
+    );
   });
 }

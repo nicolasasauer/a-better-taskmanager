@@ -251,7 +251,7 @@ class _MomentPopoverState extends State<MomentPopover>
   Widget _card(Widget child, double width, Size screen, double room) {
     final tokens = AppTokens.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final radius = BorderRadius.circular(12);
+    final radius = Radii.large;
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: width,
@@ -265,13 +265,9 @@ class _MomentPopoverState extends State<MomentPopover>
         decoration: BoxDecoration(
           borderRadius: radius,
           border: Border.all(color: tokens.border),
-          boxShadow: [
-            BoxShadow(
-              blurRadius: 28,
-              offset: const Offset(0, 10),
-              color: Colors.black.withValues(alpha: dark ? 0.5 : 0.16),
-            ),
-          ],
+          boxShadow: Elevation.floating(
+            dark ? Brightness.dark : Brightness.light,
+          ),
         ),
         child: Material(
           key: const Key('moment-popover'),

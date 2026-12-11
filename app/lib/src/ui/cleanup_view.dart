@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/storage.dart';
 import '../util/format.dart';
+import 'design.dart';
 
 /// Cleanup suggestions for a finished storage scan: what each item is, why
 /// it's safe to remove, and what happens afterwards (concept 2.2.1).
@@ -96,7 +97,7 @@ class _CleanupViewState extends State<CleanupView> {
     );
     if (items == null) {
       return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
+        padding: EdgeInsets.symmetric(vertical: Space.sm),
         child: LinearProgressIndicator(),
       );
     }
@@ -105,7 +106,7 @@ class _CleanupViewState extends State<CleanupView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(l10n.cleanupIntro, style: secondary),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
         if (_outdated)
           Text(l10n.cleanupOutdated, key: const Key('cleanup-outdated'))
         else if (items.isEmpty)
@@ -116,7 +117,7 @@ class _CleanupViewState extends State<CleanupView> {
             key: const Key('cleanup-total'),
             style: theme.textTheme.titleMedium,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: Space.sm),
           for (final item in items)
             _CleanupCard(
               item: item,
@@ -164,9 +165,9 @@ class _CleanupCard extends StatelessWidget {
 
     return Card(
       key: Key('cleanup-${item.index}'),
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: Space.sm),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Space.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -174,11 +175,11 @@ class _CleanupCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(icon, color: theme.colorScheme.primary),
-                const SizedBox(width: 12),
+                const SizedBox(width: Space.md),
                 Expanded(
                   child: Text(title, style: theme.textTheme.titleMedium),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: Space.md),
                 Text(
                   formatBytes(item.size, locale),
                   style: theme.textTheme.titleMedium,
@@ -186,7 +187,10 @@ class _CleanupCard extends StatelessWidget {
               ],
             ),
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: 36, top: 4),
+              padding: const EdgeInsetsDirectional.only(
+                start: 36,
+                top: Space.xs,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -194,7 +198,7 @@ class _CleanupCard extends StatelessWidget {
                     message: l10n.storageOpenFolder,
                     child: InkWell(
                       key: Key('cleanup-reveal-${item.index}'),
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: Radii.small,
                       onTap: onReveal,
                       child: Row(
                         children: [
@@ -208,7 +212,7 @@ class _CleanupCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: Space.xs),
                           Icon(
                             Icons.folder_open_outlined,
                             size: 16,
@@ -218,10 +222,10 @@ class _CleanupCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: Space.xs),
                   Text(what),
                   Text(after, style: secondary),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: Space.sm),
                   // The button keeps its place; the result replaces it.
                   ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 48),
@@ -235,7 +239,7 @@ class _CleanupCard extends StatelessWidget {
                                     ? theme.colorScheme.primary
                                     : theme.colorScheme.error,
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: Space.sm),
                               Expanded(
                                 child: Text(
                                   result,
@@ -252,7 +256,7 @@ class _CleanupCard extends StatelessWidget {
                                 size: 20,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: Space.sm),
                               Expanded(
                                 child: Text(
                                   l10n.cleanupNeedsAdmin,

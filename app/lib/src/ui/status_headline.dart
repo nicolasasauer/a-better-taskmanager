@@ -150,7 +150,10 @@ class TrafficLight extends StatelessWidget {
 
     return Container(
       key: const Key('traffic-light'),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.xs,
+        vertical: Space.xs,
+      ),
       decoration: BoxDecoration(
         color: tokens.subtle,
         border: Border.all(color: tokens.border),
@@ -160,9 +163,9 @@ class TrafficLight extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           lamp(StatusLevel.strained),
-          const SizedBox(height: 3),
+          const SizedBox(height: Space.xs),
           lamp(StatusLevel.busy),
-          const SizedBox(height: 3),
+          const SizedBox(height: Space.xs),
           lamp(StatusLevel.calm),
         ],
       ),
@@ -216,13 +219,13 @@ class StatusHeadline extends StatelessWidget {
         height: height,
         child: Row(
           children: [
-            const SizedBox(width: 4),
+            const SizedBox(width: Space.xs),
             Semantics(
               container: true,
               label: l10n.statusTrafficLight(l10n.statusLevel(level.name)),
               child: ExcludeSemantics(child: TrafficLight(level: level)),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: Space.md),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

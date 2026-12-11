@@ -148,14 +148,14 @@ class _FileLocksPageState extends State<FileLocksPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(l10n.fileLocksTitle, style: theme.textTheme.headlineSmall),
-        const SizedBox(height: 4),
+        const SizedBox(height: Space.xs),
         Text(
           l10n.fileLocksIntro,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: Space.lg),
         TextField(
           key: const Key('file-lock-path'),
           controller: _path,
@@ -167,10 +167,10 @@ class _FileLocksPageState extends State<FileLocksPage> {
           ),
           onSubmitted: (_) => _check(),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Space.md),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: Space.sm,
+          runSpacing: Space.sm,
           children: [
             FilledButton.icon(
               key: const Key('file-lock-check'),
@@ -192,7 +192,7 @@ class _FileLocksPageState extends State<FileLocksPage> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: Space.lg),
         // Reserved, so the result doesn't move when checking starts.
         SizedBox(
           height: 4,
@@ -203,7 +203,7 @@ class _FileLocksPageState extends State<FileLocksPage> {
                 )
               : null,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Space.md),
         AnimatedOpacity(
           key: _resultKey,
           opacity: _checking ? 0.5 : 1,
@@ -235,7 +235,7 @@ class _FileLocksPageState extends State<FileLocksPage> {
         children: [
           Positioned.fill(
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(Space.lg),
               children: [
                 Center(
                   child: ConstrainedBox(
@@ -251,7 +251,7 @@ class _FileLocksPageState extends State<FileLocksPage> {
               child: IgnorePointer(
                 child: Container(
                   key: const Key('file-lock-drop'),
-                  margin: const EdgeInsets.all(8),
+                  margin: const EdgeInsets.all(Space.sm),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.primaryContainer.withValues(
                       alpha: 0.9,
@@ -260,7 +260,7 @@ class _FileLocksPageState extends State<FileLocksPage> {
                       color: theme.colorScheme.primary,
                       width: 2,
                     ),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: Radii.medium,
                   ),
                   alignment: Alignment.center,
                   child: Column(
@@ -271,7 +271,7 @@ class _FileLocksPageState extends State<FileLocksPage> {
                         size: 48,
                         color: theme.colorScheme.onPrimaryContainer,
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: Space.sm),
                       Text(
                         l10n.fileLocksDropHere,
                         textAlign: TextAlign.center,
@@ -322,10 +322,10 @@ class _ResultView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, color: color ?? theme.colorScheme.onSurfaceVariant),
-        const SizedBox(width: 12),
+        const SizedBox(width: Space.md),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(top: Space.xxs),
             child: Text(text, style: theme.textTheme.titleMedium),
           ),
         ),
@@ -395,7 +395,7 @@ class _ResultView extends StatelessWidget {
             key: const Key('file-lock-free'),
           ),
           Padding(
-            padding: const EdgeInsetsDirectional.only(start: 36, top: 4),
+            padding: const EdgeInsetsDirectional.only(start: 36, top: Space.xs),
             child: Text(
               l10n.fileLocksFreeHint,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -410,7 +410,7 @@ class _ResultView extends StatelessWidget {
             color: theme.colorScheme.tertiary,
             key: const Key('file-lock-users'),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: Space.sm),
           for (final user in result.users)
             _UserCard(
               user: user,
@@ -421,7 +421,7 @@ class _ResultView extends StatelessWidget {
         ],
         for (final note in notes)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: Space.sm),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -430,7 +430,7 @@ class _ResultView extends StatelessWidget {
                   size: 18,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: Space.sm),
                 Expanded(
                   child: Text(
                     note,
@@ -442,7 +442,7 @@ class _ResultView extends StatelessWidget {
               ],
             ),
           ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Space.xs),
         checkAgain,
       ],
     );
@@ -500,14 +500,14 @@ class _UserCard extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: Space.xxs),
         Text(details, style: secondary),
         if (showPath && user.path.isNotEmpty)
           Tooltip(
             message: l10n.storageOpenFolder,
             child: InkWell(
               key: Key('file-lock-reveal-${user.pid}'),
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: Radii.small,
               onTap: onReveal,
               child: Row(
                 children: [
@@ -519,7 +519,7 @@ class _UserCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: Space.xs),
                   Icon(
                     Icons.folder_open_outlined,
                     size: 16,
@@ -531,7 +531,7 @@ class _UserCard extends StatelessWidget {
           ),
         if (user.critical)
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: Space.xs),
             child: Row(
               children: [
                 Icon(
@@ -539,7 +539,7 @@ class _UserCard extends StatelessWidget {
                   size: 16,
                   color: theme.colorScheme.error,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: Space.xs),
                 Flexible(
                   child: Text(
                     l10n.fileLocksCritical,
@@ -560,15 +560,15 @@ class _UserCard extends StatelessWidget {
 
     return Card(
       key: Key('file-lock-user-${user.pid}'),
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: Space.sm),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(Space.md),
         child: LayoutBuilder(
           builder: (context, constraints) => constraints.maxWidth >= 520
               ? Row(
                   children: [
                     Expanded(child: info),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: Space.md),
                     end,
                   ],
                 )
@@ -576,7 +576,7 @@ class _UserCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     info,
-                    const SizedBox(height: 8),
+                    const SizedBox(height: Space.sm),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: end,

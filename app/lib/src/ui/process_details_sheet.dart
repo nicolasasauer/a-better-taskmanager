@@ -371,11 +371,16 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
       _ => null,
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.md,
+        Space.sm,
+        Space.md,
+      ),
       child: Row(
         children: [
           ProcessIcon(name: _process.name, exePath: _process.exePath, size: 32),
-          const SizedBox(width: 12),
+          const SizedBox(width: Space.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,7 +388,7 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
                 Row(
                   children: [
                     ProcessSwatch(name: _process.name, size: 10),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: Space.sm),
                     Flexible(
                       child: Text(
                         _process.name,
@@ -887,7 +892,7 @@ class _InfoRow extends StatelessWidget {
           ),
         ),
         if (hint != null) ...[
-          const SizedBox(width: 4),
+          const SizedBox(width: Space.xs),
           Tooltip(
             message: hint!,
             child: Icon(
@@ -1121,7 +1126,7 @@ class _SparkTile extends StatelessWidget {
               height: 8,
               decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: Space.iconGap),
             Expanded(child: Text(label, style: AppText.caption(context))),
           ],
         ),
@@ -1238,7 +1243,7 @@ class _AffinityDialogState extends State<AffinityDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(l10n.affinityHint),
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.sm),
               CheckboxListTile(
                 key: const Key('affinity-all'),
                 contentPadding: EdgeInsets.zero,
@@ -1254,8 +1259,8 @@ class _AffinityDialogState extends State<AffinityDialog> {
                 }),
               ),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: Space.iconGap,
+                runSpacing: Space.iconGap,
                 children: [
                   for (var i = 0; i < widget.total; i++)
                     FilterChip(

@@ -230,7 +230,7 @@ class _EventTrackState extends State<EventTrack> {
         key: Key('event-row-${row.key}'),
         decoration: BoxDecoration(
           color: hovered ? tokens.subtle : null,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: Radii.small,
         ),
         child: Row(
           children: [
@@ -243,10 +243,10 @@ class _EventTrackState extends State<EventTrack> {
                 waitDuration: const Duration(milliseconds: 500),
                 child: InkWell(
                   key: Key('event-row-open-${row.key}'),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: Radii.small,
                   onTap: () => widget.onOpen(row),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: Space.xs),
                     child: Row(
                       children: [
                         Icon(
@@ -258,7 +258,7 @@ class _EventTrackState extends State<EventTrack> {
                               ? ToneColors.of(context, Tone.critical)
                               : tokens.muted,
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: Space.iconGap),
                         Expanded(
                           child: Text(
                             name,
@@ -270,7 +270,7 @@ class _EventTrackState extends State<EventTrack> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: Space.xs),
                         Text(
                           l10n.eventRowCount(row.count),
                           key: Key('event-row-count-${row.key}'),
@@ -283,7 +283,7 @@ class _EventTrackState extends State<EventTrack> {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: Space.sm),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) {

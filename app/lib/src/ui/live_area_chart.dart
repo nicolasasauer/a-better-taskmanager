@@ -12,6 +12,7 @@ import '../model/devices.dart';
 import '../model/monitor_controller.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'design.dart';
 
 /// A single-series area chart over time: the x-axis spans [window] and ends
 /// at [endMs] (the newest point by default, so the chart scrolls live).
@@ -1076,10 +1077,8 @@ class _Tooltip extends StatelessWidget {
             decoration: BoxDecoration(
               color: colors.surface,
               border: Border.all(color: colors.grid),
-              borderRadius: BorderRadius.circular(6),
-              boxShadow: const [
-                BoxShadow(blurRadius: 8, color: Color(0x33000000)),
-              ],
+              borderRadius: Radii.medium,
+              boxShadow: Elevation.floating(Theme.of(context).brightness),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),

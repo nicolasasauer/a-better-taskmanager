@@ -156,7 +156,7 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
             onChanged: (v) => setState(() => _tab = v),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: Space.lg),
         // The other tab fades in, so the switch is seen.
         FadeIn(
           key: ValueKey(_tab),
@@ -186,7 +186,7 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
     final analyses = _analyses;
     if (analyses == null) {
       return const Padding(
-        padding: EdgeInsets.all(24),
+        padding: EdgeInsets.all(Space.xl),
         child: Center(child: CircularProgressIndicator()),
       );
     }
@@ -208,11 +208,11 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
       children: [
         if (growth != null && growth.steps.isNotEmpty) ...[
           GrowthChart(growth: growth),
-          const SizedBox(height: 24),
+          const SizedBox(height: Space.xl),
         ],
         Wrap(
-          spacing: 12,
-          runSpacing: 4,
+          spacing: Space.md,
+          runSpacing: Space.xs,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(l10n.storageHistoryCompare, style: theme.textTheme.titleSmall),
@@ -242,13 +242,13 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
         // Keeps its place while a comparison loads.
         SizedBox(
           height: 4,
           child: _loading ? const LinearProgressIndicator() : null,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
         if (changes != null) ...[
           Text(
             l10n.storageHistoryChange(
@@ -258,7 +258,7 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
             key: const Key('storage-history-summary'),
             style: theme.textTheme.titleSmall,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: Space.xs),
           if (list.isEmpty)
             Text(
               l10n.storageChangesNone(bytes(storageMinChangeBytes)),
@@ -301,7 +301,7 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
                                       40,
                                       0,
                                       48,
-                                      12,
+                                      Space.md,
                                     ),
                                     child: FolderTimeline(history: _history),
                                   ),
@@ -410,7 +410,7 @@ class _FolderTimelineState extends State<FolderTimeline> {
             },
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Space.xs),
         // Always two lines tall, so pointing at the bars moves nothing,
         // even when a long caption wraps on a narrow window.
         Stack(

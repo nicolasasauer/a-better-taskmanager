@@ -121,7 +121,12 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.lg,
+                      Space.lg,
+                      Space.lg,
+                      Space.sm,
+                    ),
                     child: _Toolbar(
                       compact: compact,
                       search: TextField(
@@ -215,8 +220,8 @@ class _Toolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wrapped = Wrap(
-      spacing: 16,
-      runSpacing: 8,
+      spacing: Space.lg,
+      runSpacing: Space.sm,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: controls,
     );
@@ -227,13 +232,17 @@ class _Toolbar extends StatelessWidget {
         if (compact || constraints.maxWidth < 1280) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [search, const SizedBox(height: 8), wrapped],
+            children: [
+              search,
+              const SizedBox(height: Space.sm),
+              wrapped,
+            ],
           );
         }
         return Row(
           children: [
             Expanded(child: search),
-            const SizedBox(width: 16),
+            const SizedBox(width: Space.lg),
             wrapped,
           ],
         );
@@ -250,10 +259,10 @@ class _Cols {
   static const state = 150.0;
   static const remoteCompact = 150.0;
   static const stateCompact = 130.0;
-  static const padding = EdgeInsets.symmetric(horizontal: 16);
+  static const padding = EdgeInsets.symmetric(horizontal: Space.lg);
 
   /// Space after each column, so neighbouring cells never touch.
-  static const gap = EdgeInsets.only(right: 12);
+  static const gap = EdgeInsets.only(right: Space.md);
 }
 
 class _Header extends StatelessWidget {
@@ -267,7 +276,7 @@ class _Header extends StatelessWidget {
     final style = Theme.of(context).textTheme.labelMedium;
     Widget cell(String text, [double? width]) {
       final t = Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8) + _Cols.gap,
+        padding: const EdgeInsets.symmetric(vertical: Space.sm) + _Cols.gap,
         child: Text(text, style: style, overflow: TextOverflow.ellipsis),
       );
       return width == null
@@ -337,9 +346,9 @@ class _Row extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: Space.xs),
                   Icon(Icons.info_outline, size: 16, color: muted?.color),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: Space.md),
                 ],
               ),
             ),
@@ -404,7 +413,7 @@ class _ReachLabel extends StatelessWidget {
       child: Row(
         children: [
           Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 6),
+          const SizedBox(width: Space.iconGap),
           Flexible(
             child: Text(
               label,

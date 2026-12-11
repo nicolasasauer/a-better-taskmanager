@@ -198,7 +198,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: Space.lg),
                     Text(
                       l10n.historyOptionSize(
                         size(widget.history.estimateBytes(apply(option))),
@@ -227,7 +227,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           children: [
             if (widget.onThemeMode case final setTheme?) ...[
               Text(l10n.appearanceTitle, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.sm),
               // Icons only where the labels still fit beside them (the
               // dialog measures its content, so no LayoutBuilder here).
               Builder(
@@ -263,13 +263,13 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   );
                 },
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: Space.xs),
               Text(l10n.appearanceHint, style: secondary),
-              const SizedBox(height: 24),
+              const SizedBox(height: Space.xl),
             ],
             if (widget.onLineStyle case final setLine?) ...[
               Text(l10n.chartLinesTitle, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.sm),
               SegmentedToggle<ChartLineStyle>(
                 key: const Key('line-style'),
                 options: [
@@ -300,12 +300,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   setLine(v);
                 },
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: Space.xs),
               Text(l10n.chartLinesHint, style: secondary),
-              const SizedBox(height: 24),
+              const SizedBox(height: Space.xl),
             ],
             Text(l10n.historyTitle, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.xs),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -314,11 +314,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   size: 16,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: Space.iconGap),
                 Expanded(child: Text(l10n.historyLocalHint, style: secondary)),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
             choice(
               key: const Key('history-full'),
               label: l10n.historyFullLabel,
@@ -328,7 +328,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
               recommended: HistoryRetention.recommended.full,
               apply: (d) => HistoryRetention(d, _draft.downsampled),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.md),
             choice(
               key: const Key('history-downsampled'),
               label: l10n.historyDownsampledLabel,
@@ -338,22 +338,22 @@ class _SettingsDialogState extends State<SettingsDialog> {
               recommended: HistoryRetention.recommended.downsampled,
               apply: (d) => HistoryRetention(_draft.full, d),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
             // The estimate, and what the change costs or saves.
             DecoratedBox(
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: Radii.medium,
               ),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(Space.md),
                 child: Row(
                   children: [
                     Icon(
                       Icons.storage,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: Space.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,9 +379,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 ),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: Space.iconGap),
             Text(l10n.historyEstimateHint, style: secondary),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
             // Below each other, so long translations never squeeze the button.
             if (unavailable != null)
               Text(
@@ -407,7 +407,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
               ),
             ),
             if (widget.mcp case final mcp?) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: Space.lg),
               Text(l10n.mcpTitle, style: theme.textTheme.titleMedium),
               ListTile(
                 key: const Key('settings-mcp'),

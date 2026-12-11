@@ -20,6 +20,9 @@ abstract final class Space {
   /// Inside small parts only (a swatch and its label).
   static const xxs = 2.0;
   static const xs = 4.0;
+
+  /// Between an icon and its label.
+  static const iconGap = 6.0;
   static const sm = 8.0;
 
   /// Between panels; inside dense panels.

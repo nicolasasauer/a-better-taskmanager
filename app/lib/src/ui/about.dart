@@ -9,6 +9,7 @@ import '../model/monitor_controller.dart';
 import '../model/own_process.dart';
 import '../model/process_actions.dart';
 import '../util/format.dart';
+import 'design.dart';
 
 /// Where the source code lives.
 const repositoryUrl = 'https://github.com/nicolasasauer/a-better-taskmanager';
@@ -40,9 +41,9 @@ Future<void> showAbout(
     ),
     applicationLegalese: l10n.aboutLicense,
     children: [
-      const SizedBox(height: 16),
+      const SizedBox(height: Space.lg),
       Text(l10n.aboutDescription),
-      const SizedBox(height: 8),
+      const SizedBox(height: Space.sm),
       Align(
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
@@ -53,7 +54,7 @@ Future<void> showAbout(
         ),
       ),
       if (controller != null) ...[
-        const SizedBox(height: 16),
+        const SizedBox(height: Space.lg),
         FootprintSection(controller: controller, history: history),
       ],
     ],
@@ -117,7 +118,7 @@ class _FootprintSectionState extends State<FootprintSection> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.footprintTitle, style: theme.textTheme.titleSmall),
-            const SizedBox(height: 6),
+            const SizedBox(height: Space.iconGap),
             _row(
               context,
               l10n.footprintApp,
@@ -139,7 +140,7 @@ class _FootprintSectionState extends State<FootprintSection> {
                 const Key('footprint-stored'),
               ),
             if (span != null && span.inSeconds > 0) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: Space.xs),
               Text(
                 l10n.footprintNote((span.inSeconds / 60).ceil()),
                 style: muted,
@@ -154,7 +155,7 @@ class _FootprintSectionState extends State<FootprintSection> {
   Widget _row(BuildContext context, String label, String value, Key key) =>
       Padding(
         key: key,
-        padding: const EdgeInsets.symmetric(vertical: 2),
+        padding: const EdgeInsets.symmetric(vertical: Space.xxs),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

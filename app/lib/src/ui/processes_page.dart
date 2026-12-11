@@ -394,7 +394,12 @@ class _ProcessesPageState extends State<ProcessesPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.lg,
+                    Space.lg,
+                    Space.lg,
+                    Space.sm,
+                  ),
                   child: _toolbar(
                     l10n,
                     width: width,
@@ -494,7 +499,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
   }) {
     final controls = [
       _viewButtons(l10n, compact),
-      const SizedBox(width: 4),
+      const SizedBox(width: Space.xs),
       _columnsButton(l10n, columns, unavailable),
       IconButton(
         key: const Key('process-export'),
@@ -514,11 +519,11 @@ class _ProcessesPageState extends State<ProcessesPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _searchField(l10n),
-          const SizedBox(height: 8),
+          const SizedBox(height: Space.sm),
           Row(
             children: [
               ...controls,
-              const SizedBox(width: 8),
+              const SizedBox(width: Space.sm),
               Expanded(child: countText),
             ],
           ),
@@ -528,9 +533,9 @@ class _ProcessesPageState extends State<ProcessesPage> {
     return Row(
       children: [
         Expanded(child: _searchField(l10n)),
-        const SizedBox(width: 12),
+        const SizedBox(width: Space.md),
         ...controls,
-        if (!compact) ...[const SizedBox(width: 8), countText],
+        if (!compact) ...[const SizedBox(width: Space.sm), countText],
       ],
     );
   }
@@ -650,21 +655,31 @@ class _ColumnEditor extends StatelessWidget {
     return SizedBox(
       width: 320,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+        padding: const EdgeInsets.fromLTRB(
+          Space.sm,
+          Space.sm,
+          Space.sm,
+          Space.xs,
+        ),
         child: Column(
           key: const Key('column-editor'),
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: Space.sm),
               child: Text(
                 l10n.columnsButton,
                 style: theme.textTheme.titleSmall,
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+              padding: const EdgeInsets.fromLTRB(
+                Space.sm,
+                Space.xxs,
+                Space.sm,
+                Space.iconGap,
+              ),
               child: Text(l10n.columnsHint, style: muted),
             ),
             for (final (i, c) in order.indexed)
@@ -747,7 +762,7 @@ class _Cols {
   /// The app's colour dot and its gap to the name.
   static const swatch = 14.0;
   static const menu = 36.0;
-  static const padding = EdgeInsets.symmetric(horizontal: 16);
+  static const padding = EdgeInsets.symmetric(horizontal: Space.lg);
 
   /// Everything in a row besides the name and the configurable columns.
   static const fixed = 32 + toggle + icon + swatch + menu;
@@ -787,7 +802,7 @@ class _HeaderRow extends StatelessWidget {
         key: Key('sort-${key.name}'),
         onTap: () => onSort(key),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: Space.sm),
           child: Row(
             mainAxisAlignment: width == null
                 ? MainAxisAlignment.start
@@ -829,11 +844,11 @@ class _HeaderRow extends StatelessWidget {
             Tooltip(
               message: l10n.sortingPausedTooltip,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: Space.sm),
                 child: Row(
                   children: [
                     const Icon(Icons.pause, size: 14),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: Space.xxs),
                     Text(
                       l10n.sortingPaused,
                       key: const Key('sorting-paused'),

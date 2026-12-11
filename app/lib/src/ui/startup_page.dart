@@ -145,14 +145,14 @@ class _StartupPageState extends State<StartupPage> {
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Space.xs),
         Text(
           l10n.startupIntro,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Space.md),
         // Reserved, so the list doesn't move while it is read again.
         SizedBox(
           height: 4,
@@ -160,7 +160,7 @@ class _StartupPageState extends State<StartupPage> {
               ? const LinearProgressIndicator()
               : null,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
         if (entries == null)
           Text(l10n.startupLoading, key: const Key('startup-loading'))
         else if (entries.isEmpty)
@@ -171,7 +171,7 @@ class _StartupPageState extends State<StartupPage> {
             key: const Key('startup-summary'),
             style: theme.textTheme.titleMedium,
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
       ],
     );
 
@@ -180,7 +180,7 @@ class _StartupPageState extends State<StartupPage> {
       builder: (context, processes, _) {
         final running = _runningByExecutable(processes);
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
           children: [
             for (final child in [
               header,
@@ -211,7 +211,12 @@ class _StartupPageState extends State<StartupPage> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          padding: const EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.lg,
+            Space.lg,
+            Space.md,
+          ),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 900),
@@ -332,7 +337,7 @@ class _EntryCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 14, color: color ?? secondary?.color),
-        const SizedBox(width: 4),
+        const SizedBox(width: Space.xs),
         Flexible(
           child: Text(text, style: secondary?.copyWith(color: color)),
         ),
@@ -340,9 +345,14 @@ class _EntryCard extends StatelessWidget {
     );
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: Space.sm),
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 8),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          Space.lg,
+          Space.sm,
+          Space.xs,
+          Space.sm,
+        ),
         child: Row(
           children: [
             Expanded(
@@ -369,10 +379,10 @@ class _EntryCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: Space.xs),
                   Wrap(
-                    spacing: 12,
-                    runSpacing: 2,
+                    spacing: Space.md,
+                    runSpacing: Space.xxs,
                     children: [
                       tag(
                         entry.scope == StartupScopeKind.user
@@ -397,7 +407,7 @@ class _EntryCard extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: Space.sm),
             Semantics(
               label: l10n.startupSwitchLabel(entry.name),
               child: Switch(

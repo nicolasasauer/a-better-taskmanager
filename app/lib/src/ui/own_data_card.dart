@@ -6,6 +6,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../model/history.dart';
 import '../model/own_data.dart';
 import '../util/format.dart';
+import 'design.dart';
 
 /// What Afterlag itself keeps on this computer, by kind, with a way to
 /// open the folder and to delete the history.
@@ -96,7 +97,7 @@ class _OwnDataCardState extends State<OwnDataCard> {
 
     Widget row(String label, int? bytes, Key key) => Padding(
       key: key,
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: Space.xxs),
       child: Row(
         children: [
           Expanded(child: Text(label)),
@@ -118,7 +119,7 @@ class _OwnDataCardState extends State<OwnDataCard> {
     return Card(
       key: const Key('own-data'),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Space.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -134,7 +135,7 @@ class _OwnDataCardState extends State<OwnDataCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             row(
               l10n.ownDataHistory,
               sizes?.history,
@@ -146,12 +147,12 @@ class _OwnDataCardState extends State<OwnDataCard> {
               const Key('own-data-storage'),
             ),
             row(l10n.ownDataOther, sizes?.other, const Key('own-data-other')),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             Text(l10n.ownDataNote, style: muted),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             Wrap(
-              spacing: 8,
-              runSpacing: 4,
+              spacing: Space.sm,
+              runSpacing: Space.xs,
               children: [
                 if (dir != null)
                   OutlinedButton.icon(

@@ -2038,7 +2038,7 @@ class DashboardPageState extends State<DashboardPage> {
           final n = columns == 1 ? 1 : 2;
           final row = charts.sublist(i, math.min(i + n, charts.length));
           i += row.length;
-          rows.add(const SizedBox(height: 16));
+          rows.add(const SizedBox(height: Space.lg));
           rows.add(
             ChartHeight(
               height: chartHeight,
@@ -2049,7 +2049,7 @@ class DashboardPageState extends State<DashboardPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(child: row[0].$2),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: Space.lg),
                         Expanded(
                           child: row.length > 1 ? row[1].$2 : const SizedBox(),
                         ),
@@ -2064,13 +2064,13 @@ class DashboardPageState extends State<DashboardPage> {
             if (columns > 1) break;
             if (details(which) case final card?) {
               rows
-                ..add(const SizedBox(height: 8))
+                ..add(const SizedBox(height: Space.sm))
                 ..add(AppearIn(key: ValueKey(_selectedMs), child: card));
             }
           }
         }
         final page = ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(Space.lg),
           // Builds every chart, so a tile can scroll to any of them.
           scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
           children: [
@@ -2085,9 +2085,9 @@ class DashboardPageState extends State<DashboardPage> {
               window: window,
               clock: clock,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.md),
             _TileGrid(tiles: tiles),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
             _TimelineBar(
               ranges: _ranges,
               range: _range,
@@ -2140,7 +2140,7 @@ class DashboardPageState extends State<DashboardPage> {
                       }),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             _SectionHeader(
               title: switch (_section) {
                 OverviewSection.summary => l10n.overviewSummary,
@@ -2161,7 +2161,7 @@ class DashboardPageState extends State<DashboardPage> {
             ...rows,
             // What happened: in the summary, where the question starts.
             if (summary) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: Space.lg),
               EventTrack(
                 events: events,
                 fromMs: endMs - rangeMs,
@@ -2183,7 +2183,7 @@ class DashboardPageState extends State<DashboardPage> {
                 },
                 onShow: showEvent,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: Space.lg),
               _EventsCard(
                 events: shown == EventsShown.important
                     ? [
@@ -2198,7 +2198,7 @@ class DashboardPageState extends State<DashboardPage> {
             if ((drives, controller.processes.value)
                 case (final drives?, final processes?)
                 when drives.isNotEmpty && _section == OverviewSection.disk) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: Space.lg),
               _diskFlowCard(
                 drives: drives,
                 processes: processes,
@@ -2219,7 +2219,7 @@ class DashboardPageState extends State<DashboardPage> {
               ),
             ],
             // One resource's devices at a time: the whole width.
-            for (final d in devices) ...[const SizedBox(height: 16), d],
+            for (final d in devices) ...[const SizedBox(height: Space.lg), d],
           ],
         );
         if (columns == 1) return page;
@@ -2304,10 +2304,7 @@ class _TileGrid extends StatelessWidget {
       key: const Key('kpi-strip'),
       color: tokens.panel,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        side: line,
-        borderRadius: BorderRadius.circular(AppTokens.radius),
-      ),
+      shape: RoundedRectangleBorder(side: line, borderRadius: Radii.medium),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final fit = (constraints.maxWidth / _minWidth).floor().clamp(
@@ -2519,7 +2516,7 @@ class _TimelineBar extends StatelessWidget {
                 : Icons.pause_circle_outline,
             size: 18,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: Space.iconGap),
           Expanded(
             child: Text(
               zoomedTo != null
@@ -2568,7 +2565,7 @@ class _TimelineBar extends StatelessWidget {
               label: Text(l10n.zoomReset),
             ),
           if (focusedApp case final app?) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: Space.sm),
             Tooltip(
               message:
                   '${l10n.focusChipLabel(app)}\n\n'
@@ -2617,7 +2614,7 @@ class _TimelineBar extends StatelessWidget {
               Row(
                 children: [
                   ...controls(compact),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: Space.md),
                   Expanded(child: slider),
                 ],
               )
@@ -2628,7 +2625,7 @@ class _TimelineBar extends StatelessWidget {
               ),
               slider,
             ],
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.xs),
             status(constraints.maxWidth < 600),
           ],
         );
@@ -2707,7 +2704,7 @@ class _HoverProcesses extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(title ?? l10n.chartTooltipProcesses, style: muted),
-        const SizedBox(height: 2),
+        const SizedBox(height: Space.xxs),
         if (top == null)
           SizedBox(
             height: rows * lineHeight,
@@ -2732,7 +2729,7 @@ class _HoverProcesses extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: Space.sm),
                   Text(
                     format(value),
                     style: small?.copyWith(
@@ -2748,7 +2745,7 @@ class _HoverProcesses extends StatelessWidget {
                     child: Row(
                       children: [
                         ProcessSwatch(name: name),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: Space.iconGap),
                         Flexible(
                           child: Text(
                             isOwnProcess(name)
@@ -2769,7 +2766,7 @@ class _HoverProcesses extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: Space.sm),
                   Text(
                     format(value),
                     style: small?.copyWith(
@@ -2778,7 +2775,7 @@ class _HoverProcesses extends StatelessWidget {
                   ),
                 ],
               ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Space.xs),
         Text(l10n.chartTooltipClickHint, style: muted),
       ],
     );
@@ -2842,7 +2839,7 @@ class _AppLegend extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 key: const Key('app-legend'),
-                spacing: 12,
+                spacing: Space.md,
                 children: [
                   // Bottom of the stack first, as the busiest started out.
                   for (final (i, name) in stack.source.names.indexed)
@@ -2856,7 +2853,7 @@ class _AppLegend extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             swatch(stack.colors[i]),
-                            const SizedBox(width: 5),
+                            const SizedBox(width: Space.xs),
                             ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 160),
                               child: Text(
@@ -2887,7 +2884,7 @@ class _AppLegend extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         swatch(colors.textSecondary),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: Space.xs),
                         Text(l10n.stackOther, style: style),
                       ],
                     ),
@@ -2931,7 +2928,7 @@ class _StackDetail extends StatelessWidget {
         Row(
           children: [
             swatch,
-            const SizedBox(width: 6),
+            const SizedBox(width: Space.iconGap),
             Expanded(
               child: Text(
                 label,
@@ -2940,7 +2937,7 @@ class _StackDetail extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: Space.sm),
             Text(format(value), style: number),
           ],
         );
@@ -2950,13 +2947,13 @@ class _StackDetail extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(l10n.stackTooltipTitle, style: muted),
-        const SizedBox(height: 2),
+        const SizedBox(height: Space.xxs),
         // Above the stack, as the gap between the areas and the total line.
         if (unattributed case final rest?)
           KeyedSubtree(
             key: const Key('chart-tooltip-unattributed'),
             child: row(
-              const SizedBox(width: 8),
+              const SizedBox(width: Space.sm),
               unattributedLabel,
               muted?.copyWith(fontStyle: FontStyle.italic),
               rest,
@@ -2988,7 +2985,7 @@ class _StackDetail extends StatelessWidget {
                   : small,
               value,
             ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Space.xs),
         Text(l10n.chartTooltipClickHint, style: muted),
       ],
     );
@@ -3066,11 +3063,14 @@ class _TopProcessesCard extends StatelessWidget {
       final isFocused = focused != null && sameApp(c.name, focused!);
       final focus = onFocus;
       final content = Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.xs,
+          vertical: Space.xs,
+        ),
         child: Row(
           children: [
             ProcessSwatch(name: c.name),
-            const SizedBox(width: 6),
+            const SizedBox(width: Space.iconGap),
             Expanded(
               child: Text(
                 isOwnProcess(c.name, processId: c.pid)
@@ -3088,7 +3088,7 @@ class _TopProcessesCard extends StatelessWidget {
                 l10n.processEnded,
                 style: text.bodySmall?.copyWith(color: muted),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: Space.sm),
             ],
             Text(format(c.value), style: numberStyle(text.bodyMedium)),
             if (open != null)
@@ -3106,7 +3106,7 @@ class _TopProcessesCard extends StatelessWidget {
               waitDuration: const Duration(milliseconds: 600),
               child: InkWell(
                 key: Key('top-process-${c.pid}'),
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: Radii.small,
                 onTap: () => open(process),
                 child: content,
               ),
@@ -3161,10 +3161,10 @@ class _TopProcessesCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: Space.iconGap),
                 Text(title, style: text.labelLarge),
                 if (tooltip != null) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: Space.xs),
                   Tooltip(
                     message: tooltip,
                     child: Icon(
@@ -3176,7 +3176,7 @@ class _TopProcessesCard extends StatelessWidget {
                 ],
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.xs),
             if (top.isEmpty)
               Text(
                 loading ? l10n.historyLoading : empty ?? l10n.noBusyProcesses,
@@ -3190,7 +3190,7 @@ class _TopProcessesCard extends StatelessWidget {
                     : l10n.unattributedDiskHint,
                 child: Padding(
                   key: Key('top-unattributed-${metric.name}'),
-                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  padding: const EdgeInsets.symmetric(vertical: Space.xxs),
                   child: Row(
                     children: [
                       Expanded(
@@ -3206,7 +3206,7 @@ class _TopProcessesCard extends StatelessWidget {
                         ),
                       ),
                       Icon(Icons.info_outline, size: 14, color: muted),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: Space.xs),
                       Text(
                         format(unattributed),
                         style: numberStyle(text.bodyMedium),
@@ -3226,7 +3226,7 @@ class _TopProcessesCard extends StatelessWidget {
       elevation: floating ? 0 : null,
       color: floating ? Colors.transparent : null,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(Space.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -3247,8 +3247,8 @@ class _TopProcessesCard extends StatelessWidget {
               ],
             ),
             Wrap(
-              spacing: 24,
-              runSpacing: 12,
+              spacing: Space.xl,
+              runSpacing: Space.md,
               children: [
                 column(
                   l10n.cpu,
@@ -3328,12 +3328,12 @@ class SampleIntervalMenu extends StatelessWidget {
         ),
       ],
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: Space.sm),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.speed),
-            const SizedBox(width: 4),
+            const SizedBox(width: Space.xs),
             Text(l10n.sampleIntervalShort(current.inMilliseconds)),
           ],
         ),
@@ -3586,10 +3586,13 @@ class _ChartCard extends StatelessWidget {
           header,
           ?legend,
           if (devices.isNotEmpty) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: Space.xxs),
             _DeviceLegend(entries: devices),
           ],
-          if (appLegend != null) ...[const SizedBox(height: 2), appLegend!],
+          if (appLegend != null) ...[
+            const SizedBox(height: Space.xxs),
+            appLegend!,
+          ],
           const SizedBox(height: Space.sm),
           // The legends' lines come off the chart, so charts side by side
           // end at the same height.
@@ -3650,7 +3653,7 @@ class _DeviceLegend extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: Row(
           key: const Key('device-legend'),
-          spacing: 14,
+          spacing: Space.lg,
           children: [
             for (final e in entries)
               Tooltip(
@@ -3662,7 +3665,7 @@ class _DeviceLegend extends StatelessWidget {
                       size: const Size(16, 10),
                       painter: ChartLineSample(e.line),
                     ),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: Space.xs),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 220),
                       child: Text(
@@ -3672,7 +3675,7 @@ class _DeviceLegend extends StatelessWidget {
                       ),
                     ),
                     if (e.value != null) ...[
-                      const SizedBox(width: 5),
+                      const SizedBox(width: Space.xs),
                       Text(
                         e.value!,
                         style: e.removed
@@ -3746,11 +3749,11 @@ class _AveragePeakLegend extends StatelessWidget {
             border: Border(top: BorderSide(color: color, width: 2)),
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: Space.xs),
         Text(l10n.chartAverage, style: style),
-        const SizedBox(width: 12),
+        const SizedBox(width: Space.md),
         Container(width: 14, height: 1.5, color: color.withValues(alpha: 0.75)),
-        const SizedBox(width: 4),
+        const SizedBox(width: Space.xs),
         Text(l10n.chartPeak, style: style),
       ],
     );
@@ -3815,14 +3818,14 @@ class ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(Space.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.error_outline, size: 48),
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.md),
             Text(AppLocalizations.of(context).errorReadingSystemData),
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.xs),
             Text('$error', style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
@@ -3858,13 +3861,13 @@ class _DrivesCard extends StatelessWidget {
     return Card(
       key: const Key('drives'),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(Space.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.drivesTitle, style: text.titleSmall),
             for (final d in drives) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.sm),
               Row(
                 children: [
                   Expanded(
@@ -3878,16 +3881,16 @@ class _DrivesCard extends StatelessWidget {
                     Text(d.name, style: text.bodySmall),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: Space.xs),
               ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: Radii.small,
                 child: LinearProgressIndicator(
                   value: d.activePercent / 100,
                   minHeight: 6,
                   color: color,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: Space.xxs),
               Text(
                 l10n.driveActivity(
                   formatPercent(d.activePercent, locale),
@@ -3948,25 +3951,25 @@ class _GpusCard extends StatelessWidget {
     return Card(
       key: const Key('gpus'),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(Space.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.gpusTitle, style: text.titleSmall),
             for (final g in gpus) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.sm),
               Text(
                 g.name,
                 style: text.bodyMedium,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: Space.xs),
               if (g.engines.isEmpty)
                 Text(l10n.gpuNoEngineData, style: muted)
               else
                 Wrap(
-                  spacing: 16,
-                  runSpacing: 8,
+                  spacing: Space.lg,
+                  runSpacing: Space.sm,
                   children: [
                     for (final e in g.engines)
                       SizedBox(
@@ -3989,9 +3992,9 @@ class _GpusCard extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: Space.xxs),
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: Radii.small,
                               child: LinearProgressIndicator(
                                 value: e.percent / 100,
                                 minHeight: 6,
@@ -4007,7 +4010,7 @@ class _GpusCard extends StatelessWidget {
                 memory(g.dedicatedUsedBytes, g.dedicatedTotalBytes, true),
                 memory(g.sharedUsedBytes, g.sharedTotalBytes, false),
               ].nonNulls) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: Space.xs),
                 Tooltip(
                   message: l10n.gpuMemoryHint,
                   constraints: const BoxConstraints(maxWidth: 320),
@@ -4123,7 +4126,12 @@ class _EventsCardState extends State<_EventsCard> {
     return Card(
       key: const Key('events'),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        padding: const EdgeInsets.fromLTRB(
+          Space.md,
+          Space.md,
+          Space.md,
+          Space.sm,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -4141,7 +4149,7 @@ class _EventsCardState extends State<_EventsCard> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: Space.iconGap),
                       Tooltip(
                         message: l10n.eventsHint,
                         constraints: const BoxConstraints(maxWidth: 320),
@@ -4150,14 +4158,14 @@ class _EventsCardState extends State<_EventsCard> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: Space.sm),
                 Text(
                   l10n.eventsCount(events.length),
                   style: text.bodySmall?.copyWith(color: muted),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.xs),
             SizedBox(
               height: _rowHeight * _rows,
               child: newestFirst.isEmpty
@@ -4188,11 +4196,11 @@ class _EventsCardState extends State<_EventsCard> {
                             waitDuration: const Duration(milliseconds: 600),
                             child: InkWell(
                               key: Key('event-$i'),
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: Radii.medium,
                               onTap: () => onShow(e),
                               child: Row(
                                 children: [
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: Space.xs),
                                   Icon(
                                     eventIcon(e.kind),
                                     size: 18,
@@ -4200,7 +4208,7 @@ class _EventsCardState extends State<_EventsCard> {
                                         ? ToneColors.of(context, Tone.critical)
                                         : muted,
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: Space.md),
                                   SizedBox(
                                     width: 72,
                                     child: Text(
@@ -4218,7 +4226,7 @@ class _EventsCardState extends State<_EventsCard> {
                                     ),
                                   ),
                                   // Room for the scrollbar.
-                                  const SizedBox(width: 12),
+                                  const SizedBox(width: Space.md),
                                 ],
                               ),
                             ),
@@ -4257,7 +4265,7 @@ class _SectionHeader extends StatelessWidget {
             title,
             style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: Space.md),
           Expanded(
             child: Text(
               hint,

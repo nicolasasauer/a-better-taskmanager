@@ -301,9 +301,9 @@ class _StoragePageState extends State<StoragePage> {
     };
     final children = <Widget>[
       Text(l10n.storageTitle, style: theme.textTheme.headlineSmall),
-      const SizedBox(height: 4),
+      const SizedBox(height: Space.xs),
       Text(l10n.storageIntro, style: secondary),
-      const SizedBox(height: 16),
+      const SizedBox(height: Space.lg),
       for (final (i, c) in content.indexed)
         // Scanning updates often: no fade for its progress.
         _phase == _Phase.scanning
@@ -313,7 +313,7 @@ class _StoragePageState extends State<StoragePage> {
 
     return ListView(
       controller: _scroll,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(Space.lg),
       children: [
         for (final child in children)
           Center(
@@ -342,11 +342,11 @@ class _StoragePageState extends State<StoragePage> {
           onReveal: (path) => unawaited(_reveal(path)),
           onCleared: _readVolumes,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Space.md),
       ],
       if (_volumes != null && volumes.isEmpty)
         Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: Space.md),
           child: Text(l10n.storageNoVolumes),
         ),
       if (volumes.isNotEmpty) _rangeChooser(context),
@@ -368,7 +368,7 @@ class _StoragePageState extends State<StoragePage> {
           onReveal: (path) => unawaited(_reveal(path)),
         ),
       if (volumes.isNotEmpty) _autoScanChooser(context),
-      const SizedBox(height: 8),
+      const SizedBox(height: Space.sm),
       Align(
         alignment: AlignmentDirectional.centerStart,
         child: OutlinedButton.icon(
@@ -398,9 +398,9 @@ class _StoragePageState extends State<StoragePage> {
           label: Text(l10n.storageHistoryBack),
         ),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: Space.sm),
       Text(l10n.storageHistoryTitle(root), style: theme.textTheme.titleMedium),
-      const SizedBox(height: 12),
+      const SizedBox(height: Space.md),
       DriveHistoryView(
         key: ValueKey(root),
         source: widget.source,
@@ -415,12 +415,17 @@ class _StoragePageState extends State<StoragePage> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(
+        Space.md,
+        Space.sm,
+        Space.md,
+        Space.sm,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(l10n.storageAutoScan, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 6),
+          const SizedBox(height: Space.iconGap),
           SegmentedToggle<AutoScan>(
             key: const Key('storage-auto-scan'),
             dense: true,
@@ -439,14 +444,14 @@ class _StoragePageState extends State<StoragePage> {
               widget.source.setAutoScan(v.hours);
             },
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: Space.iconGap),
           Text(
             l10n.storageAutoScanHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.lg),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -458,7 +463,7 @@ class _StoragePageState extends State<StoragePage> {
                       l10n.storageWatchFiles,
                       style: theme.textTheme.titleSmall,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: Space.xxs),
                     Text(
                       l10n.storageWatchFilesHint,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -468,7 +473,7 @@ class _StoragePageState extends State<StoragePage> {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: Space.md),
               Switch(
                 key: const Key('storage-watch-files'),
                 value: _settings.watchFiles,
@@ -488,10 +493,10 @@ class _StoragePageState extends State<StoragePage> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: Space.sm),
       child: Wrap(
-        spacing: 12,
-        runSpacing: 4,
+        spacing: Space.md,
+        runSpacing: Space.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(l10n.storageSpaceTitle, style: theme.textTheme.titleSmall),
@@ -526,7 +531,7 @@ class _StoragePageState extends State<StoragePage> {
     return Card(
       key: const Key('storage-scanning'),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Space.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -537,9 +542,9 @@ class _StoragePageState extends State<StoragePage> {
               ),
               style: theme.textTheme.titleMedium,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             const LinearProgressIndicator(),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             // Always one line, so the card doesn't change its height.
             Text(
               p?.current ?? '',
@@ -549,7 +554,7 @@ class _StoragePageState extends State<StoragePage> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.sm),
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: OutlinedButton.icon(
@@ -592,11 +597,11 @@ class _StoragePageState extends State<StoragePage> {
         key: const Key('storage-error'),
         children: [
           Icon(Icons.error_outline, color: theme.colorScheme.error),
-          const SizedBox(width: 8),
+          const SizedBox(width: Space.sm),
           Expanded(child: Text(text)),
         ],
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: Space.sm),
       _newScanButton(context),
     ];
   }
@@ -639,7 +644,7 @@ class _StoragePageState extends State<StoragePage> {
     ];
     final summary = [
       _newScanButton(context),
-      const SizedBox(height: 4),
+      const SizedBox(height: Space.xs),
       Text(
         done.storedAtMs == null
             ? l10n.storageSummary(
@@ -656,7 +661,7 @@ class _StoragePageState extends State<StoragePage> {
       ),
       if (_stored.isNotEmpty && _resultRoot != null)
         Wrap(
-          spacing: 12,
+          spacing: Space.md,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(l10n.storageAnalysisOf, style: secondary),
@@ -699,13 +704,13 @@ class _StoragePageState extends State<StoragePage> {
           text: l10n.storageCancelled,
           key: const Key('storage-cancelled'),
         ),
-      const SizedBox(height: 12),
+      const SizedBox(height: Space.md),
       if (narrow)
         // On a phone four segments don't fit in a row: chips that wrap.
         Wrap(
           key: const Key('storage-tabs'),
-          spacing: 8,
-          runSpacing: 4,
+          spacing: Space.sm,
+          runSpacing: Space.xs,
           children: [
             for (final (i, label) in tabs.indexed)
               ChoiceChip(
@@ -726,7 +731,7 @@ class _StoragePageState extends State<StoragePage> {
           selected: _tab,
           onChanged: (v) => setState(() => _tab = v),
         ),
-      const SizedBox(height: 12),
+      const SizedBox(height: Space.md),
     ];
 
     if (_tab == 3) {
@@ -793,7 +798,7 @@ class _StoragePageState extends State<StoragePage> {
             if (step.id == folder.id)
               // Where you are: plain text, not a greyed-out button.
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: Space.md),
                 child: Text(
                   i == 0 ? step.path : step.name,
                   style: theme.textTheme.titleSmall,
@@ -818,7 +823,7 @@ class _StoragePageState extends State<StoragePage> {
           icon: Icons.lock_outline,
           text: l10n.storageUnreadable(folder.unreadable),
         ),
-      const SizedBox(height: 8),
+      const SizedBox(height: Space.sm),
       if (folder.children.isNotEmpty) ...[
         FolderTreemap(
           key: ValueKey(('treemap', done.generation)),
@@ -827,7 +832,7 @@ class _StoragePageState extends State<StoragePage> {
           onOpen: _open,
           height: narrow ? 220 : 320,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Space.md),
       ],
       if (folder.children.isEmpty &&
           folder.ownFiles == 0 &&
@@ -882,12 +887,12 @@ class _Note extends StatelessWidget {
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.only(top: Space.xs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 16, color: color),
-          const SizedBox(width: 6),
+          const SizedBox(width: Space.iconGap),
           Expanded(
             child: Text(
               text,
@@ -954,9 +959,9 @@ class _VolumeCard extends StatelessWidget {
         : '${volume.mountPoint}  ${volume.name}';
     return Card(
       key: Key('storage-volume-${volume.mountPoint}'),
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: Space.sm),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(Space.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -966,7 +971,7 @@ class _VolumeCard extends StatelessWidget {
                   volume.removable ? Icons.usb : Icons.storage,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: Space.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -977,9 +982,9 @@ class _VolumeCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: Space.iconGap),
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: Radii.small,
                         child: LinearProgressIndicator(
                           value: share,
                           minHeight: 6,
@@ -988,7 +993,7 @@ class _VolumeCard extends StatelessWidget {
                               : theme.colorScheme.primary,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: Space.xs),
                       Text(
                         l10n.storageVolumeFree(
                           formatBytes(volume.availableBytes, locale),
@@ -1015,7 +1020,7 @@ class _VolumeCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: Space.md),
                 if (lastAnalysis == null)
                   FilledButton.tonal(
                     onPressed: onAnalyze,
@@ -1032,7 +1037,7 @@ class _VolumeCard extends StatelessWidget {
                         icon: const Icon(Icons.folder_open_outlined, size: 18),
                         label: Text(l10n.storageShowAnalysis),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: Space.xs),
                       TextButton(
                         onPressed: onAnalyze,
                         child: Text(l10n.storageAnalyze),
@@ -1047,7 +1052,7 @@ class _VolumeCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 10),
+                  const SizedBox(height: Space.md),
                   // Same height whether read yet or not.
                   SizedBox(
                     height: 70,
@@ -1109,13 +1114,16 @@ class _SizeRow extends StatelessWidget {
     );
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: Radii.medium,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        padding: const EdgeInsets.symmetric(
+          vertical: Space.iconGap,
+          horizontal: Space.xs,
+        ),
         child: Row(
           children: [
             Icon(icon, color: theme.colorScheme.primary),
-            const SizedBox(width: 12),
+            const SizedBox(width: Space.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1130,7 +1138,7 @@ class _SizeRow extends StatelessWidget {
                           style: theme.textTheme.bodyLarge,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: Space.sm),
                       Text(
                         formatBytes(size, locale),
                         style: theme.textTheme.bodyLarge?.copyWith(
@@ -1139,13 +1147,13 @@ class _SizeRow extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: Space.xs),
                   Tooltip(
                     message: l10n.storageShare(
                       formatPercent(share * 100, locale),
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: Radii.small,
                       child: LinearProgressIndicator(
                         value: share.clamp(0, 1),
                         minHeight: 4,
@@ -1154,7 +1162,7 @@ class _SizeRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: Space.xxs),
                   Text(
                     detail,
                     maxLines: 1,
@@ -1227,7 +1235,7 @@ class _Growth extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: Space.sm),
             child: Text(
               l10n.storageGrowthLater,
               key: Key('storage-growth-later-$root'),
@@ -1246,7 +1254,7 @@ class _Growth extends StatelessWidget {
       key: Key('storage-growth-$root'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.sm),
         Text(
           l10n.storageGrowthSince(
             formatDateTime(before, locale),
@@ -1265,14 +1273,14 @@ class _Growth extends StatelessWidget {
             message: '${c.path}\n${l10n.storageOpenFolder}',
             child: InkWell(
               key: Key('storage-growth-row-${c.path}'),
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: Radii.small,
               onTap: c.after == null ? null : () => onReveal(c.path),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.symmetric(vertical: Space.xxs),
                 child: Row(
                   children: [
                     Icon(Icons.trending_up, size: 16, color: scheme.primary),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: Space.iconGap),
                     Expanded(
                       child: Text(
                         _shortPath(c.path),
@@ -1283,7 +1291,7 @@ class _Growth extends StatelessWidget {
                     ),
                     if (c.before == null) _tag(context, l10n.storageChangeNew),
                     if (c.isCache) _tag(context, l10n.storageChangeCache),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: Space.iconGap),
                     Text(
                       signed(c.delta),
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -1291,7 +1299,7 @@ class _Growth extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: Space.xs),
                     Icon(
                       Icons.folder_open_outlined,
                       size: 16,
@@ -1320,11 +1328,14 @@ class _Growth extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Container(
-      margin: const EdgeInsetsDirectional.only(start: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      margin: const EdgeInsetsDirectional.only(start: Space.iconGap),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.iconGap,
+        vertical: 1,
+      ),
       decoration: BoxDecoration(
         color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: Radii.medium,
       ),
       child: Text(
         text,

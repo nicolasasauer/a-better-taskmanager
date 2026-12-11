@@ -177,8 +177,11 @@ void main() {
 
     expect(history.queries.last, (now - hour, now));
     final chart = cpuChart(tester);
-    expect(chart.points, hasLength(60));
-    expect(chart.points.map((p) => p.value).toSet(), {10});
+    // The hour from the history, carried on to now by the live sample.
+    expect(chart.points, hasLength(61));
+    expect(chart.points.take(60).map((p) => p.value).toSet(), {10});
+    expect(chart.points.last.timestampMs, now);
+    expect(chart.points.last.value, 42);
     expect(chart.peaks[30].value, 97, reason: 'the spike survives');
     expect(chart.window, const Duration(hours: 1));
     expect(find.byKey(const Key('average-peak-legend')), findsWidgets);
@@ -315,6 +318,99 @@ void main() {
     expect(history.queries.last.$2, now + 5000);
   });
 
+  testWidgets('a live stored span ends now and shows the current reading', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.text('1 h'));
+    await tester.pumpAndSettle();
+    final before = history.queries.length;
+    // Between two reads of the history, every sample still moves the
+    // chart and its marker.
+    for (final (t, cpu) in [(1000, 80.0), (2000, 30.0), (3000, 55.0)]) {
+      stream.add(sample(t: now + t, cpu: cpu));
+      await tester.pumpAndSettle();
+      final chart = cpuChart(tester);
+      expect(chart.endMs, now + t, reason: 'the right edge is now');
+      expect(chart.points.last.timestampMs, now + t);
+      expect(chart.points.last.value, cpu, reason: 'the marker is current');
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('chart-cpu')),
+          matching: find.text('${cpu.round()}%'),
+        ),
+        findsWidgets,
+        reason: 'the header shows the current reading',
+      );
+    }
+    expect(history.queries.length, before, reason: 'not read on every sample');
+    // The newest span, still filling, sums up the samples since the read
+    // (5 s spans in an hour): average and peak.
+    final chart = cpuChart(tester);
+    final filling = chart.points.firstWhere((p) => p.timestampMs == now);
+    expect(filling.value, closeTo((42 + 80 + 30 + 55) / 4, 0.01));
+    expect(chart.peaks.firstWhere((p) => p.timestampMs == now).value, 80);
+  });
+
+  /// Where the CPU chart marks its newest reading, painted on its own on
+  /// every sample.
+  Offset newestMarker(WidgetTester tester) {
+    final marker = find.descendant(
+      of: find.byKey(const Key('chart-cpu')),
+      matching: find.byKey(const Key('chart-newest')),
+    );
+    Offset? at;
+    expect(
+      tester.renderObject(marker),
+      paints..something((method, args) {
+        if (method != #drawCircle || args[1] != 4.0) return false;
+        at = args[0] as Offset;
+        return true;
+      }),
+    );
+    return at!;
+  }
+
+  String cpuValue(WidgetTester tester) => tester
+      .widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('chart-cpu')),
+          matching: find.byKey(const Key('chart-value')),
+        ),
+      )
+      .data!;
+
+  for (final range in ['15 min', '1 h']) {
+    testWidgets('$range: the marker and value follow every sample', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.text(range));
+      await tester.pumpAndSettle();
+      // The first sample after picking the span rebuilds the charts.
+      stream.add(sample(t: now + 50));
+      await tester.pumpAndSettle();
+      final chart = cpuChart(tester);
+      final right = newestMarker(tester).dx;
+      final ys = <double>[];
+      // Faster than the chart is rebuilt on this span (once a second).
+      for (final (t, cpu) in [(100, 80.0), (200, 30.0), (300, 55.0)]) {
+        stream.add(sample(t: now + t, cpu: cpu));
+        await tester.pumpAndSettle();
+        expect(cpuValue(tester), '${cpu.round()}%');
+        final at = newestMarker(tester);
+        expect(at.dx, right, reason: 'at the right edge');
+        ys.add(at.dy);
+      }
+      expect(
+        cpuChart(tester),
+        same(chart),
+        reason: 'the chart itself is not rebuilt',
+      );
+      expect(ys[0] < ys[2] && ys[2] < ys[1], isTrue, reason: '$ys');
+    });
+  }
+
   testWidgets('the remembered span needs the history', (tester) async {
     settings.chartRange = const Duration(days: 7);
     await pump(tester);
@@ -338,6 +434,87 @@ void main() {
     expect(cpuChart(tester).window, const Duration(days: 7));
     expect(cpuChart(tester).startLabel, 'vor 7 Tagen');
     expect(find.text('Spitze'), findsWidgets);
+  });
+
+  group('withLiveTail', () {
+    const stored = StoredSeries(
+      [ChartPoint(0, 10), ChartPoint(1000, 20), ChartPoint(2000, 99)],
+      [ChartPoint(0, 15), ChartPoint(1000, 25), ChartPoint(2000, 99)],
+    );
+
+    test('sums up the samples after the cut, the newest span filling', () {
+      final live = [
+        for (final (t, v) in [
+          (1500, 70.0), // Before the cut: the history has it.
+          (2000, 10.0),
+          (2400, 30.0),
+          (3000, 50.0),
+          (3300, 90.0),
+          (3600, 20.0),
+        ])
+          ChartPoint(t, v),
+      ];
+      final s = withLiveTail(stored, live, cutMs: 2000, spanMs: 1000);
+      String of(List<ChartPoint> l) =>
+          l.map((p) => '${p.timestampMs}:${p.value}').join(' ');
+      // The stored span at the cut is replaced, as it may have been read
+      // while still filling.
+      expect(
+        of(s.average),
+        '0:10.0 1000:20.0 2000:20.0 3000:'
+        '${(50 + 90 + 20) / 3} 3600:20.0',
+      );
+      expect(of(s.peak), '0:15.0 1000:25.0 2000:30.0 3000:90.0 3600:20.0');
+
+      // One more sample updates the filling span and the end.
+      final next = withLiveTail(
+        stored,
+        [...live, const ChartPoint(3900, 80)],
+        cutMs: 2000,
+        spanMs: 1000,
+      );
+      expect(next.average[3].value, closeTo((50 + 90 + 20 + 80) / 4, 1e-9));
+      expect(of(next.average.sublist(4)), '3900:80.0');
+    });
+
+    test('a sample at the start of a span ends the line itself', () {
+      final s = withLiveTail(
+        stored,
+        const [ChartPoint(2000, 10), ChartPoint(3000, 50)],
+        cutMs: 2000,
+        spanMs: 1000,
+      );
+      expect(s.average.map((p) => p.timestampMs), [0, 1000, 2000, 3000]);
+      expect(s.average.last.value, 50);
+    });
+
+    test('nothing newer than the cut keeps the history as it is', () {
+      expect(
+        withLiveTail(
+          stored,
+          const [ChartPoint(1500, 70)],
+          cutMs: 2000,
+          spanMs: 1000,
+        ),
+        same(stored),
+      );
+      expect(
+        withLiveTail(stored, const [], cutMs: 2000, spanMs: 1000),
+        same(stored),
+      );
+    });
+
+    test('an empty history is carried by the samples alone', () {
+      final s = withLiveTail(
+        StoredSeries.empty,
+        const [ChartPoint(5000, 40), ChartPoint(5100, 60)],
+        cutMs: 2000,
+        spanMs: 1000,
+      );
+      expect(s.average.map((p) => p.timestampMs), [5000, 5100]);
+      expect(s.average.first.value, 50);
+      expect(s.peak.first.value, 60);
+    });
   });
 
   test('a stored window converts spans into chart series', () {

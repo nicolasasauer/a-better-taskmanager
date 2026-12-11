@@ -203,3 +203,75 @@ StoredSeries storedMaxOf(List<DeviceSeries> series) {
     [for (final t in times) ChartPoint(t, peak[t] ?? average[t]!)],
   );
 }
+
+/// [stored] continued up to now with the samples kept in memory, so a
+/// stored span scrolls live: the history is read again only every few
+/// seconds (and its newest span may still be filling), while samples
+/// arrive several times a second.
+///
+/// [live] are the samples in memory, oldest first, in the same unit as
+/// [stored]. Stored spans from [cutMs] on are replaced: the samples after
+/// it are summed up in spans of [spanMs] counted from [cutMs] (average and
+/// peak, like the history), the newest of them still filling. The newest
+/// sample itself ends both lines, so the chart reaches the right edge and
+/// its marker shows the current reading at the sampling rate.
+StoredSeries withLiveTail(
+  StoredSeries stored,
+  List<ChartPoint> live, {
+  required int cutMs,
+  required int spanMs,
+}) {
+  if (live.isEmpty || spanMs <= 0 || live.last.timestampMs < cutMs) {
+    return stored;
+  }
+  // The first sample at or after the cut.
+  var lo = 0;
+  var hi = live.length;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if (live[mid].timestampMs < cutMs) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  final average = [
+    for (final p in stored.average)
+      if (p.timestampMs < cutMs) p,
+  ];
+  final peak = [
+    for (final p in stored.peak)
+      if (p.timestampMs < cutMs) p,
+  ];
+  int? bucket;
+  var sum = 0.0;
+  var n = 0;
+  var max = 0.0;
+  void flush() {
+    if (bucket == null) return;
+    average.add(ChartPoint(bucket, sum / n));
+    peak.add(ChartPoint(bucket, max));
+  }
+
+  for (var i = lo; i < live.length; i++) {
+    final p = live[i];
+    final b = cutMs + (p.timestampMs - cutMs) ~/ spanMs * spanMs;
+    if (b != bucket) {
+      flush();
+      bucket = b;
+      sum = 0;
+      n = 0;
+      max = p.value;
+    }
+    sum += p.value;
+    n++;
+    if (p.value > max) max = p.value;
+  }
+  flush();
+  final newest = live.last;
+  if (newest.timestampMs > bucket!) {
+    average.add(newest);
+    peak.add(newest);
+  }
+  return StoredSeries(average, peak);
+}

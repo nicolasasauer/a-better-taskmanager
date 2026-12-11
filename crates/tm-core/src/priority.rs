@@ -12,7 +12,10 @@
 /// sampling then simply runs at the priority it had.
 ///
 /// - Windows: `THREAD_PRIORITY_ABOVE_NORMAL` – within the process's normal
-///   class, far from what would slow the rest of the computer down.
+///   class, far from what would slow the rest of the computer down. The
+///   thread also opts out of power throttling (EcoQoS), which Windows
+///   applies to apps in the background or minimised: the history is
+///   recorded from these samples, so they must keep their pace there too.
 /// - Linux: nice -5 and normal (best-effort) I/O priority for this thread;
 ///   only possible with the rights to do so (the service has them, the app
 ///   usually not and then stays at normal priority).
@@ -23,12 +26,29 @@ pub fn raise_for_sampling() {
 #[cfg(windows)]
 mod imp {
     use windows_sys::Win32::System::Threading::{
-        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL,
+        GetCurrentThread, SetThreadInformation, SetThreadPriority, ThreadPowerThrottling,
+        THREAD_POWER_THROTTLING_CURRENT_VERSION, THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+        THREAD_POWER_THROTTLING_STATE, THREAD_PRIORITY_ABOVE_NORMAL,
     };
 
     pub(super) fn raise_for_sampling() {
-        // SAFETY: affects only the calling thread.
-        unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) };
+        // Control the execution speed, with throttling off.
+        let state = THREAD_POWER_THROTTLING_STATE {
+            Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
+            ControlMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+            StateMask: 0,
+        };
+        // SAFETY: affects only the calling thread; `state` outlives the
+        // call and its size is passed along.
+        unsafe {
+            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+            SetThreadInformation(
+                GetCurrentThread(),
+                ThreadPowerThrottling,
+                std::ptr::from_ref(&state).cast(),
+                std::mem::size_of::<THREAD_POWER_THROTTLING_STATE>() as u32,
+            );
+        }
     }
 }
 

@@ -324,6 +324,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get timelineSliderLabel => 'Position im Verlauf';
 
   @override
+  String appGroupCount(int count) {
+    return ' ($count)';
+  }
+
+  @override
   String get diskActivityTitle => 'Datenträgeraktivität (alle Laufwerke)';
 
   @override

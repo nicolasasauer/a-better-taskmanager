@@ -587,6 +587,12 @@ abstract class AppLocalizations {
   /// **'Position in the history'**
   String get timelineSliderLabel;
 
+  /// After an app's name in a short list: how many processes it has (with a leading space).
+  ///
+  /// In en, this message translates to:
+  /// **' ({count})'**
+  String appGroupCount(int count);
+
   /// No description provided for @diskActivityTitle.
   ///
   /// In en, this message translates to:

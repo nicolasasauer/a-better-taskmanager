@@ -3181,14 +3181,9 @@ class _TopProcessesCard extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      () {
-                        final name = isOwnProcess(c.name, processId: c.pid)
-                            ? l10n.ownProcessName(c.name)
-                            : c.name;
-                        return processes > 1
-                            ? l10n.appGroupLabel(name, processes)
-                            : name;
-                      }(),
+                      isOwnProcess(c.name, processId: c.pid)
+                          ? l10n.ownProcessName(c.name)
+                          : c.name,
                       overflow: TextOverflow.ellipsis,
                       style: text.bodyMedium?.copyWith(
                         color: ended ? muted : null,
@@ -3196,6 +3191,14 @@ class _TopProcessesCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  // The number of processes stays readable when the name
+                  // has to give way.
+                  if (processes > 1)
+                    Text(
+                      key: Key('top-count-${c.pid}'),
+                      l10n.appGroupCount(processes),
+                      style: text.bodyMedium?.copyWith(color: muted),
+                    ),
                   // A quiet badge after the name, not a word in the value
                   // column (design review M1).
                   if (ended) ...[

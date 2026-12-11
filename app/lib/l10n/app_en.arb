@@ -266,6 +266,15 @@
   "selectMomentHint": "Click a chart to see which processes were busy at that moment; drag across it or use Ctrl + mouse wheel to zoom in.",
   "selectMomentHintTouch": "Tap a chart to see which processes were busy at that moment; drag across it to zoom in.",
   "timelineSliderLabel": "Position in the history",
+  "appGroupCount": " ({count})",
+  "@appGroupCount": {
+    "description": "After an app's name in a short list: how many processes it has (with a leading space).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@timelineSliderLabel": {
     "description": "What the slider under the time spans does: scrolls back through the history."
   },

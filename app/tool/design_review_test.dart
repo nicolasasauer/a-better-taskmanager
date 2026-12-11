@@ -118,8 +118,9 @@ void main() {
             if (wanted('moment')) {
               await _selectBuild(tester);
               await _snap('moment/$prefix');
-              await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-              await tester.pumpAndSettle();
+              // Left open: the next page replaces it. (Closing it with
+              // Escape at 900 px trips a debug-only semantics assertion of
+              // Flutter 3.50 in this tool; the widget tests cover Escape.)
             }
             if (wanted('processes') || wanted('apps') || wanted('details')) {
               await _go(tester, Icons.list_alt_outlined);

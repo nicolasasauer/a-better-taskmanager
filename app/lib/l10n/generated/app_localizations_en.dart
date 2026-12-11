@@ -323,6 +323,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineSliderLabel => 'Position in the history';
 
   @override
+  String appGroupCount(int count) {
+    return ' ($count)';
+  }
+
+  @override
   String get diskActivityTitle => 'Disk activity (all drives)';
 
   @override

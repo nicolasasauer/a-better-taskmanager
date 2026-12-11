@@ -46,7 +46,7 @@ Severity:
 
 Status:
 
-- ✅ fixed in this PR;
+- ✅ fixed in this PR (✅ (rollout): fixed when the design was rolled out to every screen);
 - ◐ partly fixed;
 - ○ open (see the rollout list at the end).
 
@@ -62,20 +62,20 @@ Status:
 | O4 | **The tile grid has holes.** At 900 px the seven tiles form 4 + 3 rows with an empty cell. At 400 px "Processes" sits alone in the left half of the last row. | V2 | Medium | ✅ rows are balanced (4 + 3 at 900 px) and the last row fills the width |
 | O5 | **Controls in a row have different heights.** Time span 36 px, Pause 32 px, the CPU toggle 24 px, the event filter 32 px, and the labels sat at different heights. | V2, tell 17 | Medium | ✅ `SegmentedToggle`: 32 px in toolbars, 28 px in panel headers, all centred |
 | O6 | **Off-scale paddings.** Tiles 14/7/14/10 px, chart cards 14/10/14/12 px, the event track 14/8/14/10 px. | V1, V2 | Medium | ✅ 16/12 px from `Space` |
-| O7 | **Status colours lack contrast in the light look.** `StatusColors` are the same in both looks. The amber (#FBB315) is about 1.8 : 1 on white, so the "Tight" sign fails non-text contrast. | V8 | Medium | ◐ the memory pressure tile uses `ToneColors` (light and dark variants); the status headline and the event track still use the old colours |
+| O7 | **Status colours lack contrast in the light look.** `StatusColors` are the same in both looks. The amber (#FBB315) is about 1.8 : 1 on white, so the "Tight" sign fails non-text contrast. | V8 | Medium | ✅ (rollout) every status colour comes from `ToneColors`; `StatusColors` is gone |
 | O8 | **A thin top bar marks the selected tile.** It was 3 px wide, and the tile's padding didn't account for it. | V1 | Low | ✅ 2 px, taken off the padding |
 | O9 | **The event track always reserves five rows.** With three events, a band of about 50 px stays empty. This is intentional (L3), but it looks unfinished. | L3 | Low | ○ e.g. reserve three rows and scroll inside |
-| O10 | **The hint line is cut on a phone** ("… Ctrl + mouse …") with no tooltip, and it talks about the mouse on a touch screen. | T1, R3 | Low | ○ (usability review O10) |
+| O10 | **The hint line is cut on a phone** ("… Ctrl + mouse …") with no tooltip, and it talks about the mouse on a touch screen. | T1, R3 | Low | ✅ (rollout) touch screens get "Tap a chart…" without the mouse wheel |
 | O11 | **"2.1 GB / ⏎ 8.0 GB" wraps** in the memory pressure tile, so the first row of tiles gets taller. | L5 | Low | ○ (usability review O5 suggests moving these lines into the tile's details) |
-| O13 | **The app legend of a chart is clipped mid-word** ("Andi…" without an ellipsis) when it doesn't fit, as seen in the real Linux app at 1280 px. | T1 | Low | ○ end in "…" with the full list in a tooltip, or wrap to a second row of reserved height |
-| O14 | **The first seconds after start show a wrong stack.** In the real Linux app, the stacked area for Afterlag itself filled 100 % of the CPU chart while the total line was at 34 %. The first per-process sample seems to count CPU time since the process started. This is a data issue, not a design one, but users see it on the first screen. | E4 | Medium | ○ skip the first per-process sample, or clamp the stack to the total |
-| O12 | **The timeline slider has no label or times**, and its large knob is the only round control. | D1, V5 | Medium | ○ (usability review O3) |
+| O13 | **The app legend of a chart is clipped mid-word** ("Andi…" without an ellipsis) when it doesn't fit, as seen in the real Linux app at 1280 px. | T1 | Low | ✅ (rollout) the legend fades out at its end; it scrolls sideways |
+| O14 | **The first seconds after start show a wrong stack.** In the real Linux app, the stacked area for Afterlag itself filled 100 % of the CPU chart while the total line was at 34 %. The first per-process sample seems to count CPU time since the process started. This is a data issue, not a design one, but users see it on the first screen. | E4 | Medium | ✅ fixed on main by the QA pass (#68): Linux read every process about ten times too high |
+| O12 | **The timeline slider has no label or times**, and its large knob is the only round control. | D1, V5 | Medium | ✅ (rollout) a label (tooltip, screen readers), the oldest time and "now" at the ends, a smaller thumb |
 
 ## "Busiest processes at a moment" popover
 
 | # | Finding | Checklist | Severity | Status |
 |---|---|---|---|---|
-| M1 | **Each row carries three extra signs:** a swatch, an "ended" word in the value column, and a focus icon. With five identical "rustc.exe ended 9.9 %" rows, this is icon salad and hard to scan. | V9, tell 13 | Medium | ○ (usability review M1/M2: group by app, an "ended" badge after the name, the focus action on hover) |
+| M1 | **Each row carries three extra signs:** a swatch, an "ended" word in the value column, and a focus icon. With five identical "rustc.exe ended 9.9 %" rows, this is icon salad and hard to scan. | V9, tell 13 | Medium | ✅ (rollout) rows are added up per app ("rustc.exe (6)"), "ended" is a badge after the name |
 | M2 | **At medium width the inline panel uses the left two thirds** and leaves the right third empty. | V10 | Low | ○ |
 
 ## Process list
@@ -84,11 +84,11 @@ Status:
 |---|---|---|---|---|
 | P1 | **CPU and Memory values sit 2–3 px higher than the rest of the row,** because the bar under them lifts them. This affects every row of the main table. | V10, tell 14 | High | ✅ the value stays on the row's centre line; the bar hangs below it |
 | P2 | **Values wiggle while they update.** Proportional figures make "1.1 %" narrower than "8.8 %". | L4 | Medium | ✅ tabular figures in all number columns |
-| P3 | **The toolbar has three heights:** a 40 px search field, a 36 px view toggle and 40 px icon buttons. | V2, tell 17 | Medium | ◐ the field and the toggle are 32 px (desktop) / 40 px (touch); the icon buttons are next |
+| P3 | **The toolbar has three heights:** a 40 px search field, a 36 px view toggle and 40 px icon buttons. | V2, tell 17 | Medium | ✅ (rollout) field, toggle and icon buttons are all 32 px (desktop) / 40 px (touch) |
 | P4 | **The selected row was lavender** (`secondaryContainer`, derived from the seed colour). That colour appears nowhere else. | V7, tell 12 | Medium | ✅ the accent at 14 %, like every other selection |
 | P5 | **A full-contrast "⋮" on every row** competes with the data. | NN-8 | Low | ✅ muted |
-| P6 | **Names are cut to about 5 characters at 400 px.** | R1, T1 | High | ○ (usability review P1: a two-line row on narrow) |
-| P7 | **Processes without an icon show an empty window outline,** which looks like a checkbox. | V9 | Low | ○ use the app's colour swatch alone, or a neutral glyph |
+| P6 | **Names are cut to about 5 characters at 400 px.** | R1, T1 | High | ✅ (rollout) below 640 px no program icon, no row menu (long-press opens it) and no empty expander slot |
+| P7 | **Processes without an icon show an empty window outline,** which looks like a checkbox. | V9 | Low | ✅ (rollout) a quiet tile instead of the window outline |
 | P8 | **The "Live" side panel has no frame,** and its sections differ in height (GPU has no second line). | V2 | Low | ○ |
 
 ## Process details
@@ -114,13 +114,35 @@ Status:
 
 | # | Finding | Checklist | Severity | Status |
 |---|---|---|---|---|
-| C1 | **12 different corner radii** (1.5, 2, 3, 4, 6, 8, 10, 12 px …) and **14 different durations** (100–800 ms) in `lib/src/ui`. Gaps include 5, 7, 10 and 14 px. | V1, V5, M1 | Medium | ◐ tokens exist (`Space`, `Radii`, `Motion`); three screens use them |
+| C1 | **12 different corner radii** (1.5, 2, 3, 4, 6, 8, 10, 12 px …) and **14 different durations** (100–800 ms) in `lib/src/ui`. Gaps include 5, 7, 10 and 14 px. | V1, V5, M1 | Medium | ✅ (rollout) all gaps, insets, radii and durations in the UI come from `Space`, `Radii` and `Motion`; chart painters keep their tuned values |
 | C2 | **Mixed icon styles:** about 169 filled, 66 outlined and 5 rounded icons, mixed within the same screens. | V9, tell 13 | Low | ○ the rule: outlined, filled for selected and status |
-| C3 | **"Reduce motion" is honoured in five places only.** | M3 | Medium | ◐ `Motion.of` exists and the details sheet uses it |
-| C4 | **The colour scheme comes from a seed** with only some roles overridden. Roles such as `secondaryContainer` and `tertiary` still carry the seed's purple tint (see P4). | V7 | Low | ○ map every role to the tokens |
-| C5 | **"Tells" check:** no random gradients, emoji, glassmorphism, pills or marketing tone. A few appear: icon salad in the moment popover (M1), mixed control heights (O5, P3) and seed-colour leftovers (P4, C4). | Tells | – | ◐ |
+| C3 | **"Reduce motion" is honoured in five places only.** | M3 | Medium | ✅ (rollout) every animation uses `Motion`; those built in a widget honour "reduce motion" |
+| C4 | **The colour scheme comes from a seed** with only some roles overridden. Roles such as `secondaryContainer` and `tertiary` still carry the seed's purple tint (see P4). | V7 | Low | ✅ (rollout) every colour role is set from the tokens |
+| C5 | **"Tells" check:** no random gradients, emoji, glassmorphism, pills or marketing tone. A few appear: icon salad in the moment popover (M1), mixed control heights (O5, P3) and seed-colour leftovers (P4, C4). | Tells | – | ✅ (rollout) the leftovers named here are fixed |
 
 ---
+
+## Rollout to every screen
+
+After the owner approved the direction, the system was applied everywhere:
+
+- **Toggles:** every segmented choice in the app is a `SegmentedToggle`. The one exception is the assistant
+  dialog, whose labels may need two lines.
+- **Tokens:** all spacing, corner radii, animation durations, colours and floating shadows in the UI come from
+  the tokens. Chart painters keep their tuned pixel values.
+- **Screens:** the moment popover, the narrow process list, the timeline slider, the chart legends and the touch
+  hint were reworked (see the statuses above).
+- **Wording:** English uses one spelling ("analyse") and no space before "…" in labels.
+- **Screenshot tool:** `app/tool/design_review_test.dart` now also renders the network, file locks, startup,
+  storage, "what works on this computer" and settings pages, with demo data from `app/tool/demo_sources.dart`.
+
+Still open, all low severity:
+
+- O9: the event track reserves five rows.
+- M2: the inline moment panel at medium width.
+- P8: the frame of the "Live" side panel.
+- C2: a full pass over icon styles.
+- O11: wrapping in the memory pressure tile.
 
 ## The design system (this PR)
 

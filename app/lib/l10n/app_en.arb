@@ -1812,7 +1812,7 @@
   "@detailsEnded": {
     "description": "Process details"
   },
-  "detailsLoading": "Reading …",
+  "detailsLoading": "Reading…",
   "@detailsLoading": {
     "description": "Process details: value still loading"
   },
@@ -2532,7 +2532,7 @@
       }
     }
   },
-  "storageAnalysingNow": "Being analysed in the background …",
+  "storageAnalysingNow": "Being analysed in the background…",
   "storageAnalysedAt": "Last analysed {time}",
   "@storageAnalysedAt": {
     "placeholders": {
@@ -2562,7 +2562,7 @@
     }
   },
   "storageGrowthLater": "After the next analysis, the folders that grew show here.",
-  "storageHistoryAll": "New files and all changes …",
+  "storageHistoryAll": "New files and all changes…",
   "storageHistoryBack": "Drives",
   "storageHistoryTitle": "Changes on {root}",
   "@storageHistoryTitle": {

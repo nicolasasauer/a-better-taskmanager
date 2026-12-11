@@ -447,7 +447,7 @@ void main() {
       await pumpPage(tester);
       expect(source.autoScan, isEmpty);
       expect(find.text('Last analysed Dec 8 03:00'), findsOneWidget);
-      expect(find.text('Being analysed in the background …'), findsOneWidget);
+      expect(find.text('Being analysed in the background…'), findsOneWidget);
 
       await tester.scrollUntilVisible(
         find.byKey(const Key('storage-auto-scan-hourly')),

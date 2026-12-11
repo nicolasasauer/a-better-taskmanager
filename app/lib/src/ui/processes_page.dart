@@ -513,6 +513,13 @@ class _ProcessesPageState extends State<ProcessesPage> {
       _columnsButton(l10n, columns, unavailable),
       IconButton(
         key: const Key('process-export'),
+        // As high as the field and the toggle beside it (V2).
+        constraints: BoxConstraints.tightFor(
+          width: ControlSize.of(context),
+          height: ControlSize.of(context),
+        ),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
         tooltip: l10n.exportButton,
         icon: const Icon(Icons.file_download_outlined),
         onPressed: () => _export(search),
@@ -612,6 +619,12 @@ class _ProcessesPageState extends State<ProcessesPage> {
     ],
     builder: (context, controller, _) => IconButton(
       key: const Key('process-columns'),
+      constraints: BoxConstraints.tightFor(
+        width: ControlSize.of(context),
+        height: ControlSize.of(context),
+      ),
+      padding: EdgeInsets.zero,
+      iconSize: 20,
       tooltip: l10n.columnsButton,
       icon: const Icon(Icons.view_column_outlined),
       isSelected: controller.isOpen,

@@ -294,7 +294,7 @@ void main() {
     expect(
       find.descendant(
         of: browser,
-        matching: find.byIcon(Icons.web_asset_outlined),
+        matching: find.byKey(const Key('process-icon-placeholder')),
       ),
       findsOne,
     );

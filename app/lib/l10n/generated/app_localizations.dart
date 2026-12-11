@@ -3134,7 +3134,7 @@ abstract class AppLocalizations {
   /// Process details: value still loading
   ///
   /// In en, this message translates to:
-  /// **'Reading …'**
+  /// **'Reading…'**
   String get detailsLoading;
 
   /// Process details: value the system doesn't reveal
@@ -3998,7 +3998,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageAnalysingNow.
   ///
   /// In en, this message translates to:
-  /// **'Being analysed in the background …'**
+  /// **'Being analysed in the background…'**
   String get storageAnalysingNow;
 
   /// No description provided for @storageAnalysedAt.
@@ -4058,7 +4058,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageHistoryAll.
   ///
   /// In en, this message translates to:
-  /// **'New files and all changes …'**
+  /// **'New files and all changes…'**
   String get storageHistoryAll;
 
   /// No description provided for @storageHistoryBack.

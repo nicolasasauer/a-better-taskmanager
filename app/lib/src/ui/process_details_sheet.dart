@@ -808,7 +808,7 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
   }
 }
 
-/// A label and a value. The value reads "Reading …" until loaded and "Not
+/// A label and a value. The value reads "Reading…" until loaded and "Not
 /// readable" when the system keeps it back; always at least one line high.
 class _InfoRow extends StatelessWidget {
   const _InfoRow({

@@ -2029,7 +2029,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get detailsEnded => 'This process has ended.';
 
   @override
-  String get detailsLoading => 'Reading …';
+  String get detailsLoading => 'Reading…';
 
   @override
   String get detailsNotReadable => 'Not readable';
@@ -2548,7 +2548,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get storageAnalysingNow => 'Being analysed in the background …';
+  String get storageAnalysingNow => 'Being analysed in the background…';
 
   @override
   String storageAnalysedAt(String time) {
@@ -2584,7 +2584,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'After the next analysis, the folders that grew show here.';
 
   @override
-  String get storageHistoryAll => 'New files and all changes …';
+  String get storageHistoryAll => 'New files and all changes…';
 
   @override
   String get storageHistoryBack => 'Drives';

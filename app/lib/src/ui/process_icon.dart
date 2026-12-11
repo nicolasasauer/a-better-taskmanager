@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../model/process_icons.dart';
+import 'app_theme.dart';
+import 'design.dart';
 
 /// The icon of a program, so a row is recognised at a glance. Until it is
 /// loaded, or when the program has none, a neutral placeholder of the same
@@ -67,11 +69,18 @@ class _ProcessIconState extends State<ProcessIcon> {
               gaplessPlayback: true,
               excludeFromSemantics: true,
             )
-          : Icon(
-              Icons.web_asset_outlined,
-              size: widget.size,
-              color: Theme.of(context).colorScheme.onSurfaceVariant
-                  .withValues(alpha: 0.5),
+          // A quiet tile instead of an outlined window, which read like an
+          // empty checkbox (design review P7).
+          : Center(
+              child: Container(
+                key: const Key('process-icon-placeholder'),
+                width: widget.size * 0.8,
+                height: widget.size * 0.8,
+                decoration: BoxDecoration(
+                  color: AppTokens.of(context).subtle,
+                  borderRadius: Radii.small,
+                ),
+              ),
             ),
     );
   }

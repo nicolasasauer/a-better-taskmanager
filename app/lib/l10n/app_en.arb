@@ -3273,5 +3273,104 @@
   "capReasonNeedsElevatedService": "Windows reports this only to programs with administrator rights or through a hardware driver. Planned for the background service with elevated rights.",
   "capReasonThermalZonesOnly": "Only the ACPI thermal zones that Windows shares with every program. The CPU's, graphics card's and drives' own sensors need the background service with elevated rights (planned).",
   "otherSensors": "Other sensors",
-  "temperaturesTitle": "Temperatures"
+  "temperaturesTitle": "Temperatures",
+  "systemLogTitle": "System log",
+  "@systemLogTitle": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogHint": "The messages of Windows (event log: System and Application) or Linux (systemd journal) in the span the charts show. Point at an entry to see its moment in every chart; point at a chart to find the entries of that moment.",
+  "@systemLogHint": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogFilterErrors": "Errors",
+  "@systemLogFilterErrors": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogFilterWarnings": "Warnings",
+  "@systemLogFilterWarnings": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogFilterAll": "All",
+  "@systemLogFilterAll": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogFilterHint": "Errors: errors and critical messages. Warnings: also warnings. All: also information.",
+  "@systemLogFilterHint": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogCount": "{count, plural, =1{1 entry} other{{count} entries}}",
+  "@systemLogCount": {
+    "description": "Dashboard: system log panel",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "systemLogNone": "No entries in this span.",
+  "@systemLogNone": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogLoading": "Reading the system log…",
+  "@systemLogLoading": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogUnavailable": "No system log can be read on this computer.",
+  "@systemLogUnavailable": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogUserOnly": "Only your own messages: the system's messages need membership in the group systemd-journal or adm.",
+  "@systemLogUserOnly": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogTruncated": "Showing the newest {count}.",
+  "@systemLogTruncated": {
+    "description": "Dashboard: system log panel",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "systemLogLevelCritical": "Critical",
+  "@systemLogLevelCritical": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogLevelError": "Error",
+  "@systemLogLevelError": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogLevelWarning": "Warning",
+  "@systemLogLevelWarning": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogLevelInfo": "Information",
+  "@systemLogLevelInfo": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogEventId": "Event ID {id}",
+  "@systemLogEventId": {
+    "description": "Dashboard: system log panel",
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "systemLogCopy": "Copy message",
+  "@systemLogCopy": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogCopied": "Message copied.",
+  "@systemLogCopied": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogNoMessage": "(no message)",
+  "@systemLogNoMessage": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogEntryHint": "Click to show the whole message.",
+  "@systemLogEntryHint": {
+    "description": "Dashboard: system log panel"
+  }
 }

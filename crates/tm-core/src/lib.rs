@@ -36,6 +36,7 @@ mod startup;
 pub mod status;
 pub mod storage;
 pub mod storage_history;
+pub mod system_log;
 
 pub use capabilities::{capabilities, Availability, Capabilities, CapabilityItem, Feature, Reason};
 pub use collector::{Collector, CollectorError};

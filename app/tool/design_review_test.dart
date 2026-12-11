@@ -13,6 +13,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,6 +98,42 @@ Future<void> _tapMaybeMore(WidgetTester tester, Key key) async {
 }
 
 void main() {
+  // The system log beside the charts (wide enough only from about 1500 px),
+  // with an entry pointed at: its moment marked in every chart.
+  for (final lang in ['en', 'de']) {
+    for (final brightness in Brightness.values) {
+      final theme = brightness == Brightness.dark ? 'dark' : 'light';
+      final prefix = '$lang-$theme-xwide';
+      if (!(_only?.contains('system-log') ?? true)) continue;
+      testWidgets(prefix, (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          final stream = await pumpDemo(
+            tester,
+            brightness: brightness,
+            size: const Size(1920, 1080),
+            locale: Locale(lang),
+            sources: DemoSources(),
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.pumpAndSettle();
+          final entry = find.text('Netwtw10');
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer(location: Offset.zero);
+          await mouse.moveTo(tester.getCenter(entry));
+          await tester.pumpAndSettle();
+          await _snap('system-log/$prefix');
+          await mouse.removePointer();
+          await stream.close();
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+  }
+
   for (final lang in ['en', 'de']) {
     for (final brightness in Brightness.values) {
       for (final MapEntry(key: width, value: size) in _widths.entries) {

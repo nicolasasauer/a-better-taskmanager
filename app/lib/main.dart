@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/generated/app_localizations.dart';
+import 'src/model/system_log.dart';
 import 'src/rust/api/monitor.dart';
 import 'src/rust/api/storage.dart' as storage;
 import 'src/model/events.dart';
@@ -205,6 +206,10 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
           }),
           // An assistant runs the server on the computer the app runs on.
           mcpSource: Platform.isAndroid ? null : const RustMcpSource(),
+          // The Windows event log and the systemd journal.
+          systemLogSource: Platform.isWindows || Platform.isLinux
+              ? const RustSystemLogSource()
+              : null,
         ),
       ),
     );

@@ -3520,4 +3520,83 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get temperaturesTitle => 'Temperatures';
+
+  @override
+  String get systemLogTitle => 'System log';
+
+  @override
+  String get systemLogHint =>
+      'The messages of Windows (event log: System and Application) or Linux (systemd journal) in the span the charts show. Point at an entry to see its moment in every chart; point at a chart to find the entries of that moment.';
+
+  @override
+  String get systemLogFilterErrors => 'Errors';
+
+  @override
+  String get systemLogFilterWarnings => 'Warnings';
+
+  @override
+  String get systemLogFilterAll => 'All';
+
+  @override
+  String get systemLogFilterHint =>
+      'Errors: errors and critical messages. Warnings: also warnings. All: also information.';
+
+  @override
+  String systemLogCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get systemLogNone => 'No entries in this span.';
+
+  @override
+  String get systemLogLoading => 'Reading the system log…';
+
+  @override
+  String get systemLogUnavailable =>
+      'No system log can be read on this computer.';
+
+  @override
+  String get systemLogUserOnly =>
+      'Only your own messages: the system\'s messages need membership in the group systemd-journal or adm.';
+
+  @override
+  String systemLogTruncated(int count) {
+    return 'Showing the newest $count.';
+  }
+
+  @override
+  String get systemLogLevelCritical => 'Critical';
+
+  @override
+  String get systemLogLevelError => 'Error';
+
+  @override
+  String get systemLogLevelWarning => 'Warning';
+
+  @override
+  String get systemLogLevelInfo => 'Information';
+
+  @override
+  String systemLogEventId(int id) {
+    return 'Event ID $id';
+  }
+
+  @override
+  String get systemLogCopy => 'Copy message';
+
+  @override
+  String get systemLogCopied => 'Message copied.';
+
+  @override
+  String get systemLogNoMessage => '(no message)';
+
+  @override
+  String get systemLogEntryHint => 'Click to show the whole message.';
 }

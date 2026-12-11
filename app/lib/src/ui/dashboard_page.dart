@@ -18,6 +18,7 @@ import '../model/process_history.dart';
 import '../model/sensors.dart';
 import '../model/status_summary.dart';
 import '../model/stored_history.dart';
+import '../model/system_log.dart';
 import '../rust/api/history.dart';
 import '../rust/api/monitor.dart';
 import '../rust/api/status.dart';
@@ -34,6 +35,7 @@ import 'process_colors.dart';
 import 'sensors_view.dart';
 import 'sparkline.dart';
 import 'status_headline.dart';
+import 'system_log_panel.dart';
 import 'update_gate.dart';
 
 /// Sampling intervals offered to the user.
@@ -90,9 +92,13 @@ class DashboardPage extends StatefulWidget {
     this.onOpenProcesses,
     this.onOpenProcess,
     this.summarizeStatus,
+    this.systemLog,
   });
 
   final MonitorController controller;
+
+  /// The system log, shown beside or below the charts; `null` for none.
+  final SystemLogSource? systemLog;
 
   /// Decides the status line; the Rust core if not given.
   final StatusSummarizer? summarizeStatus;
@@ -123,10 +129,24 @@ class DashboardPageState extends State<DashboardPage> {
   @override
   void dispose() {
     _gate.dispose();
+    _logFeed?.dispose();
+    _chartPointMs.dispose();
     super.dispose();
   }
 
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
+
+  /// The system log of the span shown, if there is a source.
+  late final SystemLogFeed? _logFeed = switch (widget.systemLog) {
+    final source? => SystemLogFeed(source)..filter = _settings.systemLogFilter,
+    null => null,
+  };
+
+  /// The moment pointed at in any chart, for the system log.
+  final _chartPointMs = ValueNotifier<int?>(null);
+
+  /// The moment of the system log entry pointed at, marked in the charts.
+  int? _logPointMs;
 
   /// Keeps the status line calm (see [StatusTracker]).
   late final _status = StatusTracker(summarize: widget.summarizeStatus);
@@ -841,6 +861,7 @@ class DashboardPageState extends State<DashboardPage> {
     final hovered = shown == EventsShown.off ? null : _trackRow;
     final highlighted = [
       for (final e in hovered?.events ?? const <MonitorEvent>[]) e.timestampMs,
+      ?_logPointMs,
     ];
     final markers = shown == EventsShown.off
         ? const <int>[]
@@ -1084,10 +1105,13 @@ class DashboardPageState extends State<DashboardPage> {
         onZoom: _zoomTo,
         onZoomAt: _zoomAt,
         onMouseInside: hold,
-        onHoverMoment:
-            which == OverviewChart.disk || which == OverviewChart.diskActive
-            ? (ms) => setState(() => _flowHoverMs = ms)
-            : null,
+        onHoverMoment: (ms) {
+          _chartPointMs.value = ms;
+          if (which == OverviewChart.disk ||
+              which == OverviewChart.diskActive) {
+            setState(() => _flowHoverMs = ms);
+          }
+        },
         // Wide windows: the details open where the tooltip was, as if it
         // stayed put and grew; and while they show, the chart's tooltip
         // doesn't run on beneath them.
@@ -2118,11 +2142,37 @@ class DashboardPageState extends State<DashboardPage> {
         ),
     ];
 
+    // The system log of the span shown: beside the charts where the window
+    // is wide enough, so both are in view at once; below them otherwise.
+    final logFeed = _logFeed;
+    Widget? logPanel({required bool fill}) => logFeed == null
+        ? null
+        : SystemLogPanel(
+            feed: logFeed,
+            fromMs: endMs - rangeMs,
+            toMs: endMs,
+            live: live,
+            time: clock,
+            pointedMs: _chartPointMs,
+            // About a pixel column of the charts, at least a second.
+            toleranceMs: math.max(1000, rangeMs ~/ 150),
+            onPoint: (ms) => setState(() => _logPointMs = ms),
+            onFilterChanged: (f) => setState(() {
+              logFeed.filter = f;
+              _settings.systemLogFilter = f;
+            }),
+            fill: fill,
+          );
     return LayoutBuilder(
       builder: (context, constraints) {
+        final logBeside =
+            logFeed != null && constraints.maxWidth >= logBesideWidth;
+        final width = logBeside
+            ? constraints.maxWidth - logPanelWidth
+            : constraints.maxWidth;
         // Wide windows show two charts side by side, so CPU, memory and
         // the drives fit on one screen.
-        final columns = constraints.maxWidth >= twoColumnWidth ? 2 : 1;
+        final columns = width >= twoColumnWidth ? 2 : 1;
         _popoverLayout = columns > 1;
         final rows = <Widget>[];
         // The summary shows CPU and memory; a resource all its charts.
@@ -2339,16 +2389,43 @@ class DashboardPageState extends State<DashboardPage> {
             ],
             // One resource's devices at a time: the whole width.
             for (final d in devices) ...[const SizedBox(height: Space.lg), d],
+            if (!logBeside)
+              if (logPanel(fill: false) case final panel?) ...[
+                const SizedBox(height: Space.lg),
+                panel,
+              ],
           ],
         );
-        if (columns == 1) return page;
         final selected = _selectedChart;
-        return MomentPopover(
-          width: momentPopoverWidth,
-          anchor: _selectedMs == null ? null : _anchor,
-          popover: selected == null ? null : details(selected, floating: true),
-          onDismiss: closeMoment,
-          child: page,
+        final withPopover = columns == 1
+            ? page
+            : MomentPopover(
+                width: momentPopoverWidth,
+                anchor: _selectedMs == null ? null : _anchor,
+                popover: selected == null
+                    ? null
+                    : details(selected, floating: true),
+                onDismiss: closeMoment,
+                child: page,
+              );
+        if (!logBeside) return withPopover;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: withPopover),
+            SizedBox(
+              width: logPanelWidth,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  0,
+                  Space.lg,
+                  Space.lg,
+                  Space.lg,
+                ),
+                child: logPanel(fill: true),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -2357,6 +2434,11 @@ class DashboardPageState extends State<DashboardPage> {
 
 /// How wide the details of a clicked moment float in wide windows.
 const momentPopoverWidth = 600.0;
+
+/// Width of the page from which the system log sits beside the charts, and
+/// how wide it is there.
+const logBesideWidth = 1400.0;
+const logPanelWidth = 400.0;
 
 /// The charts of the overview, e.g. for [DashboardPageState.showChart].
 enum OverviewChart {

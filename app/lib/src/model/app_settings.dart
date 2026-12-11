@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'history.dart';
 import 'process_arrangement.dart';
 import 'process_columns.dart';
+import 'system_log.dart' show SystemLogFilter;
 
 /// Where settings are kept: shared preferences in the app, a map in tests.
 abstract interface class SettingsStore {
@@ -106,6 +107,7 @@ class AppSettings extends ChangeNotifier {
   static const _themeModeKey = 'themeMode';
   static const _lineStyleKey = 'chartLineStyle';
   static const _eventsShownKey = 'eventsShown';
+  static const _systemLogFilterKey = 'systemLogFilter';
   static const _dailyScanKey = 'dailyStorageScan';
   static const _watchFilesKey = 'watchFiles';
   static const _cpuPerCoreKey = 'cpuPerCore';
@@ -213,6 +215,16 @@ class AppSettings extends ChangeNotifier {
   EventsShown get eventsShown =>
       _enum(_eventsShownKey, EventsShown.values, EventsShown.all);
   set eventsShown(EventsShown value) => _set(_eventsShownKey, value.name);
+
+  /// Which entries of the system log are listed (warnings and errors by
+  /// default).
+  SystemLogFilter get systemLogFilter => _enum(
+    _systemLogFilterKey,
+    SystemLogFilter.values,
+    SystemLogFilter.warnings,
+  );
+  set systemLogFilter(SystemLogFilter value) =>
+      _set(_systemLogFilterKey, value.name);
 
   /// How often the fixed drives are analysed in the background (off until
   /// the user chooses).

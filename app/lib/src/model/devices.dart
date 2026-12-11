@@ -257,12 +257,25 @@ List<DeviceSeries> foldDevices(List<DeviceSeries> series) {
 /// sides of a mirrored chart.
 @immutable
 class AdapterDirections {
-  const AdapterDirections(this.received, this.sent);
+  const AdapterDirections(
+    this.received,
+    this.sent, {
+    this.totalReceived = const [],
+    this.totalSent = const [],
+  });
 
   static const empty = AdapterDirections([], []);
 
   final List<DeviceSeries> received;
   final List<DeviceSeries> sent;
+
+  /// The sum of all adapters (folded or not) in each direction, sorted by
+  /// time.
+  final List<ChartPoint> totalReceived;
+  final List<ChartPoint> totalSent;
+
+  /// Whether there are several adapters, so their sum says more than each.
+  bool get hasTotal => received.length > 1;
 
   bool get isEmpty => received.isEmpty;
 
@@ -299,11 +312,26 @@ class AdapterDirections {
     final up = {for (final s in sent) s.key: s};
     final keys = {...down.keys, ...up.keys}.toList()..sort();
     if (keys.isEmpty) return empty;
+    List<ChartPoint> sum(List<DeviceSeries> series) {
+      final total = <int, double>{};
+      for (final s in series) {
+        for (final p in s.points) {
+          total[p.timestampMs] = (total[p.timestampMs] ?? 0) + p.value;
+        }
+      }
+      final times = total.keys.toList()..sort();
+      return [for (final t in times) ChartPoint(t, total[t]!)];
+    }
+
+    final totalReceived = sum(received);
+    final totalSent = sum(sent);
     DeviceSeries none(String key) => DeviceSeries(key, const []);
     if (keys.length <= maxDeviceLines) {
       return AdapterDirections(
         [for (final k in keys) down[k] ?? none(k)],
         [for (final k in keys) up[k] ?? none(k)],
+        totalReceived: totalReceived,
+        totalSent: totalSent,
       );
     }
     double peakOf(DeviceSeries? s) => s == null
@@ -342,6 +370,8 @@ class AdapterDirections {
           if (kept.contains(k)) up[k] ?? none(k),
         rest(up),
       ],
+      totalReceived: totalReceived,
+      totalSent: totalSent,
     );
   }
 }

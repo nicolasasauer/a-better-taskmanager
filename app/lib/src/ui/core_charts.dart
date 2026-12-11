@@ -1,19 +1,29 @@
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart'
+    show
+        DragStartBehavior,
+        GestureBinding,
+        PointerDeviceKind,
+        PointerScrollEvent;
+import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../rust/api/monitor.dart' show SystemSample;
 import '../util/format.dart';
 import 'chart_colors.dart';
-import 'live_area_chart.dart' show ChartHeight;
+import 'live_area_chart.dart' show ChartHeight, minZoomDrag;
 
 /// One chart per logical processor over the same span, in a grid about as
 /// many columns as rows, so the charts stay large: name and value above,
 /// 0–100 % below. The line is the average over a few seconds, the light
 /// area behind it the peaks, so short spikes stay visible without the line
 /// jittering. Pointing at one chart shows the same moment in all.
+///
+/// As in the other charts, dragging across a chart selects a time span to
+/// zoom into ([onZoom]), shown in all of them while dragging, and
+/// Ctrl + mouse wheel zooms around the pointer ([onZoomAt]).
 class CoreCharts extends StatefulWidget {
   const CoreCharts({
     super.key,
@@ -23,7 +33,16 @@ class CoreCharts extends StatefulWidget {
     required this.color,
     this.height,
     this.onMouseInside,
+    this.onZoom,
+    this.onZoomAt,
   });
+
+  /// Called with the time span dragged across, oldest first.
+  final void Function(int fromMs, int toMs)? onZoom;
+
+  /// Called on Ctrl + mouse wheel with the moment under the pointer and the
+  /// factor to scale the span by (below 1 zooms in).
+  final void Function(int anchorMs, double factor)? onZoomAt;
 
   /// Called with `true` when a mouse enters a chart and `false` when it
   /// leaves (not for touch), so the caller holds the view still while the
@@ -70,6 +89,10 @@ class CoreCharts extends StatefulWidget {
 class _CoreChartsState extends State<CoreCharts> {
   /// The moment pointed at; `null` for the newest.
   int? _hoverMs;
+
+  /// Start and current x of a drag across a chart, in that chart's
+  /// coordinates (all charts have the same width).
+  (double, double)? _drag;
 
   @override
   Widget build(BuildContext context) {
@@ -118,6 +141,15 @@ class _CoreChartsState extends State<CoreCharts> {
               (local.dx / width).clamp(0.0, 1.0) * widget.window.inMilliseconds;
           setState(() => _hoverMs = ms.round());
         }
+
+        int msAt(double x) =>
+            (fromMs +
+                    (x / width).clamp(0.0, 1.0) * widget.window.inMilliseconds)
+                .round();
+        double clampX(double x) => x.clamp(0.0, width).toDouble();
+        final zoom = widget.onZoom;
+        final zoomAt = widget.onZoomAt;
+        final drag = _drag;
 
         // Around all charts, so the view isn't let go between two of them.
         return MouseRegion(
@@ -182,23 +214,89 @@ class _CoreChartsState extends State<CoreCharts> {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          MouseRegion(
-                            onHover: (e) => hover(e.localPosition),
-                            onExit: (_) => setState(() => _hoverMs = null),
-                            child: GestureDetector(
-                              onTapDown: (e) => hover(e.localPosition),
-                              child: CustomPaint(
-                                key: Key('core-chart-$i'),
-                                size: Size(width, chartHeight),
-                                painter: _CorePainter(
-                                  full: value >= CoreCharts.fullPercent,
-                                  samples: shown,
-                                  core: i,
-                                  fromMs: fromMs,
-                                  windowMs: widget.window.inMilliseconds,
-                                  color: widget.color,
-                                  grid: colors.grid,
-                                  hoverMs: _hoverMs,
+                          Listener(
+                            onPointerSignal: zoomAt == null
+                                ? null
+                                : (event) {
+                                    if (event is! PointerScrollEvent ||
+                                        !HardwareKeyboard
+                                            .instance
+                                            .isControlPressed ||
+                                        event.scrollDelta.dy == 0) {
+                                      return;
+                                    }
+                                    // Claim the wheel, so the page doesn't
+                                    // scroll as well.
+                                    GestureBinding
+                                        .instance
+                                        .pointerSignalResolver
+                                        .register(
+                                          event,
+                                          (_) => zoomAt(
+                                            msAt(event.localPosition.dx),
+                                            event.scrollDelta.dy > 0
+                                                ? 1.25
+                                                : 0.8,
+                                          ),
+                                        );
+                                  },
+                            child: MouseRegion(
+                              onHover: (e) => hover(e.localPosition),
+                              onExit: (_) => setState(() => _hoverMs = null),
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                // The span starts where the button went down.
+                                dragStartBehavior: DragStartBehavior.down,
+                                onTapDown: (e) => hover(e.localPosition),
+                                onHorizontalDragStart: zoom == null
+                                    ? null
+                                    : (d) {
+                                        final x = clampX(d.localPosition.dx);
+                                        setState(() => _drag = (x, x));
+                                      },
+                                onHorizontalDragUpdate: zoom == null
+                                    ? null
+                                    : (d) {
+                                        hover(d.localPosition);
+                                        setState(
+                                          () => _drag = (
+                                            _drag!.$1,
+                                            clampX(d.localPosition.dx),
+                                          ),
+                                        );
+                                      },
+                                onHorizontalDragEnd: zoom == null
+                                    ? null
+                                    : (_) {
+                                        final (a, b) = _drag!;
+                                        setState(() => _drag = null);
+                                        if ((a - b).abs() < minZoomDrag) {
+                                          return;
+                                        }
+                                        zoom(
+                                          msAt(math.min(a, b)),
+                                          msAt(math.max(a, b)),
+                                        );
+                                      },
+                                onHorizontalDragCancel: zoom == null
+                                    ? null
+                                    : () => setState(() => _drag = null),
+                                child: CustomPaint(
+                                  key: Key('core-chart-$i'),
+                                  size: Size(width, chartHeight),
+                                  painter: _CorePainter(
+                                    full: value >= CoreCharts.fullPercent,
+                                    samples: shown,
+                                    core: i,
+                                    fromMs: fromMs,
+                                    windowMs: widget.window.inMilliseconds,
+                                    color: widget.color,
+                                    grid: colors.grid,
+                                    hoverMs: drag == null ? _hoverMs : null,
+                                    dragSpan: drag,
+                                    band: colors.textPrimary,
+                                    bandEdge: colors.textSecondary,
+                                  ),
                                 ),
                               ),
                             ),
@@ -225,7 +323,15 @@ class _CorePainter extends CustomPainter {
     required this.grid,
     required this.hoverMs,
     this.full = false,
+    this.dragSpan,
+    this.band = const Color(0xFF000000),
+    this.bandEdge = const Color(0xFF000000),
   });
+
+  /// The span being dragged across to zoom into, as x from and to.
+  final (double, double)? dragSpan;
+  final Color band;
+  final Color bandEdge;
 
   /// The core is full now: its frame is drawn in [color].
   final bool full;
@@ -312,6 +418,21 @@ class _CorePainter extends CustomPainter {
           ..strokeWidth = 1,
       );
     }
+    // The span being dragged across, to zoom into.
+    if (dragSpan case (final a, final b)) {
+      final span = Rect.fromLTRB(
+        math.min(a, b),
+        0,
+        math.max(a, b),
+        size.height,
+      );
+      canvas.drawRect(span, Paint()..color = band.withValues(alpha: 0.08));
+      final edge = Paint()
+        ..color = bandEdge
+        ..strokeWidth = 1;
+      canvas.drawLine(span.topLeft, span.bottomLeft, edge);
+      canvas.drawLine(span.topRight, span.bottomRight, edge);
+    }
     canvas.restore();
     canvas.drawRRect(
       frame,
@@ -327,6 +448,7 @@ class _CorePainter extends CustomPainter {
       !identical(old.samples, samples) ||
       old.fromMs != fromMs ||
       old.hoverMs != hoverMs ||
+      old.dragSpan != dragSpan ||
       old.full != full ||
       old.color != color;
 }

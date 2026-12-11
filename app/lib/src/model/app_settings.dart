@@ -111,6 +111,8 @@ class AppSettings extends ChangeNotifier {
   static const _dailyScanKey = 'dailyStorageScan';
   static const _watchFilesKey = 'watchFiles';
   static const _cpuPerCoreKey = 'cpuPerCore';
+  static const _networkUploadAboveKey = 'networkUploadAbove';
+  static const _networkSplitKey = 'networkSplit';
   static const _appColorsKey = 'appColors';
   static const _overviewSectionKey = 'overviewSection';
   static const _momentHintHiddenKey = 'momentHintHidden';
@@ -177,6 +179,15 @@ class AppSettings extends ChangeNotifier {
   /// Whether the CPU chart shows one small chart per logical processor.
   bool get cpuPerCore => _store.read(_cpuPerCoreKey) == 'true';
   set cpuPerCore(bool value) => _set(_cpuPerCoreKey, '$value');
+
+  /// Whether the network chart draws the upload above the zero line and
+  /// the download below it (by default the other way round).
+  bool get networkUploadAbove => _store.read(_networkUploadAboveKey) == 'true';
+  set networkUploadAbove(bool value) => _set(_networkUploadAboveKey, '$value');
+
+  /// Whether the network chart shows one chart per adapter.
+  bool get networkSplit => _store.read(_networkSplitKey) == 'true';
+  set networkSplit(bool value) => _set(_networkSplitKey, '$value');
 
   /// Which colour each app has (see `AppColorSlots`), as stored text.
   String? get appColors => _store.read(_appColorsKey);

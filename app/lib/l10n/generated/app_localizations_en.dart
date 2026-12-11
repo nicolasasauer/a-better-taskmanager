@@ -81,8 +81,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sampleIntervalRecommended => 'recommended';
 
   @override
-  String get sampleIntervalTaskManagerHint =>
-      'Windows Task Manager: 1000 ms by default, 500 ms at most';
+  String sampleIntervalTaskManagerHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'macos': 'Activity Monitor: every 5 s by default, every 1 s at most',
+      'other': 'Windows Task Manager: 1000 ms by default, 500 ms at most',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get navOverview => 'Overview';
@@ -2154,7 +2159,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get affinityHint =>
-      'Fewer cores for this program leave more for others. Windows and Linux forget this when the program restarts.';
+      'Fewer cores for this program leave more for others. The system forgets this when the program restarts.';
 
   @override
   String get affinityAll => 'All cores';
@@ -2193,8 +2198,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores…).';
 
   @override
-  String get coresWindowsHint =>
-      'Windows tells which cores a process runs on only with administrator rights; shown are the cores it may use.';
+  String coresUnknownHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Windows tells which cores a process runs on only with administrator rights; shown are the cores it may use.',
+      'macos': 'macOS doesn\'t tell which cores a process runs on; shown are the cores it may use.',
+      'other': 'For another user\'s process, Linux tells which cores it runs on only with root rights; shown are the cores it may use.',
+    });
+    return '$_temp0';
+  }
 
   @override
   String coreUse(String n, String percent) {
@@ -2391,6 +2402,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diskActivePerDriveTitle => 'Disk active time (per drive)';
+
+  @override
+  String get networkAllAdapters => 'All adapters';
+
+  @override
+  String networkFlipHint(String above) {
+    String _temp0 = intl.Intl.selectLogic(above, {
+      'upload': 'Upload above the zero line, download below. Click to swap.',
+      'other': 'Download above the zero line, upload below. Click to swap.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get networkCombined => 'Together';
+
+  @override
+  String get networkSplit => 'Per adapter';
+
+  @override
+  String get networkSplitHint =>
+      'All adapters in one chart, or one chart each. The faint area behind is the sum of all adapters.';
+
+  @override
+  String get networkSplitOne => 'There is only one adapter to show.';
 
   @override
   String get networkPerAdapterTitle => 'Network (per adapter)';
@@ -2818,7 +2854,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diskFlowEstimated =>
-      'Several drives are busy. Windows and Linux don\'t say which drive a program uses, so its bands are split in proportion to each drive\'s traffic.';
+      'Several drives are busy. The operating system doesn\'t say which drive a program uses, so its bands are split in proportion to each drive\'s traffic.';
 
   @override
   String diskFlowReads1(String rate) {
@@ -2899,16 +2935,27 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String eventCpuSpikeSpread(String percent) {
-    return 'CPU at $percent – no single visible program; likely protected system processes (such as Windows Update or the virus scanner) or many small ones';
+  String eventCpuSpikeSpread(String os, String percent) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'protected system processes (such as Windows Update or the virus scanner)',
+      'macos': 'system processes this app may not look into (such as Spotlight indexing or software updates)',
+      'other': 'other users\' processes or kernel threads',
+    });
+    return 'CPU at $percent – no single visible program; likely $_temp0 or many small ones';
   }
 
   @override
   String get unattributedCpu => 'Not explained by a visible process';
 
   @override
-  String get unattributedCpuHint =>
-      'CPU time the processes listed here don\'t account for: protected system processes this app may not look into (on Windows, for example, Windows Update, the virus scanner or system services), processes that started and ended between two readings, and the kernel itself.';
+  String unattributedCpuHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'protected system processes this app may not look into (for example Windows Update, the virus scanner or system services)',
+      'macos': 'system processes this app may not look into',
+      'other': 'processes of other users this app may not look into',
+    });
+    return 'CPU time the processes listed here don\'t account for: $_temp0, processes that started and ended between two readings, and the kernel itself.';
+  }
 
   @override
   String get perCoreShow => 'Per core';

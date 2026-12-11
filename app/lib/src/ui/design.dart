@@ -511,3 +511,12 @@ bool get isDesktopPlatform => switch (defaultTargetPlatform) {
   TargetPlatform.macOS => true,
   _ => false,
 };
+
+/// The operating system as the `os` select in localised strings names it:
+/// `windows`, `macos` or `linux` (anything else reads as `other`).
+String get platformOs => switch (defaultTargetPlatform) {
+  TargetPlatform.windows => 'windows',
+  TargetPlatform.macOS => 'macos',
+  TargetPlatform.linux => 'linux',
+  _ => 'other',
+};

@@ -577,7 +577,7 @@ class _ProcessDetailsSheetState extends State<ProcessDetailsSheet> {
                 defaultTargetPlatform == TargetPlatform.windows)) ...[
           const SizedBox(height: Space.sm),
           Text(
-            l10n.coresWindowsHint,
+            l10n.coresUnknownHint(platformOs),
             key: const Key('details-cores-note'),
             style: muted,
           ),

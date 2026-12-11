@@ -368,8 +368,11 @@ mod tests {
         // Longer than a refresh, but by less than the slack (half a tick).
         let step = refresh * 3 / 2;
         c.set_process_interval(step);
-        let _ = c.sample();
+        // The ticks' grid starts where the collector's does: when the first
+        // sample began, not when it ended (a slow runner's refresh would
+        // put every tick late by that much).
         let mut next = Instant::now();
+        let _ = c.sample();
         let mut lists = 0;
         for _ in 0..10 {
             next += step;
@@ -389,8 +392,9 @@ mod tests {
         let mut c = Collector::new().expect("collector should initialise");
         let step = Duration::from_millis(200);
         c.set_process_interval(step);
-        let _ = c.sample();
+        // On the collector's grid, which starts when the first sample began.
         let mut next = Instant::now();
+        let _ = c.sample();
         let mut lists = Vec::new();
         for i in 0..4 {
             next += step;

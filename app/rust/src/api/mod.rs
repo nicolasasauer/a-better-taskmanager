@@ -14,3 +14,4 @@ pub mod services;
 pub mod startup;
 pub mod status;
 pub mod storage;
+pub mod system_log;

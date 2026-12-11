@@ -66,6 +66,12 @@ charts**, on the same timeline, and each entry points at its moment.
 | Windows | The `System` and `Application` event logs (`EvtQuery` for the past, `EvtSubscribe` for new entries) – readable by every user | Also `Security` and the operational channels that need elevated rights |
 | Linux | The systemd journal (`sd-journal`, falling back to `journalctl -o json`): the user's own journal; the system journal if the user is in the `systemd-journal` or `adm` group | The whole system journal |
 
+**Status (December 2026):** first version done – the reading (Windows `System` and `Application`, the
+systemd journal via `journalctl`), the panel beside the charts (pages from 1400 px wide) or below them, the
+level filter (remembered), the hover link in both directions, a click for the whole message with its event ID
+and "copy". Still open: the search and source filter, "look up online", errors as event markers, storing the
+markers in the history, the Capabilities page row and the service's extra channels.
+
 **Showing it**
 - A **log panel under the charts** (wide windows: beside them) lists the entries of the visible span, newest
   first: time, level (icon + word, never colour alone), source (provider / unit) and the message's first line;
@@ -493,6 +499,10 @@ Done:
   entry highlights that app in all charts, and the tooltip lists the stack at that moment. Live data is summed per
   app once per process list and cached; longer spans are summed per app in the Rust core from the SQLite history
   (one pass over the stored processes for all four resources). Network per app needs per-process bandwidth (ETW/eBPF).
+- **System logs on the timeline** (section 2.2.3, first version): the Windows event log (System, Application)
+  and the readable systemd journal of the span shown, beside the charts on wide windows and below them
+  otherwise; pointing at an entry marks its moment in every chart, pointing at a chart highlights the entries
+  of that moment.
 - **Network chart mirrored:** each adapter's download above the zero line and its upload below, one colour
   (and dash) per adapter, live and from the history; the history stores download and upload per adapter
   apart from now on (older history keeps one line per adapter of their sum).
@@ -510,8 +520,8 @@ Open, **without admin rights** (next):
 - Automatic storage analysis (e.g. once a day at low priority), so the storage history fills without a click;
   a chart of a folder's size over the analyses.
 - Scheduled tasks as event markers.
-- System logs on the timeline (section 2.2.3): Windows event log (System, Application) and the user's /
-  readable systemd journal, shown beside the charts, hover-linked to them.
+- System logs on the timeline (section 2.2.3), next steps: search and source filter, errors as event
+  markers (also in the history), a row on the Capabilities page.
 - Mini overlay / tray widget.
 - MCP stage 2: commands that change something (end, suspend, priority), off by default and confirmed in the app;
   the storage history as a command.

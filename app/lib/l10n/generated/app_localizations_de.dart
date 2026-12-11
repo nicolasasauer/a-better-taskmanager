@@ -3487,4 +3487,83 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get temperaturesTitle => 'Temperaturen';
+
+  @override
+  String get systemLogTitle => 'Systemprotokoll';
+
+  @override
+  String get systemLogHint =>
+      'Die Meldungen von Windows (Ereignisprotokoll: System und Anwendung) oder Linux (systemd-Journal) im Zeitraum der Diagramme. Zeige auf einen Eintrag, um seinen Zeitpunkt in jedem Diagramm zu sehen; zeige auf ein Diagramm, um die Einträge dieses Moments zu finden.';
+
+  @override
+  String get systemLogFilterErrors => 'Fehler';
+
+  @override
+  String get systemLogFilterWarnings => 'Warnungen';
+
+  @override
+  String get systemLogFilterAll => 'Alle';
+
+  @override
+  String get systemLogFilterHint =>
+      'Fehler: Fehler und kritische Meldungen. Warnungen: auch Warnungen. Alle: auch Informationen.';
+
+  @override
+  String systemLogCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Einträge',
+      one: '1 Eintrag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get systemLogNone => 'Keine Einträge in diesem Zeitraum.';
+
+  @override
+  String get systemLogLoading => 'Systemprotokoll wird gelesen …';
+
+  @override
+  String get systemLogUnavailable =>
+      'Auf diesem Computer lässt sich kein Systemprotokoll lesen.';
+
+  @override
+  String get systemLogUserOnly =>
+      'Nur deine eigenen Meldungen: Die des Systems erfordern die Mitgliedschaft in der Gruppe systemd-journal oder adm.';
+
+  @override
+  String systemLogTruncated(int count) {
+    return 'Die neuesten $count werden gezeigt.';
+  }
+
+  @override
+  String get systemLogLevelCritical => 'Kritisch';
+
+  @override
+  String get systemLogLevelError => 'Fehler';
+
+  @override
+  String get systemLogLevelWarning => 'Warnung';
+
+  @override
+  String get systemLogLevelInfo => 'Information';
+
+  @override
+  String systemLogEventId(int id) {
+    return 'Ereignis-ID $id';
+  }
+
+  @override
+  String get systemLogCopy => 'Meldung kopieren';
+
+  @override
+  String get systemLogCopied => 'Meldung kopiert.';
+
+  @override
+  String get systemLogNoMessage => '(keine Meldung)';
+
+  @override
+  String get systemLogEntryHint => 'Klicken, um die ganze Meldung zu zeigen.';
 }

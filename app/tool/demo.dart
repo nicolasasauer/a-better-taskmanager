@@ -511,6 +511,7 @@ Future<StreamController<SystemSample>> pumpDemo(
         serviceSource: sources?.services ?? const RustServiceSource(),
         storageSource: sources?.storage ?? const RustStorageSource(),
         capabilitySource: sources?.capabilities ?? const RustCapabilitySource(),
+        systemLogSource: sources?.systemLog,
         history: sources?.history,
         themeMode: sources == null ? null : ThemeMode.system,
         onThemeModeChanged: sources == null ? null : (_) {},

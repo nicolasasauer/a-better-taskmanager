@@ -5259,6 +5259,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Temperatures'**
   String get temperaturesTitle;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'System log'**
+  String get systemLogTitle;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'The messages of Windows (event log: System and Application) or Linux (systemd journal) in the span the charts show. Point at an entry to see its moment in every chart; point at a chart to find the entries of that moment.'**
+  String get systemLogHint;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Errors'**
+  String get systemLogFilterErrors;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings'**
+  String get systemLogFilterWarnings;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get systemLogFilterAll;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Errors: errors and critical messages. Warnings: also warnings. All: also information.'**
+  String get systemLogFilterHint;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}}'**
+  String systemLogCount(int count);
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'No entries in this span.'**
+  String get systemLogNone;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the system log…'**
+  String get systemLogLoading;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'No system log can be read on this computer.'**
+  String get systemLogUnavailable;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Only your own messages: the system\'s messages need membership in the group systemd-journal or adm.'**
+  String get systemLogUserOnly;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the newest {count}.'**
+  String systemLogTruncated(int count);
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Critical'**
+  String get systemLogLevelCritical;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get systemLogLevelError;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get systemLogLevelWarning;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Information'**
+  String get systemLogLevelInfo;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Event ID {id}'**
+  String systemLogEventId(int id);
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Copy message'**
+  String get systemLogCopy;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Message copied.'**
+  String get systemLogCopied;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'(no message)'**
+  String get systemLogNoMessage;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Click to show the whole message.'**
+  String get systemLogEntryHint;
 }
 
 class _AppLocalizationsDelegate

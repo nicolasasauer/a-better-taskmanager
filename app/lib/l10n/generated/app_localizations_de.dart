@@ -317,6 +317,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen oder Strg + Mausrad.';
 
   @override
+  String get selectMomentHintTouch =>
+      'Tippe auf ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen.';
+
+  @override
+  String get timelineSliderLabel => 'Position im Verlauf';
+
+  @override
   String get diskActivityTitle => 'Datenträgeraktivität (alle Laufwerke)';
 
   @override

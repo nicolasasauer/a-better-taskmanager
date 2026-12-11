@@ -80,6 +80,8 @@
   "pause": "Pausieren",
   "backToLive": "Zurück zu live",
   "selectMomentHint": "Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen oder Strg + Mausrad.",
+  "selectMomentHintTouch": "Tippe auf ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen.",
+  "timelineSliderLabel": "Position im Verlauf",
   "diskActivityTitle": "Datenträgeraktivität (alle Laufwerke)",
   "topProcessesAt": "Aktivste Prozesse um {time}",
   "noBusyProcesses": "Keine",

@@ -11,6 +11,11 @@ import 'dart:math' as math;
 
 import 'package:a_better_taskmanager/l10n/generated/app_localizations.dart';
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
+import 'package:a_better_taskmanager/src/model/capabilities.dart';
+import 'package:a_better_taskmanager/src/model/connections.dart';
+import 'package:a_better_taskmanager/src/model/services.dart';
+import 'package:a_better_taskmanager/src/model/startup.dart';
+import 'package:a_better_taskmanager/src/model/storage.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/process_actions.dart';
 import 'package:a_better_taskmanager/src/model/process_arrangement.dart';
@@ -22,6 +27,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'demo_sources.dart';
+
+export 'demo_sources.dart' show DemoSources;
 
 const _cores = 16;
 const _gib = 1 << 30;
@@ -464,6 +473,7 @@ Future<StreamController<SystemSample>> pumpDemo(
   double pixelRatio = 1,
   Locale locale = const Locale('en'),
   ProcessView processView = ProcessView.list,
+  DemoSources? sources,
 }) async {
   await tester.runAsync(loadFonts);
   tester.view.physicalSize = size;
@@ -496,6 +506,14 @@ Future<StreamController<SystemSample>> pumpDemo(
         processActions: DemoActions(),
         processIconSource: DemoIcons(),
         onToggleTheme: (_) {},
+        connectionSource: sources?.connections ?? const RustConnectionSource(),
+        startupSource: sources?.startup ?? const RustStartupSource(),
+        serviceSource: sources?.services ?? const RustServiceSource(),
+        storageSource: sources?.storage ?? const RustStorageSource(),
+        capabilitySource: sources?.capabilities ?? const RustCapabilitySource(),
+        history: sources?.history,
+        themeMode: sources == null ? null : ThemeMode.system,
+        onThemeModeChanged: sources == null ? null : (_) {},
       ),
     ),
   );

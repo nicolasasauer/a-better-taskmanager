@@ -264,6 +264,14 @@
   "pause": "Pause",
   "backToLive": "Back to live",
   "selectMomentHint": "Click a chart to see which processes were busy at that moment; drag across it or use Ctrl + mouse wheel to zoom in.",
+  "selectMomentHintTouch": "Tap a chart to see which processes were busy at that moment; drag across it to zoom in.",
+  "timelineSliderLabel": "Position in the history",
+  "@timelineSliderLabel": {
+    "description": "What the slider under the time spans does: scrolls back through the history."
+  },
+  "@selectMomentHintTouch": {
+    "description": "The hint on how to use the charts, on a touch screen (no mouse wheel)."
+  },
   "diskActivityTitle": "Disk activity (all drives)",
   "topProcessesAt": "Busiest processes at {time}",
   "noBusyProcesses": "None",
@@ -1311,8 +1319,8 @@
       }
     }
   },
-  "storageAnalyze": "Analyze",
-  "storageChooseFolder": "Analyze a folder…",
+  "storageAnalyze": "Analyse",
+  "storageChooseFolder": "Analyse a folder…",
   "storageScanning": "Reading folders… {files} files, {size}",
   "@storageScanning": {
     "placeholders": {
@@ -1374,9 +1382,9 @@
       }
     }
   },
-  "storageStale": "The result is no longer available. Analyze again.",
-  "storageNoVolumes": "No drives found. Analyze a folder instead.",
-  "storageNewScan": "Analyze something else",
+  "storageStale": "The result is no longer available. Analyse again.",
+  "storageNoVolumes": "No drives found. Analyse a folder instead.",
+  "storageNewScan": "Analyse something else",
   "storageShare": "{percent} of this folder",
   "@storageShare": {
     "placeholders": {
@@ -1504,7 +1512,7 @@
       }
     }
   },
-  "storageChangesFirst": "This first analysis of the folder is now remembered. Analyze it again later – in a few days, say – to see which folders grew and where caches filled up.",
+  "storageChangesFirst": "This first analysis of the folder is now remembered. Analyse it again later – in a few days, say – to see which folders grew and where caches filled up.",
   "storageChangesNone": "No folder changed by more than {size} since then.",
   "@storageChangesNone": {
     "placeholders": {
@@ -1627,7 +1635,7 @@
   },
   "cleanupGone": "Already gone.",
   "cleanupDenied": "Not allowed – this needs more rights.",
-  "cleanupOutdated": "This result is no longer current – analyze again.",
+  "cleanupOutdated": "This result is no longer current – analyse again.",
   "cleanupFailed": "Couldn't clean this up.",
   "capReasonServiceStopped": "The background service is installed but not running.",
   "capReasonPlanned": "Planned for a later version of the background service.",

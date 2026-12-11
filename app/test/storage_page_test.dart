@@ -759,7 +759,7 @@ void main() {
       '/': [AnalysisInfo(id: 9, atMs: nowMs, totalBytes: 312 * gb)],
     };
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     expect(find.byKey(const Key('storage-stored-note')), findsNothing);
@@ -776,7 +776,7 @@ void main() {
 
   testWidgets('shows progress, then the largest folders first', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     expect(source.scans, ['/']);
     expect(find.byKey(const Key('storage-scanning')), findsOneWidget);
@@ -821,7 +821,7 @@ void main() {
 
   testWidgets('drills down and back up', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
 
@@ -853,7 +853,7 @@ void main() {
   ) async {
     // A short window, so the folder rows are below the summary and map.
     await pumpPage(tester, size: const Size(1200, 500));
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
 
@@ -883,7 +883,7 @@ void main() {
 
   testWidgets('a map of the folder opens what is clicked', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
 
@@ -906,7 +906,7 @@ void main() {
 
   testWidgets('lists the largest files and opens their folder', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Largest files'));
@@ -922,7 +922,7 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Clean up'));
@@ -945,7 +945,7 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Clean up'));
@@ -1005,7 +1005,7 @@ void main() {
   testWidgets('says when there is nothing to clean up', (tester) async {
     source.suggestions = [];
     await pumpPage(tester, size: const Size(360, 800));
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Clean up'));
@@ -1018,7 +1018,7 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await tester.tap(find.byKey(const Key('storage-cancel')));
     expect(source.cancels, 1);
@@ -1039,12 +1039,12 @@ void main() {
     expect(find.text('That is a file, not a folder.'), findsOneWidget);
     await tester.tap(find.byKey(const Key('storage-new')));
     await tester.pumpAndSettle();
-    expect(find.text('Analyze'), findsNWidgets(2));
+    expect(find.text('Analyse'), findsNWidgets(2));
   });
 
   testWidgets('a replaced result is not shown stale', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     source.generation = 2; // another scan replaced it
@@ -1055,7 +1055,7 @@ void main() {
 
   testWidgets('shows what grew since the previous analysis', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Changes'));
@@ -1106,7 +1106,7 @@ void main() {
   ) async {
     source.changesInfo = null;
     await pumpPage(tester);
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     await finish(tester);
     await tester.tap(find.text('Changes'));
@@ -1161,7 +1161,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Storage'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Analyze').first);
+    await tester.tap(find.text('Analyse').first);
     await tester.pump();
     // To the overview (which has no live panel) and back.
     await tester.tap(find.byTooltip('Overview'));

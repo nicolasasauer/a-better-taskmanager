@@ -1875,9 +1875,25 @@ void main() {
     });
   });
 
+  testWidgets('a touch screen gets a hint without the mouse wheel', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await tester.pumpWidget(shell());
+    stream.add(sample(t: 1000));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Tap a chart'), findsOneWidget);
+    expect(find.textContaining('mouse wheel'), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('the hint on the charts can be put away, and stays away', (
     tester,
   ) async {
+    // A desktop, where the hint talks about the mouse.
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final settings = AppSettings.inMemory();
     await tester.pumpWidget(shell(settings: settings));
     stream.add(sample(t: 0));

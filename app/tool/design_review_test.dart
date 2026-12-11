@@ -62,6 +62,40 @@ Future<void> _selectBuild(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Opens page [i] from the rail, or from "More" on narrow windows.
+Future<void> _page(WidgetTester tester, int i) async {
+  final direct = find.byKey(Key('nav-$i'));
+  // The bottom bar of narrow windows: its first three pages by their icon.
+  const barIcons = {
+    0: [Icons.dashboard_outlined, Icons.dashboard],
+    1: [Icons.list_alt_outlined, Icons.list_alt],
+    2: [Icons.lan_outlined, Icons.lan],
+  };
+  final inBar = [
+    for (final icon in barIcons[i] ?? const <IconData>[]) find.byIcon(icon),
+  ].where((f) => f.evaluate().isNotEmpty);
+  if (direct.evaluate().isNotEmpty) {
+    await tester.tap(direct.first);
+  } else if (inBar.isNotEmpty) {
+    await tester.tap(inBar.first.first);
+  } else {
+    await tester.tap(find.byKey(const Key('nav-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('nav-more-$i')));
+  }
+  await tester.pumpAndSettle();
+}
+
+/// Taps the button with [key], which narrow windows keep under "More".
+Future<void> _tapMaybeMore(WidgetTester tester, Key key) async {
+  if (find.byKey(key).evaluate().isEmpty) {
+    await tester.tap(find.byKey(const Key('nav-more')));
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(find.byKey(key).first);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   for (final lang in ['en', 'de']) {
     for (final brightness in Brightness.values) {
@@ -78,6 +112,7 @@ void main() {
               brightness: brightness,
               size: size,
               locale: Locale(lang),
+              sources: DemoSources(),
             );
             if (wanted('overview')) await _snap('overview/$prefix');
             if (wanted('moment')) {
@@ -111,6 +146,33 @@ void main() {
                   await _snap('apps/$prefix');
                 }
               }
+            }
+            // The other pages, each opened from the navigation.
+            for (final (i, screen) in [
+              (2, 'network'),
+              (3, 'locks'),
+              (4, 'startup'),
+              (5, 'storage'),
+            ]) {
+              if (!wanted(screen)) continue;
+              await _page(tester, i);
+              await _snap('$screen/$prefix');
+            }
+            if (wanted('capabilities')) {
+              await _page(tester, 0);
+              await _tapMaybeMore(tester, const Key('capabilities'));
+              await _snap('capabilities/$prefix');
+              await tester
+                  .state<NavigatorState>(find.byType(Navigator).first)
+                  .maybePop();
+              await tester.pumpAndSettle();
+            }
+            if (wanted('settings')) {
+              await _page(tester, 0);
+              await _tapMaybeMore(tester, const Key('settings'));
+              await _snap('settings/$prefix');
+              await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+              await tester.pumpAndSettle();
             }
             await stream.close();
           } finally {

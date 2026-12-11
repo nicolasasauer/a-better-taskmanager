@@ -121,4 +121,20 @@ void main() {
     expect([for (final p in series) p.timestampMs], [2000, 4000]);
     expect(series.last.value, 300);
   });
+
+  test('groupByApp adds up an app\'s processes, busiest app first', () {
+    final apps = groupByApp([
+      for (var i = 0; i < 6; i++) ProcessContribution(10 + i, 'rustc.exe', 9.9),
+      const ProcessContribution(20, 'firefox.exe', 12),
+      const ProcessContribution(21, 'Firefox.exe', 30),
+      const ProcessContribution(30, 'idle', 0),
+    ], count: 5);
+    expect([for (final a in apps) a.name], ['rustc.exe', 'Firefox.exe']);
+    expect(apps.first.value, closeTo(59.4, 1e-9));
+    expect(apps.first.count, 6);
+    // The busiest process of the app comes first and names the row.
+    expect(apps.last.pids, [21, 20]);
+    expect(apps.last.value, 42);
+    expect(groupByApp(apps, count: 1), hasLength(1));
+  });
 }

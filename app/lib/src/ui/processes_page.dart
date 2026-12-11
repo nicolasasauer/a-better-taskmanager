@@ -386,8 +386,16 @@ class _ProcessesPageState extends State<ProcessesPage> {
             final width = constraints.maxWidth;
             // Room for the view labels and the count beside the search.
             final compact = width < 840;
+            // A phone: no program icon and no "⋮" (long-press opens the
+            // menu), and no empty expander slot in the flat list, so the
+            // name keeps room to be read (design review P6).
+            final narrow = width < Breakpoints.medium;
+            final layout = _RowLayout(
+              narrow: narrow,
+              expanders: !narrow || _view != ProcessView.list,
+            );
             final columns = _columns.fitting(
-              width - _Cols.fixed - _Cols.minName,
+              width - layout.fixed - (narrow ? 120 : _Cols.minName),
               unavailable: unavailable,
             );
             return Column(
@@ -418,6 +426,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
                   onSecondaryTapUp: (d) =>
                       _columnsMenu.open(position: d.localPosition),
                   child: _HeaderRow(
+                    layout: layout,
                     columns: columns,
                     sortKey: _sortKey,
                     descending: _descending,
@@ -459,6 +468,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
                                       itemCount: shown.length,
                                       itemExtent: _rowExtent,
                                       itemBuilder: (context, i) => _ProcessRow(
+                                        layout: layout,
                                         row: shown[i],
                                         columns: columns,
                                         search: search,
@@ -750,6 +760,26 @@ class _ColumnEditor extends StatelessWidget {
   }
 }
 
+/// Which fixed parts a row has, shared by the header and the rows.
+@immutable
+class _RowLayout {
+  const _RowLayout({required this.narrow, required this.expanders});
+
+  /// A phone: no program icon, no "⋮".
+  final bool narrow;
+
+  /// Rows can be expanded (tree and apps views, or any wide window, so the
+  /// names stay where they are when switching views there).
+  final bool expanders;
+
+  double get toggle => expanders ? _Cols.toggle : 0;
+  double get icon => narrow ? 0 : _Cols.icon;
+  double get menu => narrow ? 0 : _Cols.menu;
+
+  /// Everything in a row besides the name and the configurable columns.
+  double get fixed => 32 + toggle + icon + _Cols.swatch + menu;
+}
+
 /// Column widths shared by the header and the rows (see
 /// [ProcessColumn.width] for the configurable ones).
 class _Cols {
@@ -764,15 +794,13 @@ class _Cols {
   static const menu = 36.0;
   static const padding = EdgeInsets.symmetric(horizontal: Space.lg);
 
-  /// Everything in a row besides the name and the configurable columns.
-  static const fixed = 32 + toggle + icon + swatch + menu;
-
   /// Room the name keeps before optional columns are left out.
   static const minName = 200.0;
 }
 
 class _HeaderRow extends StatelessWidget {
   const _HeaderRow({
+    required this.layout,
     required this.columns,
     required this.sortKey,
     required this.descending,
@@ -780,6 +808,7 @@ class _HeaderRow extends StatelessWidget {
     required this.frozen,
   });
 
+  final _RowLayout layout;
   final List<ProcessColumn> columns;
   final ProcessSortKey sortKey;
   final bool descending;
@@ -838,7 +867,7 @@ class _HeaderRow extends StatelessWidget {
       padding: _Cols.padding,
       child: Row(
         children: [
-          const SizedBox(width: _Cols.toggle + _Cols.icon + _Cols.swatch),
+          SizedBox(width: layout.toggle + layout.icon + _Cols.swatch),
           cell(l10n.columnName, ProcessSortKey.name),
           if (frozen)
             Tooltip(
@@ -867,7 +896,7 @@ class _HeaderRow extends StatelessWidget {
                   ? (windows ? l10n.notInRamHint : l10n.swapColumnHint)
                   : null,
             ),
-          const SizedBox(width: _Cols.menu),
+          SizedBox(width: layout.menu),
         ],
       ),
     );
@@ -876,6 +905,7 @@ class _HeaderRow extends StatelessWidget {
 
 class _ProcessRow extends StatelessWidget {
   const _ProcessRow({
+    required this.layout,
     required this.row,
     required this.columns,
     required this.search,
@@ -890,6 +920,8 @@ class _ProcessRow extends StatelessWidget {
 
   /// The row belongs to the app highlighted in all charts.
   final bool focused;
+
+  final _RowLayout layout;
 
   final ProcessRow row;
   final List<ProcessColumn> columns;
@@ -987,8 +1019,8 @@ class _ProcessRow extends StatelessWidget {
               children: [
                 SizedBox(width: r.depth * _Cols.indent),
                 SizedBox(
-                  width: _Cols.toggle,
-                  child: r.expandable
+                  width: layout.toggle,
+                  child: r.expandable && layout.expanders
                       ? IconButton(
                           key: Key('toggle-${r.key}'),
                           iconSize: 18,
@@ -1004,8 +1036,10 @@ class _ProcessRow extends StatelessWidget {
                         )
                       : null,
                 ),
-                ProcessIcon(name: r.iconName, exePath: r.iconExePath),
-                const SizedBox(width: _Cols.icon - 18),
+                if (!layout.narrow) ...[
+                  ProcessIcon(name: r.iconName, exePath: r.iconExePath),
+                  const SizedBox(width: _Cols.icon - 18),
+                ],
                 ProcessSwatch(name: r.iconName),
                 const SizedBox(width: _Cols.swatch - 8),
                 Expanded(
@@ -1025,27 +1059,28 @@ class _ProcessRow extends StatelessWidget {
                 ),
                 for (final c in columns)
                   SizedBox(width: c.width, child: cell(c)),
-                SizedBox(
-                  width: _Cols.menu,
-                  child: Builder(
-                    builder: (context) => IconButton(
-                      key: Key('row-menu-${r.key}'),
-                      iconSize: 18,
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      tooltip: l10n.moreActions,
-                      color: AppTokens.of(context).muted,
-                      icon: const Icon(Icons.more_vert),
-                      onPressed: () {
-                        final box = context.findRenderObject()! as RenderBox;
-                        onMenu(
-                          r,
-                          box.localToGlobal(box.size.center(Offset.zero)),
-                        );
-                      },
+                if (!layout.narrow)
+                  SizedBox(
+                    width: _Cols.menu,
+                    child: Builder(
+                      builder: (context) => IconButton(
+                        key: Key('row-menu-${r.key}'),
+                        iconSize: 18,
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        tooltip: l10n.moreActions,
+                        color: AppTokens.of(context).muted,
+                        icon: const Icon(Icons.more_vert),
+                        onPressed: () {
+                          final box = context.findRenderObject()! as RenderBox;
+                          onMenu(
+                            r,
+                            box.localToGlobal(box.size.center(Offset.zero)),
+                          );
+                        },
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),

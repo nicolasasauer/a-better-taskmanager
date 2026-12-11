@@ -1092,9 +1092,20 @@ class DashboardPageState extends State<DashboardPage> {
         floating: floating,
         time: clock(selected),
         loading: stored && storedTop == null,
-        top: (metric) => stored
-            ? _topOf(storedTop ?? const [], metric)
-            : controller.processHistory.topAt(selected, metric)?.$2 ?? const [],
+        // Added up per app, so a build's six compiler processes are one
+        // row with their sum (design review M1).
+        top: (metric) => groupByApp(
+          stored
+              ? _topOf(
+                  storedTop ?? const [],
+                  metric,
+                  count: _HoverProcesses.all,
+                )
+              : controller.processHistory
+                        .topAt(selected, metric, count: _HoverProcesses.all)
+                        ?.$2 ??
+                    const [],
+        ),
         showSwap: latest.swapTotalBytes > 0,
         unattributedCpu: stored && storedTop == null
             ? null
@@ -2115,29 +2126,34 @@ class DashboardPageState extends State<DashboardPage> {
                   setState(() => _settings.momentHintHidden = true),
               // Always shown, so pausing doesn't shift the layout; dragging
               // it pauses and scrolls back through the stored history.
-              slider: Slider(
-                key: const Key('timeline-slider'),
-                min: (oldestMs + rangeMs).toDouble(),
-                max: math.max(oldestMs + rangeMs, newestMs).toDouble(),
-                value: endMs
-                    .clamp(
-                      oldestMs + rangeMs,
-                      math.max(oldestMs + rangeMs, newestMs),
-                    )
-                    .toDouble(),
-                label: clock(endMs),
-                semanticFormatterCallback: (v) => clock(v.round()),
-                onChanged: newestMs - oldestMs <= rangeMs
-                    ? null
-                    : (v) => setState(() {
-                        // Dragged to the right end: back to live, as "now"
-                        // is what that end means.
-                        final live =
-                            v >=
-                            newestMs - (newestMs - oldestMs - rangeMs) / 100;
-                        _endMs = live ? null : v.round();
-                        if (live) _zoom = null;
-                      }),
+              slider: _TimelineSlider(
+                label: l10n.timelineSliderLabel,
+                start: clock(oldestMs),
+                end: l10n.now,
+                slider: Slider(
+                  key: const Key('timeline-slider'),
+                  min: (oldestMs + rangeMs).toDouble(),
+                  max: math.max(oldestMs + rangeMs, newestMs).toDouble(),
+                  value: endMs
+                      .clamp(
+                        oldestMs + rangeMs,
+                        math.max(oldestMs + rangeMs, newestMs),
+                      )
+                      .toDouble(),
+                  label: clock(endMs),
+                  semanticFormatterCallback: (v) => clock(v.round()),
+                  onChanged: newestMs - oldestMs <= rangeMs
+                      ? null
+                      : (v) => setState(() {
+                          // Dragged to the right end: back to live, as "now"
+                          // is what that end means.
+                          final live =
+                              v >=
+                              newestMs - (newestMs - oldestMs - rangeMs) / 100;
+                          _endMs = live ? null : v.round();
+                          if (live) _zoom = null;
+                        }),
+                ),
               ),
             ),
             const SizedBox(height: Space.sm),
@@ -2390,6 +2406,66 @@ List<ProcessContribution> _topOf(
   ];
 }
 
+/// The timeline slider with what it is (design review O3): a label for
+/// screen readers and as a tooltip, the oldest time at its left end and
+/// "now" at its right, and a smaller thumb than Material's.
+class _TimelineSlider extends StatelessWidget {
+  const _TimelineSlider({
+    required this.slider,
+    required this.label,
+    required this.start,
+    required this.end,
+  });
+
+  final Widget slider;
+  final String label;
+  final String start;
+  final String end;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final caption = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(color: tokens.muted);
+    return Semantics(
+      label: label,
+      child: Tooltip(
+        message: label,
+        waitDuration: const Duration(milliseconds: 800),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 4,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                inactiveTrackColor: tokens.subtle,
+              ),
+              child: SizedBox(height: 28, child: slider),
+            ),
+            // The ends' times, in a line of fixed height.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+              child: SizedBox(
+                height: 14,
+                child: Row(
+                  children: [
+                    Text(start, style: numberStyle(caption)),
+                    const Spacer(),
+                    Text(end, style: caption),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Time span selector, pause/live toggle and (while paused) a slider to
 /// scroll back through the history.
 class _TimelineBar extends StatelessWidget {
@@ -2527,7 +2603,12 @@ class _TimelineBar extends StatelessWidget {
                   ? l10n.heldStatus
                   : hintHidden
                   ? l10n.liveStatus
-                  : l10n.selectMomentHint,
+                  // Touch screens have no mouse wheel (design review O10).
+                  : switch (Theme.of(context).platform) {
+                      TargetPlatform.android ||
+                      TargetPlatform.iOS => l10n.selectMomentHintTouch,
+                      _ => l10n.selectMomentHint,
+                    },
               key: zoomedTo != null
                   ? const Key('zoom-banner')
                   : pausedAt != null
@@ -2835,61 +2916,82 @@ class _AppLegend extends StatelessWidget {
                 style: style,
               ),
             )
-          : SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                key: const Key('app-legend'),
-                spacing: Space.md,
-                children: [
-                  // Bottom of the stack first, as the busiest started out.
-                  for (final (i, name) in stack.source.names.indexed)
-                    MouseRegion(
-                      onEnter: (_) => onHover(name),
-                      onExit: (_) => onHover(null),
-                      child: Tooltip(
-                        message: l10n.stackLegendHint,
-                        waitDuration: const Duration(milliseconds: 800),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            swatch(stack.colors[i]),
-                            const SizedBox(width: Space.xs),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 160),
-                              child: Text(
-                                isOwnProcess(name)
-                                    ? l10n.ownProcessName(name)
-                                    : name,
-                                overflow: TextOverflow.ellipsis,
-                                style:
-                                    highlighted != null &&
-                                        sameApp(name, highlighted!)
-                                    ? style?.copyWith(
-                                        color: colors.textPrimary,
-                                        fontWeight: FontWeight.w700,
-                                      )
-                                    : style,
+          // The trailing edge fades out, so a legend wider than the chart
+          // reads as "more to the side" instead of a word cut in half
+          // (design review O13).
+          : ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) => LinearGradient(
+                begin: AlignmentDirectional.centerStart.resolve(
+                  Directionality.of(context),
+                ),
+                end: AlignmentDirectional.centerEnd.resolve(
+                  Directionality.of(context),
+                ),
+                colors: const [Colors.white, Colors.white, Colors.transparent],
+                stops: [0, 1 - 24 / bounds.width.clamp(48, double.infinity), 1],
+              ).createShader(bounds),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  key: const Key('app-legend'),
+                  spacing: Space.md,
+                  children: [
+                    // Bottom of the stack first, as the busiest started out.
+                    for (final (i, name) in stack.source.names.indexed)
+                      MouseRegion(
+                        onEnter: (_) => onHover(name),
+                        onExit: (_) => onHover(null),
+                        child: Tooltip(
+                          message: l10n.stackLegendHint,
+                          waitDuration: const Duration(milliseconds: 800),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              swatch(stack.colors[i]),
+                              const SizedBox(width: Space.xs),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 160,
+                                ),
+                                child: Text(
+                                  isOwnProcess(name)
+                                      ? l10n.ownProcessName(name)
+                                      : name,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      highlighted != null &&
+                                          sameApp(name, highlighted!)
+                                      ? style?.copyWith(
+                                          color: colors.textPrimary,
+                                          fontWeight: FontWeight.w700,
+                                        )
+                                      : style,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
+                    Tooltip(
+                      message: stored
+                          ? '${l10n.stackOtherHint}\n\n${l10n.stackStoredHint}'
+                          : l10n.stackOtherHint,
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          swatch(colors.textSecondary),
+                          const SizedBox(width: Space.xs),
+                          Text(l10n.stackOther, style: style),
+                        ],
+                      ),
                     ),
-                  Tooltip(
-                    message: stored
-                        ? '${l10n.stackOtherHint}\n\n${l10n.stackStoredHint}'
-                        : l10n.stackOtherHint,
-                    constraints: const BoxConstraints(maxWidth: 320),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        swatch(colors.textSecondary),
-                        const SizedBox(width: Space.xs),
-                        Text(l10n.stackOther, style: style),
-                      ],
-                    ),
-                  ),
-                ],
+                    // Room for the fade, so the last entry stays readable
+                    // when everything fits.
+                    const SizedBox(width: Space.lg),
+                  ],
+                ),
               ),
             ),
     );
@@ -3054,10 +3156,13 @@ class _TopProcessesCard extends StatelessWidget {
 
     // One process: opens its details while it runs, says when it ended.
     Widget row(ProcessContribution c, String Function(double) format) {
-      final process = switch (running[c.pid]) {
-        final p? when p.name == c.name => p,
-        _ => null,
-      };
+      // The busiest of the app's processes that still runs opens.
+      final pids = c is AppContribution ? c.pids : [c.pid];
+      final processes = c is AppContribution ? c.count : 1;
+      final process = [
+        for (final pid in pids)
+          if (running[pid] case final p? when sameApp(p.name, c.name)) p,
+      ].firstOrNull;
       final open = onOpen;
       final ended = process == null;
       final isFocused = focused != null && sameApp(c.name, focused!);
@@ -3072,24 +3177,51 @@ class _TopProcessesCard extends StatelessWidget {
             ProcessSwatch(name: c.name),
             const SizedBox(width: Space.iconGap),
             Expanded(
-              child: Text(
-                isOwnProcess(c.name, processId: c.pid)
-                    ? l10n.ownProcessName(c.name)
-                    : c.name,
-                overflow: TextOverflow.ellipsis,
-                style: text.bodyMedium?.copyWith(
-                  color: ended ? muted : null,
-                  fontWeight: isFocused ? FontWeight.w700 : null,
-                ),
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      () {
+                        final name = isOwnProcess(c.name, processId: c.pid)
+                            ? l10n.ownProcessName(c.name)
+                            : c.name;
+                        return processes > 1
+                            ? l10n.appGroupLabel(name, processes)
+                            : name;
+                      }(),
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyMedium?.copyWith(
+                        color: ended ? muted : null,
+                        fontWeight: isFocused ? FontWeight.w700 : null,
+                      ),
+                    ),
+                  ),
+                  // A quiet badge after the name, not a word in the value
+                  // column (design review M1).
+                  if (ended) ...[
+                    const SizedBox(width: Space.iconGap),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTokens.of(context).subtle,
+                          borderRadius: Radii.small,
+                        ),
+                        child: Text(
+                          l10n.processEnded,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelSmall?.copyWith(color: muted),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-            if (ended) ...[
-              Text(
-                l10n.processEnded,
-                style: text.bodySmall?.copyWith(color: muted),
-              ),
-              const SizedBox(width: Space.sm),
-            ],
+            const SizedBox(width: Space.sm),
             Text(format(c.value), style: numberStyle(text.bodyMedium)),
             if (open != null)
               Opacity(

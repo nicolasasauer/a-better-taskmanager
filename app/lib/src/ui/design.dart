@@ -403,6 +403,7 @@ class ToggleOption<T> {
     this.value,
     this.label, {
     this.icon,
+    this.leading,
     this.key,
     this.enabled = true,
   });
@@ -410,6 +411,9 @@ class ToggleOption<T> {
   final T value;
   final String label;
   final IconData? icon;
+
+  /// A drawn symbol instead of an [icon] (e.g. a line style).
+  final Widget? leading;
   final Key? key;
   final bool enabled;
 }
@@ -448,7 +452,7 @@ class SegmentedToggle<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     assert(
-      !compact || options.every((o) => o.icon != null),
+      !compact || options.every((o) => o.icon != null || o.leading != null),
       'a compact toggle shows icons only',
     );
     final text = Theme.of(context).textTheme;
@@ -477,7 +481,7 @@ class SegmentedToggle<T> extends StatelessWidget {
             ButtonSegment<T>(
               value: o.value,
               enabled: o.enabled,
-              icon: o.icon == null ? null : Icon(o.icon),
+              icon: o.leading ?? (o.icon == null ? null : Icon(o.icon)),
               tooltip: compact ? o.label : null,
               label: compact
                   ? null

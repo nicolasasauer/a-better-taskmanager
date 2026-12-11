@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/process_actions.dart';
 import '../model/services.dart';
+import 'design.dart';
 
 enum _Filter { running, all }
 
@@ -208,21 +209,14 @@ class _ServicesViewState extends State<ServicesView> {
                 ),
               ),
             ),
-            SegmentedButton<_Filter>(
+            SegmentedToggle<_Filter>(
               key: const Key('service-filter'),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: _Filter.running,
-                  label: Text(l10n.servicesFilterRunning),
-                ),
-                ButtonSegment(
-                  value: _Filter.all,
-                  label: Text(l10n.servicesFilterAll),
-                ),
+              options: [
+                ToggleOption(_Filter.running, l10n.servicesFilterRunning),
+                ToggleOption(_Filter.all, l10n.servicesFilterAll),
               ],
-              selected: {_filter},
-              onSelectionChanged: (s) => setState(() => _filter = s.first),
+              selected: _filter,
+              onChanged: (v) => setState(() => _filter = v),
             ),
             IconButton(
               key: const Key('service-refresh'),

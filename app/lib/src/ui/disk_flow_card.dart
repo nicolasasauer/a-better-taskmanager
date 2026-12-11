@@ -7,6 +7,7 @@ import '../model/disk_flow.dart';
 import '../model/own_process.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'design.dart';
 
 /// The disk traffic of a moment as flows: which drives deliver data to
 /// which programs (left), and which programs write to which drives (right).
@@ -34,7 +35,7 @@ class DiskFlowCard extends StatefulWidget {
 
   /// How long the change to a new flow takes: short, as the flow changes
   /// every second.
-  static const transition = Duration(milliseconds: 240);
+  static const transition = Motion.normal;
 
   @override
   State<DiskFlowCard> createState() => _DiskFlowCardState();

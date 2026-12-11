@@ -28,6 +28,7 @@ import 'processes_page.dart';
 import 'settings_dialog.dart';
 import 'startup_page.dart';
 import 'storage_page.dart';
+import 'design.dart';
 
 /// App frame: app bar with the sampling-interval menu, and navigation
 /// between the overview, the process list, the connections, the file lock
@@ -319,7 +320,7 @@ class _HomeShellState extends State<HomeShell> {
             tooltip: dark ? l10n.themeToLight : l10n.themeToDark,
             // The sun turns into the moon and back.
             icon: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
+              duration: Motion.of(context, Motion.slow),
               transitionBuilder: (child, animation) => RotationTransition(
                 turns: Tween(begin: 0.5, end: 1.0).animate(animation),
                 child: FadeTransition(opacity: animation, child: child),
@@ -770,7 +771,7 @@ class _PageFadeState extends State<_PageFade>
     with SingleTickerProviderStateMixin {
   late final _fade = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 180),
+    duration: Motion.fast,
     value: 1,
   );
 

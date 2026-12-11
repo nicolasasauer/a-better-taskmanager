@@ -11,6 +11,7 @@ import 'growth_chart.dart';
 import 'recent_files_view.dart';
 import 'motion.dart';
 import 'storage_changes_view.dart';
+import 'design.dart';
 
 /// What changed on a drive: the larger files that were added or changed,
 /// with when; and between two stored analyses – chosen freely – which
@@ -59,12 +60,12 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
   /// Once the open history has grown to its size, scrolls so all of it
   /// shows.
   void _keepOpenInView() {
-    Future.delayed(const Duration(milliseconds: 240), () {
+    Future.delayed(Motion.normal, () {
       final target = _openKey.currentContext;
       if (!mounted || target == null || !target.mounted) return;
       Scrollable.ensureVisible(
         target,
-        duration: const Duration(milliseconds: 250),
+        duration: Motion.of(context, Motion.slow),
         curve: Curves.easeOutCubic,
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       );
@@ -135,28 +136,24 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
       children: [
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: SegmentedButton<DriveHistoryTab>(
+          child: SegmentedToggle<DriveHistoryTab>(
             key: const Key('storage-history-tabs'),
-            segments: [
-              ButtonSegment(
-                value: DriveHistoryTab.files,
-                icon: const Icon(Icons.schedule),
-                label: Text(
-                  l10n.storageHistoryTabFiles,
-                  key: const Key('storage-history-tab-files'),
-                ),
+            options: [
+              ToggleOption(
+                DriveHistoryTab.files,
+                l10n.storageHistoryTabFiles,
+                icon: Icons.schedule,
+                key: const Key('storage-history-tab-files'),
               ),
-              ButtonSegment(
-                value: DriveHistoryTab.folders,
-                icon: const Icon(Icons.folder_outlined),
-                label: Text(
-                  l10n.storageHistoryTabFolders,
-                  key: const Key('storage-history-tab-folders'),
-                ),
+              ToggleOption(
+                DriveHistoryTab.folders,
+                l10n.storageHistoryTabFolders,
+                icon: Icons.folder_outlined,
+                key: const Key('storage-history-tab-folders'),
               ),
             ],
-            selected: {_tab},
-            onSelectionChanged: (s) => setState(() => _tab = s.first),
+            selected: _tab,
+            onChanged: (v) => setState(() => _tab = v),
           ),
         ),
         const SizedBox(height: 16),
@@ -293,7 +290,7 @@ class _DriveHistoryViewState extends State<DriveHistoryView> {
                         // below glide instead of jumping; an opened history
                         // scrolls itself into view.
                         AnimatedSize(
-                          duration: const Duration(milliseconds: 220),
+                          duration: Motion.of(context, Motion.normal),
                           curve: Curves.easeOutCubic,
                           alignment: Alignment.topCenter,
                           child: _open == c.path

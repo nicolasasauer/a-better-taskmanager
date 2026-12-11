@@ -20,6 +20,7 @@ import 'motion.dart';
 import 'own_data_card.dart';
 import 'space_chart.dart';
 import 'storage_changes_view.dart';
+import 'design.dart';
 
 Future<String?> _pickFolder() => picker.getDirectoryPath();
 
@@ -284,7 +285,7 @@ class _StoragePageState extends State<StoragePage> {
         if (_scroll.hasClients && _scroll.offset > 0) {
           _scroll.animateTo(
             0,
-            duration: const Duration(milliseconds: 250),
+            duration: Motion.of(context, Motion.slow),
             curve: Curves.easeOutCubic,
           );
         }
@@ -420,26 +421,22 @@ class _StoragePageState extends State<StoragePage> {
         children: [
           Text(l10n.storageAutoScan, style: theme.textTheme.titleSmall),
           const SizedBox(height: 6),
-          SegmentedButton<AutoScan>(
+          SegmentedToggle<AutoScan>(
             key: const Key('storage-auto-scan'),
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: [
+            dense: true,
+            options: [
               for (final a in AutoScan.values)
-                ButtonSegment(
-                  value: a,
-                  label: Text(switch (a) {
-                    AutoScan.off => l10n.storageAutoScanOff,
-                    AutoScan.hourly => l10n.storageAutoScanHourly,
-                    AutoScan.sixHours => l10n.storageAutoScanSixHours,
-                    AutoScan.daily => l10n.storageAutoScanDaily,
-                  }, key: Key('storage-auto-scan-${a.name}')),
-                ),
+                ToggleOption(a, switch (a) {
+                  AutoScan.off => l10n.storageAutoScanOff,
+                  AutoScan.hourly => l10n.storageAutoScanHourly,
+                  AutoScan.sixHours => l10n.storageAutoScanSixHours,
+                  AutoScan.daily => l10n.storageAutoScanDaily,
+                }, key: Key('storage-auto-scan-${a.name}')),
             ],
-            selected: {_settings.autoScan},
-            onSelectionChanged: (s) {
-              setState(() => _settings.autoScan = s.first);
-              widget.source.setAutoScan(s.first.hours);
+            selected: _settings.autoScan,
+            onChanged: (v) {
+              setState(() => _settings.autoScan = v);
+              widget.source.setAutoScan(v.hours);
             },
           ),
           const SizedBox(height: 6),
@@ -498,25 +495,21 @@ class _StoragePageState extends State<StoragePage> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(l10n.storageSpaceTitle, style: theme.textTheme.titleSmall),
-          SegmentedButton<SpaceRange>(
+          SegmentedToggle<SpaceRange>(
             key: const Key('storage-space-range'),
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: [
+            dense: true,
+            options: [
               for (final r in SpaceRange.values)
-                ButtonSegment(
-                  value: r,
-                  label: Text(switch (r) {
-                    SpaceRange.day => l10n.storageSpaceDay,
-                    SpaceRange.week => l10n.storageSpaceWeek,
-                    SpaceRange.month => l10n.storageSpaceMonth,
-                    SpaceRange.year => l10n.storageSpaceYear,
-                  }, key: Key('storage-space-range-${r.name}')),
-                ),
+                ToggleOption(r, switch (r) {
+                  SpaceRange.day => l10n.storageSpaceDay,
+                  SpaceRange.week => l10n.storageSpaceWeek,
+                  SpaceRange.month => l10n.storageSpaceMonth,
+                  SpaceRange.year => l10n.storageSpaceYear,
+                }, key: Key('storage-space-range-${r.name}')),
             ],
-            selected: {_range},
-            onSelectionChanged: (s) {
-              setState(() => _range = s.first);
+            selected: _range,
+            onChanged: (v) {
+              setState(() => _range = v);
               unawaited(_loadSpace());
             },
           ),
@@ -724,19 +717,14 @@ class _StoragePageState extends State<StoragePage> {
           ],
         )
       else
-        SegmentedButton<int>(
+        SegmentedToggle<int>(
           key: const Key('storage-tabs'),
-          showSelectedIcon: false,
-          segments: [
+          options: [
             for (final (i, label) in tabs.indexed)
-              ButtonSegment(
-                value: i,
-                icon: Icon(tabIcons[i]),
-                label: Text(label),
-              ),
+              ToggleOption(i, label, icon: tabIcons[i]),
           ],
-          selected: {_tab},
-          onSelectionChanged: (s) => setState(() => _tab = s.first),
+          selected: _tab,
+          onChanged: (v) => setState(() => _tab = v),
         ),
       const SizedBox(height: 12),
     ];

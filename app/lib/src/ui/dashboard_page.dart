@@ -328,7 +328,7 @@ class DashboardPageState extends State<DashboardPage> {
       if (target == null || !target.mounted) return;
       Scrollable.ensureVisible(
         target,
-        duration: const Duration(milliseconds: 300),
+        duration: Motion.of(context, Motion.slow),
         curve: Curves.easeInOut,
         alignment: 0.05,
       );
@@ -4197,7 +4197,7 @@ class _EventsCardState extends State<_EventsCard> {
                                     eventIcon(e.kind),
                                     size: 18,
                                     color: crash
-                                        ? StatusColors.critical
+                                        ? ToneColors.of(context, Tone.critical)
                                         : muted,
                                   ),
                                   const SizedBox(width: 10),

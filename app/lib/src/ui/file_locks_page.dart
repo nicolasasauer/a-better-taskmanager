@@ -11,6 +11,7 @@ import '../model/monitor_controller.dart';
 import '../model/process_actions.dart';
 import 'motion.dart';
 import 'process_menu.dart';
+import 'design.dart';
 
 /// Asks for a path; `null` when the dialog was cancelled.
 typedef PathPicker = Future<String?> Function();
@@ -206,7 +207,7 @@ class _FileLocksPageState extends State<FileLocksPage> {
         AnimatedOpacity(
           key: _resultKey,
           opacity: _checking ? 0.5 : 1,
-          duration: const Duration(milliseconds: 150),
+          duration: Motion.of(context, Motion.fast),
           child: _ResultView(
             path: _checkedPath,
             result: _result,

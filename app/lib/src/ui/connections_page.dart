@@ -8,6 +8,7 @@ import '../model/connections.dart';
 import '../model/monitor_controller.dart';
 import '../rust/api/connections.dart';
 import '../rust/api/monitor.dart';
+import 'design.dart';
 
 /// Open network connections and listening ports with their process: "who
 /// talks to whom?".
@@ -136,27 +137,24 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
                         ),
                       ),
                       controls: [
-                        SegmentedButton<ConnectionFilter>(
+                        SegmentedToggle<ConnectionFilter>(
                           key: const Key('connection-filter'),
-                          showSelectedIcon: false,
-                          segments: [
-                            ButtonSegment(
-                              value: ConnectionFilter.active,
-                              label: Text(l10n.connectionsActive),
+                          options: [
+                            ToggleOption(
+                              ConnectionFilter.active,
+                              l10n.connectionsActive,
                             ),
-                            ButtonSegment(
-                              value: ConnectionFilter.listening,
-                              label: Text(l10n.connectionsListening),
-                              tooltip: l10n.listeningHint,
+                            ToggleOption(
+                              ConnectionFilter.listening,
+                              l10n.connectionsListening,
                             ),
-                            ButtonSegment(
-                              value: ConnectionFilter.all,
-                              label: Text(l10n.connectionsAll),
+                            ToggleOption(
+                              ConnectionFilter.all,
+                              l10n.connectionsAll,
                             ),
                           ],
-                          selected: {_filter},
-                          onSelectionChanged: (s) =>
-                              setState(() => _filter = s.single),
+                          selected: _filter,
+                          onChanged: (v) => setState(() => _filter = v),
                         ),
                         if (pid != null)
                           InputChip(

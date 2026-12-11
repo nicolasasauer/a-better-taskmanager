@@ -13,6 +13,7 @@ import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'process_menu.dart';
 import 'services_view.dart';
+import 'design.dart';
 
 /// Programs that start with the computer, each with a switch to turn it
 /// off (or on again), and whether it is running right now.
@@ -216,24 +217,22 @@ class _StartupPageState extends State<StartupPage> {
               constraints: const BoxConstraints(maxWidth: 900),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: SegmentedButton<bool>(
+                child: SegmentedToggle<bool>(
                   key: const Key('startup-tabs'),
-                  segments: [
-                    ButtonSegment(
-                      value: false,
-                      icon: const Icon(Icons.rocket_launch_outlined),
-                      label: Text(l10n.startupTabPrograms),
+                  options: [
+                    ToggleOption(
+                      false,
+                      l10n.startupTabPrograms,
+                      icon: Icons.rocket_launch_outlined,
                     ),
-                    ButtonSegment(
-                      value: true,
-                      icon: const Icon(Icons.settings_applications_outlined),
-                      label: Text(l10n.startupTabServices),
+                    ToggleOption(
+                      true,
+                      l10n.startupTabServices,
+                      icon: Icons.settings_applications_outlined,
                     ),
                   ],
-                  selected: {_services},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) =>
-                      setState(() => _services = s.first),
+                  selected: _services,
+                  onChanged: (v) => setState(() => _services = v),
                 ),
               ),
             ),

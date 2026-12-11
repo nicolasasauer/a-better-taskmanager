@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/mcp.dart';
+import 'design.dart';
 
 /// Opens the settings of the MCP server. Changes are saved right away.
 Future<void> showMcpDialog(BuildContext context, McpSource source) =>
@@ -280,7 +281,7 @@ class _McpDialogState extends State<McpDialog> {
             // Turning access on grows the instructions open below; the
             // dialog doesn't scroll away from the control just used.
             AnimatedSize(
-              duration: const Duration(milliseconds: 220),
+              duration: Motion.of(context, Motion.normal),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
               child: Column(

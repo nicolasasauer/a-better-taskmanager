@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/storage.dart';
 import '../util/format.dart';
+import 'design.dart';
 
 /// How the new and changed files are ordered.
 enum RecentFilesSort {
@@ -125,38 +126,31 @@ class _RecentFilesViewState extends State<RecentFilesView> {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            SegmentedButton<RecentFilesSort>(
+            SegmentedToggle<RecentFilesSort>(
               key: const Key('storage-files-sort'),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: RecentFilesSort.relevant,
-                  icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                  label: Text(
-                    l10n.storageFilesSortRelevant,
-                    key: const Key('storage-files-sort-relevant'),
-                  ),
+              options: [
+                ToggleOption(
+                  RecentFilesSort.relevant,
+                  l10n.storageFilesSortRelevant,
+                  icon: Icons.auto_awesome_outlined,
+                  key: const Key('storage-files-sort-relevant'),
                 ),
-                ButtonSegment(
-                  value: RecentFilesSort.newest,
-                  icon: const Icon(Icons.schedule, size: 18),
-                  label: Text(
-                    l10n.storageFilesSortNewest,
-                    key: const Key('storage-files-sort-newest'),
-                  ),
+                ToggleOption(
+                  RecentFilesSort.newest,
+                  l10n.storageFilesSortNewest,
+                  icon: Icons.schedule,
+                  key: const Key('storage-files-sort-newest'),
                 ),
-                ButtonSegment(
-                  value: RecentFilesSort.largest,
-                  icon: const Icon(Icons.straighten, size: 18),
-                  label: Text(
-                    l10n.storageFilesSortLargest,
-                    key: const Key('storage-files-sort-largest'),
-                  ),
+                ToggleOption(
+                  RecentFilesSort.largest,
+                  l10n.storageFilesSortLargest,
+                  icon: Icons.straighten,
+                  key: const Key('storage-files-sort-largest'),
                 ),
               ],
-              selected: {_sort},
-              onSelectionChanged: (s) => setState(() {
-                _sort = s.first;
+              selected: _sort,
+              onChanged: (v) => setState(() {
+                _sort = v;
                 _shown = _page;
               }),
             ),

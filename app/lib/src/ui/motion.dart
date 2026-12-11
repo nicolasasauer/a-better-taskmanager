@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
+import 'design.dart';
 
 /// Where a popover opens: beside a point of the widget behind [link], to
 /// the left or right of it and up or down, so it stays on screen.
@@ -125,8 +126,8 @@ class _MomentPopoverState extends State<MomentPopover>
   final _portal = OverlayPortalController();
   late final _animation = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 180),
-    reverseDuration: const Duration(milliseconds: 120),
+    duration: Motion.fast,
+    reverseDuration: Motion.fast,
   );
 
   /// What is shown, kept while it shrinks away.
@@ -299,7 +300,7 @@ class _AppearInState extends State<AppearIn>
     with SingleTickerProviderStateMixin {
   late final _animation = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 220),
+    duration: Motion.normal,
   );
 
   @override
@@ -310,7 +311,7 @@ class _AppearInState extends State<AppearIn>
       if (!mounted) return;
       Scrollable.ensureVisible(
         context,
-        duration: const Duration(milliseconds: 250),
+        duration: Motion.of(context, Motion.slow),
         curve: Curves.easeOutCubic,
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       );
@@ -353,7 +354,7 @@ class FadeIn extends StatefulWidget {
 class _FadeInState extends State<FadeIn> with SingleTickerProviderStateMixin {
   late final _animation = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 200),
+    duration: Motion.normal,
   )..forward();
 
   @override
@@ -401,7 +402,7 @@ void revealWhenBuilt(GlobalKey key, {Duration delay = Duration.zero}) {
       Scrollable.ensureVisible(
         context,
         alignment: 0.1,
-        duration: const Duration(milliseconds: 250),
+        duration: Motion.of(context, Motion.slow),
         curve: Curves.easeOutCubic,
       );
     });

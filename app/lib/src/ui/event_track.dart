@@ -254,7 +254,9 @@ class _EventTrackState extends State<EventTrack> {
                               ? Icons.apps_outlined
                               : widget.icon(row.kind),
                           size: 15,
-                          color: crash ? StatusColors.critical : tokens.muted,
+                          color: crash
+                              ? ToneColors.of(context, Tone.critical)
+                              : tokens.muted,
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -311,7 +313,9 @@ class _EventTrackState extends State<EventTrack> {
                         marks: row.isProcess
                             ? const []
                             : [for (final e in row.events) xOf(e.timestampMs)],
-                        color: crash ? StatusColors.critical : colors.cpu,
+                        color: crash
+                            ? ToneColors.of(context, Tone.critical)
+                            : colors.cpu,
                         guide: colors.grid,
                         strong: hovered,
                       ),

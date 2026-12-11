@@ -5,7 +5,7 @@ import '../model/sensors.dart';
 import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'app_theme.dart';
-import 'chart_colors.dart';
+import 'design.dart';
 
 /// What [place] is called.
 String placeLabel(AppLocalizations l10n, SensorPlace place) => switch (place) {
@@ -340,12 +340,12 @@ class _ChipRow extends StatelessWidget {
         Warmth.normal => (null, null, null),
         Warmth.warm => (
           Icons.warning_amber_rounded,
-          StatusColors.warning,
+          ToneColors.of(context, Tone.warning),
           l10n.warmthWarm,
         ),
         Warmth.hot => (
           Icons.local_fire_department,
-          StatusColors.critical,
+          ToneColors.of(context, Tone.critical),
           l10n.warmthHot,
         ),
       };

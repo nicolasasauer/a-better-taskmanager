@@ -32,6 +32,10 @@ class StoredWindow {
   }) : _points = points,
        drives = _devices(devices, 0),
        adapters = _devices(devices, 1),
+       adapterDirections = AdapterDirections.fold(
+         _devices(devices, 8, fold: false),
+         _devices(devices, 9, fold: false),
+       ),
        gpuEngines = _devices(devices, 2),
        temperatures = _devices(devices, 3),
        fans = _devices(devices, 4),
@@ -116,6 +120,11 @@ class StoredWindow {
   /// written before devices were stored.
   final List<DeviceSeries> drives;
   final List<DeviceSeries> adapters;
+
+  /// Each adapter's download and upload apart (see `DeviceKind` in Rust);
+  /// empty in history written before they were stored apart, which has
+  /// only their sum in [adapters].
+  final AdapterDirections adapterDirections;
   final List<DeviceSeries> gpuEngines;
 
   /// The sensors (see `DeviceKind` in Rust): each chip's hottest sensor in
@@ -128,7 +137,11 @@ class StoredWindow {
   final List<DeviceSeries> batteryCharge;
   final List<DeviceSeries> batteryPower;
 
-  static List<DeviceSeries> _devices(List<HistoryDeviceSeries> all, int kind) {
+  static List<DeviceSeries> _devices(
+    List<HistoryDeviceSeries> all,
+    int kind, {
+    bool fold = true,
+  }) {
     final series = [
       for (final s in all)
         if (s.kind == kind)
@@ -145,7 +158,7 @@ class StoredWindow {
             label: s.label,
           ),
     ]..sort((a, b) => a.key.compareTo(b.key));
-    return foldDevices(series);
+    return fold ? foldDevices(series) : series;
   }
 
   /// The span starting at [timestampMs] (as given by a chart point).

@@ -1,6 +1,9 @@
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers.dart';
 
 void main() {
   test('ceilings cope with values that are not numbers', () {
@@ -37,5 +40,46 @@ void main() {
     );
     expect(visibleRange(points, -100, 2000), same(points));
     expect(visibleRange(const [], 0, 100), isEmpty);
+  });
+
+  testWidgets('a mirrored chart keeps zero in the middle', (tester) async {
+    final labels = <double>[];
+    await tester.pumpWidget(
+      localizedApp(
+        Center(
+          child: SizedBox(
+            width: 400,
+            height: 200,
+            child: LiveAreaChart(
+              points: const [ChartPoint(0, 3000), ChartPoint(1000, 3000)],
+              lines: const [
+                ChartLine(
+                  [ChartPoint(0, 2000), ChartPoint(1000, 2000)],
+                  Color(0xFFF2A600),
+                  fill: true,
+                ),
+                ChartLine(
+                  [ChartPoint(0, -1000), ChartPoint(1000, -1000)],
+                  Color(0xFFF2A600),
+                  fill: true,
+                ),
+              ],
+              window: const Duration(seconds: 1),
+              color: const Color(0xFFF2A600),
+              autoScale: true,
+              mirrored: true,
+              ceiling: niceBytesCeiling,
+              axisLabel: (v) {
+                labels.add(v);
+                return '$v';
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    // As much room below zero as above: the axis runs from -max to max.
+    expect(labels, containsAll([5120.0, 0.0, -5120.0]));
+    expect(tester.takeException(), isNull);
   });
 }

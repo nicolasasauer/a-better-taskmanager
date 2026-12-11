@@ -18,6 +18,7 @@ import '../model/process_history.dart';
 import '../model/sensors.dart';
 import '../model/status_summary.dart';
 import '../model/stored_history.dart';
+import '../model/system_log.dart';
 import '../rust/api/history.dart';
 import '../rust/api/monitor.dart';
 import '../rust/api/status.dart';
@@ -34,6 +35,7 @@ import 'process_colors.dart';
 import 'sensors_view.dart';
 import 'sparkline.dart';
 import 'status_headline.dart';
+import 'system_log_panel.dart';
 import 'update_gate.dart';
 
 /// Sampling intervals offered to the user.
@@ -90,9 +92,13 @@ class DashboardPage extends StatefulWidget {
     this.onOpenProcesses,
     this.onOpenProcess,
     this.summarizeStatus,
+    this.systemLog,
   });
 
   final MonitorController controller;
+
+  /// The system log, shown beside or below the charts; `null` for none.
+  final SystemLogSource? systemLog;
 
   /// Decides the status line; the Rust core if not given.
   final StatusSummarizer? summarizeStatus;
@@ -123,10 +129,24 @@ class DashboardPageState extends State<DashboardPage> {
   @override
   void dispose() {
     _gate.dispose();
+    _logFeed?.dispose();
+    _chartPointMs.dispose();
     super.dispose();
   }
 
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
+
+  /// The system log of the span shown, if there is a source.
+  late final SystemLogFeed? _logFeed = switch (widget.systemLog) {
+    final source? => SystemLogFeed(source)..filter = _settings.systemLogFilter,
+    null => null,
+  };
+
+  /// The moment pointed at in any chart, for the system log.
+  final _chartPointMs = ValueNotifier<int?>(null);
+
+  /// The moment of the system log entry pointed at, marked in the charts.
+  int? _logPointMs;
 
   /// Keeps the status line calm (see [StatusTracker]).
   late final _status = StatusTracker(summarize: widget.summarizeStatus);
@@ -841,6 +861,7 @@ class DashboardPageState extends State<DashboardPage> {
     final hovered = shown == EventsShown.off ? null : _trackRow;
     final highlighted = [
       for (final e in hovered?.events ?? const <MonitorEvent>[]) e.timestampMs,
+      ?_logPointMs,
     ];
     final markers = shown == EventsShown.off
         ? const <int>[]
@@ -927,6 +948,7 @@ class DashboardPageState extends State<DashboardPage> {
       Color color, {
       StoredSeries? history,
       bool autoScale = false,
+      bool mirrored = false,
       double Function(double)? ceiling,
       String Function(double)? valueLabel,
       String Function(double)? axisLabel,
@@ -992,6 +1014,7 @@ class DashboardPageState extends State<DashboardPage> {
         color: color,
         lineStyle: _settings.chartLineStyle,
         autoScale: autoScale,
+        mirrored: mirrored,
         ceiling: ceiling ?? niceCeiling,
         valueLabel: valueLabel,
         axisLabel: axisLabel,
@@ -1082,10 +1105,13 @@ class DashboardPageState extends State<DashboardPage> {
         onZoom: _zoomTo,
         onZoomAt: _zoomAt,
         onMouseInside: hold,
-        onHoverMoment:
-            which == OverviewChart.disk || which == OverviewChart.diskActive
-            ? (ms) => setState(() => _flowHoverMs = ms)
-            : null,
+        onHoverMoment: (ms) {
+          _chartPointMs.value = ms;
+          if (which == OverviewChart.disk ||
+              which == OverviewChart.diskActive) {
+            setState(() => _flowHoverMs = ms);
+          }
+        },
         // Wide windows: the details open where the tooltip was, as if it
         // stayed put and grew; and while they show, the chart's tooltip
         // doesn't run on beneath them.
@@ -1462,74 +1488,37 @@ class DashboardPageState extends State<DashboardPage> {
       (key) => key == otherDevicesKey ? l10n.otherAdapters : key,
       rate,
     );
-    // Live, with at most one adapter busy (the usual case: one connection),
-    // download and upload are two lines. With several busy, a line per
-    // adapter, and each one's download and upload in the tooltip.
-    final busyAdapters = adapterSeries
-        .where((s) => s.points.any((p) => p.value > 0))
-        .length;
-    final directions = !stored && busyAdapters <= 1;
-    if (directions && controller.network.isNotEmpty) {
-      final net = controller.network;
-      final down = ChartLine([
-        for (final p in net)
-          ChartPoint(p.timestampMs, p.receivedBytesPerSec.toDouble()),
-      ], colors.network);
-      final up = deviceLine(
-        [
-          for (final p in net)
-            ChartPoint(p.timestampMs, p.sentBytesPerSec.toDouble()),
-        ],
-        colors.network,
-        1,
-        other: colors.textSecondary,
-        dark: Theme.of(context).brightness == Brightness.dark,
-      );
-      networkLines = [down, up];
-      networkEntries = [
-        _DeviceEntry(
-          l10n.networkReceived,
-          down,
-          current(down.points, null, rate),
-        ),
-        _DeviceEntry(l10n.networkSent, up, current(up.points, null, rate)),
-      ];
-      networkTooltip = (ms) => switch (controller.networkAt(ms)) {
-        final n? => [
-          ChartTooltipRow(
-            l10n.networkReceived,
-            rate(n.receivedBytesPerSec.toDouble()),
-            line: down,
-          ),
-          ChartTooltipRow(
-            l10n.networkSent,
-            rate(n.sentBytesPerSec.toDouble()),
-            line: up,
-          ),
-        ],
-        null => <ChartTooltipRow>[],
-      };
-    } else if (!stored && networkTooltip != null) {
-      // A line per adapter: its row says download and upload apart.
-      final perAdapter = networkTooltip;
-      networkTooltip = (ms) {
-        final adapters = {
-          for (final a in controller.networkAt(ms)?.adapters ?? const [])
-            a.name: a,
-        };
-        return [
-          for (final r in perAdapter(ms))
-            switch (adapters[r.label]) {
-              final a? => ChartTooltipRow(
-                r.label,
-                '↓ ${rate(a.receivedBytesPerSec.toDouble())}',
-                second: '↑ ${rate(a.sentBytesPerSec.toDouble())}',
-                line: r.line,
-              ),
-              null => r,
-            },
-        ];
-      };
+    // Download above the zero line, upload below it, each adapter in one
+    // colour on both sides – so who sends and who receives shows at a
+    // glance. History written before the two were stored apart keeps a
+    // line per adapter of their sum.
+    final directions = stored
+        ? window?.adapterDirections ?? AdapterDirections.empty
+        : controller.networkDirections;
+    final mirrored = !directions.isEmpty;
+    final uploadAbove = _settings.networkUploadAbove;
+    // One chart per adapter, each with the sum of all behind it.
+    final canSplit = directions.received.length > 1;
+    final split = mirrored && canSplit && _settings.networkSplit;
+    _MirroredAdapters mirroredAdapters({int? only}) => _mirroredAdapters(
+      directions,
+      colors: colors,
+      dark: Theme.of(context).brightness == Brightness.dark,
+      label: (key) => key == otherDevicesKey ? l10n.otherAdapters : key,
+      rate: rate,
+      endMs: endMs,
+      goneAfter: stored
+          ? math.max(150000, 3 * rangeMs ~/ maxStoredPoints)
+          : 5000,
+      removed: l10n.deviceRemoved,
+      allAdapters: l10n.networkAllAdapters,
+      withPeak: l10n.valueWithPeak,
+      more: l10n.devicesMore,
+      uploadAbove: uploadAbove,
+      only: only,
+    );
+    if (mirrored) {
+      (networkLines, networkEntries, networkTooltip) = mirroredAdapters();
     }
     final gpuIds = {for (final s in engineSeries) s.key.split('\u0000').first}
       ..remove('');
@@ -1552,7 +1541,7 @@ class DashboardPageState extends State<DashboardPage> {
     // The titles say what is drawn: one line per device, or (history
     // written before devices were stored) the busiest or the sum.
     final perDrive = driveEntries.isNotEmpty;
-    final perAdapter = networkEntries.isNotEmpty && !directions;
+    final perAdapter = networkEntries.length > 1;
     final perEngine = gpuEntries.isNotEmpty;
 
     // Sensors: live from the controller, stored spans from the history.
@@ -1748,6 +1737,8 @@ class DashboardPageState extends State<DashboardPage> {
                   endMs: endMs,
                   color: colors.cpu,
                   onMouseInside: hold,
+                  onZoom: _zoomTo,
+                  onZoomAt: _zoomAt,
                 )
               : chart(
                   OverviewChart.cpu,
@@ -1842,24 +1833,28 @@ class DashboardPageState extends State<DashboardPage> {
       if (controller.latestNetworks?.isNotEmpty ?? true)
         (
           OverviewChart.network,
-          chartCard(
-            OverviewChart.network,
-            value: reading(controller.networkChart, window?.network, rate),
-            title: perAdapter ? l10n.networkPerAdapterTitle : l10n.networkTitle,
-            color: colors.network,
-            devices: networkEntries,
-            chart: chart(
+          () {
+            Widget networkChart(
+              List<ChartLine> lines,
+              List<ChartTooltipRow> Function(int)? rows,
+            ) => chart(
               OverviewChart.network,
               controller.networkChart,
               colors.network,
-              lines: networkLines,
-              rows: networkTooltip,
+              lines: lines,
+              rows: rows,
               history: window?.network ?? (stored ? StoredSeries.empty : null),
               autoScale: true,
+              mirrored: mirrored,
               ceiling: niceBytesCeiling,
               valueLabel: rate,
-              axisLabel: (v) =>
-                  l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
+              axisLabel: (v) {
+                final r = l10n.perSecond(
+                  formatBytes(v.abs().round(), locale, decimals: 0),
+                );
+                if (!mirrored || v == 0) return r;
+                return (v > 0) != uploadAbove ? '↓ $r' : '↑ $r';
+              },
               tooltipValue: (p) {
                 final n = controller.networkAt(p.timestampMs);
                 return n == null
@@ -1867,8 +1862,65 @@ class DashboardPageState extends State<DashboardPage> {
                     : '${l10n.networkDown(rate(n.receivedBytesPerSec.toDouble()))}'
                           ' · ${l10n.networkUp(rate(n.sentBytesPerSec.toDouble()))}';
               },
-            ),
-          ),
+            );
+            return chartCard(
+              OverviewChart.network,
+              // As in the chart with all adapters, each adapter's legend
+              // has the values; the switches don't move between the two.
+              value: split
+                  ? null
+                  : reading(controller.networkChart, window?.network, rate),
+              title: perAdapter
+                  ? l10n.networkPerAdapterTitle
+                  : l10n.networkTitle,
+              color: colors.network,
+              // Split, each chart names its adapter itself.
+              devices: split ? const [] : networkEntries,
+              fit: split,
+              action: mirrored
+                  ? _NetworkViewSwitch(
+                      uploadAbove: uploadAbove,
+                      split: split,
+                      canSplit: canSplit,
+                      onFlip: () => setState(
+                        () => _settings.networkUploadAbove = !uploadAbove,
+                      ),
+                      onSplit: (v) =>
+                          setState(() => _settings.networkSplit = v),
+                    )
+                  : null,
+              chart: split
+                  ? Column(
+                      key: const Key('network-split'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: Space.sm,
+                      children: [
+                        for (var i = 0; i < directions.received.length; i++)
+                          if (mirroredAdapters(only: i) case (
+                            final lines,
+                            final entries,
+                            final rows,
+                          ))
+                            Column(
+                              key: Key('network-adapter-$i'),
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _DeviceLegend(entries: entries),
+                                const SizedBox(height: Space.xxs),
+                                SizedBox(
+                                  height: math.max(
+                                    110,
+                                    ChartHeight.of(context) * 0.65,
+                                  ),
+                                  child: networkChart(lines, rows),
+                                ),
+                              ],
+                            ),
+                      ],
+                    )
+                  : networkChart(networkLines, networkTooltip),
+            );
+          }(),
         ),
       if ((gpus?.isNotEmpty ?? true) &&
           (gpus?.any((g) => g.engines.isNotEmpty) ?? true))
@@ -2090,11 +2142,37 @@ class DashboardPageState extends State<DashboardPage> {
         ),
     ];
 
+    // The system log of the span shown: beside the charts where the window
+    // is wide enough, so both are in view at once; below them otherwise.
+    final logFeed = _logFeed;
+    Widget? logPanel({required bool fill}) => logFeed == null
+        ? null
+        : SystemLogPanel(
+            feed: logFeed,
+            fromMs: endMs - rangeMs,
+            toMs: endMs,
+            live: live,
+            time: clock,
+            pointedMs: _chartPointMs,
+            // About a pixel column of the charts, at least a second.
+            toleranceMs: math.max(1000, rangeMs ~/ 150),
+            onPoint: (ms) => setState(() => _logPointMs = ms),
+            onFilterChanged: (f) => setState(() {
+              logFeed.filter = f;
+              _settings.systemLogFilter = f;
+            }),
+            fill: fill,
+          );
     return LayoutBuilder(
       builder: (context, constraints) {
+        final logBeside =
+            logFeed != null && constraints.maxWidth >= logBesideWidth;
+        final width = logBeside
+            ? constraints.maxWidth - logPanelWidth
+            : constraints.maxWidth;
         // Wide windows show two charts side by side, so CPU, memory and
         // the drives fit on one screen.
-        final columns = constraints.maxWidth >= twoColumnWidth ? 2 : 1;
+        final columns = width >= twoColumnWidth ? 2 : 1;
         _popoverLayout = columns > 1;
         final rows = <Widget>[];
         // The summary shows CPU and memory; a resource all its charts.
@@ -2311,16 +2389,43 @@ class DashboardPageState extends State<DashboardPage> {
             ],
             // One resource's devices at a time: the whole width.
             for (final d in devices) ...[const SizedBox(height: Space.lg), d],
+            if (!logBeside)
+              if (logPanel(fill: false) case final panel?) ...[
+                const SizedBox(height: Space.lg),
+                panel,
+              ],
           ],
         );
-        if (columns == 1) return page;
         final selected = _selectedChart;
-        return MomentPopover(
-          width: momentPopoverWidth,
-          anchor: _selectedMs == null ? null : _anchor,
-          popover: selected == null ? null : details(selected, floating: true),
-          onDismiss: closeMoment,
-          child: page,
+        final withPopover = columns == 1
+            ? page
+            : MomentPopover(
+                width: momentPopoverWidth,
+                anchor: _selectedMs == null ? null : _anchor,
+                popover: selected == null
+                    ? null
+                    : details(selected, floating: true),
+                onDismiss: closeMoment,
+                child: page,
+              );
+        if (!logBeside) return withPopover;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: withPopover),
+            SizedBox(
+              width: logPanelWidth,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  0,
+                  Space.lg,
+                  Space.lg,
+                  Space.lg,
+                ),
+                child: logPanel(fill: true),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -2329,6 +2434,11 @@ class DashboardPageState extends State<DashboardPage> {
 
 /// How wide the details of a clicked moment float in wide windows.
 const momentPopoverWidth = 600.0;
+
+/// Width of the page from which the system log sits beside the charts, and
+/// how wide it is there.
+const logBesideWidth = 1400.0;
+const logPanelWidth = 400.0;
 
 /// The charts of the overview, e.g. for [DashboardPageState.showChart].
 enum OverviewChart {
@@ -3396,7 +3506,7 @@ class _TopProcessesCard extends StatelessWidget {
             if (unattributed != null && !loading)
               Tooltip(
                 message: metric == ProcessMetric.cpu
-                    ? l10n.unattributedCpuHint
+                    ? l10n.unattributedCpuHint(platformOs)
                     : l10n.unattributedDiskHint,
                 child: Padding(
                   key: Key('top-unattributed-${metric.name}'),
@@ -3532,7 +3642,7 @@ class SampleIntervalMenu extends StatelessWidget {
         PopupMenuItem(
           enabled: false,
           child: Text(
-            l10n.sampleIntervalTaskManagerHint,
+            l10n.sampleIntervalTaskManagerHint(platformOs),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
@@ -3905,7 +4015,7 @@ class _DeviceLegend extends StatelessWidget {
                       ),
                     ),
                     if (e.value != null) ...[
-                      const SizedBox(width: Space.xs),
+                      const SizedBox(width: Space.sm),
                       Text(
                         e.value!,
                         style: e.removed
@@ -3923,9 +4033,168 @@ class _DeviceLegend extends StatelessWidget {
   }
 }
 
+/// The lines, legend and tooltip of a mirrored network chart: each
+/// adapter's download above zero and its upload below (or, with
+/// [uploadAbove], the other way round), both in the adapter's colour and
+/// dash, lightly filled. With several adapters, their sum lies behind as a
+/// faint area of the same hue, so each adapter's share of the whole shows.
+/// With [only], just that adapter (by index, keeping its look) and the sum.
+typedef _MirroredAdapters = (
+  List<ChartLine>,
+  List<_DeviceEntry>,
+  List<ChartTooltipRow> Function(int),
+);
+
+_MirroredAdapters _mirroredAdapters(
+  AdapterDirections directions, {
+  required ChartColors colors,
+  required bool dark,
+  required String Function(String key) label,
+  required String Function(double) rate,
+  required int endMs,
+  required int goneAfter,
+  required String removed,
+  required String allAdapters,
+  required String Function(String value, String peak) withPeak,
+  required String Function(int count) more,
+  bool uploadAbove = false,
+  int? only,
+}) {
+  final down = uploadAbove ? -1.0 : 1.0;
+  List<ChartPoint> signed(List<ChartPoint> points, double sign) => sign > 0
+      ? points
+      : [for (final p in points) ChartPoint(p.timestampMs, -p.value)];
+  ChartPoint? last(List<ChartPoint> points) {
+    for (final p in points.reversed) {
+      if (p.timestampMs <= endMs) return p;
+    }
+    return null;
+  }
+
+  String both(ChartPoint? d, ChartPoint? u) =>
+      '↓ ${rate(d?.value ?? 0)}  ↑ ${rate(u?.value ?? 0)}';
+
+  final lines = <ChartLine>[];
+  final entries = <_DeviceEntry>[];
+  final rows = <(String, ChartLine, DeviceSeries, DeviceSeries)>[];
+  // The sum first, so it lies behind the adapters.
+  ChartLine? totalLine;
+  if (directions.hasTotal) {
+    final color = colors.network;
+    totalLine = ChartLine(
+      signed(directions.totalReceived, down),
+      color,
+      background: true,
+    );
+    lines
+      ..add(totalLine)
+      ..add(
+        ChartLine(signed(directions.totalSent, -down), color, background: true),
+      );
+  }
+  for (final (i, received) in directions.received.indexed) {
+    if (only != null && only != i) continue;
+    final sent = directions.sent[i];
+    final other = received.key == otherDevicesKey;
+    final style = deviceLine(
+      const [],
+      colors.network,
+      i,
+      other: colors.textSecondary,
+      isOther: other,
+      dark: dark,
+    );
+    final downLine = ChartLine(
+      signed(received.points, down),
+      style.color,
+      dash: style.dash,
+      fill: true,
+    );
+    final upLine = ChartLine(
+      signed(sent.points, -down),
+      style.color,
+      dash: style.dash,
+      fill: true,
+    );
+    lines
+      ..add(downLine)
+      ..add(upLine);
+    final d = last(received.points), u = last(sent.points);
+    final gone = d == null || d.timestampMs < endMs - goneAfter;
+    final name = label(received.key);
+    entries.add(
+      _DeviceEntry(
+        name,
+        downLine,
+        gone && !other ? removed : both(d, u),
+        removed: gone && !other,
+      ),
+    );
+    rows.add((name, downLine, received, sent));
+  }
+  if (totalLine != null) {
+    entries.add(
+      _DeviceEntry(
+        allAdapters,
+        totalLine,
+        both(last(directions.totalReceived), last(directions.totalSent)),
+      ),
+    );
+  }
+
+  // The busiest first; adapters idle at that moment summed up in one row,
+  // so the values that matter stand out. The sum of all comes last.
+  List<ChartTooltipRow> at(int ms) {
+    (double, double?) valueAt(DeviceSeries s) {
+      final p = nearest(s.points, ms, (p) => p.timestampMs);
+      if (p == null || (p.timestampMs - ms).abs() > goneAfter) return (0, null);
+      final peak = s.peaks == null
+          ? null
+          : nearest(s.peaks!, ms, (p) => p.timestampMs)?.value;
+      return (p.value, peak);
+    }
+
+    String format((double, double?) v) =>
+        v.$2 == null ? rate(v.$1) : withPeak(rate(v.$1), rate(v.$2!));
+    double load((double, double?) v) => math.max(v.$1, v.$2 ?? 0);
+    final values = [
+      for (final (name, line, down, up) in rows)
+        (name, line, valueAt(down), valueAt(up)),
+    ];
+    final busy = values.where((v) => load(v.$3) > 0 || load(v.$4) > 0).toList()
+      ..sort(
+        (a, b) => (load(b.$3) + load(b.$4)).compareTo(load(a.$3) + load(a.$4)),
+      );
+    final shown = busy.isEmpty ? values : busy;
+    final rest = values.length - shown.length;
+    final total = totalLine;
+    return [
+      for (final (name, line, down, up) in shown)
+        ChartTooltipRow(
+          name,
+          '↓ ${format(down)}',
+          second: '↑ ${format(up)}',
+          line: line,
+        ),
+      if (rest > 0) ChartTooltipRow(more(rest), rate(0)),
+      if (total != null)
+        ChartTooltipRow(
+          allAdapters,
+          '↓ ${format(valueAt(DeviceSeries('', directions.totalReceived)))}',
+          second:
+              '↑ ${format(valueAt(DeviceSeries('', directions.totalSent)))}',
+          line: total,
+        ),
+    ];
+  }
+
+  return (lines, entries, at);
+}
+
 /// The look of the [index]th device line in a chart of [base] colour: a
 /// lighter or darker step of the resource's hue, and a dash pattern, so
 /// devices stay apart without colour alone.
+
 ChartLine deviceLine(
   List<ChartPoint> points,
   Color base,
@@ -4034,6 +4303,72 @@ class _PerCoreSwitch extends StatelessWidget {
         selected: perCore && enabled,
         onChanged: onChanged,
       ),
+    );
+  }
+}
+
+/// The network chart's view: which direction lies above the zero line,
+/// and all adapters in one chart or one chart each.
+class _NetworkViewSwitch extends StatelessWidget {
+  const _NetworkViewSwitch({
+    required this.uploadAbove,
+    required this.split,
+    required this.canSplit,
+    required this.onFlip,
+    required this.onSplit,
+  });
+
+  final bool uploadAbove;
+  final bool split;
+  final bool canSplit;
+  final VoidCallback onFlip;
+  final ValueChanged<bool> onSplit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final narrow = MediaQuery.sizeOf(context).width < 640;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: Space.xs,
+      children: [
+        // The arrows on the axis show which side is which; the tooltip
+        // says it in words and what a click does.
+        IconButton(
+          key: const Key('network-flip'),
+          tooltip: l10n.networkFlipHint(uploadAbove ? 'upload' : 'download'),
+          visualDensity: VisualDensity.compact,
+          iconSize: 18,
+          onPressed: onFlip,
+          icon: const Icon(Icons.swap_vert),
+        ),
+        // Both choices side by side, as for the processor (L1).
+        Tooltip(
+          message: canSplit ? l10n.networkSplitHint : l10n.networkSplitOne,
+          waitDuration: const Duration(milliseconds: 800),
+          child: SegmentedToggle<bool>(
+            key: const Key('network-split-toggle'),
+            dense: true,
+            compact: narrow,
+            options: [
+              ToggleOption(
+                false,
+                l10n.networkCombined,
+                icon: Icons.show_chart,
+                enabled: canSplit,
+              ),
+              ToggleOption(
+                true,
+                l10n.networkSplit,
+                icon: Icons.view_agenda_outlined,
+                enabled: canSplit,
+              ),
+            ],
+            selected: split,
+            onChanged: onSplit,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -4276,7 +4611,10 @@ String eventText(AppLocalizations l10n, String locale, MonitorEvent e) {
   return switch (e.kind) {
     EventKind.cpuSpike =>
       e.process == null
-          ? l10n.eventCpuSpikeSpread(formatPercent(e.percent ?? 0, locale))
+          ? l10n.eventCpuSpikeSpread(
+              formatPercent(e.percent ?? 0, locale),
+              platformOs,
+            )
           : l10n.eventCpuSpike(formatPercent(e.percent ?? 0, locale), process),
     EventKind.diskBusy => l10n.eventDiskBusy(
       e.drive == null ? '?' : driveLabel(l10n, e.drive!),

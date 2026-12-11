@@ -329,6 +329,17 @@ class MonitorController extends ChangeNotifier {
     ),
   );
 
+  /// Download and upload of each adapter (see [AdapterDirections]).
+  AdapterDirections get networkDirections {
+    final hit = _directionsCache;
+    if (hit != null && identical(hit.$1, _network)) return hit.$2;
+    final directions = AdapterDirections.ofPoints(_network);
+    _directionsCache = (_network, directions);
+    return directions;
+  }
+
+  (Object, AdapterDirections)? _directionsCache;
+
   /// Throughput (received + sent) of each adapter, keyed by its name.
   List<DeviceSeries> get networkSeries => _cached(
     1,

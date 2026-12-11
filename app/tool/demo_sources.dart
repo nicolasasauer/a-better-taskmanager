@@ -4,6 +4,7 @@
 // widget tests; the processes match the demo machine in demo.dart.
 
 import 'package:a_better_taskmanager/src/model/startup.dart';
+import 'package:a_better_taskmanager/src/model/system_log.dart';
 import 'package:a_better_taskmanager/src/rust/api/connections.dart';
 import 'package:a_better_taskmanager/src/rust/api/services.dart';
 
@@ -15,6 +16,8 @@ import '../test/fake_history.dart' show FakeHistory;
 import '../test/services_view_test.dart' show FakeServices, service;
 import '../test/startup_page_test.dart' show FakeStartup, entry;
 import '../test/storage_page_test.dart' show FakeStorage;
+import '../test/system_log_test.dart' show FakeSystemLog, logEntry;
+import 'demo.dart' show demoStart;
 
 export '../test/fake_history.dart' show FakeHistory;
 
@@ -87,4 +90,72 @@ class DemoSources {
   final storage = FakeStorage();
   final capabilities = FakeCapabilities(standardUser());
   final history = FakeHistory();
+
+  /// The system log of the demo machine, tied to what its charts show:
+  /// the download, the USB stick, the scan, the backup to D:.
+  final systemLog = FakeSystemLog([
+    for (final (t, level, source, id, message) in const [
+      (
+        215,
+        SystemLogLevel.warning,
+        'Microsoft-Windows-DNS-Client',
+        1014,
+        'Name resolution for the name update.example.com timed out after '
+            'none of the configured DNS servers responded.',
+      ),
+      (
+        241,
+        SystemLogLevel.info,
+        'Microsoft-Windows-Kernel-PnP',
+        400,
+        'Device USB\\VID_0781&PID_5581 was configured.',
+      ),
+      (
+        246,
+        SystemLogLevel.warning,
+        'Ntfs',
+        98,
+        'Volume E: (\\Device\\HarddiskVolume9) needs to be taken offline '
+            'to perform a full chkdsk.',
+      ),
+      (
+        321,
+        SystemLogLevel.info,
+        'Microsoft-Windows-Windows Defender',
+        1000,
+        'Microsoft Defender Antivirus scan has started.',
+      ),
+      (
+        432,
+        SystemLogLevel.warning,
+        'disk',
+        153,
+        'The IO operation at logical block address 0x2b8e1f0 for Disk 1 '
+            '(PDO name: \\Device\\00000034) was retried.',
+      ),
+      (
+        447,
+        SystemLogLevel.error,
+        'Netwtw10',
+        5002,
+        'Intel(R) Wi-Fi 6 AX201 160MHz: the adapter was reset after it '
+            'stopped responding.',
+      ),
+      (
+        463,
+        SystemLogLevel.error,
+        'Application Error',
+        1000,
+        'Faulting application name: helper.exe, version: 1.4.2.0, faulting '
+            'module name: ntdll.dll, exception code: 0xc0000005.',
+      ),
+    ])
+      logEntry(
+        demoStart.millisecondsSinceEpoch + t * 1000,
+        source,
+        message,
+        level: level,
+        eventId: id,
+      ),
+  ]);
 }

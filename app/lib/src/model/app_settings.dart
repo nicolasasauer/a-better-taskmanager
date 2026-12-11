@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'history.dart';
 import 'process_arrangement.dart';
 import 'process_columns.dart';
+import 'system_log.dart' show SystemLogFilter;
 import 'table_sort.dart';
 
 /// Where settings are kept: shared preferences in the app, a map in tests.
@@ -107,9 +108,12 @@ class AppSettings extends ChangeNotifier {
   static const _themeModeKey = 'themeMode';
   static const _lineStyleKey = 'chartLineStyle';
   static const _eventsShownKey = 'eventsShown';
+  static const _systemLogFilterKey = 'systemLogFilter';
   static const _dailyScanKey = 'dailyStorageScan';
   static const _watchFilesKey = 'watchFiles';
   static const _cpuPerCoreKey = 'cpuPerCore';
+  static const _networkUploadAboveKey = 'networkUploadAbove';
+  static const _networkSplitKey = 'networkSplit';
   static const _appColorsKey = 'appColors';
   static const _overviewSectionKey = 'overviewSection';
   static const _momentHintHiddenKey = 'momentHintHidden';
@@ -184,6 +188,15 @@ class AppSettings extends ChangeNotifier {
   bool get cpuPerCore => _store.read(_cpuPerCoreKey) == 'true';
   set cpuPerCore(bool value) => _set(_cpuPerCoreKey, '$value');
 
+  /// Whether the network chart draws the upload above the zero line and
+  /// the download below it (by default the other way round).
+  bool get networkUploadAbove => _store.read(_networkUploadAboveKey) == 'true';
+  set networkUploadAbove(bool value) => _set(_networkUploadAboveKey, '$value');
+
+  /// Whether the network chart shows one chart per adapter.
+  bool get networkSplit => _store.read(_networkSplitKey) == 'true';
+  set networkSplit(bool value) => _set(_networkSplitKey, '$value');
+
   /// Which colour each app has (see `AppColorSlots`), as stored text.
   String? get appColors => _store.read(_appColorsKey);
 
@@ -210,6 +223,16 @@ class AppSettings extends ChangeNotifier {
   EventsShown get eventsShown =>
       _enum(_eventsShownKey, EventsShown.values, EventsShown.all);
   set eventsShown(EventsShown value) => _set(_eventsShownKey, value.name);
+
+  /// Which entries of the system log are listed (warnings and errors by
+  /// default).
+  SystemLogFilter get systemLogFilter => _enum(
+    _systemLogFilterKey,
+    SystemLogFilter.values,
+    SystemLogFilter.warnings,
+  );
+  set systemLogFilter(SystemLogFilter value) =>
+      _set(_systemLogFilterKey, value.name);
 
   /// How often the fixed drives are analysed in the background (off until
   /// the user chooses).

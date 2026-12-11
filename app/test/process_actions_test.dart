@@ -563,6 +563,8 @@ void main() {
     testWidgets('explains why Windows shows only the allowed cores', (
       tester,
     ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       actions.cores = [1];
       await pumpPage(tester, [process(20, 'editor')]);
       await openDetails(tester, 'editor');
@@ -574,6 +576,21 @@ void main() {
         ),
       );
       expect(cell.message, 'Core 0: not allowed');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('on macOS, the note names macOS, not Windows', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      actions.cores = [1];
+      await pumpPage(tester, [process(20, 'editor')]);
+      await openDetails(tester, 'editor');
+      final note = tester.widget<Text>(
+        find.byKey(const Key('details-cores-note')),
+      );
+      expect(note.data, contains('macOS'));
+      expect(note.data, isNot(contains('Windows')));
+      debugDefaultTargetPlatformOverride = null;
     });
   });
 }

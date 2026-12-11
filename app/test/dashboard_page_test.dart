@@ -5,6 +5,7 @@ import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/own_process.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
+import 'package:a_better_taskmanager/src/ui/core_charts.dart';
 import 'package:a_better_taskmanager/src/ui/design.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
@@ -1096,7 +1097,8 @@ void main() {
   });
 
   testWidgets('shows network and drive activity', (tester) async {
-    await tester.pumpWidget(shell());
+    final settings = AppSettings.inMemory();
+    await tester.pumpWidget(shell(settings: settings));
     stream.add(
       sample(
         t: 1000,
@@ -1147,11 +1149,34 @@ void main() {
       scrollable: _page,
     );
     await _open(tester, 'stat-network');
-    // One adapter busy: download and upload as two lines.
-    expect(find.text('Network (per adapter)'), findsNothing);
-    expect(legendOf('chart-network', 'Received'), findsOneWidget);
-    expect(legendOf('chart-network', 'Sent'), findsOneWidget);
-    expect(legendOf('chart-network', '512.0 KB/s'), findsOneWidget);
+    // Each adapter in one colour: download above the zero line, upload
+    // below; the legend names both directions.
+    expect(find.text('Network (per adapter)'), findsOneWidget);
+    expect(legendOf('chart-network', 'Ethernet'), findsOneWidget);
+    // Ethernet, and all adapters together (the same, WLAN being idle).
+    expect(legendOf('chart-network', 'All adapters'), findsOneWidget);
+    expect(
+      legendOf('chart-network', '↓ 2.0 MB/s  ↑ 512.0 KB/s'),
+      findsNWidgets(2),
+    );
+    LiveAreaChart netChart() => tester.widget<LiveAreaChart>(
+      find.descendant(
+        of: find.byKey(const Key('chart-network')),
+        matching: find.byType(LiveAreaChart),
+      ),
+    );
+    var chart = netChart();
+    expect(chart.mirrored, isTrue);
+    // The sum of all adapters as a faint area behind, then two adapters in
+    // two directions.
+    expect(chart.lines, hasLength(6));
+    expect(chart.lines[0].background && chart.lines[1].background, isTrue);
+    expect(chart.lines[0].color, chart.lines[2].color, reason: 'same hue');
+    expect(chart.lines[2].color, chart.lines[3].color, reason: 'one colour');
+    expect(chart.lines[2].points.last.value, 2 << 20);
+    expect(chart.lines[3].points.last.value, -(512 << 10), reason: 'below');
+    expect(chart.axisLabel!(1048576.0), '↓ 1 MB/s');
+    expect(chart.axisLabel!(-1048576.0), '↑ 1 MB/s');
 
     final net = tester.getRect(find.byKey(const Key('chart-network')));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -1168,13 +1193,14 @@ void main() {
     Finder inRows(String text) =>
         find.descendant(of: rows, matching: find.text(text));
     await point();
-    expect(inRows('Received'), findsOneWidget);
-    expect(inRows('2.0 MB/s'), findsOneWidget);
-    expect(inRows('Sent'), findsOneWidget);
-    expect(inRows('512.0 KB/s'), findsOneWidget);
+    expect(inRows('Ethernet'), findsOneWidget);
+    expect(inRows('↓ 2.0 MB/s'), findsNWidgets(2), reason: 'and the sum');
+    expect(inRows('↑ 512.0 KB/s'), findsNWidgets(2));
+    expect(inRows('1 more'), findsOneWidget, reason: 'the idle adapter');
+    expect(inRows('All adapters'), findsOneWidget);
 
-    // Several busy: a line per adapter, each row with both directions,
-    // the idle ones summed up.
+    // Several busy: a row per busy adapter with both directions, the idle
+    // ones summed up.
     stream.add(
       sample(
         t: 2000,
@@ -1186,16 +1212,51 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Network (per adapter)'), findsOneWidget);
-    expect(legendOf('chart-network', 'Ethernet'), findsOneWidget);
     await point();
     expect(inRows('Ethernet'), findsOneWidget);
     expect(inRows('↓ 2.0 MB/s'), findsOneWidget);
-    expect(inRows('↑ 512.0 KB/s'), findsOneWidget);
+    expect(inRows('↑ 512.0 KB/s'), findsNWidgets(2), reason: 'and the sum');
     expect(inRows('↓ 1.0 MB/s'), findsOneWidget);
+    expect(inRows('↓ 3.0 MB/s'), findsOneWidget, reason: 'the sum');
     expect(inRows('1 more'), findsOneWidget, reason: 'the idle adapter');
     expect(inRows('Bluetooth'), findsNothing);
     expect(find.byKey(const Key('drives')), findsNothing, reason: 'disk only');
+
+    // Swapped: upload above the zero line, download below; kept.
+    await mouse.moveTo(Offset.zero);
+    await tester.tap(find.byKey(const Key('network-flip')));
+    await tester.pumpAndSettle();
+    chart = netChart();
+    // Bluetooth first now (sorted by name), then Ethernet.
+    expect(chart.lines[4].points.last.value, -(2 << 20), reason: 'below');
+    expect(chart.lines[5].points.last.value, 512 << 10, reason: 'above');
+    expect(chart.axisLabel!(1048576.0), '↑ 1 MB/s');
+    expect(chart.axisLabel!(-1048576.0), '↓ 1 MB/s');
+    expect(settings.networkUploadAbove, isTrue);
+
+    // Split: a chart per adapter, each with the sum of all behind it.
+    await tester.tap(find.text('Per adapter'));
+    await tester.pumpAndSettle();
+    expect(settings.networkSplit, isTrue);
+    final charts = find.descendant(
+      of: find.byKey(const Key('chart-network')),
+      matching: find.byType(LiveAreaChart),
+    );
+    expect(charts, findsNWidgets(3));
+    // Sorted by name: Bluetooth, Ethernet, WLAN.
+    final wlan = tester.widget<LiveAreaChart>(charts.at(2));
+    expect(wlan.lines, hasLength(4), reason: 'the sum, and WLAN');
+    expect(wlan.lines[0].background, isTrue);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('network-adapter-2')),
+        matching: find.text('WLAN'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Together'));
+    await tester.pumpAndSettle();
+    expect(charts, findsOneWidget);
   });
 
   testWidgets('shows GPU usage per engine and memory', (tester) async {
@@ -1375,6 +1436,40 @@ void main() {
       await tester.sendEventToBinding(mouse.scroll(const Offset(0, -50)));
       await tester.pumpAndSettle();
       expect(cpuChart(tester).window, const Duration(minutes: 1));
+    });
+
+    testWidgets('dragging across a per-core chart zooms in, and '
+        'Ctrl + wheel zooms there too', (tester) async {
+      await tester.pumpWidget(shell());
+      for (var t = 0; t <= 60000; t += 500) {
+        stream.add(sample(t: t));
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Per core'));
+      await tester.pumpAndSettle();
+      CoreCharts cores() => tester.widget<CoreCharts>(find.byType(CoreCharts));
+      final rect = tester.getRect(find.byKey(const Key('core-chart-0')));
+      double xOf(int ms) => rect.left + rect.width * ms / 60000;
+      final from = Offset(xOf(20000), rect.center.dy);
+      final to = Offset(xOf(40000), rect.center.dy);
+      final gesture = await tester.startGesture(from);
+      await gesture.moveTo(from + const Offset(20, 0));
+      await gesture.moveTo(to);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(cores().window.inSeconds, closeTo(20, 1));
+      expect(cores().endMs / 1000, closeTo(40, 1));
+      expect(find.byKey(const Key('zoom-banner')), findsOneWidget);
+
+      // Ctrl + wheel out, around the middle.
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendEventToBinding(mouse.hover(rect.center));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(cores().window.inSeconds, 25, reason: '1.25 × 20 s');
     });
 
     testWidgets('hovering an event marker explains the event', (tester) async {

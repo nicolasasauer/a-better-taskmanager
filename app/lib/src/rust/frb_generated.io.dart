@@ -18,6 +18,7 @@ import 'api/services.dart';
 import 'api/startup.dart';
 import 'api/status.dart';
 import 'api/storage.dart';
+import 'api/system_log.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -371,6 +372,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<StorageChangeInfo> dco_decode_list_storage_change_info(dynamic raw);
 
   @protected
+  List<SystemLogEntry> dco_decode_list_system_log_entry(dynamic raw);
+
+  @protected
   List<TemperatureSample> dco_decode_list_temperature_sample(dynamic raw);
 
   @protected
@@ -575,6 +579,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StorageChangesInfo dco_decode_storage_changes_info(dynamic raw);
+
+  @protected
+  SystemLogAccess dco_decode_system_log_access(dynamic raw);
+
+  @protected
+  SystemLogEntry dco_decode_system_log_entry(dynamic raw);
+
+  @protected
+  SystemLogLevel dco_decode_system_log_level(dynamic raw);
+
+  @protected
+  SystemLogResult dco_decode_system_log_result(dynamic raw);
 
   @protected
   SystemSample dco_decode_system_sample(dynamic raw);
@@ -1019,6 +1035,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<SystemLogEntry> sse_decode_list_system_log_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<TemperatureSample> sse_decode_list_temperature_sample(
     SseDeserializer deserializer,
   );
@@ -1271,6 +1292,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   StorageChangesInfo sse_decode_storage_changes_info(
     SseDeserializer deserializer,
   );
+
+  @protected
+  SystemLogAccess sse_decode_system_log_access(SseDeserializer deserializer);
+
+  @protected
+  SystemLogEntry sse_decode_system_log_entry(SseDeserializer deserializer);
+
+  @protected
+  SystemLogLevel sse_decode_system_log_level(SseDeserializer deserializer);
+
+  @protected
+  SystemLogResult sse_decode_system_log_result(SseDeserializer deserializer);
 
   @protected
   SystemSample sse_decode_system_sample(SseDeserializer deserializer);
@@ -1864,6 +1897,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_system_log_entry(
+    List<SystemLogEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_temperature_sample(
     List<TemperatureSample> self,
     SseSerializer serializer,
@@ -2193,6 +2232,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_storage_changes_info(
     StorageChangesInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_system_log_access(
+    SystemLogAccess self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_system_log_entry(
+    SystemLogEntry self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_system_log_level(
+    SystemLogLevel self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_system_log_result(
+    SystemLogResult self,
     SseSerializer serializer,
   );
 

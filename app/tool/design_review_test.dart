@@ -13,6 +13,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,6 +98,42 @@ Future<void> _tapMaybeMore(WidgetTester tester, Key key) async {
 }
 
 void main() {
+  // The system log beside the charts (wide enough only from about 1500 px),
+  // with an entry pointed at: its moment marked in every chart.
+  for (final lang in ['en', 'de']) {
+    for (final brightness in Brightness.values) {
+      final theme = brightness == Brightness.dark ? 'dark' : 'light';
+      final prefix = '$lang-$theme-xwide';
+      if (!(_only?.contains('system-log') ?? true)) continue;
+      testWidgets(prefix, (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          final stream = await pumpDemo(
+            tester,
+            brightness: brightness,
+            size: const Size(1920, 1080),
+            locale: Locale(lang),
+            sources: DemoSources(),
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.pumpAndSettle();
+          final entry = find.text('Netwtw10');
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer(location: Offset.zero);
+          await mouse.moveTo(tester.getCenter(entry));
+          await tester.pumpAndSettle();
+          await _snap('system-log/$prefix');
+          await mouse.removePointer();
+          await stream.close();
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+  }
+
   for (final lang in ['en', 'de']) {
     for (final brightness in Brightness.values) {
       for (final MapEntry(key: width, value: size) in _widths.entries) {
@@ -121,6 +158,45 @@ void main() {
               // Left open: the next page replaces it. (Closing it with
               // Escape at 900 px trips a debug-only semantics assertion of
               // Flutter 3.50 in this tool; the widget tests cover Escape.)
+            }
+            if (wanted('network-chart')) {
+              // The network chart: each adapter's download above the zero
+              // line, its upload below.
+              await tester.tap(find.byKey(const Key('stat-network')).first);
+              await tester.pumpAndSettle();
+              final chart = find.byKey(const Key('chart-network'));
+              await tester.scrollUntilVisible(
+                chart,
+                200,
+                scrollable: find
+                    .byWidgetPredicate(
+                      (w) =>
+                          w is Scrollable &&
+                          w.axisDirection == AxisDirection.down,
+                    )
+                    .first,
+              );
+              await tester.pumpAndSettle();
+              await _snap('network-chart/$prefix');
+              // One chart per adapter, the sum of all behind each.
+              final split = find.descendant(
+                of: find.byKey(const Key('network-split-toggle')),
+                matching: find.byIcon(Icons.view_agenda_outlined),
+              );
+              await tester.tap(split);
+              await tester.pumpAndSettle();
+              await tester.ensureVisible(chart);
+              await tester.pumpAndSettle();
+              await _snap('network-split/$prefix');
+              await tester.tap(
+                find.descendant(
+                  of: find.byKey(const Key('network-split-toggle')),
+                  matching: find.byIcon(Icons.show_chart),
+                ),
+              );
+              await tester.pumpAndSettle();
+              await tester.tap(find.byKey(const Key('stat-network')).first);
+              await tester.pumpAndSettle();
             }
             if (wanted('processes') || wanted('apps') || wanted('details')) {
               await _go(tester, Icons.list_alt_outlined);

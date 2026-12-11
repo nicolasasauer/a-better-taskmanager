@@ -75,7 +75,10 @@
     }
   },
   "sampleIntervalRecommended": "recommended",
-  "sampleIntervalTaskManagerHint": "Windows Task Manager: 1000 ms by default, 500 ms at most",
+  "sampleIntervalTaskManagerHint": "{os, select, macos{Activity Monitor: every 5 s by default, every 1 s at most} other{Windows Task Manager: 1000 ms by default, 500 ms at most}}",
+  "@sampleIntervalTaskManagerHint": {
+    "placeholders": { "os": {"type": "String"} }
+  },
   "navOverview": "Overview",
   "navProcesses": "Processes",
   "searchClear": "Clear search (Esc)",
@@ -2008,7 +2011,7 @@
       }
     }
   },
-  "affinityHint": "Fewer cores for this program leave more for others. Windows and Linux forget this when the program restarts.",
+  "affinityHint": "Fewer cores for this program leave more for others. The system forgets this when the program restarts.",
   "@affinityHint": {
     "description": "Affinity dialog"
   },
@@ -2077,9 +2080,10 @@
   "@coresActivityHint": {
     "description": "Process details: tooltip"
   },
-  "coresWindowsHint": "Windows tells which cores a process runs on only with administrator rights; shown are the cores it may use.",
-  "@coresWindowsHint": {
-    "description": "Process details: note on Windows"
+  "coresUnknownHint": "{os, select, windows{Windows tells which cores a process runs on only with administrator rights; shown are the cores it may use.} macos{macOS doesn't tell which cores a process runs on; shown are the cores it may use.} other{For another user's process, Linux tells which cores it runs on only with root rights; shown are the cores it may use.}}",
+  "@coresUnknownHint": {
+    "description": "Process details: note when the cores a process ran on are unknown",
+    "placeholders": { "os": {"type": "String"} }
   },
   "coreUse": "Core {n}: {percent}",
   "@coreUse": {
@@ -2331,6 +2335,18 @@
   },
   "showProcessDetails": "Show details",
   "diskActivePerDriveTitle": "Disk active time (per drive)",
+  "networkAllAdapters": "All adapters",
+  "@networkAllAdapters": {
+    "description": "Network chart: the sum of all adapters, drawn as a faint area behind them"
+  },
+  "networkFlipHint": "{above, select, upload{Upload above the zero line, download below. Click to swap.} other{Download above the zero line, upload below. Click to swap.}}",
+  "@networkFlipHint": {
+    "placeholders": { "above": {"type": "String"} }
+  },
+  "networkCombined": "Together",
+  "networkSplit": "Per adapter",
+  "networkSplitHint": "All adapters in one chart, or one chart each. The faint area behind is the sum of all adapters.",
+  "networkSplitOne": "There is only one adapter to show.",
   "networkPerAdapterTitle": "Network (per adapter)",
   "gpuPerEngineTitle": "GPU usage (per engine)",
   "otherDrives": "Other drives",
@@ -2864,7 +2880,7 @@
   "@diskFlowWrites": {
     "description": "Heading of the right column (drives written to)."
   },
-  "diskFlowEstimated": "Several drives are busy. Windows and Linux don't say which drive a program uses, so its bands are split in proportion to each drive's traffic.",
+  "diskFlowEstimated": "Several drives are busy. The operating system doesn't say which drive a program uses, so its bands are split in proportion to each drive's traffic.",
   "@diskFlowEstimated": {
     "description": "Note when the split between drives is estimated."
   },
@@ -2967,16 +2983,20 @@
       }
     }
   },
-  "eventCpuSpikeSpread": "CPU at {percent} – no single visible program; likely protected system processes (such as Windows Update or the virus scanner) or many small ones",
+  "eventCpuSpikeSpread": "CPU at {percent} – no single visible program; likely {os, select, windows{protected system processes (such as Windows Update or the virus scanner)} macos{system processes this app may not look into (such as Spotlight indexing or software updates)} other{other users' processes or kernel threads}} or many small ones",
   "@eventCpuSpikeSpread": {
     "placeholders": {
+      "os": {"type": "String"},
       "percent": {
         "type": "String"
       }
     }
   },
   "unattributedCpu": "Not explained by a visible process",
-  "unattributedCpuHint": "CPU time the processes listed here don't account for: protected system processes this app may not look into (on Windows, for example, Windows Update, the virus scanner or system services), processes that started and ended between two readings, and the kernel itself.",
+  "unattributedCpuHint": "CPU time the processes listed here don't account for: {os, select, windows{protected system processes this app may not look into (for example Windows Update, the virus scanner or system services)} macos{system processes this app may not look into} other{processes of other users this app may not look into}}, processes that started and ended between two readings, and the kernel itself.",
+  "@unattributedCpuHint": {
+    "placeholders": { "os": {"type": "String"} }
+  },
   "perCoreShow": "Per core",
   "perCoreTotal": "Total",
   "perCoreSwitchHint": "Switch between the total and one chart per logical processor",
@@ -3266,5 +3286,104 @@
   "capReasonNeedsElevatedService": "Windows reports this only to programs with administrator rights or through a hardware driver. Planned for the background service with elevated rights.",
   "capReasonThermalZonesOnly": "Only the ACPI thermal zones that Windows shares with every program. The CPU's, graphics card's and drives' own sensors need the background service with elevated rights (planned).",
   "otherSensors": "Other sensors",
-  "temperaturesTitle": "Temperatures"
+  "temperaturesTitle": "Temperatures",
+  "systemLogTitle": "System log",
+  "@systemLogTitle": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogHint": "The messages of Windows (event log: System and Application) or Linux (systemd journal) in the span the charts show. Point at an entry to see its moment in every chart; point at a chart to find the entries of that moment.",
+  "@systemLogHint": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogFilterErrors": "Errors",
+  "@systemLogFilterErrors": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogFilterWarnings": "Warnings",
+  "@systemLogFilterWarnings": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogFilterAll": "All",
+  "@systemLogFilterAll": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogFilterHint": "Errors: errors and critical messages. Warnings: also warnings. All: also information.",
+  "@systemLogFilterHint": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogCount": "{count, plural, =1{1 entry} other{{count} entries}}",
+  "@systemLogCount": {
+    "description": "Dashboard: system log panel",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "systemLogNone": "No entries in this span.",
+  "@systemLogNone": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogLoading": "Reading the system log…",
+  "@systemLogLoading": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogUnavailable": "No system log can be read on this computer.",
+  "@systemLogUnavailable": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogUserOnly": "Only your own messages: the system's messages need membership in the group systemd-journal or adm.",
+  "@systemLogUserOnly": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogTruncated": "Showing the newest {count}.",
+  "@systemLogTruncated": {
+    "description": "Dashboard: system log panel",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "systemLogLevelCritical": "Critical",
+  "@systemLogLevelCritical": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogLevelError": "Error",
+  "@systemLogLevelError": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogLevelWarning": "Warning",
+  "@systemLogLevelWarning": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogLevelInfo": "Information",
+  "@systemLogLevelInfo": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogEventId": "Event ID {id}",
+  "@systemLogEventId": {
+    "description": "Dashboard: system log panel",
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "systemLogCopy": "Copy message",
+  "@systemLogCopy": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogCopied": "Message copied.",
+  "@systemLogCopied": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogNoMessage": "(no message)",
+  "@systemLogNoMessage": {
+    "description": "Dashboard: system log panel"
+  },
+  "systemLogEntryHint": "Click to show the whole message.",
+  "@systemLogEntryHint": {
+    "description": "Dashboard: system log panel"
+  }
 }

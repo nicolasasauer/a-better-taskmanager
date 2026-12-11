@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../model/system_log.dart';
 import '../model/app_settings.dart';
 import '../model/mcp.dart';
 import '../model/capabilities.dart';
@@ -58,6 +59,7 @@ class HomeShell extends StatefulWidget {
     this.themeMode,
     this.onThemeModeChanged,
     this.mcpSource,
+    this.systemLogSource,
     this.packageInfo = PackageInfo.fromPlatform,
   });
 
@@ -67,6 +69,10 @@ class HomeShell extends StatefulWidget {
   /// The local history; without it there are no settings to show.
   final HistoryService? history;
   final ConnectionSource connectionSource;
+
+  /// The system log beside the overview's charts; `null` where there is
+  /// none to read.
+  final SystemLogSource? systemLogSource;
   final FileLockSource fileLockSource;
   final StartupSource startupSource;
   final ServiceSource serviceSource;
@@ -265,6 +271,7 @@ class _HomeShellState extends State<HomeShell> {
               controller: widget.controller,
               settings: _settings,
               history: widget.history,
+              systemLog: widget.systemLogSource,
               onOpenProcesses: () => _go(1),
               onOpenProcess: (process) => showProcessDetails(
                 context,

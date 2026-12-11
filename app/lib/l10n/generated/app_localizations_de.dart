@@ -82,8 +82,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sampleIntervalRecommended => 'empfohlen';
 
   @override
-  String get sampleIntervalTaskManagerHint =>
-      'Windows-Taskmanager: standardmäßig 1000 ms, höchstens 500 ms';
+  String sampleIntervalTaskManagerHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'macos':
+          'Aktivitätsanzeige: standardmäßig alle 5 s, höchstens jede Sekunde',
+      'other': 'Windows-Taskmanager: standardmäßig 1000 ms, höchstens 500 ms',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get navOverview => 'Übersicht';
@@ -2183,7 +2189,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get affinityHint =>
-      'Weniger Kerne für dieses Programm lassen mehr für andere übrig. Windows und Linux vergessen das, wenn das Programm neu startet.';
+      'Weniger Kerne für dieses Programm lassen mehr für andere übrig. Das System vergisst das, wenn das Programm neu startet.';
 
   @override
   String get affinityAll => 'Alle Kerne';
@@ -2222,8 +2228,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Jedes Kästchen ist ein logischer Kern: Je voller es ist, desto mehr hat dieser Prozess davon in der letzten Sekunde genutzt. Blasse Kerne sind für ihn nicht erlaubt (siehe CPU-Kerne…).';
 
   @override
-  String get coresWindowsHint =>
-      'Auf welchen Kernen ein Prozess läuft, verrät Windows nur mit Administrator-Rechten; gezeigt sind die Kerne, die er nutzen darf.';
+  String coresUnknownHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Auf welchen Kernen ein Prozess läuft, verrät Windows nur mit Administrator-Rechten; gezeigt sind die Kerne, die er nutzen darf.',
+      'macos': 'Auf welchen Kernen ein Prozess läuft, verrät macOS nicht; gezeigt sind die Kerne, die er nutzen darf.',
+      'other': 'Bei Prozessen anderer Benutzer verrät Linux nur mit Root-Rechten, auf welchen Kernen sie laufen; gezeigt sind die Kerne, die sie nutzen dürfen.',
+    });
+    return '$_temp0';
+  }
 
   @override
   String coreUse(String n, String percent) {
@@ -2419,6 +2431,33 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get diskActivePerDriveTitle => 'Aktive Zeit (pro Laufwerk)';
+
+  @override
+  String get networkAllAdapters => 'Alle Adapter';
+
+  @override
+  String networkFlipHint(String above) {
+    String _temp0 = intl.Intl.selectLogic(above, {
+      'upload':
+          'Upload über der Nulllinie, Download darunter. Klicken zum Tauschen.',
+      'other':
+          'Download über der Nulllinie, Upload darunter. Klicken zum Tauschen.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get networkCombined => 'Zusammen';
+
+  @override
+  String get networkSplit => 'Pro Adapter';
+
+  @override
+  String get networkSplitHint =>
+      'Alle Adapter in einem Diagramm oder jeder in einem eigenen. Die blasse Fläche dahinter ist die Summe aller Adapter.';
+
+  @override
+  String get networkSplitOne => 'Es gibt nur einen Adapter.';
 
   @override
   String get networkPerAdapterTitle => 'Netzwerk (pro Adapter)';
@@ -2846,7 +2885,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get diskFlowEstimated =>
-      'Mehrere Laufwerke sind aktiv. Windows und Linux sagen nicht, welches Laufwerk ein Programm nutzt, daher sind seine Bänder im Verhältnis des Datenverkehrs der Laufwerke aufgeteilt.';
+      'Mehrere Laufwerke sind aktiv. Das Betriebssystem sagt nicht, welches Laufwerk ein Programm nutzt, daher sind seine Bänder im Verhältnis des Datenverkehrs der Laufwerke aufgeteilt.';
 
   @override
   String diskFlowReads1(String rate) {
@@ -2928,16 +2967,28 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String eventCpuSpikeSpread(String percent) {
-    return 'CPU bei $percent – kein einzelnes sichtbares Programm; vermutlich geschützte Systemprozesse (etwa Windows Update oder der Virenscanner) oder viele kleine';
+  String eventCpuSpikeSpread(String os, String percent) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'geschützte Systemprozesse (etwa Windows Update oder der Virenscanner)',
+      'macos': 'Systemprozesse, in die diese App nicht hineinsehen darf (etwa die Spotlight-Indizierung oder Softwareupdates)',
+      'other': 'Prozesse anderer Benutzer oder Kernel-Threads',
+    });
+    return 'CPU bei $percent – kein einzelnes sichtbares Programm; vermutlich $_temp0 oder viele kleine';
   }
 
   @override
   String get unattributedCpu => 'Keinem sichtbaren Prozess zuzuordnen';
 
   @override
-  String get unattributedCpuHint =>
-      'CPU-Zeit, die die hier gelisteten Prozesse nicht erklären: geschützte Systemprozesse, in die diese App nicht hineinsehen darf (unter Windows etwa Windows Update, der Virenscanner oder Systemdienste), Prozesse, die zwischen zwei Messungen starteten und endeten, und der Kernel selbst.';
+  String unattributedCpuHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'geschützte Systemprozesse, in die diese App nicht hineinsehen darf (etwa Windows Update, der Virenscanner oder Systemdienste)',
+      'macos': 'Systemprozesse, in die diese App nicht hineinsehen darf',
+      'other':
+          'Prozesse anderer Benutzer, in die diese App nicht hineinsehen darf',
+    });
+    return 'CPU-Zeit, die die hier gelisteten Prozesse nicht erklären: $_temp0, Prozesse, die zwischen zwei Messungen starteten und endeten, und der Kernel selbst.';
+  }
 
   @override
   String get perCoreShow => 'Pro Kern';
@@ -3502,4 +3553,83 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get temperaturesTitle => 'Temperaturen';
+
+  @override
+  String get systemLogTitle => 'Systemprotokoll';
+
+  @override
+  String get systemLogHint =>
+      'Die Meldungen von Windows (Ereignisprotokoll: System und Anwendung) oder Linux (systemd-Journal) im Zeitraum der Diagramme. Zeige auf einen Eintrag, um seinen Zeitpunkt in jedem Diagramm zu sehen; zeige auf ein Diagramm, um die Einträge dieses Moments zu finden.';
+
+  @override
+  String get systemLogFilterErrors => 'Fehler';
+
+  @override
+  String get systemLogFilterWarnings => 'Warnungen';
+
+  @override
+  String get systemLogFilterAll => 'Alle';
+
+  @override
+  String get systemLogFilterHint =>
+      'Fehler: Fehler und kritische Meldungen. Warnungen: auch Warnungen. Alle: auch Informationen.';
+
+  @override
+  String systemLogCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Einträge',
+      one: '1 Eintrag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get systemLogNone => 'Keine Einträge in diesem Zeitraum.';
+
+  @override
+  String get systemLogLoading => 'Systemprotokoll wird gelesen …';
+
+  @override
+  String get systemLogUnavailable =>
+      'Auf diesem Computer lässt sich kein Systemprotokoll lesen.';
+
+  @override
+  String get systemLogUserOnly =>
+      'Nur deine eigenen Meldungen: Die des Systems erfordern die Mitgliedschaft in der Gruppe systemd-journal oder adm.';
+
+  @override
+  String systemLogTruncated(int count) {
+    return 'Die neuesten $count werden gezeigt.';
+  }
+
+  @override
+  String get systemLogLevelCritical => 'Kritisch';
+
+  @override
+  String get systemLogLevelError => 'Fehler';
+
+  @override
+  String get systemLogLevelWarning => 'Warnung';
+
+  @override
+  String get systemLogLevelInfo => 'Information';
+
+  @override
+  String systemLogEventId(int id) {
+    return 'Ereignis-ID $id';
+  }
+
+  @override
+  String get systemLogCopy => 'Meldung kopieren';
+
+  @override
+  String get systemLogCopied => 'Meldung kopiert.';
+
+  @override
+  String get systemLogNoMessage => '(keine Meldung)';
+
+  @override
+  String get systemLogEntryHint => 'Klicken, um die ganze Meldung zu zeigen.';
 }

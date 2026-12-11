@@ -212,8 +212,8 @@ abstract class AppLocalizations {
   /// No description provided for @sampleIntervalTaskManagerHint.
   ///
   /// In en, this message translates to:
-  /// **'Windows Task Manager: 1000 ms by default, 500 ms at most'**
-  String get sampleIntervalTaskManagerHint;
+  /// **'{os, select, macos{Activity Monitor: every 5 s by default, every 1 s at most} other{Windows Task Manager: 1000 ms by default, 500 ms at most}}'**
+  String sampleIntervalTaskManagerHint(String os);
 
   /// No description provided for @navOverview.
   ///
@@ -3362,7 +3362,7 @@ abstract class AppLocalizations {
   /// Affinity dialog
   ///
   /// In en, this message translates to:
-  /// **'Fewer cores for this program leave more for others. Windows and Linux forget this when the program restarts.'**
+  /// **'Fewer cores for this program leave more for others. The system forgets this when the program restarts.'**
   String get affinityHint;
 
   /// Affinity dialog
@@ -3419,11 +3419,11 @@ abstract class AppLocalizations {
   /// **'Each square is a logical core: the fuller it is, the more of it this process used in the last second. Faded cores are not allowed for it (see CPU cores…).'**
   String get coresActivityHint;
 
-  /// Process details: note on Windows
+  /// Process details: note when the cores a process ran on are unknown
   ///
   /// In en, this message translates to:
-  /// **'Windows tells which cores a process runs on only with administrator rights; shown are the cores it may use.'**
-  String get coresWindowsHint;
+  /// **'{os, select, windows{Windows tells which cores a process runs on only with administrator rights; shown are the cores it may use.} macos{macOS doesn\'t tell which cores a process runs on; shown are the cores it may use.} other{For another user\'s process, Linux tells which cores it runs on only with root rights; shown are the cores it may use.}}'**
+  String coresUnknownHint(String os);
 
   /// Process details: tooltip of one core
   ///
@@ -3748,6 +3748,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disk active time (per drive)'**
   String get diskActivePerDriveTitle;
+
+  /// Network chart: the sum of all adapters, drawn as a faint area behind them
+  ///
+  /// In en, this message translates to:
+  /// **'All adapters'**
+  String get networkAllAdapters;
+
+  /// No description provided for @networkFlipHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{above, select, upload{Upload above the zero line, download below. Click to swap.} other{Download above the zero line, upload below. Click to swap.}}'**
+  String networkFlipHint(String above);
+
+  /// No description provided for @networkCombined.
+  ///
+  /// In en, this message translates to:
+  /// **'Together'**
+  String get networkCombined;
+
+  /// No description provided for @networkSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Per adapter'**
+  String get networkSplit;
+
+  /// No description provided for @networkSplitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'All adapters in one chart, or one chart each. The faint area behind is the sum of all adapters.'**
+  String get networkSplitHint;
+
+  /// No description provided for @networkSplitOne.
+  ///
+  /// In en, this message translates to:
+  /// **'There is only one adapter to show.'**
+  String get networkSplitOne;
 
   /// No description provided for @networkPerAdapterTitle.
   ///
@@ -4430,7 +4466,7 @@ abstract class AppLocalizations {
   /// Note when the split between drives is estimated.
   ///
   /// In en, this message translates to:
-  /// **'Several drives are busy. Windows and Linux don\'t say which drive a program uses, so its bands are split in proportion to each drive\'s traffic.'**
+  /// **'Several drives are busy. The operating system doesn\'t say which drive a program uses, so its bands are split in proportion to each drive\'s traffic.'**
   String get diskFlowEstimated;
 
   /// What a program only reads or only writes.
@@ -4562,8 +4598,8 @@ abstract class AppLocalizations {
   /// No description provided for @eventCpuSpikeSpread.
   ///
   /// In en, this message translates to:
-  /// **'CPU at {percent} – no single visible program; likely protected system processes (such as Windows Update or the virus scanner) or many small ones'**
-  String eventCpuSpikeSpread(String percent);
+  /// **'CPU at {percent} – no single visible program; likely {os, select, windows{protected system processes (such as Windows Update or the virus scanner)} macos{system processes this app may not look into (such as Spotlight indexing or software updates)} other{other users\' processes or kernel threads}} or many small ones'**
+  String eventCpuSpikeSpread(String os, String percent);
 
   /// No description provided for @unattributedCpu.
   ///
@@ -4574,8 +4610,8 @@ abstract class AppLocalizations {
   /// No description provided for @unattributedCpuHint.
   ///
   /// In en, this message translates to:
-  /// **'CPU time the processes listed here don\'t account for: protected system processes this app may not look into (on Windows, for example, Windows Update, the virus scanner or system services), processes that started and ended between two readings, and the kernel itself.'**
-  String get unattributedCpuHint;
+  /// **'CPU time the processes listed here don\'t account for: {os, select, windows{protected system processes this app may not look into (for example Windows Update, the virus scanner or system services)} macos{system processes this app may not look into} other{processes of other users this app may not look into}}, processes that started and ended between two readings, and the kernel itself.'**
+  String unattributedCpuHint(String os);
 
   /// No description provided for @perCoreShow.
   ///
@@ -5277,6 +5313,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Temperatures'**
   String get temperaturesTitle;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'System log'**
+  String get systemLogTitle;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'The messages of Windows (event log: System and Application) or Linux (systemd journal) in the span the charts show. Point at an entry to see its moment in every chart; point at a chart to find the entries of that moment.'**
+  String get systemLogHint;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Errors'**
+  String get systemLogFilterErrors;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings'**
+  String get systemLogFilterWarnings;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get systemLogFilterAll;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Errors: errors and critical messages. Warnings: also warnings. All: also information.'**
+  String get systemLogFilterHint;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}}'**
+  String systemLogCount(int count);
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'No entries in this span.'**
+  String get systemLogNone;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the system log…'**
+  String get systemLogLoading;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'No system log can be read on this computer.'**
+  String get systemLogUnavailable;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Only your own messages: the system\'s messages need membership in the group systemd-journal or adm.'**
+  String get systemLogUserOnly;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the newest {count}.'**
+  String systemLogTruncated(int count);
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Critical'**
+  String get systemLogLevelCritical;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get systemLogLevelError;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get systemLogLevelWarning;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Information'**
+  String get systemLogLevelInfo;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Event ID {id}'**
+  String systemLogEventId(int id);
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Copy message'**
+  String get systemLogCopy;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Message copied.'**
+  String get systemLogCopied;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'(no message)'**
+  String get systemLogNoMessage;
+
+  /// Dashboard: system log panel
+  ///
+  /// In en, this message translates to:
+  /// **'Click to show the whole message.'**
+  String get systemLogEntryHint;
 }
 
 class _AppLocalizationsDelegate

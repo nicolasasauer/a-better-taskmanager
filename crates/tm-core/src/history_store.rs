@@ -63,7 +63,9 @@ pub struct Record {
 pub enum DeviceKind {
     /// A drive's active time, 0–100.
     DriveActive = 0,
-    /// An adapter's received + sent bytes per second.
+    /// An adapter's received + sent bytes per second; written by versions
+    /// before [`Self::NetworkReceived`] and [`Self::NetworkSent`], still
+    /// read for their history.
     Network = 1,
     /// A GPU engine type's usage (its busiest engine), 0–100.
     GpuEngine = 2,
@@ -78,6 +80,10 @@ pub enum DeviceKind {
     BatteryCharge = 6,
     /// Power into or out of a battery, in watts.
     BatteryPower = 7,
+    /// An adapter's received bytes per second.
+    NetworkReceived = 8,
+    /// An adapter's sent bytes per second.
+    NetworkSent = 9,
 }
 
 impl DeviceKind {
@@ -91,6 +97,8 @@ impl DeviceKind {
             5 => Some(Self::CpuClock),
             6 => Some(Self::BatteryCharge),
             7 => Some(Self::BatteryPower),
+            8 => Some(Self::NetworkReceived),
+            9 => Some(Self::NetworkSent),
             _ => None,
         }
     }
@@ -226,12 +234,20 @@ fn device_values(s: &SystemSnapshot) -> Vec<DeviceValue> {
             value: d.active_percent,
         });
     }
+    // Download and upload apart, so the chart can show them on either
+    // side of its axis.
     for n in s.networks.iter().flatten() {
         out.push(DeviceValue {
-            kind: DeviceKind::Network,
+            kind: DeviceKind::NetworkReceived,
             device: n.name.clone(),
             label: None,
-            value: (n.received_bytes_per_sec + n.sent_bytes_per_sec) as f32,
+            value: n.received_bytes_per_sec as f32,
+        });
+        out.push(DeviceValue {
+            kind: DeviceKind::NetworkSent,
+            device: n.name.clone(),
+            label: None,
+            value: n.sent_bytes_per_sec as f32,
         });
     }
     for g in s.gpus.iter().flatten() {
@@ -1528,8 +1544,9 @@ const PROCESSES_PER_BUCKET: f64 = 22.0;
 const BYTES_PER_BUCKET_PROCESS: f64 = 56.0;
 /// Drives, adapters, GPU engine types and sensors stored one by one: a
 /// typical PC has a drive or two, an adapter or two, a few engine types,
-/// a few temperature chips, a fan or two and the CPU clock's two lines.
-const DEVICES: f64 = 9.0;
+/// a few temperature chips, a fan or two and the CPU clock's two lines
+/// (an adapter counts twice: download and upload).
+const DEVICES: f64 = 10.0;
 const BYTES_PER_DEVICE_VALUE: f64 = 75.0;
 const BYTES_PER_BUCKET_DEVICE: f64 = 88.0;
 
@@ -1756,7 +1773,10 @@ mod tests {
                 vec![
                     dev(DeviceKind::DriveActive, "0 C:", Some("NVMe SSD"), cpu / 2.0),
                     dev(DeviceKind::DriveActive, "1 E:", None, 1.0),
+                    // As versions before the split stored it.
                     dev(DeviceKind::Network, "Ethernet", None, 15.0),
+                    dev(DeviceKind::NetworkReceived, "Ethernet", None, 10.0),
+                    dev(DeviceKind::NetworkSent, "Ethernet", None, 5.0),
                     dev(DeviceKind::GpuEngine, "gpu0\u{0}graphics", Some("GPU"), 3.0),
                     dev(
                         DeviceKind::Temperature,
@@ -1811,6 +1831,8 @@ mod tests {
                 (DeviceKind::CpuClock, "average"),
                 (DeviceKind::CpuClock, "fastest"),
                 (DeviceKind::BatteryCharge, "BAT0"),
+                (DeviceKind::NetworkReceived, "Ethernet"),
+                (DeviceKind::NetworkSent, "Ethernet"),
             ]
         );
         assert_eq!(series[0].label.as_deref(), Some("NVMe SSD"));
@@ -1822,7 +1844,7 @@ mod tests {
         // After the full data is gone, the minute buckets still hold it.
         store.maintain(10 * MIN).unwrap();
         let series = store.device_points(0, 120_000, 2).unwrap();
-        assert_eq!(series.len(), 9);
+        assert_eq!(series.len(), 11);
         assert_eq!(series[4].points[0].max, 85.0);
         assert_eq!(series[0].points.len(), 2);
         assert_eq!(series[0].points[0].max, 45.0);
@@ -1901,6 +1923,46 @@ mod tests {
                 (DeviceKind::CpuClock, "fastest".into(), 4700.0),
                 (DeviceKind::BatteryCharge, "BAT0".into(), 84.0),
                 (DeviceKind::BatteryPower, "BAT0".into(), 7.25),
+            ]
+        );
+    }
+
+    #[test]
+    fn keeps_download_and_upload_of_each_adapter_apart() {
+        let snapshot = SystemSnapshot {
+            timestamp_ms: 1000,
+            cpu: crate::CpuSnapshot {
+                total: 1.0,
+                per_core: vec![1.0],
+            },
+            memory: crate::MemorySnapshot {
+                used: 1,
+                total: 2,
+                swap_used: 0,
+                swap_total: 0,
+            },
+            process_count: 0,
+            processes: Some(Vec::new()),
+            paging: None,
+            drives: None,
+            networks: Some(vec![crate::NetworkSnapshot {
+                name: "eth0".into(),
+                received_bytes_per_sec: 3000,
+                sent_bytes_per_sec: 200,
+            }]),
+            gpus: None,
+            sensors: None,
+        };
+        let values: Vec<_> = Record::of(&snapshot)
+            .device_values
+            .into_iter()
+            .map(|d| (d.kind, d.device, d.value))
+            .collect();
+        assert_eq!(
+            values,
+            [
+                (DeviceKind::NetworkReceived, "eth0".into(), 3000.0),
+                (DeviceKind::NetworkSent, "eth0".into(), 200.0),
             ]
         );
     }
@@ -2386,7 +2448,7 @@ mod tests {
             "a process once per minute"
         );
         assert_eq!(
-            count("SELECT COUNT(*) FROM device_min WHERE ts = 360000 AND device = 'Ethernet'"),
+            count("SELECT COUNT(*) FROM device_min WHERE ts = 360000 AND device = 'Ethernet' AND kind = 8"),
             1,
             "a device once per minute"
         );

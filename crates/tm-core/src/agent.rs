@@ -109,8 +109,11 @@ impl AgentStatus {
     }
 
     /// Whether the heartbeat is recent, i.e. the service is running.
+    /// A heartbeat further ahead than that (the clock was set back after the
+    /// service stopped) doesn't count either.
     pub fn is_fresh(&self, now_ms: u64) -> bool {
-        now_ms.saturating_sub(self.heartbeat_ms) <= 3 * HEARTBEAT.as_millis() as u64
+        let limit = 3 * HEARTBEAT.as_millis() as u64;
+        now_ms.abs_diff(self.heartbeat_ms) <= limit
     }
 }
 
@@ -242,6 +245,14 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A heartbeat from the future (the clock was set back after the service
+    /// stopped) doesn't mean the service runs.
+    #[test]
+    fn a_heartbeat_far_in_the_future_is_not_fresh() {
+        assert!(!status(3_600_000).is_fresh(0));
+        assert!(status(1_000).is_fresh(0), "a little ahead is fine");
+    }
 
     fn status(heartbeat_ms: u64) -> AgentStatus {
         AgentStatus {

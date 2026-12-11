@@ -197,6 +197,12 @@ abstract class AppLocalizations {
   /// **'Every {milliseconds} ms'**
   String sampleIntervalOption(int milliseconds);
 
+  /// The sampling interval on its button, e.g. 100 ms.
+  ///
+  /// In en, this message translates to:
+  /// **'{milliseconds} ms'**
+  String sampleIntervalShort(int milliseconds);
+
   /// No description provided for @sampleIntervalRecommended.
   ///
   /// In en, this message translates to:

@@ -331,9 +331,16 @@ pub fn mount_of<'a>(mounts: &'a [String], path: &str) -> Option<&'a String> {
         }
     };
     let path = fold(path);
+    let is_sep = |c: char| c == '/' || (cfg!(windows) && c == '\\');
     mounts
         .iter()
-        .filter(|m| path.starts_with(&fold(m)))
+        .filter(|m| {
+            // Whole folder names only: `/home` is not the mount of `/home2`.
+            let m = fold(m);
+            path.strip_prefix(m.as_str()).is_some_and(|rest| {
+                rest.is_empty() || m.ends_with(is_sep) || rest.starts_with(is_sep)
+            })
+        })
         .max_by_key(|m| m.len())
 }
 
@@ -469,6 +476,20 @@ pub fn volumes() -> Vec<Volume> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mount_of_matches_whole_folder_names_only() {
+        let m = vec![
+            "/".to_string(),
+            "/home".to_string(),
+            "/media/usb".to_string(),
+        ];
+        assert_eq!(mount_of(&m, "/home2/a.iso"), Some(&m[0]));
+        assert_eq!(mount_of(&m, "/media/usb2/b"), Some(&m[0]));
+        assert_eq!(mount_of(&m, "/home/me/c"), Some(&m[1]));
+        assert_eq!(mount_of(&m, "/home"), Some(&m[1]));
+        assert_eq!(mount_of(&m, "/media/usb/d"), Some(&m[2]));
+    }
     use std::fs;
 
     struct TempDir(PathBuf);

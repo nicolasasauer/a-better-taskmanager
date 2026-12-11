@@ -106,9 +106,20 @@ class FakeActions implements ProcessActions {
   /// Empty means the system doesn't tell (Windows).
   List<List<ThreadCpuSample>> threadReadings = [];
 
+  /// How long [threadCpus] takes (a machine under full load).
+  Duration threadDelay = Duration.zero;
+  int threadCallsInFlight = 0;
+  int mostThreadCallsInFlight = 0;
+
   @override
   Future<List<ThreadCpuSample>?> threadCpus(ProcessSample p) async {
     if (threadReadings.isEmpty) return null;
+    threadCallsInFlight++;
+    if (threadCallsInFlight > mostThreadCallsInFlight) {
+      mostThreadCallsInFlight = threadCallsInFlight;
+    }
+    if (threadDelay > Duration.zero) await Future<void>.delayed(threadDelay);
+    threadCallsInFlight--;
     return threadReadings.length > 1
         ? threadReadings.removeAt(0)
         : threadReadings.single;
@@ -255,6 +266,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('End “shell” (PID 30)?'), findsOneWidget);
     await tester.tap(find.byKey(const Key('confirm-end-button')));
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['end 30']);
+  });
+
+  testWidgets('selects with the keyboard alone: Down from the search, '
+      'arrows, Delete, Enter', (tester) async {
+    await pumpPage(tester, [
+      process(20, 'editor', cpu: 9),
+      process(30, 'shell', cpu: 5),
+      process(40, 'daemon', cpu: 1),
+    ]);
+    await tester.tap(find.byKey(const Key('process-search')));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    // The first row is selected, and the list has the focus.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // stays last
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(find.text('End “shell” (PID 30)?'), findsOneWidget);
+    // Enter alone takes the safe default: Cancel.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(actions.calls, isEmpty);
+    // Still selected; Tab on to "End process", then Enter.
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(actions.calls, ['end 30']);
   });
@@ -485,6 +529,35 @@ void main() {
       );
       expect(cell.message, 'Core 1: 80%');
       expect(find.textContaining('administrator rights'), findsNothing);
+    });
+
+    testWidgets('a slow core reading is not asked for again meanwhile', (
+      tester,
+    ) async {
+      // Each reading takes 2.5 s; the process keeps 0.8 of a core busy.
+      var ticks = 100;
+      actions
+        ..threadDelay = const Duration(milliseconds: 2500)
+        ..threadReadings = [
+          for (var i = 0; i < 20; i++)
+            [ThreadCpuSample(threadId: 20, cpu: 1, cpuTicks: ticks += 240)],
+        ];
+      await pumpPage(tester, [process(20, 'editor', cpu: 40)]);
+      await openDetails(tester, 'editor');
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(actions.mostThreadCallsInFlight, 1);
+      // Readings 3 s apart (240 ticks): still 80 % of core 1, not 240 %.
+      final cell = tester.widget<Tooltip>(
+        find.descendant(
+          of: find.byKey(const Key('core-1')),
+          matching: find.byType(Tooltip),
+        ),
+      );
+      expect(cell.message, 'Core 1: 80%');
+      actions.threadReadings = [];
+      await tester.pump(const Duration(seconds: 3));
     });
 
     testWidgets('explains why Windows shows only the allowed cores', (

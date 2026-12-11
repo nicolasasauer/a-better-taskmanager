@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 
 const _units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
@@ -8,7 +10,10 @@ String formatBytes(int bytes, String locale, {int decimals = 1}) {
   if (bytes <= 0) return '0 B';
   var value = bytes.toDouble();
   var unit = 0;
-  while (value >= 1024 && unit < _units.length - 1) {
+  // Up while the value would show as 1024 or more after rounding (so
+  // 1,048,575 B reads 1.0 MB, not 1,024.0 KB).
+  final half = 0.5 / math.pow(10, decimals);
+  while (value + half >= 1024 && unit < _units.length - 1) {
     value /= 1024;
     unit++;
   }
@@ -89,3 +94,9 @@ String formatCount(num value, String locale) =>
 String formatShortDate(int timestampMs, String locale) =>
     DateFormat.MMMd(locale)
         .format(DateTime.fromMillisecondsSinceEpoch(timestampMs));
+
+/// Local midnight of the day before [midnight] (itself a local midnight).
+/// Not 24 hours earlier: across a daylight-saving change that is 23:00 or
+/// 01:00, and "yesterday" would never match.
+DateTime previousDay(DateTime midnight) =>
+    DateTime(midnight.year, midnight.month, midnight.day - 1);

@@ -153,6 +153,21 @@ List<ProcessRow> buildProcessRows(
     case ProcessView.tree:
       return _treeRows(processes, matches, sortRows, collapsed);
     case ProcessView.apps:
+      // An app's row is keyed by its process while it has one and by the
+      // app once it has more: a frozen row keeps its place across that
+      // change instead of jumping to the end under the pointer.
+      if (position != null) {
+        for (final p in processes) {
+          final asProcess = position[processKey(p.pid)];
+          final asApp = position[appKeyOf(p)];
+          if (asProcess != null) {
+            position.putIfAbsent(appKeyOf(p), () => asProcess);
+          }
+          if (asApp != null) {
+            position.putIfAbsent(processKey(p.pid), () => asApp);
+          }
+        }
+      }
       return _appRows(processes, matches, sortRows, expandedGroups);
   }
 }

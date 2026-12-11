@@ -47,6 +47,9 @@ impl Server {
     /// (notifications get none).
     pub fn handle_line(&mut self, line: &str) -> Option<String> {
         let reply = match serde_json::from_str::<Value>(line) {
+            Ok(Value::Array(batch)) if batch.is_empty() => {
+                Some(error(Value::Null, -32600, "invalid request: empty batch"))
+            }
             Ok(Value::Array(batch)) => {
                 let replies: Vec<Value> = batch.iter().filter_map(|m| self.handle(m)).collect();
                 (!replies.is_empty()).then_some(Value::Array(replies))
@@ -59,6 +62,9 @@ impl Server {
 
     /// Handles one JSON-RPC message.
     pub fn handle(&mut self, message: &Value) -> Option<Value> {
+        if !message.is_object() {
+            return Some(error(Value::Null, -32600, "invalid request"));
+        }
         let method = message.get("method").and_then(Value::as_str);
         let id = message.get("id").cloned();
         let Some(method) = method else {
@@ -206,6 +212,23 @@ mod tests {
         let r: Value = serde_json::from_str(&s.handle_line("{not json").unwrap()).unwrap();
         assert_eq!(r["error"]["code"], -32700);
         assert_eq!(r["id"], Value::Null);
+    }
+
+    /// JSON-RPC 2.0: an empty batch and a message that isn't an object are
+    /// invalid requests and are answered as such (not left unanswered).
+    #[test]
+    fn answers_invalid_requests() {
+        let mut s = server(McpSettings::default());
+        for line in ["[]", "5", r#""text""#, "[1]"] {
+            let r: Value = serde_json::from_str(
+                &s.handle_line(line)
+                    .unwrap_or_else(|| panic!("no answer to {line}")),
+            )
+            .unwrap();
+            let r = if r.is_array() { r[0].clone() } else { r };
+            assert_eq!(r["error"]["code"], -32600, "{line}");
+            assert_eq!(r["id"], Value::Null, "{line}");
+        }
     }
 
     #[test]

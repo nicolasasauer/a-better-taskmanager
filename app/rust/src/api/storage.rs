@@ -81,13 +81,19 @@ pub fn list_volumes() -> Vec<VolumeInfo> {
 static SPACE_CHECKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static SPACE_BUSY: AtomicBool = AtomicBool::new(false);
 
+/// Whether 5 seconds have passed since `last_ms`. A clock set back counts as
+/// due too, or nothing would be noted until it caught up again.
+fn space_check_due(now_ms: u64, last_ms: u64) -> bool {
+    now_ms.abs_diff(last_ms) >= 5_000
+}
+
 /// Notes how full each drive is, at most every 5 seconds, off the caller's
 /// thread (a network drive can take a while to answer). Called with every
 /// sample while the history is open.
 pub(crate) fn record_volume_space() {
     let now = now_ms();
     let last = SPACE_CHECKED.load(Ordering::Relaxed);
-    if now.saturating_sub(last) < 5_000 || HISTORY.lock().unwrap().is_none() {
+    if !space_check_due(now, last) || HISTORY.lock().unwrap().is_none() {
         return;
     }
     if SPACE_BUSY.swap(true, Ordering::AcqRel) {
@@ -972,4 +978,16 @@ pub fn take_file_activity() -> Vec<FileActivityInfo> {
             bytes: i(a.bytes),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn space_checks_resume_after_the_clock_went_back() {
+        assert!(!space_check_due(10_000, 8_000));
+        assert!(space_check_due(13_000, 8_000));
+        assert!(space_check_due(1_000, 3_600_000), "clock set back an hour");
+    }
 }

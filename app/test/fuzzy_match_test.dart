@@ -181,4 +181,18 @@ void main() {
       expect(reads, 1);
     });
   });
+
+  test('a very long word (pasted text) only matches as a substring', () {
+    // Typos and word starts for a 40-letter word find nonsense and cost
+    // time on every keystroke and every refresh with thousands of rows.
+    final long = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmn';
+    expect(fuzzyMatchWord(long, 'x$long'), isNotNull);
+    final typo = long.replaceRange(20, 21, 'Z');
+    expect(fuzzyMatchWord(typo, 'x$long'), isNull);
+    expect(
+      fuzzyMatchWord('abcdefghiZklm', 'abcdefghijklm'),
+      isNotNull,
+      reason: 'shorter words still allow typos',
+    );
+  });
 }

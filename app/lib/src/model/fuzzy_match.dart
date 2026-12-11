@@ -26,6 +26,11 @@ enum FuzzyLevel {
   full,
 }
 
+/// Longer search words (pasted text) only match as a substring: typos and
+/// word starts would find nonsense, and cost time on every keystroke and
+/// every refresh of thousands of rows.
+const maxFuzzyWordLength = 32;
+
 /// Matches one search [word] against [text], ignoring case.
 ///
 /// Tried in order: a substring (`chro` in `chrome`), the starts of words in
@@ -50,7 +55,11 @@ FuzzyMatch? fuzzyMatchWord(
     final wordStart = _isWordStart(text, at);
     return FuzzyMatch(wordStart ? 110 : 100, [(at, at + w.length)]);
   }
-  if (level == FuzzyLevel.substring || !sameLength) return null;
+  if (level == FuzzyLevel.substring ||
+      !sameLength ||
+      w.length > maxFuzzyWordLength) {
+    return null;
+  }
 
   if (w.length >= 2) {
     final ranges = _wordStarts(w, t, text);

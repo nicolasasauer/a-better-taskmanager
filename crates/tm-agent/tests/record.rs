@@ -107,3 +107,40 @@ fn notes_big_new_files_on_the_whole_drive() {
         "and a new file"
     );
 }
+
+/// systemd stops the service with SIGTERM (on a stop, a restart and every
+/// shutdown): what is buffered (up to a minute) must still be written, and
+/// the heartbeat removed so the app sees the stop at once.
+#[cfg(unix)]
+#[test]
+fn a_termination_signal_writes_the_buffer_and_removes_the_status() {
+    let data = tempfile::tempdir().unwrap();
+    let mut agent = Command::new(env!("CARGO_BIN_EXE_tm-agent"))
+        .args(["run", "--data"])
+        .arg(data.path())
+        .spawn()
+        .unwrap();
+    // Until the first heartbeat is written, i.e. it is recording.
+    let started = std::time::Instant::now();
+    while AgentStatus::read(data.path()).is_none() {
+        assert!(
+            started.elapsed().as_secs() < 20,
+            "the service never started"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    std::thread::sleep(std::time::Duration::from_secs(2));
+    unsafe { libc::kill(agent.id() as i32, libc::SIGTERM) };
+    let status = agent.wait().unwrap();
+    assert!(status.success(), "stops cleanly: {status:?}");
+
+    let store = HistoryStore::open_read_only(&agent::history_dir(data.path())).unwrap();
+    assert!(
+        !store.points(0, agent::now_ms(), 100).unwrap().is_empty(),
+        "the buffered samples were written"
+    );
+    assert!(
+        AgentStatus::read(data.path()).is_none(),
+        "no heartbeat left"
+    );
+}

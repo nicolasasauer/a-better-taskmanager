@@ -73,6 +73,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sampleIntervalShort(int milliseconds) {
+    return '$milliseconds ms';
+  }
+
+  @override
   String get sampleIntervalRecommended => 'recommended';
 
   @override

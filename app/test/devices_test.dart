@@ -110,7 +110,13 @@ void main() {
     expect([for (final s in d.sent) s.key], ['eth0', 'wlan0']);
     expect([for (final p in d.received[0].points) p.value], [100, 200]);
     expect([for (final p in d.sent[0].points) p.value], [10, 20]);
-    expect(d.sent[1].points.single.value, 5);
+    expect(
+      d.sent[1].points.single.value,
+      5,
+    ); // The sum of all adapters at each moment, in each direction.
+    expect([for (final p in d.totalReceived) p.value], [150, 200]);
+    expect([for (final p in d.totalSent) p.value], [15, 20]);
+    expect(d.hasTotal, isTrue);
   });
 
   test('adapter directions fold the quiet adapters alike on both sides', () {
@@ -124,6 +130,9 @@ void main() {
     expect([for (final x in d.received) x.key], ['a', 'b', 'e', '']);
     expect([for (final x in d.sent) x.key], ['a', 'b', 'e', '']);
     expect(d.received.last.points.single.value, 2, reason: 'c and d');
+    // The sum counts every adapter, not only those with a line of their own.
+    expect(d.totalReceived.single.value, 20);
+    expect(d.totalSent.single.value, 50);
     expect(AdapterDirections.fold(const [], const []).isEmpty, isTrue);
   });
 }

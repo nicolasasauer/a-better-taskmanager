@@ -273,6 +273,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
           l.color,
           dash: l.dash,
           fill: l.fill,
+          background: l.background,
         ),
     ];
     final focus = switch (widget.focus) {
@@ -1024,21 +1025,26 @@ class _AreaChartPainter extends CustomPainter {
     final plot = geometry.plot;
     canvas.save();
     canvas.clipRect(plot.inflate(2));
-    // Filled lines first, so no area covers a line.
+    // Background areas first, then filled lines, so no area covers a line.
     final zero = geometry.yFor(0);
-    for (final l in lines) {
-      if (!l.fill || l.points.isEmpty) continue;
-      final path = _lineThrough(l.points, plot.width)
-        ..lineTo(geometry.xFor(l.points.last.timestampMs), zero)
-        ..lineTo(geometry.xFor(l.points.first.timestampMs), zero)
-        ..close();
-      canvas.drawPath(
-        path,
-        Paint()..color = _muted(l.color).withValues(alpha: 0.18),
-      );
+    for (final background in [true, false]) {
+      for (final l in lines) {
+        if (l.background != background || l.points.isEmpty) continue;
+        if (!l.fill && !l.background) continue;
+        final path = _lineThrough(l.points, plot.width)
+          ..lineTo(geometry.xFor(l.points.last.timestampMs), zero)
+          ..lineTo(geometry.xFor(l.points.first.timestampMs), zero)
+          ..close();
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = _muted(l.color)
+                .withValues(alpha: background ? 0.10 : 0.18),
+        );
+      }
     }
     for (final l in lines) {
-      if (l.points.isEmpty) continue;
+      if (l.points.isEmpty || l.background) continue;
       final paint = Paint()
         ..color = _muted(l.color)
         ..style = PaintingStyle.stroke
@@ -1061,6 +1067,7 @@ class _AreaChartPainter extends CustomPainter {
       );
     }
     for (final l in lines) {
+      if (l.background) continue;
       final p = at == null
           ? (l.points.isEmpty ? null : l.points.last)
           : nearest(l.points, at, (p) => p.timestampMs);
@@ -1504,13 +1511,23 @@ List<double> monotoneTangents(List<Offset> points) {
 /// One device's line in a chart with several.
 @immutable
 class ChartLine {
-  const ChartLine(this.points, this.color, {this.dash, this.fill = false});
+  const ChartLine(
+    this.points,
+    this.color, {
+    this.dash,
+    this.fill = false,
+    this.background = false,
+  });
 
   final List<ChartPoint> points;
   final Color color;
 
   /// Fill the area between the line and zero lightly in its colour.
   final bool fill;
+
+  /// Only a faint area down to zero, behind the other lines, without a
+  /// line or dot of its own: context such as the sum of all devices.
+  final bool background;
 
   /// Lengths of dashes and gaps; `null` draws it solid. Tells the lines
   /// apart without relying on colour alone.
@@ -1522,10 +1539,12 @@ class ChartLine {
       identical(other.points, points) &&
       other.color == color &&
       other.fill == fill &&
+      other.background == background &&
       listEquals(other.dash, dash);
 
   @override
-  int get hashCode => Object.hash(points.length, color, dash?.length, fill);
+  int get hashCode =>
+      Object.hash(points.length, color, dash?.length, fill, background);
 }
 
 /// Areas stacked on each other: the apps of an [AppStack] (bottom first)
@@ -1690,6 +1709,17 @@ class ChartLineSample extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // A background area as a faint block, as it looks in the chart.
+    if (line.background) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, 0, size.width, size.height),
+          const Radius.circular(2),
+        ),
+        Paint()..color = line.color.withValues(alpha: 0.28),
+      );
+      return;
+    }
     final y = size.height / 2;
     final path = Path()
       ..moveTo(0, y)

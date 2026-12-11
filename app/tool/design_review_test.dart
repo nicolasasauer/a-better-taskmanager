@@ -141,6 +141,23 @@ void main() {
               );
               await tester.pumpAndSettle();
               await _snap('network-chart/$prefix');
+              // One chart per adapter, the sum of all behind each.
+              final split = find.descendant(
+                of: find.byKey(const Key('network-split-toggle')),
+                matching: find.byIcon(Icons.view_agenda_outlined),
+              );
+              await tester.tap(split);
+              await tester.pumpAndSettle();
+              await tester.ensureVisible(chart);
+              await tester.pumpAndSettle();
+              await _snap('network-split/$prefix');
+              await tester.tap(
+                find.descendant(
+                  of: find.byKey(const Key('network-split-toggle')),
+                  matching: find.byIcon(Icons.show_chart),
+                ),
+              );
+              await tester.pumpAndSettle();
               await tester.tap(find.byKey(const Key('stat-network')).first);
               await tester.pumpAndSettle();
             }

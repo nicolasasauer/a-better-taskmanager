@@ -238,7 +238,7 @@ down right now? Why did it stutter at 14:32?*
 | Treemap | RAM share as tile size, CPU load as colour | Memory split at the chosen moment |
 | Heatmap rows | One row per app, colour intensity = load | Recurring patterns (what starts every morning at 9) |
 | Event markers | Process starts, crashes, lags as clickable points | Finding out afterwards why it stuttered |
-| Mirrored lines | Network: each adapter's download above the zero line, its upload below, in one colour per adapter (light fill to zero) | Seeing at a glance which adapter sends or receives, and how much |
+| Mirrored lines | Network: each adapter's download above the zero line, its upload below (sides swappable), in one colour per adapter (light fill to zero), the sum of all adapters as a faint area behind; optionally one chart per adapter | Seeing at a glance which adapter sends or receives, and how much |
 
 Stacked areas show the **top 5 apps per resource** by default, the rest as one grey layer "Other".
 
@@ -496,6 +496,11 @@ Done:
 - **Network chart mirrored:** each adapter's download above the zero line and its upload below, one colour
   (and dash) per adapter, live and from the history; the history stores download and upload per adapter
   apart from now on (older history keeps one line per adapter of their sum).
+  A button swaps the sides (upload above, download below), a switch shows one chart per adapter; the sum of
+  all adapters lies behind as a faint area of the same hue, in both views. Both choices are kept.
+- **Per-core charts zoom** like the others: drag across a core's chart (the span shows in all of them) or
+  Ctrl + mouse wheel.
+- **OS-specific notes** name the system they run on (Windows, macOS, Linux) instead of always Windows.
 - **Comfort:** dark/light toggle (or follow the system), explorable charts (zoom, event hover), live panel, program icons, settings
   that survive a restart, layouts from phone to wide screen.
 - **Export, search, columns:** the process list and the history (system totals and per-process values over a

@@ -75,7 +75,10 @@
     }
   },
   "sampleIntervalRecommended": "recommended",
-  "sampleIntervalTaskManagerHint": "Windows Task Manager: 1000 ms by default, 500 ms at most",
+  "sampleIntervalTaskManagerHint": "{os, select, macos{Activity Monitor: every 5 s by default, every 1 s at most} other{Windows Task Manager: 1000 ms by default, 500 ms at most}}",
+  "@sampleIntervalTaskManagerHint": {
+    "placeholders": { "os": {"type": "String"} }
+  },
   "navOverview": "Overview",
   "navProcesses": "Processes",
   "searchClear": "Clear search (Esc)",
@@ -1995,7 +1998,7 @@
       }
     }
   },
-  "affinityHint": "Fewer cores for this program leave more for others. Windows and Linux forget this when the program restarts.",
+  "affinityHint": "Fewer cores for this program leave more for others. The system forgets this when the program restarts.",
   "@affinityHint": {
     "description": "Affinity dialog"
   },
@@ -2064,9 +2067,10 @@
   "@coresActivityHint": {
     "description": "Process details: tooltip"
   },
-  "coresWindowsHint": "Windows tells which cores a process runs on only with administrator rights; shown are the cores it may use.",
-  "@coresWindowsHint": {
-    "description": "Process details: note on Windows"
+  "coresUnknownHint": "{os, select, windows{Windows tells which cores a process runs on only with administrator rights; shown are the cores it may use.} macos{macOS doesn't tell which cores a process runs on; shown are the cores it may use.} other{For another user's process, Linux tells which cores it runs on only with root rights; shown are the cores it may use.}}",
+  "@coresUnknownHint": {
+    "description": "Process details: note when the cores a process ran on are unknown",
+    "placeholders": { "os": {"type": "String"} }
   },
   "coreUse": "Core {n}: {percent}",
   "@coreUse": {
@@ -2318,6 +2322,18 @@
   },
   "showProcessDetails": "Show details",
   "diskActivePerDriveTitle": "Disk active time (per drive)",
+  "networkAllAdapters": "All adapters",
+  "@networkAllAdapters": {
+    "description": "Network chart: the sum of all adapters, drawn as a faint area behind them"
+  },
+  "networkFlipHint": "{above, select, upload{Upload above the zero line, download below. Click to swap.} other{Download above the zero line, upload below. Click to swap.}}",
+  "@networkFlipHint": {
+    "placeholders": { "above": {"type": "String"} }
+  },
+  "networkCombined": "Together",
+  "networkSplit": "Per adapter",
+  "networkSplitHint": "All adapters in one chart, or one chart each. The faint area behind is the sum of all adapters.",
+  "networkSplitOne": "There is only one adapter to show.",
   "networkPerAdapterTitle": "Network (per adapter)",
   "gpuPerEngineTitle": "GPU usage (per engine)",
   "otherDrives": "Other drives",
@@ -2851,7 +2867,7 @@
   "@diskFlowWrites": {
     "description": "Heading of the right column (drives written to)."
   },
-  "diskFlowEstimated": "Several drives are busy. Windows and Linux don't say which drive a program uses, so its bands are split in proportion to each drive's traffic.",
+  "diskFlowEstimated": "Several drives are busy. The operating system doesn't say which drive a program uses, so its bands are split in proportion to each drive's traffic.",
   "@diskFlowEstimated": {
     "description": "Note when the split between drives is estimated."
   },
@@ -2954,16 +2970,20 @@
       }
     }
   },
-  "eventCpuSpikeSpread": "CPU at {percent} – no single visible program; likely protected system processes (such as Windows Update or the virus scanner) or many small ones",
+  "eventCpuSpikeSpread": "CPU at {percent} – no single visible program; likely {os, select, windows{protected system processes (such as Windows Update or the virus scanner)} macos{system processes this app may not look into (such as Spotlight indexing or software updates)} other{other users' processes or kernel threads}} or many small ones",
   "@eventCpuSpikeSpread": {
     "placeholders": {
+      "os": {"type": "String"},
       "percent": {
         "type": "String"
       }
     }
   },
   "unattributedCpu": "Not explained by a visible process",
-  "unattributedCpuHint": "CPU time the processes listed here don't account for: protected system processes this app may not look into (on Windows, for example, Windows Update, the virus scanner or system services), processes that started and ended between two readings, and the kernel itself.",
+  "unattributedCpuHint": "CPU time the processes listed here don't account for: {os, select, windows{protected system processes this app may not look into (for example Windows Update, the virus scanner or system services)} macos{system processes this app may not look into} other{processes of other users this app may not look into}}, processes that started and ended between two readings, and the kernel itself.",
+  "@unattributedCpuHint": {
+    "placeholders": { "os": {"type": "String"} }
+  },
   "perCoreShow": "Per core",
   "perCoreTotal": "Total",
   "perCoreSwitchHint": "Switch between the total and one chart per logical processor",

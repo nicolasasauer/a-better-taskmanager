@@ -29,6 +29,9 @@ import 'design.dart';
 /// Ctrl + mouse wheel zooms in and out around the pointer ([onZoomAt]).
 /// Hovering near an event marker adds the event ([markerLabel]) to the
 /// tooltip.
+///
+/// A [mirrored] chart has its zero line in the middle: [lines] with
+/// negative values (e.g. upload) run below it, the others above it.
 class LiveAreaChart extends StatefulWidget {
   const LiveAreaChart({
     super.key,
@@ -37,6 +40,7 @@ class LiveAreaChart extends StatefulWidget {
     required this.color,
     this.endMs,
     this.autoScale = false,
+    this.mirrored = false,
     this.ceiling = niceCeiling,
     this.valueLabel,
     this.axisLabel,
@@ -87,6 +91,10 @@ class LiveAreaChart extends StatefulWidget {
 
   /// Scale the y-axis to the visible data instead of 0–100 %.
   final bool autoScale;
+
+  /// Put zero in the middle, with as much room below it as above, for
+  /// [lines] with negative values. [axisLabel] gets the signed values.
+  final bool mirrored;
 
   /// Rounds the largest visible value up to the axis maximum when
   /// [autoScale] is set, e.g. [niceBytesCeiling] for byte values.
@@ -264,6 +272,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
           visibleRange(l.points, endMs - widget.window.inMilliseconds, endMs),
           l.color,
           dash: l.dash,
+          fill: l.fill,
         ),
     ];
     final focus = switch (widget.focus) {
@@ -284,15 +293,16 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                 ...peaks,
                 for (final l in lines) ...l.points,
                 ...?focus?.points,
-              ].fold(0.0, (m, p) => math.max(m, p.value)),
+              ].fold(0.0, (m, p) => math.max(m, p.value.abs())),
               stack?.highest(endMs - widget.window.inMilliseconds, endMs) ?? 0,
             ),
           )
         : 100.0;
     final axisLabel = widget.axisLabel ?? valueLabel;
     final labelStyle = Theme.of(context).textTheme.labelSmall!;
+    final minValue = widget.mirrored ? -maxValue : 0.0;
     // Make room for the widest y-axis label.
-    final labelWidth = [maxValue, maxValue / 2]
+    final labelWidth = [maxValue, maxValue / 2, if (widget.mirrored) minValue]
         .map((v) {
           final tp = TextPainter(
             text: TextSpan(text: axisLabel(v), style: labelStyle),
@@ -314,6 +324,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
           window: widget.window,
           newestMs: endMs,
           maxValue: maxValue,
+          minValue: minValue,
         );
         final drag = _drag;
         final hoverIndex = _hoverX == null || drag != null
@@ -588,6 +599,7 @@ class _ChartGeometry {
     required this.window,
     required this.newestMs,
     required this.maxValue,
+    this.minValue = 0,
   }) : plot = Rect.fromLTRB(
          insets.left,
          insets.top,
@@ -601,6 +613,11 @@ class _ChartGeometry {
   final int newestMs;
   final double maxValue;
 
+  /// The value at the bottom: 0, or `-maxValue` for a mirrored chart.
+  final double minValue;
+
+  double get _range => maxValue - minValue;
+
   double xFor(int timestampMs) {
     final windowMs = window.inMilliseconds;
     if (windowMs <= 0) return plot.right;
@@ -608,13 +625,14 @@ class _ChartGeometry {
   }
 
   double yFor(double value) =>
-      plot.bottom - (value / maxValue).clamp(0.0, 1.0) * plot.height;
+      plot.bottom - ((value - minValue) / _range).clamp(0.0, 1.0) * plot.height;
 
   Offset pointFor(ChartPoint p) => Offset(xFor(p.timestampMs), yFor(p.value));
 
   /// The value at pixel row [y].
-  double valueFor(double y) =>
-      plot.height <= 0 ? 0 : (plot.bottom - y) / plot.height * maxValue;
+  double valueFor(double y) => plot.height <= 0
+      ? 0
+      : minValue + (plot.bottom - y) / plot.height * _range;
 
   /// The timestamp at pixel column [x].
   int msFor(double x) {
@@ -698,10 +716,22 @@ class _AreaChartPainter extends CustomPainter {
     final gridPaint = Paint()
       ..color = colors.grid
       ..strokeWidth = 1;
+    final mirrored = geometry.minValue < 0;
     for (final fraction in const [0.0, 0.25, 0.5, 0.75, 1.0]) {
-      final value = fraction * geometry.maxValue;
+      final value =
+          geometry.minValue +
+          fraction * (geometry.maxValue - geometry.minValue);
       final y = geometry.yFor(value);
-      canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), gridPaint);
+      // A mirrored chart's zero line divides the two directions: stronger.
+      canvas.drawLine(
+        Offset(plot.left, y),
+        Offset(plot.right, y),
+        mirrored && fraction == 0.5
+            ? (Paint()
+                ..color = colors.textSecondary.withValues(alpha: 0.6)
+                ..strokeWidth = 1)
+            : gridPaint,
+      );
       if (fraction == 0.25 || fraction == 0.75) continue;
       _drawText(
         canvas,
@@ -994,6 +1024,19 @@ class _AreaChartPainter extends CustomPainter {
     final plot = geometry.plot;
     canvas.save();
     canvas.clipRect(plot.inflate(2));
+    // Filled lines first, so no area covers a line.
+    final zero = geometry.yFor(0);
+    for (final l in lines) {
+      if (!l.fill || l.points.isEmpty) continue;
+      final path = _lineThrough(l.points, plot.width)
+        ..lineTo(geometry.xFor(l.points.last.timestampMs), zero)
+        ..lineTo(geometry.xFor(l.points.first.timestampMs), zero)
+        ..close();
+      canvas.drawPath(
+        path,
+        Paint()..color = _muted(l.color).withValues(alpha: 0.18),
+      );
+    }
     for (final l in lines) {
       if (l.points.isEmpty) continue;
       final paint = Paint()
@@ -1071,6 +1114,7 @@ class _AreaChartPainter extends CustomPainter {
       old.geometry.newestMs != geometry.newestMs ||
       old.geometry.window != geometry.window ||
       old.geometry.maxValue != geometry.maxValue ||
+      old.geometry.minValue != geometry.minValue ||
       old.color != color ||
       old.colors != colors ||
       old.geometry.size != geometry.size ||
@@ -1460,10 +1504,13 @@ List<double> monotoneTangents(List<Offset> points) {
 /// One device's line in a chart with several.
 @immutable
 class ChartLine {
-  const ChartLine(this.points, this.color, {this.dash});
+  const ChartLine(this.points, this.color, {this.dash, this.fill = false});
 
   final List<ChartPoint> points;
   final Color color;
+
+  /// Fill the area between the line and zero lightly in its colour.
+  final bool fill;
 
   /// Lengths of dashes and gaps; `null` draws it solid. Tells the lines
   /// apart without relying on colour alone.
@@ -1474,10 +1521,11 @@ class ChartLine {
       other is ChartLine &&
       identical(other.points, points) &&
       other.color == color &&
+      other.fill == fill &&
       listEquals(other.dash, dash);
 
   @override
-  int get hashCode => Object.hash(points.length, color, dash?.length);
+  int get hashCode => Object.hash(points.length, color, dash?.length, fill);
 }
 
 /// Areas stacked on each other: the apps of an [AppStack] (bottom first)

@@ -51,6 +51,41 @@ These rows come from recurring user complaints in forums and reviews (see sectio
   which needs no admin rights for the user's own processes.
 - **CPU breakdown**: user vs. kernel time per process, plus system-wide **DPC/ISR time** (driver load) –
   answers "the system stutters, but no process is to blame".
+- **System logs on the timeline** (section 2.2.3): the Windows event log / the systemd journal next to the
+  charts, each entry tied to its moment.
+
+### 2.2.3 System logs on the timeline
+Goal: answer *"the network dropped at 14:32 – what did the system log say then?"* without opening the
+Event Viewer or `journalctl` and lining up timestamps by hand. The log is shown **at the same time as the
+charts**, on the same timeline, and each entry points at its moment.
+
+**Sources** (read only, nothing is written or deleted):
+
+| | Without admin | With the optional service |
+|---|---|---|
+| Windows | The `System` and `Application` event logs (`EvtQuery` for the past, `EvtSubscribe` for new entries) – readable by every user | Also `Security` and the operational channels that need elevated rights |
+| Linux | The systemd journal (`sd-journal`, falling back to `journalctl -o json`): the user's own journal; the system journal if the user is in the `systemd-journal` or `adm` group | The whole system journal |
+
+**Showing it**
+- A **log panel under the charts** (wide windows: beside them) lists the entries of the visible span, newest
+  first: time, level (icon + word, never colour alone), source (provider / unit) and the message's first line;
+  a click expands the full message, with "copy" and "look up online" for the event ID.
+- **Errors and warnings by default**; a level filter, a source filter and the fuzzy search narrow it down. The
+  panel follows the charts' span, pause and zoom – it is one more view on the shared timeline (section 2.6).
+- **Hovering a log entry** draws its moment as a solid line in every chart (like an event marker pointed at
+  from the event track) and shows each chart's value at that moment; **hovering a chart** highlights the
+  log entries near the pointer and scrolls them into view without moving the row under the mouse
+  (usability principle 1). A click on an entry pins the moment, as a click on a chart does.
+- Errors and critical entries also become **event markers** on the timeline, grouped per minute ("3 errors
+  from `Netwtw10`"), so a burst of log entries stands out next to a spike.
+
+**Rules**
+- Logs stay local (like the history) and are read, not copied wholesale: the app keeps a bounded cache of the
+  entries of the spans looked at; the history stores only the markers (time, level, source, event ID).
+- Reading is bounded per tick and runs off the UI thread (usability principle 9); a flood of entries is
+  summed up ("1,240 more warnings from …") instead of listed.
+- Missing rights are explained in place ("System journal: join the `systemd-journal` group – what does that
+  mean?") and on the Capabilities page.
 
 ### 2.2.1 Disk & storage insights
 Goal: answer *"the SSD was at 100 % for 10 s half a minute ago – who was that?"* and
@@ -203,6 +238,7 @@ down right now? Why did it stutter at 14:32?*
 | Treemap | RAM share as tile size, CPU load as colour | Memory split at the chosen moment |
 | Heatmap rows | One row per app, colour intensity = load | Recurring patterns (what starts every morning at 9) |
 | Event markers | Process starts, crashes, lags as clickable points | Finding out afterwards why it stuttered |
+| Mirrored lines | Network: each adapter's download above the zero line, its upload below, in one colour per adapter (light fill to zero) | Seeing at a glance which adapter sends or receives, and how much |
 
 Stacked areas show the **top 5 apps per resource** by default, the rest as one grey layer "Other".
 
@@ -457,6 +493,9 @@ Done:
   entry highlights that app in all charts, and the tooltip lists the stack at that moment. Live data is summed per
   app once per process list and cached; longer spans are summed per app in the Rust core from the SQLite history
   (one pass over the stored processes for all four resources). Network per app needs per-process bandwidth (ETW/eBPF).
+- **Network chart mirrored:** each adapter's download above the zero line and its upload below, one colour
+  (and dash) per adapter, live and from the history; the history stores download and upload per adapter
+  apart from now on (older history keeps one line per adapter of their sum).
 - **Comfort:** dark/light toggle (or follow the system), explorable charts (zoom, event hover), live panel, program icons, settings
   that survive a restart, layouts from phone to wide screen.
 - **Export, search, columns:** the process list and the history (system totals and per-process values over a
@@ -471,6 +510,8 @@ Open, **without admin rights** (next):
 - Automatic storage analysis (e.g. once a day at low priority), so the storage history fills without a click;
   a chart of a folder's size over the analyses.
 - Scheduled tasks as event markers.
+- System logs on the timeline (section 2.2.3): Windows event log (System, Application) and the user's /
+  readable systemd journal, shown beside the charts, hover-linked to them.
 - Mini overlay / tray widget.
 - MCP stage 2: commands that change something (end, suspend, priority), off by default and confirmed in the app;
   the storage history as a command.

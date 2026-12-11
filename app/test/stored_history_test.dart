@@ -158,6 +158,42 @@ void main() {
     expect(disk.lines, hasLength(2));
   });
 
+  testWidgets('a stored span mirrors each adapter: download up, upload down', (
+    tester,
+  ) async {
+    HistoryDeviceSeries adapter(int kind, double avg, double max) =>
+        HistoryDeviceSeries(
+          kind: kind,
+          device: 'eth0',
+          timestampsMs: Int64List.fromList([
+            for (var i = 0; i < 60; i++) now - hour + i * 60000,
+          ]),
+          avg: Float32List.fromList([for (var i = 0; i < 60; i++) avg]),
+          max: Float32List.fromList([for (var i = 0; i < 60; i++) max]),
+        );
+    history.storedDevices = [
+      adapter(8, 2048, 4096), // received
+      adapter(9, 1024, 3072), // sent
+    ];
+    await pump(tester);
+    await tester.tap(find.text('1 h'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('stat-network')));
+    await tester.pumpAndSettle();
+
+    final net = tester.widget<LiveAreaChart>(
+      find.descendant(
+        of: find.byKey(const Key('chart-network')),
+        matching: find.byType(LiveAreaChart),
+      ),
+    );
+    expect(net.mirrored, isTrue);
+    expect(net.lines, hasLength(2));
+    expect(net.lines[0].color, net.lines[1].color);
+    expect(net.lines[0].points.first.value, 2048);
+    expect(net.lines[1].points.first.value, -1024);
+  });
+
   testWidgets('history without devices keeps one line per resource', (
     tester,
   ) async {

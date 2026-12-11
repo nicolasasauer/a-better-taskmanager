@@ -315,7 +315,9 @@ pub(crate) fn stored_processes_between(
 /// One drive, adapter or GPU engine type over time.
 pub struct HistoryDeviceSeries {
     /// 0: a drive's active time (0–100); 1: an adapter's received + sent
-    /// bytes per second; 2: a GPU engine type's usage (0–100).
+    /// bytes per second (older history); 2: a GPU engine type's usage
+    /// (0–100); 8 and 9: an adapter's received and sent bytes per second
+    /// (see `DeviceKind` in `tm_core::history_store` for the others).
     pub kind: u8,
     /// The drive's or adapter's name; for a GPU engine, the GPU's id, a NUL
     /// and the engine type.

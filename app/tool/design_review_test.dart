@@ -122,6 +122,28 @@ void main() {
               // Escape at 900 px trips a debug-only semantics assertion of
               // Flutter 3.50 in this tool; the widget tests cover Escape.)
             }
+            if (wanted('network-chart')) {
+              // The network chart: each adapter's download above the zero
+              // line, its upload below.
+              await tester.tap(find.byKey(const Key('stat-network')).first);
+              await tester.pumpAndSettle();
+              final chart = find.byKey(const Key('chart-network'));
+              await tester.scrollUntilVisible(
+                chart,
+                200,
+                scrollable: find
+                    .byWidgetPredicate(
+                      (w) =>
+                          w is Scrollable &&
+                          w.axisDirection == AxisDirection.down,
+                    )
+                    .first,
+              );
+              await tester.pumpAndSettle();
+              await _snap('network-chart/$prefix');
+              await tester.tap(find.byKey(const Key('stat-network')).first);
+              await tester.pumpAndSettle();
+            }
             if (wanted('processes') || wanted('apps') || wanted('details')) {
               await _go(tester, Icons.list_alt_outlined);
               if (wanted('processes')) await _snap('processes/$prefix');

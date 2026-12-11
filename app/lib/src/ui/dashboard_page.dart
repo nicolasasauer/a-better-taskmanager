@@ -927,6 +927,7 @@ class DashboardPageState extends State<DashboardPage> {
       Color color, {
       StoredSeries? history,
       bool autoScale = false,
+      bool mirrored = false,
       double Function(double)? ceiling,
       String Function(double)? valueLabel,
       String Function(double)? axisLabel,
@@ -992,6 +993,7 @@ class DashboardPageState extends State<DashboardPage> {
         color: color,
         lineStyle: _settings.chartLineStyle,
         autoScale: autoScale,
+        mirrored: mirrored,
         ceiling: ceiling ?? niceCeiling,
         valueLabel: valueLabel,
         axisLabel: axisLabel,
@@ -1462,74 +1464,29 @@ class DashboardPageState extends State<DashboardPage> {
       (key) => key == otherDevicesKey ? l10n.otherAdapters : key,
       rate,
     );
-    // Live, with at most one adapter busy (the usual case: one connection),
-    // download and upload are two lines. With several busy, a line per
-    // adapter, and each one's download and upload in the tooltip.
-    final busyAdapters = adapterSeries
-        .where((s) => s.points.any((p) => p.value > 0))
-        .length;
-    final directions = !stored && busyAdapters <= 1;
-    if (directions && controller.network.isNotEmpty) {
-      final net = controller.network;
-      final down = ChartLine([
-        for (final p in net)
-          ChartPoint(p.timestampMs, p.receivedBytesPerSec.toDouble()),
-      ], colors.network);
-      final up = deviceLine(
-        [
-          for (final p in net)
-            ChartPoint(p.timestampMs, p.sentBytesPerSec.toDouble()),
-        ],
-        colors.network,
-        1,
-        other: colors.textSecondary,
+    // Download above the zero line, upload below it, each adapter in one
+    // colour on both sides – so who sends and who receives shows at a
+    // glance. History written before the two were stored apart keeps a
+    // line per adapter of their sum.
+    final directions = stored
+        ? window?.adapterDirections ?? AdapterDirections.empty
+        : controller.networkDirections;
+    final mirrored = !directions.isEmpty;
+    if (mirrored) {
+      (networkLines, networkEntries, networkTooltip) = _mirroredAdapters(
+        directions,
+        colors: colors,
         dark: Theme.of(context).brightness == Brightness.dark,
+        label: (key) => key == otherDevicesKey ? l10n.otherAdapters : key,
+        rate: rate,
+        endMs: endMs,
+        goneAfter: stored
+            ? math.max(150000, 3 * rangeMs ~/ maxStoredPoints)
+            : 5000,
+        removed: l10n.deviceRemoved,
+        withPeak: l10n.valueWithPeak,
+        more: l10n.devicesMore,
       );
-      networkLines = [down, up];
-      networkEntries = [
-        _DeviceEntry(
-          l10n.networkReceived,
-          down,
-          current(down.points, null, rate),
-        ),
-        _DeviceEntry(l10n.networkSent, up, current(up.points, null, rate)),
-      ];
-      networkTooltip = (ms) => switch (controller.networkAt(ms)) {
-        final n? => [
-          ChartTooltipRow(
-            l10n.networkReceived,
-            rate(n.receivedBytesPerSec.toDouble()),
-            line: down,
-          ),
-          ChartTooltipRow(
-            l10n.networkSent,
-            rate(n.sentBytesPerSec.toDouble()),
-            line: up,
-          ),
-        ],
-        null => <ChartTooltipRow>[],
-      };
-    } else if (!stored && networkTooltip != null) {
-      // A line per adapter: its row says download and upload apart.
-      final perAdapter = networkTooltip;
-      networkTooltip = (ms) {
-        final adapters = {
-          for (final a in controller.networkAt(ms)?.adapters ?? const [])
-            a.name: a,
-        };
-        return [
-          for (final r in perAdapter(ms))
-            switch (adapters[r.label]) {
-              final a? => ChartTooltipRow(
-                r.label,
-                '↓ ${rate(a.receivedBytesPerSec.toDouble())}',
-                second: '↑ ${rate(a.sentBytesPerSec.toDouble())}',
-                line: r.line,
-              ),
-              null => r,
-            },
-        ];
-      };
     }
     final gpuIds = {for (final s in engineSeries) s.key.split('\u0000').first}
       ..remove('');
@@ -1552,7 +1509,7 @@ class DashboardPageState extends State<DashboardPage> {
     // The titles say what is drawn: one line per device, or (history
     // written before devices were stored) the busiest or the sum.
     final perDrive = driveEntries.isNotEmpty;
-    final perAdapter = networkEntries.isNotEmpty && !directions;
+    final perAdapter = networkEntries.length > 1;
     final perEngine = gpuEntries.isNotEmpty;
 
     // Sensors: live from the controller, stored spans from the history.
@@ -1856,10 +1813,16 @@ class DashboardPageState extends State<DashboardPage> {
               rows: networkTooltip,
               history: window?.network ?? (stored ? StoredSeries.empty : null),
               autoScale: true,
+              mirrored: mirrored,
               ceiling: niceBytesCeiling,
               valueLabel: rate,
-              axisLabel: (v) =>
-                  l10n.perSecond(formatBytes(v.round(), locale, decimals: 0)),
+              axisLabel: (v) {
+                final r = l10n.perSecond(
+                  formatBytes(v.abs().round(), locale, decimals: 0),
+                );
+                if (!mirrored || v == 0) return r;
+                return v > 0 ? '↓ $r' : '↑ $r';
+              },
               tooltipValue: (p) {
                 final n = controller.networkAt(p.timestampMs);
                 return n == null
@@ -3905,7 +3868,7 @@ class _DeviceLegend extends StatelessWidget {
                       ),
                     ),
                     if (e.value != null) ...[
-                      const SizedBox(width: Space.xs),
+                      const SizedBox(width: Space.sm),
                       Text(
                         e.value!,
                         style: e.removed
@@ -3926,6 +3889,114 @@ class _DeviceLegend extends StatelessWidget {
 /// The look of the [index]th device line in a chart of [base] colour: a
 /// lighter or darker step of the resource's hue, and a dash pattern, so
 /// devices stay apart without colour alone.
+/// The lines, legend and tooltip of a mirrored network chart: each
+/// adapter's download above zero and its upload below, both in the
+/// adapter's colour and dash, lightly filled.
+(List<ChartLine>, List<_DeviceEntry>, List<ChartTooltipRow> Function(int))
+_mirroredAdapters(
+  AdapterDirections directions, {
+  required ChartColors colors,
+  required bool dark,
+  required String Function(String key) label,
+  required String Function(double) rate,
+  required int endMs,
+  required int goneAfter,
+  required String removed,
+  required String Function(String value, String peak) withPeak,
+  required String Function(int count) more,
+}) {
+  final lines = <ChartLine>[];
+  final entries = <_DeviceEntry>[];
+  final rows = <(String, ChartLine, DeviceSeries, DeviceSeries)>[];
+  for (final (i, down) in directions.received.indexed) {
+    final up = directions.sent[i];
+    final other = down.key == otherDevicesKey;
+    final style = deviceLine(
+      const [],
+      colors.network,
+      i,
+      other: colors.textSecondary,
+      isOther: other,
+      dark: dark,
+    );
+    final downLine = ChartLine(
+      down.points,
+      style.color,
+      dash: style.dash,
+      fill: true,
+    );
+    final upLine = ChartLine(
+      [for (final p in up.points) ChartPoint(p.timestampMs, -p.value)],
+      style.color,
+      dash: style.dash,
+      fill: true,
+    );
+    lines
+      ..add(downLine)
+      ..add(upLine);
+    ChartPoint? last(List<ChartPoint> points) {
+      for (final p in points.reversed) {
+        if (p.timestampMs <= endMs) return p;
+      }
+      return null;
+    }
+
+    final d = last(down.points), u = last(up.points);
+    final gone = d == null || d.timestampMs < endMs - goneAfter;
+    final name = label(down.key);
+    entries.add(
+      _DeviceEntry(
+        name,
+        downLine,
+        gone && !other
+            ? removed
+            : '↓ ${rate(d?.value ?? 0)}  ↑ ${rate(u?.value ?? 0)}',
+        removed: gone && !other,
+      ),
+    );
+    rows.add((name, downLine, down, up));
+  }
+
+  // The busiest first; adapters idle at that moment summed up in one row,
+  // so the values that matter stand out.
+  List<ChartTooltipRow> at(int ms) {
+    (double, double?) valueAt(DeviceSeries s) {
+      final p = nearest(s.points, ms, (p) => p.timestampMs);
+      if (p == null || (p.timestampMs - ms).abs() > goneAfter) return (0, null);
+      final peak = s.peaks == null
+          ? null
+          : nearest(s.peaks!, ms, (p) => p.timestampMs)?.value;
+      return (p.value, peak);
+    }
+
+    String format((double, double?) v) =>
+        v.$2 == null ? rate(v.$1) : withPeak(rate(v.$1), rate(v.$2!));
+    double load((double, double?) v) => math.max(v.$1, v.$2 ?? 0);
+    final values = [
+      for (final (name, line, down, up) in rows)
+        (name, line, valueAt(down), valueAt(up)),
+    ];
+    final busy = values.where((v) => load(v.$3) > 0 || load(v.$4) > 0).toList()
+      ..sort(
+        (a, b) => (load(b.$3) + load(b.$4)).compareTo(load(a.$3) + load(a.$4)),
+      );
+    final shown = busy.isEmpty ? values : busy;
+    final rest = values.length - shown.length;
+    return [
+      for (final (name, line, down, up) in shown)
+        ChartTooltipRow(
+          name,
+          '↓ ${format(down)}',
+          second: '↑ ${format(up)}',
+          line: line,
+        ),
+      if (rest > 0) ChartTooltipRow(more(rest), rate(0)),
+    ];
+  }
+
+  return (lines, entries, at);
+}
+
 ChartLine deviceLine(
   List<ChartPoint> points,
   Color base,

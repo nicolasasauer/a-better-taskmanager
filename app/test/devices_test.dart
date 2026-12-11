@@ -1,4 +1,5 @@
 import 'package:a_better_taskmanager/src/model/devices.dart';
+import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -95,5 +96,34 @@ void main() {
       expect(series.map((s) => s.key), ['b', 'd', 'e', otherDevicesKey]);
       expect(series.last.points.single.value, 2, reason: 'their highest');
     });
+  });
+
+  test('adapter directions pair download and upload by adapter', () {
+    final d = AdapterDirections.ofPoints([
+      NetworkPoint.of(1, [
+        adapter('wlan0', down: 50, up: 5),
+        adapter('eth0', down: 100, up: 10),
+      ]),
+      NetworkPoint.of(2, [adapter('eth0', down: 200, up: 20)]),
+    ]);
+    expect([for (final s in d.received) s.key], ['eth0', 'wlan0']);
+    expect([for (final s in d.sent) s.key], ['eth0', 'wlan0']);
+    expect([for (final p in d.received[0].points) p.value], [100, 200]);
+    expect([for (final p in d.sent[0].points) p.value], [10, 20]);
+    expect(d.sent[1].points.single.value, 5);
+  });
+
+  test('adapter directions fold the quiet adapters alike on both sides', () {
+    DeviceSeries s(String key, double v) =>
+        DeviceSeries(key, [ChartPoint(1, v)]);
+    // "e" is busy uploading only: it keeps its own line on both sides.
+    final d = AdapterDirections.fold(
+      [s('a', 9), s('b', 8), s('c', 1), s('d', 2), s('e', 0)],
+      [s('a', 0), s('b', 0), s('c', 0), s('d', 0), s('e', 50)],
+    );
+    expect([for (final x in d.received) x.key], ['a', 'b', 'e', '']);
+    expect([for (final x in d.sent) x.key], ['a', 'b', 'e', '']);
+    expect(d.received.last.points.single.value, 2, reason: 'c and d');
+    expect(AdapterDirections.fold(const [], const []).isEmpty, isTrue);
   });
 }

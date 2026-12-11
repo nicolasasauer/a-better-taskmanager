@@ -252,6 +252,100 @@ List<DeviceSeries> foldDevices(List<DeviceSeries> series) {
   ];
 }
 
+/// Download and upload of each adapter: [received] and [sent] hold the
+/// same keys in the same order, so an adapter keeps one colour on both
+/// sides of a mirrored chart.
+@immutable
+class AdapterDirections {
+  const AdapterDirections(this.received, this.sent);
+
+  static const empty = AdapterDirections([], []);
+
+  final List<DeviceSeries> received;
+  final List<DeviceSeries> sent;
+
+  bool get isEmpty => received.isEmpty;
+
+  /// Each adapter's download and upload in [points] (live readings).
+  static AdapterDirections ofPoints(List<NetworkPoint> points) {
+    final received = <String, List<ChartPoint>>{};
+    final sent = <String, List<ChartPoint>>{};
+    for (final p in points) {
+      for (final a in p.adapters) {
+        (received[a.name] ??= []).add(
+          ChartPoint(p.timestampMs, a.receivedBytesPerSec.toDouble()),
+        );
+        (sent[a.name] ??= []).add(
+          ChartPoint(p.timestampMs, a.sentBytesPerSec.toDouble()),
+        );
+      }
+    }
+    final keys = received.keys.toList()..sort();
+    return fold(
+      [for (final k in keys) DeviceSeries(k, received[k]!)],
+      [for (final k in keys) DeviceSeries(k, sent[k]!)],
+    );
+  }
+
+  /// [received] and [sent] (each sorted by key) paired by adapter, with at
+  /// most [maxDeviceLines] adapters: the busiest (by their peak in either
+  /// direction) keep their own, the rest share one [otherDevicesKey] line
+  /// per direction, as [foldDevices] does.
+  static AdapterDirections fold(
+    List<DeviceSeries> received,
+    List<DeviceSeries> sent,
+  ) {
+    final down = {for (final s in received) s.key: s};
+    final up = {for (final s in sent) s.key: s};
+    final keys = {...down.keys, ...up.keys}.toList()..sort();
+    if (keys.isEmpty) return empty;
+    DeviceSeries none(String key) => DeviceSeries(key, const []);
+    if (keys.length <= maxDeviceLines) {
+      return AdapterDirections(
+        [for (final k in keys) down[k] ?? none(k)],
+        [for (final k in keys) up[k] ?? none(k)],
+      );
+    }
+    double peakOf(DeviceSeries? s) => s == null
+        ? 0
+        : (s.peaks ?? s.points).fold(0.0, (m, p) => math.max(m, p.value));
+    double busiest(String k) => math.max(peakOf(down[k]), peakOf(up[k]));
+    final kept =
+        (keys.toList()..sort((a, b) => busiest(b).compareTo(busiest(a))))
+            .take(maxDeviceLines - 1)
+            .toSet();
+    DeviceSeries rest(Map<String, DeviceSeries> byKey) {
+      final highest = <int, double>{};
+      for (final MapEntry(:key, :value) in byKey.entries) {
+        if (kept.contains(key)) continue;
+        for (final p in value.points) {
+          highest[p.timestampMs] = math.max(
+            highest[p.timestampMs] ?? 0,
+            p.value,
+          );
+        }
+      }
+      final times = highest.keys.toList()..sort();
+      return DeviceSeries(otherDevicesKey, [
+        for (final t in times) ChartPoint(t, highest[t]!),
+      ]);
+    }
+
+    return AdapterDirections(
+      [
+        for (final k in keys)
+          if (kept.contains(k)) down[k] ?? none(k),
+        rest(down),
+      ],
+      [
+        for (final k in keys)
+          if (kept.contains(k)) up[k] ?? none(k),
+        rest(up),
+      ],
+    );
+  }
+}
+
 /// Key of [engine]'s line on [gpu]: the GPU's id and the engine type.
 String gpuEngineKey(GpuSample gpu, GpuEngineType engine) =>
     '${gpu.id}\u0000${engine.name}';

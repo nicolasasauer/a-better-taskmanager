@@ -1147,11 +1147,27 @@ void main() {
       scrollable: _page,
     );
     await _open(tester, 'stat-network');
-    // One adapter busy: download and upload as two lines.
-    expect(find.text('Network (per adapter)'), findsNothing);
-    expect(legendOf('chart-network', 'Received'), findsOneWidget);
-    expect(legendOf('chart-network', 'Sent'), findsOneWidget);
-    expect(legendOf('chart-network', '512.0 KB/s'), findsOneWidget);
+    // Each adapter in one colour: download above the zero line, upload
+    // below; the legend names both directions.
+    expect(find.text('Network (per adapter)'), findsOneWidget);
+    expect(legendOf('chart-network', 'Ethernet'), findsOneWidget);
+    expect(
+      legendOf('chart-network', '↓ 2.0 MB/s  ↑ 512.0 KB/s'),
+      findsOneWidget,
+    );
+    final chart = tester.widget<LiveAreaChart>(
+      find.descendant(
+        of: find.byKey(const Key('chart-network')),
+        matching: find.byType(LiveAreaChart),
+      ),
+    );
+    expect(chart.mirrored, isTrue);
+    expect(chart.lines, hasLength(4), reason: 'two adapters, two directions');
+    expect(chart.lines[0].color, chart.lines[1].color, reason: 'one colour');
+    expect(chart.lines[0].points.last.value, 2 << 20);
+    expect(chart.lines[1].points.last.value, -(512 << 10), reason: 'below');
+    expect(chart.axisLabel!(1048576.0), '↓ 1 MB/s');
+    expect(chart.axisLabel!(-1048576.0), '↑ 1 MB/s');
 
     final net = tester.getRect(find.byKey(const Key('chart-network')));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -1168,13 +1184,13 @@ void main() {
     Finder inRows(String text) =>
         find.descendant(of: rows, matching: find.text(text));
     await point();
-    expect(inRows('Received'), findsOneWidget);
-    expect(inRows('2.0 MB/s'), findsOneWidget);
-    expect(inRows('Sent'), findsOneWidget);
-    expect(inRows('512.0 KB/s'), findsOneWidget);
+    expect(inRows('Ethernet'), findsOneWidget);
+    expect(inRows('↓ 2.0 MB/s'), findsOneWidget);
+    expect(inRows('↑ 512.0 KB/s'), findsOneWidget);
+    expect(inRows('1 more'), findsOneWidget, reason: 'the idle adapter');
 
-    // Several busy: a line per adapter, each row with both directions,
-    // the idle ones summed up.
+    // Several busy: a row per busy adapter with both directions, the idle
+    // ones summed up.
     stream.add(
       sample(
         t: 2000,
@@ -1186,8 +1202,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Network (per adapter)'), findsOneWidget);
-    expect(legendOf('chart-network', 'Ethernet'), findsOneWidget);
     await point();
     expect(inRows('Ethernet'), findsOneWidget);
     expect(inRows('↓ 2.0 MB/s'), findsOneWidget);

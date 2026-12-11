@@ -25,7 +25,11 @@ use crate::{
 pub struct Collector {
     system: System,
     process_interval: Duration,
+    /// When the last process refresh actually started, for the rates.
     last_process_refresh: Option<Instant>,
+    /// When the last process refresh was due: the grid the next ones are
+    /// scheduled on (see [`process_schedule`]).
+    process_due: Option<Instant>,
     paging: PagingReader,
     /// Page file usage from the last paging reading (Windows), 0–100.
     page_file_usage: Option<f32>,
@@ -56,6 +60,7 @@ impl Collector {
             system,
             process_interval: crate::DEFAULT_PROCESS_INTERVAL,
             last_process_refresh: None,
+            process_due: None,
             paging: PagingReader::new(),
             page_file_usage: None,
             drives: DriveReader::new(),
@@ -81,13 +86,11 @@ impl Collector {
         self.system.refresh_cpu_usage();
         self.system.refresh_memory();
 
-        // A tick a little early (timer jitter, the time the last refresh
-        // took) still counts: sampling on a grid of the process interval
-        // must give a list on every tick, not on every other one.
-        let slack = (crate::MIN_SAMPLE_INTERVAL / 2).min(self.process_interval / 2);
-        let processes_due = self
-            .last_process_refresh
-            .is_none_or(|t| t.elapsed() + slack >= self.process_interval);
+        let due = process_schedule(Instant::now(), self.process_due, self.process_interval);
+        let processes_due = due.is_some();
+        if due.is_some() {
+            self.process_due = due;
+        }
         let mut processes = processes_due.then(|| self.refresh_processes());
         let gpu = processes_due.then(|| self.gpus.read());
         if let (Some(list), Some(gpu)) = (&mut processes, &gpu) {
@@ -208,6 +211,32 @@ impl Collector {
     }
 }
 
+/// Whether a process refresh is due `now`, given when the last one was due
+/// (`last_due`): the time it is counted as due, or `None` if it isn't.
+///
+/// Refreshes are scheduled on a grid of `interval`, not from when the last
+/// one actually ran: a tick that ran late (timer jitter, a slow refresh
+/// that overran the tick) must not make the next, punctual tick look early
+/// and leave it without a list. A tick a little early (up to half a tick,
+/// at most half the interval) still counts. Fallen behind by more than an
+/// interval (a suspended computer), the grid starts again from now instead
+/// of refreshing on every tick to catch up.
+fn process_schedule(
+    now: Instant,
+    last_due: Option<Instant>,
+    interval: Duration,
+) -> Option<Instant> {
+    let Some(last_due) = last_due else {
+        return Some(now);
+    };
+    let slack = (crate::MIN_SAMPLE_INTERVAL / 2).min(interval / 2);
+    let next = last_due + interval;
+    if now + slack < next {
+        return None;
+    }
+    Some(if now > next + interval { now } else { next })
+}
+
 /// Our GPU reading per process (busiest engine, all engine types) where
 /// the GPUs report engine use. Without a GPU, or one without engine figures
 /// (NVIDIA, nouveau, radeon on Linux), nothing is known about processes:
@@ -322,17 +351,20 @@ mod tests {
 
     /// A refresh that takes a good part of the tick (thousands of
     /// processes, a slow machine; the macOS CI runner at 200 ms ticks): the
-    /// next tick is still due, as the time counts from the refresh's start.
+    /// next tick is still due, as refreshes are scheduled on a grid.
     #[test]
     fn a_list_on_every_tick_when_the_refresh_takes_most_of_a_tick() {
         let mut c = Collector::new().expect("collector should initialise");
         c.set_process_interval(Duration::ZERO);
         let _ = c.sample();
-        let started = Instant::now();
+        // The slowest of a few refreshes: a busy runner varies a lot, and an
+        // average left the step shorter than many single refreshes.
+        let mut refresh = Duration::ZERO;
         for _ in 0..5 {
+            let started = Instant::now();
             let _ = c.sample();
+            refresh = refresh.max(started.elapsed());
         }
-        let refresh = started.elapsed() / 5;
         // Longer than a refresh, but by less than the slack (half a tick).
         let step = refresh * 3 / 2;
         c.set_process_interval(step);
@@ -347,6 +379,59 @@ mod tests {
         assert!(
             lists >= 9,
             "{lists} of 10 ticks of {step:?} had a process list"
+        );
+    }
+
+    /// One tick that runs late must not cost the next, punctual tick its
+    /// list (it used to count from when the late refresh ran).
+    #[test]
+    fn a_late_tick_does_not_cost_the_next_one_its_list() {
+        let mut c = Collector::new().expect("collector should initialise");
+        let step = Duration::from_millis(200);
+        c.set_process_interval(step);
+        let _ = c.sample();
+        let mut next = Instant::now();
+        let mut lists = Vec::new();
+        for i in 0..4 {
+            next += step;
+            // The second tick wakes 80 ms late: more than the slack.
+            let late = if i == 1 {
+                Duration::from_millis(80)
+            } else {
+                Duration::ZERO
+            };
+            std::thread::sleep((next + late).saturating_duration_since(Instant::now()));
+            lists.push(c.sample().processes.is_some());
+        }
+        assert_eq!(lists, [true; 4], "a list on every tick");
+    }
+
+    #[test]
+    fn refreshes_are_scheduled_on_a_grid() {
+        let t0 = Instant::now();
+        let ms = Duration::from_millis;
+        let second = Duration::from_secs(1);
+        assert_eq!(process_schedule(t0, None, second), Some(t0), "first");
+        // Not yet; a little early (within 50 ms) counts on the grid.
+        assert_eq!(process_schedule(t0 + ms(900), Some(t0), second), None);
+        assert_eq!(
+            process_schedule(t0 + ms(960), Some(t0), second),
+            Some(t0 + second)
+        );
+        // Late: still counted at its grid point, so the next punctual tick
+        // is due.
+        let late = process_schedule(t0 + ms(1300), Some(t0), second).unwrap();
+        assert_eq!(late, t0 + second);
+        assert!(process_schedule(t0 + ms(2000), Some(late), second).is_some());
+        // Behind by more than an interval: start again from now.
+        assert_eq!(
+            process_schedule(t0 + ms(3500), Some(t0), second),
+            Some(t0 + ms(3500))
+        );
+        // A zero interval refreshes every time.
+        assert_eq!(
+            process_schedule(t0 + ms(1), Some(t0), Duration::ZERO),
+            Some(t0 + ms(1))
         );
     }
 

@@ -771,13 +771,59 @@ class DashboardPageState extends State<DashboardPage> {
       // Ask the history again only when the window has moved by a span,
       // and at most every few seconds while live.
       final step = math.max(live ? 5000 : 1000, rangeMs ~/ maxStoredPoints);
-      endMs = endMs ~/ step * step;
-      final key = (span, endMs);
+      final readTo = endMs ~/ step * step;
+      final key = (span, readTo);
       if (_requested != key) {
         _requested = key;
         WidgetsBinding.instance.addPostFrameCallback((_) => _load(key));
       }
+      // While live, the charts still end now: the samples in memory carry
+      // them on from where the history was read (see [tailed]). Standing
+      // still, they end where the history was read.
+      if (!live) endMs = readTo;
     }
+    // A stored series carried on live from memory, so the charts scroll and
+    // their marker shows the current reading at the sampling rate.
+    final tailFrom = stored && live ? window?.toMs : null;
+    StoredSeries? tailed(StoredSeries? history, List<ChartPoint> live) =>
+        history == null || tailFrom == null
+        ? history
+        : withLiveTail(
+            history,
+            live,
+            cutMs: tailFrom,
+            spanMs: rangeMs ~/ maxStoredPoints,
+          );
+    // The newest reading of each chart's series, asked for on every sample
+    // while live: long spans are rebuilt only about once a second (see
+    // `redrawInterval`), but their marker and value follow every sample.
+    ChartPoint? lastOf(List<ChartPoint> l) => l.isEmpty ? null : l.last;
+    ChartPoint? Function()? newestOf(OverviewChart which) => !live
+        ? null
+        : switch (which) {
+            OverviewChart.cpu => () => lastOf(controller.cpu),
+            OverviewChart.memory => () => lastOf(controller.memory),
+            OverviewChart.diskActive => () => lastOf(controller.driveChart),
+            OverviewChart.disk => () => lastOf(controller.disk),
+            OverviewChart.network => () => lastOf(controller.networkChart),
+            OverviewChart.gpu => () => lastOf(controller.gpuChart),
+            // Stored spans chart what was paged out only.
+            OverviewChart.paging when stored => () {
+              final p = controller.paging.lastOrNull;
+              return p == null
+                  ? null
+                  : ChartPoint(p.timestampMs, p.outBytesPerSec.toDouble());
+            },
+            OverviewChart.paging => () => lastOf(controller.pagingChart),
+            OverviewChart.swap => () => lastOf(controller.swap),
+            OverviewChart.temperature => () => lastOf(
+              controller.temperatureChart,
+            ),
+            OverviewChart.clock => () => lastOf(controller.clockChart),
+            OverviewChart.fans => () => lastOf(controller.fanChart),
+            OverviewChart.battery => () => lastOf(controller.batteryChart),
+          };
+
     // Spans that reach back days show the weekday too.
     String clock(int ms) =>
         stored ? formatDayTime(ms, locale) : formatClockTime(ms, locale);
@@ -890,6 +936,7 @@ class DashboardPageState extends State<DashboardPage> {
       ChartStack? stack,
       List<ChartPoint>? stackTotal,
     }) {
+      history = tailed(history, points);
       final format = valueLabel ?? (v) => formatPercent(v, locale);
       // The processes behind the chart, listed in its tooltip.
       final metric = switch (which) {
@@ -932,6 +979,8 @@ class DashboardPageState extends State<DashboardPage> {
         focus = ChartLine(series, ProcessColors.of(context, focused));
       }
       return LiveAreaChart(
+        newest: newestOf(which),
+        newestTick: controller,
         lines: lines,
         focus: focus,
         stack: stack,
@@ -1267,12 +1316,20 @@ class DashboardPageState extends State<DashboardPage> {
       StoredSeries? history,
       String Function(double) format,
     ) {
-      final points = history?.average ?? live;
+      final points = tailed(history, live)?.average ?? live;
       for (final p in points.reversed) {
         if (p.timestampMs <= endMs) return format(p.value);
       }
       return null;
     }
+
+    // [current] with its format, so the header can follow the newest
+    // sample between rebuilds (see [newestOf]).
+    (String?, String Function(double))? reading(
+      List<ChartPoint> live,
+      StoredSeries? history,
+      String Function(double) format,
+    ) => (current(live, history, format), format);
 
     String percent(double v) => formatPercent(v, locale);
     String bytes(double v) => formatBytes(v.round(), locale);
@@ -1570,6 +1627,14 @@ class DashboardPageState extends State<DashboardPage> {
       (key) => sensorLabels[key] ?? l10n.batteryTitle,
       percent,
     );
+    // The history keeps what was paged out only, so a stored span is
+    // carried on with that part of the samples in memory.
+    final pagingLive = stored
+        ? [
+            for (final p in controller.paging)
+              ChartPoint(p.timestampMs, p.outBytesPerSec.toDouble()),
+          ]
+        : controller.pagingChart;
     final storedClock = stored
         ? storedMaxOf([
             for (final s in clockSeries)
@@ -1602,7 +1667,7 @@ class DashboardPageState extends State<DashboardPage> {
       required String title,
       required Color color,
       required Widget chart,
-      String? value,
+      (String?, String Function(double))? value,
       String? tooltip,
       List<_DeviceEntry> devices = const [],
       Widget? action,
@@ -1626,7 +1691,17 @@ class DashboardPageState extends State<DashboardPage> {
             fit: fit,
             title: title,
             // With a line per device, the legend names each one's value.
-            value: devices.length > 1 ? null : value,
+            value: devices.length > 1 ? null : value?.$1,
+            liveValue: switch ((newestOf(which), value)) {
+              (final newest?, (final text, final format)?)
+                  when devices.length <= 1 =>
+                () => switch (newest()) {
+                  final p? => format(p.value),
+                  null => text,
+                },
+              _ => null,
+            },
+            valueTick: controller,
             devices: devices,
             tooltip: tooltip,
             legend: legend,
@@ -1654,7 +1729,7 @@ class DashboardPageState extends State<DashboardPage> {
         OverviewChart.cpu,
         chartCard(
           OverviewChart.cpu,
-          value: current(controller.cpu, window?.cpu, percent),
+          value: reading(controller.cpu, window?.cpu, percent),
           title: l10n.cpuUsageTitle,
           color: colors.cpu,
           fit: perCore && !stored,
@@ -1688,7 +1763,7 @@ class DashboardPageState extends State<DashboardPage> {
         OverviewChart.memory,
         chartCard(
           OverviewChart.memory,
-          value: current(
+          value: reading(
             controller.memory,
             window?.memory,
             (v) => bytes(v / 100 * latest.memoryTotalBytes),
@@ -1715,7 +1790,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.diskActive,
           chartCard(
             OverviewChart.diskActive,
-            value: current(controller.driveChart, window?.diskActive, percent),
+            value: reading(controller.driveChart, window?.diskActive, percent),
             title: perDrive
                 ? l10n.diskActivePerDriveTitle
                 : l10n.diskActiveTitle,
@@ -1744,7 +1819,7 @@ class DashboardPageState extends State<DashboardPage> {
         OverviewChart.disk,
         chartCard(
           OverviewChart.disk,
-          value: current(controller.disk, window?.disk, rate),
+          value: reading(controller.disk, window?.disk, rate),
           title: l10n.diskActivityTitle,
           color: colors.disk,
           byApp: true,
@@ -1769,7 +1844,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.network,
           chartCard(
             OverviewChart.network,
-            value: current(controller.networkChart, window?.network, rate),
+            value: reading(controller.networkChart, window?.network, rate),
             title: perAdapter ? l10n.networkPerAdapterTitle : l10n.networkTitle,
             color: colors.network,
             devices: networkEntries,
@@ -1801,7 +1876,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.gpu,
           chartCard(
             OverviewChart.gpu,
-            value: current(controller.gpuChart, window?.gpu, percent),
+            value: reading(controller.gpuChart, window?.gpu, percent),
             title: perEngine ? l10n.gpuPerEngineTitle : l10n.gpuUsageTitle,
             tooltip: l10n.gpuUsageHint,
             color: colors.gpu,
@@ -1837,12 +1912,12 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.paging,
           chartCard(
             OverviewChart.paging,
-            value: current(controller.pagingChart, window?.paging, rate),
+            value: reading(pagingLive, window?.paging, rate),
             title: l10n.pagingTitle,
             color: colors.memory,
             chart: chart(
               OverviewChart.paging,
-              controller.pagingChart,
+              pagingLive,
               colors.memory,
               history: window?.paging ?? (stored ? StoredSeries.empty : null),
               autoScale: true,
@@ -1867,7 +1942,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.swap,
           chartCard(
             OverviewChart.swap,
-            value: current(controller.swap, window?.swap, bytes),
+            value: reading(controller.swap, window?.swap, bytes),
             title: windows ? l10n.pageFileChartTitle : l10n.swapChartTitle,
             tooltip: windows ? l10n.pageFileChartHint : l10n.swapChartHint,
             color: colors.memory,
@@ -1891,7 +1966,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.temperature,
           chartCard(
             OverviewChart.temperature,
-            value: current(
+            value: reading(
               controller.temperatureChart,
               stored ? storedMaxOf(window?.temperatures ?? const []) : null,
               celsius,
@@ -1919,7 +1994,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.clock,
           chartCard(
             OverviewChart.clock,
-            value: current(controller.clockChart, storedClock, mhz),
+            value: reading(controller.clockChart, storedClock, mhz),
             title: l10n.clockTitle,
             tooltip: l10n.clockHint,
             color: colors.sensors,
@@ -1941,7 +2016,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.fans,
           chartCard(
             OverviewChart.fans,
-            value: current(
+            value: reading(
               controller.fanChart,
               stored ? storedMaxOf(window?.fans ?? const []) : null,
               rpm,
@@ -1967,7 +2042,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.battery,
           chartCard(
             OverviewChart.battery,
-            value: current(controller.batteryChart, storedBattery, percent),
+            value: reading(controller.batteryChart, storedBattery, percent),
             title: l10n.batteryTitle,
             tooltip: l10n.batteryHint,
             color: colors.sensors,
@@ -3638,6 +3713,8 @@ class _ChartCard extends StatelessWidget {
     required this.title,
     required this.child,
     this.value,
+    this.liveValue,
+    this.valueTick,
     this.devices = const [],
     this.tooltip,
     this.legend,
@@ -3662,6 +3739,11 @@ class _ChartCard extends StatelessWidget {
   /// The value at the right edge of the chart, beside the title.
   final String? value;
 
+  /// The value now, asked for again on every [valueTick] (each sample)
+  /// without rebuilding the card; [value] where `null`.
+  final String? Function()? liveValue;
+  final Listenable? valueTick;
+
   /// The devices the chart shows, as a legend under the title.
   final List<_DeviceEntry> devices;
 
@@ -3682,16 +3764,29 @@ class _ChartCard extends StatelessWidget {
     // height whose right part never moves (L2). Legends go below, on rows
     // of their own, so a legend that comes with a longer span can't push
     // anything aside or overflow in German (T2).
+    // The value follows every sample through [liveValue], without
+    // rebuilding the card.
+    final liveValue = this.liveValue;
+    final tick = valueTick;
+    Widget valueText(String v) => ValueText(
+      v,
+      key: const Key('chart-value'),
+      style: AppText.value(context),
+    );
     final header = PanelHeader(
       title: title,
       info: tooltip,
       trailing: [
-        if (value != null)
-          ValueText(
-            value!,
-            key: const Key('chart-value'),
-            style: AppText.value(context),
-          ),
+        if (liveValue != null && tick != null)
+          ListenableBuilder(
+            listenable: tick,
+            builder: (context, _) => switch (liveValue()) {
+              final v? => valueText(v),
+              null => const SizedBox.shrink(),
+            },
+          )
+        else if (value != null)
+          valueText(value!),
         ?action,
       ],
     );

@@ -516,7 +516,11 @@ Done:
 - **The moment's popover can be moved:** dragged with the mouse by its grip on top (or anywhere on it), e.g.
   to see the chart beneath; it stays inside the window, and the next moment opens at its click again.
 - **The disk flow holds still under the mouse,** at the moment it showed (its title then names the time), so
-  its bands and boxes don't move away while one is read or clicked; leaving it goes back to now.
+  its bands and boxes don't move away while one is read or clicked; the charts hold still with it, the status
+  line says why, and every chart marks its moment. Leaving it goes back to now.
+- **One moment in every chart:** pointing at a chart draws a thin line at the same moment in all the others.
+- **Missing sensors lead to their explanation:** "Why? What works on this computer" under the sensors opens
+  that page.
 - **Compare processes over time:** process rows dragged into "Compare" at the bottom of the live panel (or
   "Compare over time" in a process's menu, for keyboard and narrow windows) are followed side by side, one
   line per app (its processes added up, in the app's colour and its own dash), a small chart per resource

@@ -502,7 +502,8 @@ void revealWhenBuilt(GlobalKey key, {Duration delay = Duration.zero}) {
 /// [active]: a soft ring in the accent colour pulses out of it a few times,
 /// then stops – a reminder, not a distraction. It pulses again when
 /// [active] turns on or [restart] changes. With "reduce motion" the ring
-/// just stays. The ring is painted around [child], so nothing moves.
+/// just stays. The ring is painted around [child] in the controls' shape, so
+/// nothing moves.
 class PauseReminder extends StatefulWidget {
   const PauseReminder({
     super.key,
@@ -559,6 +560,8 @@ class _PauseReminderState extends State<PauseReminder>
     if (!widget.active) return widget.child;
     final accent = Theme.of(context).colorScheme.primary;
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    // The shape of the controls, so the ring hugs the button.
+    final radius = BorderRadius.circular(Radii.md);
     return AnimatedBuilder(
       animation: _pulse,
       child: widget.child,
@@ -572,19 +575,20 @@ class _PauseReminderState extends State<PauseReminder>
         return DecoratedBox(
           key: const Key('pause-reminder'),
           decoration: ShapeDecoration(
-            shape: const StadiumBorder(),
+            shape: RoundedRectangleBorder(borderRadius: radius),
             shadows: [
               BoxShadow(
                 color: accent.withValues(alpha: 0.5 * wave),
-                blurRadius: 4 + 10 * wave,
-                spreadRadius: 1 + 4 * wave,
+                blurRadius: 2 + 6 * wave,
+                spreadRadius: 3 * wave,
               ),
             ],
           ),
           child: DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: ShapeDecoration(
-              shape: StadiumBorder(
+              shape: RoundedRectangleBorder(
+                borderRadius: radius,
                 side: BorderSide(
                   color: accent.withValues(alpha: 0.35 + 0.4 * wave),
                   width: 2,

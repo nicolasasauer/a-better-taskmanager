@@ -90,6 +90,7 @@ class DashboardPage extends StatefulWidget {
     this.settings,
     this.history,
     this.onOpenProcesses,
+    this.onOpenCapabilities,
     this.onOpenProcess,
     this.summarizeStatus,
     this.systemLog,
@@ -109,6 +110,9 @@ class DashboardPage extends StatefulWidget {
 
   /// Opens the process list (from the processes tile).
   final VoidCallback? onOpenProcesses;
+
+  /// Opens "What works on this computer" (e.g. why sensors are missing).
+  final VoidCallback? onOpenCapabilities;
 
   /// The history on disk, for the longer time spans.
   final HistoryService? history;
@@ -354,6 +358,33 @@ class DashboardPageState extends State<DashboardPage> {
   /// The moment the disk flow stands still at while the mouse is on it, so
   /// its bands don't move away under the pointer.
   int? _flowHeldMs;
+
+  /// The charts stand still because the mouse is on the disk flow (not on
+  /// a chart): the status line says so.
+  bool _heldByFlow = false;
+
+  /// The mouse came onto the disk flow: it holds the moment it shows, the
+  /// charts stand still with it (when live), and every chart marks it.
+  void _holdFlow(int ms) {
+    setState(() {
+      _flowHeldMs = ms;
+      if (_endMs == null && _heldMs == null) {
+        _heldMs = controller.latest?.timestampMs;
+        _heldByFlow = true;
+      }
+    });
+    _chartPointMs.value = ms;
+  }
+
+  /// The mouse left the disk flow: back to what was shown before.
+  void _releaseFlow() {
+    setState(() {
+      _flowHeldMs = null;
+      if (_heldByFlow) _heldMs = null;
+      _heldByFlow = false;
+    });
+    if (_flowHoverMs == null) _chartPointMs.value = null;
+  }
 
   /// Closes the busiest processes of the selected moment. Returns whether
   /// there was one to close (for Escape).
@@ -1056,6 +1087,8 @@ class DashboardPageState extends State<DashboardPage> {
         selectedMs: _selectedMs,
         markers: markers,
         highlightedMarkers: highlighted,
+        // The moment pointed at in another chart or held in the disk flow.
+        pointedMs: _chartPointMs,
         markerLabel: markerLabel,
         onSelect: (ms) => _select(ms, which),
         hoverDetail: metric == null
@@ -2175,6 +2208,7 @@ class DashboardPageState extends State<DashboardPage> {
               ? controller.sensorsAt(endMs)?.sensors ?? sensors
               : sensors,
           color: colors.sensors,
+          onOpenCapabilities: widget.onOpenCapabilities,
         ),
     ];
 
@@ -2302,6 +2336,7 @@ class DashboardPageState extends State<DashboardPage> {
               live: !paused,
               pausedAt: paused ? clock(endMs) : null,
               held: held,
+              heldByFlow: _heldByFlow,
               zoomedTo: _zoom == null
                   ? null
                   : l10n.zoomedTo(clock(endMs - rangeMs), clock(endMs)),
@@ -2409,16 +2444,15 @@ class DashboardPageState extends State<DashboardPage> {
               MouseRegion(
                 // Holds still while the mouse is on it, at the moment it
                 // showed then.
-                onEnter: (_) => setState(
-                  () => _flowHeldMs =
-                      _flowHoverMs ??
+                onEnter: (_) => _holdFlow(
+                  _flowHoverMs ??
                       (_selectedChart == OverviewChart.disk ||
                               _selectedChart == OverviewChart.diskActive
                           ? _selectedMs
                           : null) ??
                       (paused ? endMs : newestMs),
                 ),
-                onExit: (_) => setState(() => _flowHeldMs = null),
+                onExit: (_) => _releaseFlow(),
                 child: _diskFlowCard(
                   drives: drives,
                   processes: processes,
@@ -2715,6 +2749,7 @@ class _TimelineBar extends StatelessWidget {
     required this.live,
     required this.pausedAt,
     this.held = false,
+    this.heldByFlow = false,
     required this.onTogglePause,
     this.pauseReminder = 0,
     required this.slider,
@@ -2750,6 +2785,9 @@ class _TimelineBar extends StatelessWidget {
 
   /// The charts stand still while the mouse is over one.
   final bool held;
+
+  /// They stand still because the mouse is on the disk flow.
+  final bool heldByFlow;
   final VoidCallback onTogglePause;
 
   /// Changes when the live button should draw attention to itself again
@@ -2853,7 +2891,7 @@ class _TimelineBar extends StatelessWidget {
                   : pausedAt != null
                   ? l10n.pausedAt(pausedAt!)
                   : held
-                  ? l10n.heldStatus
+                  ? (heldByFlow ? l10n.heldByFlowStatus : l10n.heldStatus)
                   : hintHidden
                   ? l10n.liveStatus
                   // Touch screens have no mouse wheel (design review O10).

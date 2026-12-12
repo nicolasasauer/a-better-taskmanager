@@ -5547,6 +5547,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drag to move it aside'**
   String get popoverDragHint;
+
+  /// No description provided for @heldByFlowStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Holding still while the mouse is on the disk flow – still recording; the line in the charts marks its moment'**
+  String get heldByFlowStatus;
+
+  /// No description provided for @sensorsNotReportedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reported by this computer: {list}.'**
+  String sensorsNotReportedShort(String list);
+
+  /// Link under the missing sensors to the capabilities page
+  ///
+  /// In en, this message translates to:
+  /// **'Why? {page}'**
+  String sensorsWhyLink(String page);
 }
 
 class _AppLocalizationsDelegate

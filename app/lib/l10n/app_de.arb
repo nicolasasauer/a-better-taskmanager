@@ -907,5 +907,8 @@
   "compareRemove": "{app} aus dem Vergleich entfernen",
   "compareHeldAt": "Angehalten bei {time}, solange die Maus auf einem Diagramm ist – Aufzeichnung läuft weiter",
   "compareAdded": "{app} ist im Vergleich",
-  "popoverDragHint": "Ziehen, um es zur Seite zu schieben"
+  "popoverDragHint": "Ziehen, um es zur Seite zu schieben",
+  "heldByFlowStatus": "Angehalten, solange die Maus auf dem Datenträgerfluss ist – Aufzeichnung läuft weiter; die Linie in den Diagrammen zeigt seinen Moment",
+  "sensorsNotReportedShort": "Von diesem Computer nicht gemeldet: {list}.",
+  "sensorsWhyLink": "Warum? {page}"
 }

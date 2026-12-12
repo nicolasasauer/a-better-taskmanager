@@ -160,6 +160,47 @@ void main() {
           await _snap('paused-rest/$prefix');
           await tester.tap(find.byKey(const Key('pause-toggle')));
           await tester.pumpAndSettle();
+          // The disk flow under the mouse: the charts hold still with it
+          // and mark its moment.
+          await tester.tap(find.byKey(const Key('stat-disk')).first);
+          await tester.pumpAndSettle();
+          // Tall enough for the disk charts and the flow below them.
+          tester.view.physicalSize = const Size(1440, 1500);
+          await tester.pumpAndSettle();
+          final flow = find.byKey(const Key('disk-flow'));
+          await tester.scrollUntilVisible(
+            flow,
+            200,
+            scrollable: find
+                .byWidgetPredicate(
+                  (w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                )
+                .first,
+          );
+          // The disk charts at the top, the flow below them.
+          await tester.ensureVisible(find.byKey(const Key('chart-diskActive')));
+          await tester.pumpAndSettle();
+          // One mouse for all the pointing below (a second one on the
+          // same device trips the mouse tracker).
+          final hover = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await hover.addPointer(location: Offset.zero);
+          await hover.moveTo(
+            tester.getRect(flow).topCenter + const Offset(0, 40),
+          );
+          await tester.pumpAndSettle();
+          await _snap('flow-held/$prefix');
+          await hover.moveTo(Offset.zero);
+          tester.view.physicalSize = _widths['wide']!;
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.byKey(const Key('stat-disk'), skipOffstage: false).first,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('stat-disk')).first);
+          await tester.pumpAndSettle();
           // A moment's details, dragged aside by their handle.
           await _selectBuild(tester);
           await tester.drag(
@@ -175,10 +216,7 @@ void main() {
           await _snap('compare/$prefix');
           await tester.tap(find.byKey(const Key('compare-chart-cpu')));
           await tester.pumpAndSettle();
-          final mouse = await tester.createGesture(
-            kind: PointerDeviceKind.mouse,
-          );
-          await mouse.addPointer(location: Offset.zero);
+          final mouse = hover;
           final chart = tester.getRect(
             find.byKey(const Key('compare-large-cpu')),
           );

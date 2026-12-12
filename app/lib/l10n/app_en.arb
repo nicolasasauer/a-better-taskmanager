@@ -3438,5 +3438,23 @@
       }
     }
   },
-  "popoverDragHint": "Drag to move it aside"
+  "popoverDragHint": "Drag to move it aside",
+  "heldByFlowStatus": "Holding still while the mouse is on the disk flow – still recording; the line in the charts marks its moment",
+  "sensorsNotReportedShort": "Not reported by this computer: {list}.",
+  "@sensorsNotReportedShort": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "sensorsWhyLink": "Why? {page}",
+  "@sensorsWhyLink": {
+    "description": "Link under the missing sensors to the capabilities page",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  }
 }

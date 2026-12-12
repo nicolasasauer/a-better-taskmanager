@@ -3680,4 +3680,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get popoverDragHint => 'Drag to move it aside';
+
+  @override
+  String get heldByFlowStatus =>
+      'Holding still while the mouse is on the disk flow – still recording; the line in the charts marks its moment';
+
+  @override
+  String sensorsNotReportedShort(String list) {
+    return 'Not reported by this computer: $list.';
+  }
+
+  @override
+  String sensorsWhyLink(String page) {
+    return 'Why? $page';
+  }
 }

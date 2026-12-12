@@ -288,6 +288,10 @@ class _HomeShellState extends State<HomeShell> {
               history: widget.history,
               systemLog: widget.systemLogSource,
               onOpenProcesses: () => _go(1),
+              onOpenCapabilities: () => showCapabilitiesPage(
+                context,
+                source: widget.capabilitySource,
+              ),
               onOpenProcess: (process) => showProcessDetails(
                 context,
                 process: process,

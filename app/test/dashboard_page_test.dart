@@ -311,6 +311,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(shown(), startsWith('Disk flow at '));
     final held = shown();
+    // The charts stand still with it, say why, and mark its moment.
+    expect(find.byKey(const Key('held-banner')), findsOneWidget);
+    expect(find.textContaining('on the disk flow'), findsOneWidget);
+    int? pointed(Finder chart) {
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: chart,
+          matching: find.byKey(const Key('chart-pointed')),
+        ),
+      );
+      final chartWidget = tester.widget<LiveAreaChart>(
+        find.descendant(of: chart, matching: find.byType(LiveAreaChart)),
+      );
+      expect(paint.painter, isNotNull);
+      return chartWidget.pointedMs?.value;
+    }
+
+    expect(pointed(chart), 30000);
     final rate = find.descendant(
       of: card,
       matching: find.textContaining('31.0 MB/s'),
@@ -328,9 +346,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(shown(), held);
     expect(rate, findsWidgets);
+    expect(
+      tester
+          .widget<LiveAreaChart>(
+            find.descendant(of: chart, matching: find.byType(LiveAreaChart)),
+          )
+          .endMs,
+      30000,
+    );
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
     expect(shown(), 'Disk flow now');
+    expect(find.byKey(const Key('held-banner')), findsNothing);
+    expect(pointed(chart), isNull);
+  });
+
+  testWidgets('pointing at one chart marks the same moment in the others', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(sample(t: t, cpu: 10));
+    }
+    await tester.pumpAndSettle();
+    final cpu = find.byType(LiveAreaChart).first;
+    final memory = find.byType(LiveAreaChart).at(1);
+    final line = find.descendant(
+      of: memory,
+      matching: find.byKey(const Key('chart-pointed')),
+    );
+    expect(tester.widget<LiveAreaChart>(memory).pointedMs?.value, isNull);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    final rect = tester.getRect(cpu);
+    // In the newer half, where the samples are.
+    await mouse.moveTo(rect.centerLeft + Offset(rect.width * 0.85, 0));
+    await tester.pumpAndSettle();
+    expect(line, findsOneWidget);
+    final ms = tester.widget<LiveAreaChart>(memory).pointedMs?.value;
+    expect(ms, isNotNull);
+    expect(ms, greaterThan(0));
+    // The chart under the mouse has its own crosshair instead.
+    expect(
+      find.descendant(
+        of: cpu,
+        matching: find.byKey(const Key('chart-pointed')),
+      ),
+      findsNothing,
+    );
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(tester.widget<LiveAreaChart>(memory).pointedMs?.value, isNull);
   });
 
   testWidgets('a click turns the tooltip into the details, where it was', (

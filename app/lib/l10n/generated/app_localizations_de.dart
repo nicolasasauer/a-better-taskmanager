@@ -3699,4 +3699,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get popoverDragHint => 'Ziehen, um es zur Seite zu schieben';
+
+  @override
+  String get heldByFlowStatus =>
+      'Angehalten, solange die Maus auf dem Datenträgerfluss ist – Aufzeichnung läuft weiter; die Linie in den Diagrammen zeigt seinen Moment';
+
+  @override
+  String sensorsNotReportedShort(String list) {
+    return 'Von diesem Computer nicht gemeldet: $list.';
+  }
+
+  @override
+  String sensorsWhyLink(String page) {
+    return 'Warum? $page';
+  }
 }

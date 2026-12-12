@@ -160,6 +160,17 @@ void main() {
           await _snap('paused-rest/$prefix');
           await tester.tap(find.byKey(const Key('pause-toggle')));
           await tester.pumpAndSettle();
+          // A moment's details, dragged aside by their handle.
+          await _selectBuild(tester);
+          await tester.drag(
+            find.byKey(const Key('popover-drag-handle')),
+            const Offset(260, 120),
+            kind: PointerDeviceKind.mouse,
+          );
+          await tester.pumpAndSettle();
+          await _snap('moment-dragged/$prefix');
+          await tester.tap(find.byKey(const Key('close-top-processes')));
+          await tester.pumpAndSettle();
           await _go(tester, Icons.list_alt_outlined);
           await _snap('compare/$prefix');
           await tester.tap(find.byKey(const Key('compare-chart-cpu')));

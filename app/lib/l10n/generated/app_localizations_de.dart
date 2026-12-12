@@ -3696,4 +3696,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String compareAdded(String app) {
     return '$app ist im Vergleich';
   }
+
+  @override
+  String get popoverDragHint => 'Ziehen, um es zur Seite zu schieben';
 }

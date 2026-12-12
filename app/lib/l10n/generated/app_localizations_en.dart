@@ -3677,4 +3677,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String compareAdded(String app) {
     return '$app is in the comparison';
   }
+
+  @override
+  String get popoverDragHint => 'Drag to move it aside';
 }

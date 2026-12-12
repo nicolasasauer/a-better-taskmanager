@@ -906,5 +906,6 @@
   "compareFull": "Der Vergleich fasst bis zu {count} Apps – entferne zuerst eine.",
   "compareRemove": "{app} aus dem Vergleich entfernen",
   "compareHeldAt": "Angehalten bei {time}, solange die Maus auf einem Diagramm ist – Aufzeichnung läuft weiter",
-  "compareAdded": "{app} ist im Vergleich"
+  "compareAdded": "{app} ist im Vergleich",
+  "popoverDragHint": "Ziehen, um es zur Seite zu schieben"
 }

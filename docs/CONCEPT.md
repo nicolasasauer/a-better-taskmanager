@@ -513,6 +513,8 @@ Done:
   any more. A pause from the button, the slider or a zoom stays. While paused, "Back to live" is in the accent
   colour and pulses a few times (again when a moment closes and the pause stays); with reduced motion a ring
   just stays.
+- **The moment's popover can be moved:** dragged with the mouse by its grip on top (or anywhere on it), e.g.
+  to see the chart beneath; it stays inside the window, and the next moment opens at its click again.
 - **Compare processes over time:** process rows dragged into "Compare" at the bottom of the live panel (or
   "Compare over time" in a process's menu, for keyboard and narrow windows) are followed side by side, one
   line per app (its processes added up, in the app's colour and its own dash), a small chart per resource

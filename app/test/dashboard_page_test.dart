@@ -510,6 +510,52 @@ void main() {
     expect(paused, findsNothing);
   });
 
+  testWidgets('the moment popover can be dragged aside, within the window', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(
+        sample(t: t, cpu: 10, processes: [process(1, 'idle', cpu: 5)]),
+      );
+    }
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byType(LiveAreaChart).first);
+    final click = rect.center - const Offset(100, 0);
+    await tester.tapAt(click);
+    await tester.pumpAndSettle();
+    final popover = find.byKey(const Key('moment-popover'));
+    final opened = tester.getRect(popover);
+
+    // By its handle, with the mouse.
+    await tester.drag(
+      find.byKey(const Key('popover-drag-handle')),
+      const Offset(-150, 200),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    final moved = tester.getRect(popover);
+    expect(moved.left, closeTo(opened.left - 150, 1));
+    expect(moved.top, closeTo(opened.top + 200, 1));
+    expect(find.byKey(const Key('top-processes')), findsOneWidget);
+
+    // Never out of the window.
+    await tester.drag(
+      find.byKey(const Key('popover-drag-handle')),
+      const Offset(-5000, -5000),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(popover).topLeft, const Offset(8, 8));
+
+    // Closed and opened again: at its click.
+    await tester.tap(find.byKey(const Key('close-top-processes')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(click);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(popover), opened);
+  });
+
   testWidgets('the live button pulses a few times when paused, then rests', (
     tester,
   ) async {

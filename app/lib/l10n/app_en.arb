@@ -3437,5 +3437,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "popoverDragHint": "Drag to move it aside"
 }

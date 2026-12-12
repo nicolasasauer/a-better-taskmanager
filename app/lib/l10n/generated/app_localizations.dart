@@ -5541,6 +5541,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{app} is in the comparison'**
   String compareAdded(String app);
+
+  /// No description provided for @popoverDragHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to move it aside'**
+  String get popoverDragHint;
 }
 
 class _AppLocalizationsDelegate

@@ -11,6 +11,7 @@ import '../util/format.dart';
 import 'app_theme.dart';
 import 'chart_colors.dart';
 import 'design.dart';
+import 'hold_status.dart';
 import 'live_area_chart.dart';
 import 'dashboard_page.dart' show chartRangeLabel;
 import 'live_panel.dart' show livePanelSpan;
@@ -719,19 +720,12 @@ class _CompareViewState extends State<_CompareView> {
               ),
               const SizedBox(width: Space.md),
               // One status line whose text changes: nothing moves.
-              Icon(
-                held ? Icons.mouse_outlined : Icons.sensors,
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: Space.iconGap),
               Expanded(
-                child: Text(
-                  held ? l10n.compareHeldAt(time(_heldMs!)) : l10n.liveStatus,
+                child: HoldStatus(
                   key: const Key('compare-status'),
-                  style: theme.textTheme.bodySmall,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  held: held,
+                  heldText: held ? l10n.compareHeldAt(time(_heldMs!)) : '',
+                  liveText: l10n.liveStatus,
                 ),
               ),
             ],

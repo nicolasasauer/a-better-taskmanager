@@ -155,6 +155,16 @@ void main() {
             kind: PointerDeviceKind.mouse,
           );
           await mouse.addPointer(location: Offset.zero);
+          // The mouse on a chart near the top: the tiles show its moment,
+          // and the status line says since when the view holds still.
+          final cpu = tester.getRect(find.byKey(const Key('chart-cpu')));
+          await mouse.moveTo(
+            Offset(cpu.left + cpu.width * 0.3, cpu.top + cpu.height * 0.45),
+          );
+          await tester.pumpAndSettle();
+          await _snap('tiles-held/$prefix');
+          await mouse.moveTo(Offset.zero);
+          await tester.pumpAndSettle();
           for (final (chart, at, name) in [
             ('chart-cpu', 0.3, 'pinned'),
             ('chart-memory', 0.85, 'pinned-left'),
@@ -189,6 +199,13 @@ void main() {
             await tester.tap(find.byKey(const Key('close-top-processes')));
             await tester.pumpAndSettle();
           }
+          // The process list held still under the mouse.
+          await _go(tester, Icons.list_alt_outlined);
+          await mouse.moveTo(
+            tester.getCenter(find.byKey(const Key('process-list'))),
+          );
+          await tester.pumpAndSettle();
+          await _snap('process-held/$prefix');
           await mouse.removePointer();
           await stream.close();
         } finally {

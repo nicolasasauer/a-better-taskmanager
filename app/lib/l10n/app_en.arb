@@ -243,7 +243,6 @@
       }
     }
   },
-  "sortingPaused": "Order paused",
   "sortingPausedTooltip": "The order is kept while the pointer is over the list, so rows don't jump. Values keep updating.",
   "viewList": "List",
   "viewTree": "Tree",
@@ -339,7 +338,7 @@
       }
     }
   },
-  "heldStatus": "Holding still while the mouse is on the chart – still recording; click to keep it",
+  "heldStatus": "Holding still at {time} while the mouse is on the chart – still recording; click to keep it",
   "pausedAt": "Paused at {time} – still recording",
   "@pausedAt": {
     "placeholders": {
@@ -3439,7 +3438,7 @@
     }
   },
   "popoverDragHint": "Drag to move it aside",
-  "heldByFlowStatus": "Holding still while the mouse is on the disk flow – still recording; the line in the charts marks its moment",
+  "heldByFlowStatus": "Holding still at {time} while the mouse is on the disk flow – still recording; the line in the charts marks its moment",
   "sensorsNotReportedShort": "Not reported by this computer: {list}.",
   "@sensorsNotReportedShort": {
     "placeholders": {
@@ -3460,5 +3459,37 @@
   "pinnedHint": "Click a process for its details",
   "@pinnedHint": {
     "description": "Last line of a chart tooltip once a click pinned it: its process rows can be clicked."
+  },
+  "@heldStatus": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@heldByFlowStatus": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sortingHeldAt": "Order held at {time} while the mouse is on the list or its menu – the values keep updating",
+  "@sortingHeldAt": {
+    "description": "Status line above the process list while its order is frozen",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "tilesAt": "Values at {time}",
+  "@tilesAt": {
+    "description": "Label on the dashboard tiles while they show a moment instead of now",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

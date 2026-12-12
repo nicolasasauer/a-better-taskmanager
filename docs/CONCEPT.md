@@ -515,12 +515,22 @@ Done:
   just stays.
 - **The moment's popover can be moved:** dragged with the mouse by its grip on top (or anywhere on it), e.g.
   to see the chart beneath; it stays inside the window, and the next moment opens at its click again.
+- **One status line for holding still, everywhere:** the overview, the comparison and the process list say
+  "Live", or since when the view holds still and why ("Holding still at 14:10:00 while the mouse is on the
+  chart – still recording"), with the same icons in the same place, so nothing moves when it changes.
+- **The tiles follow the moment the charts show:** pointing at a chart, a clicked moment or a paused view
+  shows that moment's values in the tiles at the top; one label on their edge says "Values at 14:06:00", and
+  the sparklines mark it. Back to now when the mouse leaves or the view goes live. (Older moments than the
+  memory keeps leave the tiles live.)
+- **The process list stays put under its menu:** a right-click menu or the details opened from the list keep
+  its order frozen, though the mouse has left the list.
 - **A click pins the tooltip:** clicking a chart with the mouse keeps its hover tooltip exactly where it was,
   with the same lines at the same places, and unfolds the other resources (CPU, memory, disk, not in RAM)
   beside and beneath it in the same style, away from its corner, so the eye doesn't have to search again. Its
   rows open a process's details, pointing at one shows a button in place of its colour that highlights it in
   all charts, and ended processes are marked. Clicks without a tooltip (touch, keyboard) open the details
-  card as before; it is moved by dragging anywhere on it.
+  card as before; it is moved by dragging anywhere on it. The tooltip stays on screen in the frame of the click:
+  the popover takes over without a gap.
 - **The disk flow holds still under the mouse,** at the moment it showed (its title then names the time), so
   its bands and boxes don't move away while one is read or clicked; the charts hold still with it, the status
   line says why, and every chart marks its moment. Leaving it goes back to now.

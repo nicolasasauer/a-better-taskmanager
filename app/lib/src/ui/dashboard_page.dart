@@ -517,11 +517,12 @@ class DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _pressureTile(BuildContext context, SystemSample latest) {
+  Widget _pressureTile(BuildContext context, _TileData data) {
+    final latest = data.sample;
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final windows = Theme.of(context).platform == TargetPlatform.windows;
-    final pressure = controller.memoryPressure;
+    final pressure = data.pressure;
     final (tone, label, hint) = switch (pressure) {
       MemoryPressure.relaxed => (
         Tone.good,
@@ -547,7 +548,7 @@ class DashboardPageState extends State<DashboardPage> {
             bytes(latest.swapUsedBytes),
             bytes(latest.swapTotalBytes),
           );
-    final paging = controller.latestPaging;
+    final paging = data.paging;
     final commitUsed = paging?.commitUsedBytes;
     final commitLimit = paging?.commitLimitBytes;
     final hasCommit = commitUsed != null && commitLimit != null;
@@ -566,6 +567,7 @@ class DashboardPageState extends State<DashboardPage> {
         if (hasCommit) l10n.commitUsage(bytes(commitUsed), bytes(commitLimit)),
       ].join('\n'),
       tooltip: hasCommit ? '$hint\n\n${l10n.commitHint}' : hint,
+      at: _tileAt(context, data),
       selected: _section == OverviewSection.memory,
       onTap: () => _toggleSection(OverviewSection.memory),
     );
@@ -657,11 +659,11 @@ class DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _networkTile(BuildContext context) {
+  Widget _networkTile(BuildContext context, _TileData data) {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final colors = ChartColors.of(context);
-    final adapters = controller.latestNetworks;
+    final adapters = data.networks;
     String rate(int v) => l10n.perSecond(formatBytes(v, locale));
     final total = adapters == null ? null : NetworkPoint.of(0, adapters);
     return _StatTile(
@@ -677,12 +679,14 @@ class DashboardPageState extends State<DashboardPage> {
           '${l10n.networkDown(rate(total!.receivedBytesPerSec))}\n'
               '${l10n.networkUp(rate(total.sentBytesPerSec))}',
       },
+      at: _tileAt(context, data),
       selected: _section == OverviewSection.network,
       onTap: () => _toggleSection(OverviewSection.network),
     );
   }
 
-  Widget _gpuTile(BuildContext context, List<GpuSample>? gpus) {
+  Widget _gpuTile(BuildContext context, _TileData data) {
+    final gpus = data.gpus;
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final usage = gpus == null ? null : GpuPoint.of(0, gpus)?.percent;
@@ -709,12 +713,14 @@ class DashboardPageState extends State<DashboardPage> {
           ? l10n.gpuNoEngineData
           : null,
       tooltip: l10n.gpuUsageHint,
+      at: _tileAt(context, data),
       selected: _section == OverviewSection.gpu,
       onTap: () => _toggleSection(OverviewSection.gpu),
     );
   }
 
-  Widget _sensorTile(BuildContext context, SensorsSample sensors) {
+  Widget _sensorTile(BuildContext context, _TileData data) {
+    final sensors = data.sensors!;
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final (value, detail) = sensorTileText(l10n, sensors, locale);
@@ -736,9 +742,21 @@ class DashboardPageState extends State<DashboardPage> {
       spark: spark,
       sparkMax: sparkMax,
       tooltip: l10n.sensorsHint,
+      at: _tileAt(context, data),
       selected: _section == OverviewSection.sensors,
       onTap: () => _toggleSection(OverviewSection.sensors),
     );
+  }
+
+  /// The moment a tile shows, for its heading; `null` while live.
+  ({int ms, String time, bool byMouse})? _tileAt(
+    BuildContext context,
+    _TileData data,
+  ) {
+    final ms = data.atMs;
+    if (ms == null) return null;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    return (ms: ms, time: formatClockTime(ms, locale), byMouse: data.byMouse);
   }
 
   /// Pauses the charts at the newest sample, or goes back to live.
@@ -1403,7 +1421,6 @@ class DashboardPageState extends State<DashboardPage> {
     final drives = controller.latestDrives;
     final gpus = controller.latestGpus;
     final sensors = controller.latestSensors;
-    final busiestDrive = drives == null ? null : DrivePoint.of(0, drives);
     final windows = Theme.of(context).platform == TargetPlatform.windows;
     final hasSwap = latest.swapTotalBytes > 0;
     // Events lead to the chart they are about.
@@ -1450,63 +1467,76 @@ class DashboardPageState extends State<DashboardPage> {
       return null;
     }
 
-    // Each tile leads to its chart (or, for processes, to the list).
-    final tiles = <Widget>[
-      _StatTile(
-        key: const Key('stat-cpu'),
-        label: l10n.cpu,
-        value: formatPercent(latest.cpuTotal, locale),
-        detail: l10n.logicalCoresCount(latest.cpuPerCore.length),
-        color: colors.cpu,
-        spark: controller.cpu,
-        sparkMax: 100,
-        selected: _section == OverviewSection.cpu,
-        onTap: () => _toggleSection(OverviewSection.cpu),
-      ),
-      _StatTile(
-        key: const Key('stat-memory'),
-        label: l10n.memory,
-        value: formatPercent(MonitorController.memoryPercent(latest), locale),
-        detail: l10n.memoryUsedOfTotal(
-          formatBytes(latest.memoryUsedBytes, locale),
-          formatBytes(latest.memoryTotalBytes, locale),
-        ),
-        color: colors.memory,
-        spark: controller.memory,
-        sparkMax: 100,
-        selected: _section == OverviewSection.memory,
-        onTap: () => _toggleSection(OverviewSection.memory),
-      ),
-      _pressureTile(context, latest),
-      if (drives?.isNotEmpty ?? true)
+    // Each tile leads to its chart (or, for processes, to the list); they
+    // show the moment the charts show, else now.
+    List<Widget> tilesFor(_TileData data) {
+      final latest = data.sample;
+      final drives = data.drives;
+      final gpus = data.gpus;
+      final sensors = data.sensors;
+      final busiestDrive = drives == null ? null : DrivePoint.of(0, drives);
+      final at = _tileAt(context, data);
+      return <Widget>[
         _StatTile(
-          key: const Key('stat-disk'),
-          label: l10n.disk,
-          value: busiestDrive == null
-              ? '–'
-              : formatPercent(busiestDrive.activePercent, locale),
-          detail: switch (busiestDrive?.busiest) {
-            final d? => driveLabel(l10n, d),
-            null => drives == null ? null : l10n.drivesIdle,
-          },
-          color: colors.disk,
-          spark: controller.driveChart,
+          key: const Key('stat-cpu'),
+          label: l10n.cpu,
+          value: formatPercent(latest.cpuTotal, locale),
+          detail: l10n.logicalCoresCount(latest.cpuPerCore.length),
+          color: colors.cpu,
+          spark: controller.cpu,
           sparkMax: 100,
-          tooltip: l10n.diskActiveHint,
-          selected: _section == OverviewSection.disk,
-          onTap: () => _toggleSection(OverviewSection.disk),
+          at: at,
+          selected: _section == OverviewSection.cpu,
+          onTap: () => _toggleSection(OverviewSection.cpu),
         ),
-      _networkTile(context),
-      if (gpus?.isNotEmpty ?? true) _gpuTile(context, gpus),
-      if (sensors != null && hasAnySensor(sensors))
-        _sensorTile(context, sensors),
-      _StatTile(
-        key: const Key('stat-processes'),
-        label: l10n.processes,
-        value: '${latest.processCount}',
-        onTap: widget.onOpenProcesses,
-      ),
-    ];
+        _StatTile(
+          key: const Key('stat-memory'),
+          label: l10n.memory,
+          value: formatPercent(MonitorController.memoryPercent(latest), locale),
+          detail: l10n.memoryUsedOfTotal(
+            formatBytes(latest.memoryUsedBytes, locale),
+            formatBytes(latest.memoryTotalBytes, locale),
+          ),
+          color: colors.memory,
+          spark: controller.memory,
+          sparkMax: 100,
+          at: at,
+          selected: _section == OverviewSection.memory,
+          onTap: () => _toggleSection(OverviewSection.memory),
+        ),
+        _pressureTile(context, data),
+        if (drives?.isNotEmpty ?? true)
+          _StatTile(
+            key: const Key('stat-disk'),
+            label: l10n.disk,
+            value: busiestDrive == null
+                ? '–'
+                : formatPercent(busiestDrive.activePercent, locale),
+            detail: switch (busiestDrive?.busiest) {
+              final d? => driveLabel(l10n, d),
+              null => drives == null ? null : l10n.drivesIdle,
+            },
+            color: colors.disk,
+            spark: controller.driveChart,
+            sparkMax: 100,
+            tooltip: l10n.diskActiveHint,
+            at: at,
+            selected: _section == OverviewSection.disk,
+            onTap: () => _toggleSection(OverviewSection.disk),
+          ),
+        _networkTile(context, data),
+        if (gpus?.isNotEmpty ?? true) _gpuTile(context, data),
+        if (sensors != null && hasAnySensor(sensors))
+          _sensorTile(context, data),
+        _StatTile(
+          key: const Key('stat-processes'),
+          label: l10n.processes,
+          value: '${latest.processCount}',
+          at: at,
+          onTap: widget.onOpenProcesses,
+        ),
+      ];
+    }
 
     // The value at the right edge of the charts, for their headers.
     String? current(
@@ -2426,7 +2456,38 @@ class DashboardPageState extends State<DashboardPage> {
               clock: clock,
             ),
             const SizedBox(height: Space.md),
-            _TileGrid(tiles: tiles),
+            // The tiles follow the moment pointed at in any chart, without
+            // rebuilding the page.
+            ValueListenableBuilder<int?>(
+              valueListenable: _chartPointMs,
+              builder: (context, pointed, _) {
+                final atMs = pointed ?? _selectedMs ?? (paused ? endMs : null);
+                final data =
+                    (atMs == null
+                        ? null
+                        : _TileData.at(
+                            controller,
+                            atMs,
+                            byMouse: pointed != null,
+                          )) ??
+                    _TileData.live(controller);
+                final at = _tileAt(context, data);
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    _TileGrid(tiles: tilesFor(data)),
+                    // Not live: one label on the grid's edge says when the
+                    // values are from (over the edge, so nothing moves).
+                    if (at != null)
+                      Positioned(
+                        top: -10,
+                        right: Space.md,
+                        child: _TilesAt(at: at),
+                      ),
+                  ],
+                );
+              },
+            ),
             const SizedBox(height: Space.lg),
             _TimelineBar(
               ranges: _ranges,
@@ -2442,6 +2503,7 @@ class DashboardPageState extends State<DashboardPage> {
               live: !paused,
               pausedAt: paused ? clock(endMs) : null,
               held: held,
+              heldAt: held ? clock(_heldMs!) : null,
               heldByFlow: _heldByFlow,
               zoomedTo: _zoom == null
                   ? null
@@ -2856,6 +2918,7 @@ class _TimelineBar extends StatelessWidget {
     required this.pausedAt,
     this.held = false,
     this.heldByFlow = false,
+    this.heldAt,
     required this.onTogglePause,
     this.pauseReminder = 0,
     required this.slider,
@@ -2894,6 +2957,9 @@ class _TimelineBar extends StatelessWidget {
 
   /// They stand still because the mouse is on the disk flow.
   final bool heldByFlow;
+
+  /// Since when the view holds still under the mouse.
+  final String? heldAt;
   final VoidCallback onTogglePause;
 
   /// Changes when the live button should draw attention to itself again
@@ -2997,7 +3063,9 @@ class _TimelineBar extends StatelessWidget {
                   : pausedAt != null
                   ? l10n.pausedAt(pausedAt!)
                   : held
-                  ? (heldByFlow ? l10n.heldByFlowStatus : l10n.heldStatus)
+                  ? (heldByFlow
+                        ? l10n.heldByFlowStatus(heldAt ?? '')
+                        : l10n.heldStatus(heldAt ?? ''))
                   : hintHidden
                   ? l10n.liveStatus
                   // Touch screens have no mouse wheel (design review O10).
@@ -4267,6 +4335,133 @@ class SampleIntervalMenu extends StatelessWidget {
   }
 }
 
+/// What the tiles show: live, or the moment the charts show (the mouse on
+/// a chart, a clicked moment, a paused view).
+class _TileData {
+  const _TileData({
+    required this.sample,
+    required this.drives,
+    required this.networks,
+    required this.gpus,
+    required this.sensors,
+    required this.paging,
+    required this.pressure,
+    this.atMs,
+    this.byMouse = false,
+  });
+
+  final SystemSample sample;
+  final List<DriveSample>? drives;
+  final List<NetworkSample>? networks;
+  final List<GpuSample>? gpus;
+  final SensorsSample? sensors;
+  final PagingSample? paging;
+  final MemoryPressure pressure;
+
+  /// The moment shown; `null` while live.
+  final int? atMs;
+
+  /// The moment is where the mouse points (else a clicked or paused one).
+  final bool byMouse;
+
+  /// The newest values.
+  factory _TileData.live(MonitorController c) => _TileData(
+    sample: c.latest!,
+    drives: c.latestDrives,
+    networks: c.latestNetworks,
+    gpus: c.latestGpus,
+    sensors: c.latestSensors,
+    paging: c.latestPaging,
+    pressure: c.memoryPressure,
+  );
+
+  /// The values at [ms] from the samples kept in memory, each device kind
+  /// from the last sample up to then that had it; `null` where none lies
+  /// within a few seconds of [ms] (older than kept).
+  static _TileData? at(MonitorController c, int ms, {bool byMouse = false}) {
+    final samples = c.samples;
+    if (samples.isEmpty) return null;
+    // The last sample at or before ms.
+    var lo = 0, hi = samples.length - 1, found = -1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      if (samples[mid].timestampMs <= ms) {
+        found = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    if (found < 0) found = 0;
+    final sample = samples[found];
+    if ((sample.timestampMs - ms).abs() > 5000) return null;
+    T? last<T>(T? Function(SystemSample s) of) {
+      for (var i = found; i >= 0; i--) {
+        final s = samples[i];
+        if (sample.timestampMs - s.timestampMs > 10000) break;
+        if (of(s) case final v?) return v;
+      }
+      return null;
+    }
+
+    final paging = last((s) => s.paging);
+    return _TileData(
+      sample: sample,
+      drives: last((s) => s.drives),
+      networks: last((s) => s.networks),
+      gpus: last((s) => s.gpus),
+      sensors: last((s) => s.sensors),
+      paging: paging,
+      pressure: classifyMemoryPressure(
+        usedBytes: sample.memoryUsedBytes,
+        totalBytes: sample.memoryTotalBytes,
+        commitUsedBytes: paging?.commitUsedBytes,
+        commitLimitBytes: paging?.commitLimitBytes,
+        recentPageOutBytesPerSec: (paging?.pageOutBytesPerSec ?? 0).toDouble(),
+      ),
+      atMs: sample.timestampMs,
+      byMouse: byMouse,
+    );
+  }
+}
+
+/// The moment the tiles show instead of now, as a small label.
+class _TilesAt extends StatelessWidget {
+  const _TilesAt({required this.at});
+
+  final ({int ms, String time, bool byMouse}) at;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      key: const Key('tile-at'),
+      padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 2),
+      decoration: BoxDecoration(
+        color: tokens.panel,
+        border: Border.all(color: tokens.accent),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            at.byMouse ? Icons.mouse_outlined : Icons.pause,
+            size: 12,
+            color: tokens.accent,
+          ),
+          const SizedBox(width: Space.xxs),
+          Text(
+            l10n.tilesAt(at.time),
+            style: AppText.caption(context)?.copyWith(color: tokens.accent),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StatTile extends StatelessWidget {
   const _StatTile({
     super.key,
@@ -4281,7 +4476,11 @@ class _StatTile extends StatelessWidget {
     this.spark,
     this.sparkMax,
     this.selected,
+    this.at,
   });
+
+  /// The moment shown instead of now, with how it was chosen.
+  final ({int ms, String time, bool byMouse})? at;
 
   final String label;
   final String value;
@@ -4393,7 +4592,12 @@ class _StatTile extends StatelessWidget {
               const Spacer(),
               if (spark != null && color != null) ...[
                 const SizedBox(height: Space.sm),
-                Sparkline(points: spark, color: color!, max: sparkMax),
+                Sparkline(
+                  points: spark,
+                  color: color!,
+                  max: sparkMax,
+                  markMs: at?.ms,
+                ),
               ],
             ],
           ),

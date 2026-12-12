@@ -302,6 +302,35 @@ void main() {
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
     expect(shown(), 'Disk flow now');
+
+    // On the flow itself, it holds still: new samples don't change it.
+    final card = find.byKey(const Key('disk-flow'));
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await mouse.moveTo(tester.getCenter(card));
+    await tester.pumpAndSettle();
+    expect(shown(), startsWith('Disk flow at '));
+    final held = shown();
+    final rate = find.descendant(
+      of: card,
+      matching: find.textContaining('31.0 MB/s'),
+    );
+    expect(rate, findsWidgets);
+    for (var t = 31000; t <= 33000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          drives: [drive('0 C:', active: 50, read: 90 << 20)],
+          processes: [process(1, 'copy', read: 90 << 20)],
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(shown(), held);
+    expect(rate, findsWidgets);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(shown(), 'Disk flow now');
   });
 
   testWidgets('a click turns the tooltip into the details, where it was', (

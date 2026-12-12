@@ -351,6 +351,10 @@ class DashboardPageState extends State<DashboardPage> {
   /// The moment pointed at in a disk chart: the disk flow shows it.
   int? _flowHoverMs;
 
+  /// The moment the disk flow stands still at while the mouse is on it, so
+  /// its bands don't move away under the pointer.
+  int? _flowHeldMs;
+
   /// Closes the busiest processes of the selected moment. Returns whether
   /// there was one to close (for Escape).
   bool closeMoment() {
@@ -2402,23 +2406,39 @@ class DashboardPageState extends State<DashboardPage> {
                 case (final drives?, final processes?)
                 when drives.isNotEmpty && _section == OverviewSection.disk) ...[
               const SizedBox(height: Space.lg),
-              _diskFlowCard(
-                drives: drives,
-                processes: processes,
-                // Pointed at in a disk chart, else picked there, else
-                // where the view is paused; now while live.
-                atMs:
-                    _flowHoverMs ??
-                    (_selectedChart == OverviewChart.disk ||
-                            _selectedChart == OverviewChart.diskActive
-                        ? _selectedMs
-                        : null) ??
-                    (paused ? endMs : null),
-                time: clock,
-                onOpenProcess: (pid) {
-                  final p = processes.where((p) => p.pid == pid).firstOrNull;
-                  if (p != null) widget.onOpenProcess?.call(p);
-                },
+              MouseRegion(
+                // Holds still while the mouse is on it, at the moment it
+                // showed then.
+                onEnter: (_) => setState(
+                  () => _flowHeldMs =
+                      _flowHoverMs ??
+                      (_selectedChart == OverviewChart.disk ||
+                              _selectedChart == OverviewChart.diskActive
+                          ? _selectedMs
+                          : null) ??
+                      (paused ? endMs : newestMs),
+                ),
+                onExit: (_) => setState(() => _flowHeldMs = null),
+                child: _diskFlowCard(
+                  drives: drives,
+                  processes: processes,
+                  // Held under the mouse, else pointed at in a disk chart,
+                  // else picked there, else where the view is paused; now
+                  // while live.
+                  atMs:
+                      _flowHeldMs ??
+                      _flowHoverMs ??
+                      (_selectedChart == OverviewChart.disk ||
+                              _selectedChart == OverviewChart.diskActive
+                          ? _selectedMs
+                          : null) ??
+                      (paused ? endMs : null),
+                  time: clock,
+                  onOpenProcess: (pid) {
+                    final p = processes.where((p) => p.pid == pid).firstOrNull;
+                    if (p != null) widget.onOpenProcess?.call(p);
+                  },
+                ),
               ),
             ],
             // One resource's devices at a time: the whole width.

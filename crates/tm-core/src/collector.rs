@@ -334,16 +334,30 @@ mod tests {
     #[test]
     fn a_list_on_every_tick_when_ticks_match_the_process_interval() {
         let mut c = Collector::new().expect("collector should initialise");
-        let step = Duration::from_millis(200);
+        // A tick must have room for a refresh plus the extra work below; a
+        // slow runner (the macOS CI one) takes most of 200 ms for a refresh
+        // alone, and then every tick ran late until the grid started over.
+        // So the tick is at least twice the slowest of a few refreshes.
+        c.set_process_interval(Duration::ZERO);
+        let mut refresh = Duration::ZERO;
+        for _ in 0..5 {
+            let started = Instant::now();
+            let _ = c.sample();
+            refresh = refresh.max(started.elapsed());
+        }
+        let work = Duration::from_millis(30);
+        let step = Duration::from_millis(200).max((refresh + work) * 2);
         c.set_process_interval(step);
+        // On the collector's grid, which starts when the first sample began.
         let mut next = Instant::now();
+        let _ = c.sample();
         let mut lists = 0;
         for _ in 0..10 {
             next += step;
             std::thread::sleep(next.saturating_duration_since(Instant::now()));
             let s = c.sample();
             // Like a slow refresh with thousands of processes.
-            std::thread::sleep(Duration::from_millis(30));
+            std::thread::sleep(work);
             lists += usize::from(s.processes.is_some());
         }
         assert!(lists >= 9, "{lists} of 10 ticks had a process list");

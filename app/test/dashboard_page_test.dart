@@ -406,7 +406,11 @@ void main() {
     await tester.pumpWidget(shell());
     for (var t = 0; t <= 30000; t += 1000) {
       stream.add(
-        sample(t: t, cpu: 40, processes: [process(1, 'busy', cpu: 40)]),
+        sample(
+          t: t,
+          cpu: 40,
+          processes: [process(1, 'busy', cpu: 40, memory: 1 << 30)],
+        ),
       );
     }
     await tester.pumpAndSettle();
@@ -421,6 +425,9 @@ void main() {
     final tooltip = tester.getRect(find.byKey(const Key('chart-tooltip')));
     // Left of the moment pointed at.
     expect(tooltip.right, lessThan(at.dx));
+    Finder busyIn(Key key) =>
+        find.descendant(of: find.byKey(key), matching: find.text('busy'));
+    final busy = tester.getRect(busyIn(const Key('chart-tooltip')));
 
     await mouse.down(at);
     await mouse.up();
@@ -429,6 +436,63 @@ void main() {
     // It opens from the tooltip's corner on the same side.
     expect(popover.right, closeTo(tooltip.right, 1));
     expect(popover.top, closeTo(tooltip.top, 1));
+    // The tooltip stays exactly where it was, and what it listed too.
+    final pinned = tester.getRect(find.byKey(const Key('pinned-tooltip')));
+    expect(pinned.topLeft, offsetMoreOrLessEquals(tooltip.topLeft));
+    expect(pinned.size, tooltip.size);
+    expect(
+      tester.getRect(busyIn(const Key('pinned-tooltip'))),
+      rectMoreOrLessEquals(busy),
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pinned-tooltip')),
+        matching: find.text('Click a process for its details'),
+      ),
+      findsOneWidget,
+    );
+    // The other resources unfold beside and beneath it, in the same style;
+    // the clicked one isn't listed twice.
+    for (final m in ['cpu', 'disk']) {
+      expect(find.byKey(Key('pinned-section-$m')), findsOneWidget);
+    }
+    expect(find.byKey(const Key('pinned-section-memory')), findsNothing);
+    expect(
+      tester.getRect(find.byKey(const Key('pinned-section-cpu'))).right,
+      lessThanOrEqualTo(pinned.left + 1),
+    );
+
+    // Pointing at a row offers to highlight it; a click opens its details.
+    await mouse.moveTo(tester.getCenter(busyIn(const Key('pinned-tooltip'))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pinned-focus-busy')), findsWidgets);
+    Future<void> click(Finder finder) async {
+      final at = tester.getCenter(finder);
+      await mouse.moveTo(at);
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pumpAndSettle();
+    }
+
+    await click(find.byKey(const Key('pinned-focus-busy')).first);
+    expect(controller.focusedApp.value, 'busy');
+    await click(
+      find.descendant(
+        of: find.byKey(const Key('pinned-tooltip')),
+        matching: find.text('busy'),
+      ),
+    );
+    final sheet = find.byType(ProcessDetailsSheet);
+    expect(sheet, findsOneWidget);
+    Navigator.of(tester.element(sheet)).pop();
+    await tester.pumpAndSettle();
+    await click(find.byKey(const Key('close-top-processes')));
+    expect(find.byKey(const Key('top-processes')), findsNothing);
+    await mouse.moveTo(at);
+    await tester.pumpAndSettle();
+    await mouse.down(at);
+    await mouse.up();
+    await tester.pumpAndSettle();
     // The tooltip doesn't run on beneath it.
     await mouse.moveTo(at + const Offset(40, 0));
     await tester.pumpAndSettle();
@@ -962,9 +1026,22 @@ void main() {
     await mouse.down(Offset(rect.right - 40, rect.center.dy));
     await mouse.up();
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('top-unattributed-disk')), findsOneWidget);
+    // The tooltip stays as it was, pinned, with that row.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pinned-tooltip')),
+        matching: find.byKey(const Key('chart-tooltip-unattributed')),
+      ),
+      findsOneWidget,
+    );
     // The CPU at 42 % is only half explained by the processes (21 %).
-    expect(find.byKey(const Key('top-unattributed-cpu')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pinned-section-cpu')),
+        matching: find.byKey(const Key('chart-tooltip-unattributed')),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('lists events and jumps to one', (tester) async {

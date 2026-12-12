@@ -3713,4 +3713,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String sensorsWhyLink(String page) {
     return 'Warum? $page';
   }
+
+  @override
+  String get pinnedHint => 'Prozess anklicken für Details';
 }

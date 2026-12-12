@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import 'app_theme.dart';
 import 'design.dart';
+import 'live_area_chart.dart' show chartTooltipDecoration;
 
 /// Where a popover opens: beside a point of the widget behind [link], to
 /// the left or right of it and up or down, so it stays on screen.
@@ -21,13 +23,15 @@ class PopoverAnchor {
     this.gap = 12,
     this.startScale = 0.9,
     this.startOpacity = 0,
+    this.startSize,
   });
 
   /// In place of a chart's hover tooltip, at [tooltip] in the target's own
   /// coordinates ([global] on screen): it opens from the tooltip's corner
-  /// on the side of the moment it was on, as wide as [width], and grows out
-  /// of the tooltip's size, so the tooltip seems to stay where it was and
-  /// become the details. It goes the other way where there is no room.
+  /// on the side of the moment it was on, about as wide as [width], and
+  /// unfolds from the tooltip's size without scaling, so the tooltip stays
+  /// exactly where it was and becomes the details. It goes the other way
+  /// where there is no room.
   factory PopoverAnchor.inPlaceOf(
     LayerLink link, {
     required Rect tooltip,
@@ -50,8 +54,9 @@ class PopoverAnchor {
       up: up,
       room: up ? global.bottom - 24 : screen.height - global.top - 24,
       gap: 0,
-      startScale: (global.width / width).clamp(0.3, 0.95),
-      startOpacity: 0.6,
+      startScale: 1,
+      startOpacity: 1,
+      startSize: global.size,
     );
   }
 
@@ -86,6 +91,10 @@ class PopoverAnchor {
   /// How large it starts when it opens, and how opaque.
   final double startScale;
   final double startOpacity;
+
+  /// Set when it takes a tooltip's place: it unfolds from this size at its
+  /// [corner], and its content draws the tooltip's surface itself.
+  final Size? startSize;
 
   /// The popover's corner that sits at [point].
   Alignment get corner => Alignment(left ? 1 : -1, up ? 1 : -1);
@@ -213,6 +222,8 @@ class _MomentPopoverState extends State<MomentPopover>
       }
       if (moved || old?.popover == null) _animation.forward(from: 0);
     } else if (_shown != null) {
+      // A tooltip open in it goes first.
+      if (!_closing) Tooltip.dismissAllToolTips();
       _closing = true;
       _animation.reverse().whenComplete(() {
         if (!mounted || widget.popover != null) return;
@@ -270,23 +281,86 @@ class _MomentPopoverState extends State<MomentPopover>
             },
             child: Focus(
               autofocus: true,
-              child: FadeTransition(
-                opacity: Tween(
-                  // Closing fades it out completely.
-                  begin: _closing ? 0.0 : anchor.startOpacity,
-                  end: 1.0,
-                ).animate(curve),
-                child: reduceMotion
-                    ? _card(shown, width, screen, anchor.room)
-                    : ScaleTransition(
-                        alignment: anchor.corner,
-                        scale: Tween(
-                          begin: anchor.startScale,
-                          end: 1.0,
-                        ).animate(curve),
-                        child: _card(shown, width, screen, anchor.room),
-                      ),
+              // While it goes away, nothing in it reacts to the mouse (a
+              // tooltip would open in a card that is gone).
+              child: IgnorePointer(
+                ignoring: _closing,
+                child: TooltipVisibility(
+                  visible: !_closing,
+                  child: FadeTransition(
+                    opacity: Tween(
+                      // Closing fades it out completely.
+                      begin: _closing ? 0.0 : anchor.startOpacity,
+                      end: 1.0,
+                    ).animate(curve),
+                    child: anchor.startSize != null
+                        ? _unfolding(
+                            shown,
+                            anchor.startSize!,
+                            anchor,
+                            screen,
+                            curve,
+                          )
+                        : reduceMotion
+                        ? _card(shown, width, screen, anchor.room)
+                        : ScaleTransition(
+                            alignment: anchor.corner,
+                            scale: Tween(
+                              begin: anchor.startScale,
+                              end: 1.0,
+                            ).animate(curve),
+                            child: _card(shown, width, screen, anchor.room),
+                          ),
+                  ),
+                ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// In a tooltip's place: the tooltip's surface, unfolding from its size
+  /// at the anchored corner, so what the tooltip showed doesn't move.
+  Widget _unfolding(
+    Widget child,
+    Size start,
+    PopoverAnchor anchor,
+    Size screen,
+    Animation<double> curve,
+  ) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: screen.width - 16,
+        maxHeight: math.max(200, math.min(anchor.room, screen.height * 0.85)),
+      ),
+      child: GestureDetector(
+        supportedDevices: const {
+          PointerDeviceKind.mouse,
+          PointerDeviceKind.trackpad,
+        },
+        onPanStart: (_) => _dragStart(),
+        onPanUpdate: (d) => _drag(d.delta),
+        onPanEnd: (_) => _dragFrom = null,
+        child: MouseRegion(
+          key: const Key('popover-drag-handle'),
+          cursor: SystemMouseCursors.move,
+          child: AnimatedBuilder(
+            animation: curve,
+            builder: (context, child) => _Unfold(
+              key: _cardKey,
+              start: start,
+              t: reduceMotion ? 1 : curve.value,
+              corner: anchor.corner,
+              decoration: chartTooltipDecoration(context),
+              child: child!,
+            ),
+            child: Material(
+              key: const Key('moment-popover'),
+              type: MaterialType.transparency,
+              child: SingleChildScrollView(child: child),
             ),
           ),
         ),
@@ -342,6 +416,111 @@ class _MomentPopoverState extends State<MomentPopover>
         ),
       ),
     );
+  }
+}
+
+/// Shows [child] on [decoration] from [start] size at [corner] to all of
+/// it as [t] goes from 0 to 1. Only what is painted grows: the layout stays
+/// at its full size, so nothing in it moves or lays out again meanwhile.
+class _Unfold extends SingleChildRenderObjectWidget {
+  const _Unfold({
+    super.key,
+    required this.start,
+    required this.t,
+    required this.corner,
+    required this.decoration,
+    required super.child,
+  });
+
+  final Size start;
+  final double t;
+  final Alignment corner;
+  final BoxDecoration decoration;
+
+  @override
+  _RenderUnfold createRenderObject(BuildContext context) =>
+      _RenderUnfold(start, t, corner, decoration);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderUnfold box) => box
+    ..start = start
+    ..t = t
+    ..corner = corner
+    ..decoration = decoration;
+}
+
+class _RenderUnfold extends RenderProxyBox {
+  _RenderUnfold(this._start, this._t, this._corner, this._decoration);
+
+  Size _start;
+  set start(Size v) {
+    if (v == _start) return;
+    _start = v;
+    markNeedsPaint();
+  }
+
+  double _t;
+  set t(double v) {
+    if (v == _t) return;
+    _t = v;
+    markNeedsPaint();
+  }
+
+  Alignment _corner;
+  set corner(Alignment v) {
+    if (v == _corner) return;
+    _corner = v;
+    markNeedsPaint();
+  }
+
+  BoxDecoration _decoration;
+  BoxPainter? _painter;
+  set decoration(BoxDecoration v) {
+    if (v == _decoration) return;
+    _decoration = v;
+    _painter?.dispose();
+    _painter = null;
+    markNeedsPaint();
+  }
+
+  /// The part shown, at the [_corner].
+  Rect get _shown {
+    double grow(double from, double to) =>
+        from >= to ? to : from + (to - from) * _t;
+    final shown = Size(
+      grow(_start.width, size.width),
+      grow(_start.height, size.height),
+    );
+    return _corner.inscribe(shown, Offset.zero & size);
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      _shown.contains(position) && super.hitTest(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final shown = _shown.shift(offset);
+    (_painter ??= _decoration.createBoxPainter(markNeedsPaint)).paint(
+      context.canvas,
+      shown.topLeft,
+      ImageConfiguration(size: shown.size),
+    );
+    final radius = _decoration.borderRadius?.resolve(TextDirection.ltr);
+    layer = context.pushClipRRect(
+      needsCompositing,
+      offset,
+      shown.shift(-offset),
+      (radius ?? BorderRadius.zero).toRRect(shown.shift(-offset)),
+      (context, offset) => super.paint(context, offset),
+      oldLayer: layer as ClipRRectLayer?,
+    );
+  }
+
+  @override
+  void dispose() {
+    _painter?.dispose();
+    super.dispose();
   }
 }
 

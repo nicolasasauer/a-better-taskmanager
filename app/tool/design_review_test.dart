@@ -134,6 +134,70 @@ void main() {
     }
   }
 
+  // A chart's tooltip, and the same moment clicked: the tooltip stays and
+  // the other resources unfold beside it (wide windows only).
+  for (final lang in ['en', 'de']) {
+    for (final brightness in Brightness.values) {
+      final theme = brightness == Brightness.dark ? 'dark' : 'light';
+      final prefix = '$lang-$theme-wide';
+      if (!(_only?.contains('pinned') ?? true)) continue;
+      testWidgets('pinned $prefix', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          final stream = await pumpDemo(
+            tester,
+            brightness: brightness,
+            size: _widths['wide']!,
+            locale: Locale(lang),
+            sources: DemoSources(),
+          );
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer(location: Offset.zero);
+          for (final (chart, at, name) in [
+            ('chart-cpu', 0.3, 'pinned'),
+            ('chart-memory', 0.85, 'pinned-left'),
+          ]) {
+            final finder = find.byKey(Key(chart));
+            await tester.ensureVisible(finder);
+            await tester.pumpAndSettle();
+            final rect = tester.getRect(finder);
+            final point = Offset(
+              rect.left + rect.width * at,
+              rect.top + rect.height * 0.45,
+            );
+            await mouse.moveTo(point);
+            await tester.pumpAndSettle();
+            await _snap('$name-hover/$prefix');
+            await mouse.down(point);
+            await mouse.up();
+            await tester.pumpAndSettle();
+            await _snap('$name/$prefix');
+            // Pointing at a row: it can be clicked, and highlighted.
+            final row = find.descendant(
+              of: find.byKey(const Key('pinned-tooltip')),
+              matching: find.byType(InkWell),
+            );
+            if (row.evaluate().isNotEmpty) {
+              await mouse.moveTo(tester.getCenter(row.first));
+              await tester.pumpAndSettle();
+              await _snap('$name-row/$prefix');
+            }
+            await mouse.moveTo(Offset.zero);
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(const Key('close-top-processes')));
+            await tester.pumpAndSettle();
+          }
+          await mouse.removePointer();
+          await stream.close();
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+  }
+
   // The pause reminder on the live button, and the comparison of processes
   // in the live panel (wide windows only) and opened large.
   for (final lang in ['en', 'de']) {

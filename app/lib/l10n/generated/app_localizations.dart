@@ -5565,6 +5565,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Why? {page}'**
   String sensorsWhyLink(String page);
+
+  /// Last line of a chart tooltip once a click pinned it: its process rows can be clicked.
+  ///
+  /// In en, this message translates to:
+  /// **'Click a process for its details'**
+  String get pinnedHint;
 }
 
 class _AppLocalizationsDelegate

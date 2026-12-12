@@ -340,6 +340,15 @@ class DashboardPageState extends State<DashboardPage> {
   /// Where the last click on a chart was, to open the popover there.
   PopoverAnchor? _anchor;
 
+  /// The tooltip a click pinned, and in which chart: the details unfold
+  /// from it.
+  (OverviewChart, ChartTooltipPin)? _pin;
+
+  /// Each chart's processes at a moment, as its tooltip lists them; for
+  /// the details pinned in the tooltip's place.
+  final _pinnedDetail =
+      <OverviewChart, Widget? Function(int ms, _PinnedRows? pinned)>{};
+
   /// Whether the details of a clicked moment float in a popover (wide
   /// windows) rather than open below the chart.
   bool _popoverLayout = false;
@@ -1006,6 +1015,66 @@ class DashboardPageState extends State<DashboardPage> {
 
     void hoverApp(String? app) => controller.hoveredApp.value = app;
 
+    // The busiest processes by [metric] at [ms], as a chart's tooltip lists
+    // them; `null` where no process list is kept for that moment.
+    Widget? processesAt(
+      int ms,
+      ProcessMetric metric, {
+      _PinnedRows? pinned,
+      bool hint = true,
+    }) {
+      final List<ProcessContribution>? top;
+      if (stored) {
+        final list = _storedTopAt(ms);
+        top = list == null
+            ? null
+            : _topOf(list, metric, count: _HoverProcesses.all);
+      } else {
+        final found = controller.processHistory.topAt(
+          ms,
+          metric,
+          count: _HoverProcesses.all,
+        );
+        // No process list near that moment (older than kept).
+        if (found == null || (found.$1 - ms).abs() > 5000) {
+          return null;
+        }
+        top = found.$2;
+      }
+      return _HoverProcesses(
+        title: switch (metric) {
+          ProcessMetric.memory => l10n.chartTooltipProcessesMemory,
+          ProcessMetric.swap => l10n.chartTooltipProcessesSwap,
+          _ => null,
+        },
+        top: top,
+        focused: highlightedApp,
+        format: (v) => processValue(metric, v),
+        unattributed: switch (metric) {
+          ProcessMetric.disk => _unattributedDisk(
+            ms,
+            top,
+            stored: stored,
+            drives: window?.disk.average,
+          ),
+          ProcessMetric.cpu => _unattributedCpu(
+            ms,
+            top,
+            stored: stored ? window?.cpu.average : null,
+          ),
+          _ => null,
+        },
+        unattributedLabel: metric == ProcessMetric.cpu
+            ? l10n.unattributedCpu
+            : l10n.unattributedDisk,
+        unattributedHint: metric == ProcessMetric.cpu
+            ? l10n.unattributedCpuHint(platformOs)
+            : l10n.unattributedDiskHint,
+        pinned: pinned,
+        hint: hint,
+      );
+    }
+
     Widget chart(
       OverviewChart which,
       List<ChartPoint> points,
@@ -1064,6 +1133,41 @@ class DashboardPageState extends State<DashboardPage> {
         }
         focus = ChartLine(series, ProcessColors.of(context, focused));
       }
+      // The processes in the tooltip; [pinned] once the tooltip is pinned.
+      Widget? detailAt(int ms, [_PinnedRows? pinned]) {
+        if (metric == null) return null;
+        if (stack != null) {
+          final i = stack.source.indexAt(ms, tolerance: stackTolerance);
+          if (i == null) return null;
+          // What the stored or listed processes don't explain: the
+          // total line above the areas.
+          final sum = stack.tops.last[i];
+          final total = nearest(
+            stackTotal ?? const <ChartPoint>[],
+            ms,
+            (p) => p.timestampMs,
+          )?.value;
+          final rest = total == null ? 0.0 : total - sum;
+          final notable = switch (metric) {
+            ProcessMetric.cpu => rest >= 5 && rest >= total! / 5,
+            ProcessMetric.disk => rest >= 1 << 20 && rest >= total! / 5,
+            _ => false,
+          };
+          return _StackDetail(
+            layers: stack.source.layersAt(i),
+            format: (v) => processValue(metric, v),
+            highlighted: highlightedApp,
+            unattributed: notable ? rest : null,
+            unattributedLabel: metric == ProcessMetric.cpu
+                ? l10n.unattributedCpu
+                : l10n.unattributedDisk,
+            pinned: pinned,
+          );
+        }
+        return processesAt(ms, metric, pinned: pinned);
+      }
+
+      if (metric != null) _pinnedDetail[which] = detailAt;
       return LiveAreaChart(
         newest: newestOf(which),
         newestTick: controller,
@@ -1091,83 +1195,7 @@ class DashboardPageState extends State<DashboardPage> {
         pointedMs: _chartPointMs,
         markerLabel: markerLabel,
         onSelect: (ms) => _select(ms, which),
-        hoverDetail: metric == null
-            ? null
-            : stack != null
-            ? (ms) {
-                final i = stack.source.indexAt(ms, tolerance: stackTolerance);
-                if (i == null) return null;
-                // What the stored or listed processes don't explain: the
-                // total line above the areas.
-                final sum = stack.tops.last[i];
-                final total = nearest(
-                  stackTotal ?? const <ChartPoint>[],
-                  ms,
-                  (p) => p.timestampMs,
-                )?.value;
-                final rest = total == null ? 0.0 : total - sum;
-                final notable = switch (metric) {
-                  ProcessMetric.cpu => rest >= 5 && rest >= total! / 5,
-                  ProcessMetric.disk => rest >= 1 << 20 && rest >= total! / 5,
-                  _ => false,
-                };
-                return _StackDetail(
-                  layers: stack.source.layersAt(i),
-                  format: (v) => processValue(metric, v),
-                  highlighted: highlightedApp,
-                  unattributed: notable ? rest : null,
-                  unattributedLabel: metric == ProcessMetric.cpu
-                      ? l10n.unattributedCpu
-                      : l10n.unattributedDisk,
-                );
-              }
-            : (ms) {
-                final List<ProcessContribution>? top;
-                if (stored) {
-                  final list = _storedTopAt(ms);
-                  top = list == null
-                      ? null
-                      : _topOf(list, metric, count: _HoverProcesses.all);
-                } else {
-                  final found = controller.processHistory.topAt(
-                    ms,
-                    metric,
-                    count: _HoverProcesses.all,
-                  );
-                  // No process list near that moment (older than kept).
-                  if (found == null || (found.$1 - ms).abs() > 5000) {
-                    return null;
-                  }
-                  top = found.$2;
-                }
-                return _HoverProcesses(
-                  title: switch (metric) {
-                    ProcessMetric.memory => l10n.chartTooltipProcessesMemory,
-                    ProcessMetric.swap => l10n.chartTooltipProcessesSwap,
-                    _ => null,
-                  },
-                  top: top,
-                  focused: highlightedApp,
-                  format: (v) => processValue(metric, v),
-                  unattributed: switch (metric) {
-                    ProcessMetric.disk => _unattributedDisk(
-                      ms,
-                      top,
-                      stored: stored,
-                      drives: window?.disk.average,
-                    ),
-                    ProcessMetric.cpu => _unattributedCpu(
-                      ms,
-                      top,
-                      stored: stored ? window?.cpu.average : null,
-                    ),
-                    _ => null,
-                  },
-                  unattributedLabel: metric == ProcessMetric.cpu
-                      ? l10n.unattributedCpu
-                      : l10n.unattributedDisk,
-                );
-              },
+        hoverDetail: metric == null ? null : detailAt,
         onZoom: _zoomTo,
         onZoomAt: _zoomAt,
         onMouseInside: hold,
@@ -1181,18 +1209,18 @@ class DashboardPageState extends State<DashboardPage> {
         // Wide windows: the details open where the tooltip was, as if it
         // stayed put and grew; and while they show, the chart's tooltip
         // doesn't run on beneath them.
-        onPin: (tooltip, leftOfMoment) {
+        onPin: (pin) {
           final box = _chartKeys[which]?.currentContext?.findRenderObject();
           if (box is! RenderBox || !box.hasSize) return;
-          final screen = MediaQuery.sizeOf(context);
           _anchor = PopoverAnchor.inPlaceOf(
             _links[which] ??= LayerLink(),
-            tooltip: tooltip.shift(-box.localToGlobal(Offset.zero)),
-            global: tooltip,
-            leftOfMoment: leftOfMoment,
-            screen: screen,
-            width: math.min(momentPopoverWidth, screen.width - 32),
+            tooltip: pin.rect.shift(-box.localToGlobal(Offset.zero)),
+            global: pin.rect,
+            leftOfMoment: pin.leftOfMoment,
+            screen: MediaQuery.sizeOf(context),
+            width: _PinnedMoment.widthFor(pin),
           );
+          _pin = (which, pin);
         },
         showTooltip:
             !_popoverLayout || _selectedMs == null || _selectedChart != which,
@@ -1225,9 +1253,84 @@ class DashboardPageState extends State<DashboardPage> {
         p.pid: p,
     };
 
+    // A process in the pinned details: opens its details while it runs,
+    // and highlights it in all charts.
+    final pinnedRows = _PinnedRows((name, pids, build) {
+      final process =
+          [
+            for (final pid in pids)
+              if (running[pid] case final p? when sameApp(p.name, name)) p,
+          ].firstOrNull ??
+          // A stacked chart names apps only.
+          (pids.isEmpty
+              ? running.values.where((p) => sameApp(p.name, name)).firstOrNull
+              : null);
+      final open = widget.onOpenProcess;
+      final focusedApp = controller.focusedApp.value;
+      return _PinnedRow(
+        key: ValueKey('pinned-row-$name'),
+        name: name,
+        pid: process?.pid,
+        focused: focusedApp != null && sameApp(name, focusedApp),
+        onFocus: () => controller.toggleFocus(name),
+        onOpen: open == null || process == null ? null : () => open(process),
+        build: build,
+      );
+    }, hint: l10n.pinnedHint);
+
     Widget? details(OverviewChart which, {bool floating = false}) {
       final selected = _selectedMs;
       if (selected == null || _selectedChart != which) return null;
+      if (_pin case (final chart, final pin) when floating && chart == which) {
+        final metric = switch (which) {
+          OverviewChart.cpu => ProcessMetric.cpu,
+          OverviewChart.memory => ProcessMetric.memory,
+          OverviewChart.diskActive || OverviewChart.disk => ProcessMetric.disk,
+          OverviewChart.gpu => ProcessMetric.gpu,
+          OverviewChart.paging || OverviewChart.swap => ProcessMetric.swap,
+          _ => null,
+        };
+        final windows = Theme.of(context).platform == TargetPlatform.windows;
+        _PinnedSection section(
+          ProcessMetric m,
+          String title,
+          Color color, {
+          String? info,
+        }) => (
+          metric: m,
+          title: title,
+          color: color,
+          info: info,
+          body:
+              processesAt(selected, m, pinned: pinnedRows, hint: false) ??
+              Text(
+                l10n.noBusyProcesses,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+        );
+        return _PinnedMoment(
+          pin: pin,
+          left: _anchor?.left ?? false,
+          up: _anchor?.up ?? false,
+          detail: _pinnedDetail[which]?.call(selected, pinnedRows),
+          sections: [
+            for (final s in [
+              section(ProcessMetric.cpu, l10n.cpu, colors.cpu),
+              section(ProcessMetric.memory, l10n.memory, colors.memory),
+              section(ProcessMetric.disk, l10n.columnDisk, colors.disk),
+              if (latest.swapTotalBytes > 0)
+                section(
+                  ProcessMetric.swap,
+                  windows ? l10n.columnNotInRam : l10n.columnSwap,
+                  colors.memory,
+                  info: windows ? l10n.notInRamHint : l10n.swapColumnHint,
+                ),
+            ])
+              if (s.metric != metric) s,
+          ],
+          onClose: () => setState(_clearMoment),
+        );
+      }
       final storedTop = _storedTop;
       return _TopProcessesCard(
         floating: floating,
@@ -1738,11 +1841,14 @@ class DashboardPageState extends State<DashboardPage> {
       child: CompositedTransformTarget(
         link: _links[which] ??= LayerLink(),
         child: Listener(
-          onPointerDown: (e) => _anchor = PopoverAnchor.at(
-            _links[which]!,
-            e,
-            MediaQuery.sizeOf(context),
-          ),
+          onPointerDown: (e) {
+            _pin = null;
+            _anchor = PopoverAnchor.at(
+              _links[which]!,
+              e,
+              MediaQuery.sizeOf(context),
+            );
+          },
           child: _ChartCard(
             key: Key('chart-${which.name}'),
             action: action,
@@ -3016,11 +3122,23 @@ class _HoverProcesses extends StatelessWidget {
     required this.format,
     this.unattributed,
     this.unattributedLabel,
+    this.unattributedHint,
     this.focused,
+    this.pinned,
+    this.hint = true,
   });
 
   /// The highlighted app, emphasised in the list.
   final String? focused;
+
+  /// Set once the tooltip is pinned: its rows open and highlight.
+  final _PinnedRows? pinned;
+
+  /// Ends with what a click does.
+  final bool hint;
+
+  /// Explains the [unattributed] load in the pinned details.
+  final String? unattributedHint;
 
   /// The list's heading, by what it ranks; "busiest processes" by default.
   final String? title;
@@ -3070,6 +3188,51 @@ class _HoverProcesses extends StatelessWidget {
     final muted = small?.copyWith(color: AppTokens.of(context).muted);
     final top = this.top;
     final lineHeight = (small?.fontSize ?? 12) * (small?.height ?? 1.4);
+    // A process's row; [ended] (in the pinned details) when it no longer
+    // runs.
+    Widget processRow(
+      String name,
+      double value,
+      int count,
+      Widget swatch,
+      bool ended,
+    ) => Row(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              swatch,
+              const SizedBox(width: Space.iconGap),
+              Flexible(
+                child: Text(
+                  isOwnProcess(name) ? l10n.ownProcessName(name) : name,
+                  style:
+                      (focused != null && sameApp(name, focused!)
+                              ? small?.copyWith(fontWeight: FontWeight.w700)
+                              : small)
+                          ?.copyWith(color: ended ? muted?.color : null),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (count > 1)
+                Text(' ${l10n.chartTooltipCount(count)}', style: muted),
+              if (ended) ...[
+                const SizedBox(width: Space.iconGap),
+                const _EndedBadge(),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: Space.sm),
+        Text(
+          format(value),
+          style: small?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
     return Column(
       key: const Key('chart-tooltip-processes'),
       mainAxisSize: MainAxisSize.min,
@@ -3090,66 +3253,88 @@ class _HoverProcesses extends StatelessWidget {
             unattributed,
           ).take(rows))
             if (name == null)
-              Row(
-                key: const Key('chart-tooltip-unattributed'),
-                children: [
-                  Expanded(
-                    child: Text(
-                      unattributedLabel ?? l10n.unattributedDisk,
-                      style: muted?.copyWith(fontStyle: FontStyle.italic),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              _unattributedRow(
+                Row(
+                  key: const Key('chart-tooltip-unattributed'),
+                  children: [
+                    Expanded(
+                      child: Text(
+                        unattributedLabel ?? l10n.unattributedDisk,
+                        style: muted?.copyWith(fontStyle: FontStyle.italic),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: Space.sm),
-                  Text(
-                    format(value),
-                    style: small?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                    const SizedBox(width: Space.sm),
+                    Text(
+                      format(value),
+                      style: small?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
+                  ],
+                ),
+                pinned == null ? null : unattributedHint,
+              )
+            else if (pinned case final pinned?)
+              pinned.row(
+                name,
+                [
+                  for (final c in [
+                    ...top,
+                  ]..sort((a, b) => b.value.compareTo(a.value)))
+                    if (c.name == name) c.pid,
                 ],
+                (swatch, ended) =>
+                    processRow(name, value, count, swatch, ended),
               )
             else
-              Row(
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        ProcessSwatch(name: name),
-                        const SizedBox(width: Space.iconGap),
-                        Flexible(
-                          child: Text(
-                            isOwnProcess(name)
-                                ? l10n.ownProcessName(name)
-                                : name,
-                            style: focused != null && sameApp(name, focused!)
-                                ? small?.copyWith(fontWeight: FontWeight.w700)
-                                : small,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (count > 1)
-                          Text(
-                            ' ${l10n.chartTooltipCount(count)}',
-                            style: muted,
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: Space.sm),
-                  Text(
-                    format(value),
-                    style: small?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-        const SizedBox(height: Space.xs),
-        Text(l10n.chartTooltipClickHint, style: muted),
+              processRow(name, value, count, ProcessSwatch(name: name), false),
+        if (hint) ...[
+          const SizedBox(height: Space.xs),
+          _hintLine(pinned?.hint ?? l10n.chartTooltipClickHint, muted, pinned),
+        ],
       ],
+    );
+  }
+}
+
+/// A tooltip's last line, saying what a click does; once [pinned], on one
+/// line, so the pinned tooltip keeps the hovered one's size.
+Widget _hintLine(String text, TextStyle? style, _PinnedRows? pinned) =>
+    pinned == null
+    ? Text(text, style: style)
+    : Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
+
+/// The load no process accounts for, as a row of a tooltip; with [hint]
+/// explaining it on hover (in the pinned details).
+Widget _unattributedRow(Widget row, String? hint) => hint == null
+    ? row
+    : Tooltip(
+        message: hint,
+        waitDuration: const Duration(milliseconds: 400),
+        child: MouseRegion(cursor: SystemMouseCursors.help, child: row),
+      );
+
+/// Marks a process that no longer runs: its details can't open.
+class _EndedBadge extends StatelessWidget {
+  const _EndedBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+      decoration: BoxDecoration(
+        color: tokens.subtle,
+        borderRadius: Radii.small,
+      ),
+      child: Text(
+        AppLocalizations.of(context).processEnded,
+        maxLines: 1,
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: tokens.muted, height: 1.2),
+      ),
     );
   }
 }
@@ -3298,7 +3483,11 @@ class _StackDetail extends StatelessWidget {
     this.highlighted,
     this.unattributed,
     required this.unattributedLabel,
+    this.pinned,
   });
+
+  /// Set once the tooltip is pinned: its apps open and highlight.
+  final _PinnedRows? pinned;
 
   /// From the top of the stack down; `null` names "Other".
   final List<(String?, double)> layers;
@@ -3369,6 +3558,20 @@ class _StackDetail extends StatelessWidget {
               muted,
               value,
             )
+          else if (pinned case final pinned?)
+            pinned.row(
+              name,
+              const [],
+              (swatch, ended) => row(
+                swatch,
+                isOwnProcess(name) ? l10n.ownProcessName(name) : name,
+                (highlighted != null && sameApp(name, highlighted!)
+                        ? small?.copyWith(fontWeight: FontWeight.w700)
+                        : small)
+                    ?.copyWith(color: ended ? muted?.color : null),
+                value,
+              ),
+            )
           else
             row(
               ProcessSwatch(name: name),
@@ -3379,8 +3582,304 @@ class _StackDetail extends StatelessWidget {
               value,
             ),
         const SizedBox(height: Space.xs),
-        Text(l10n.chartTooltipClickHint, style: muted),
+        _hintLine(pinned?.hint ?? l10n.chartTooltipClickHint, muted, pinned),
       ],
+    );
+  }
+}
+
+/// How the rows of a pinned tooltip become interactive: [row] gets a
+/// process's name, its pids (busiest first; none in a stacked chart) and
+/// the row to build around the swatch it is given.
+class _PinnedRows {
+  const _PinnedRows(this.row, {required this.hint});
+
+  final Widget Function(
+    String name,
+    List<int> pids,
+    Widget Function(Widget swatch, bool ended) build,
+  )
+  row;
+
+  /// Takes the place of the tooltip's "click for details".
+  final String hint;
+}
+
+/// A process's row in the pinned details, laid out as in the tooltip: a
+/// click opens its details while it runs; pointing at it shows, in place of
+/// its colour, a button that highlights it in all charts.
+class _PinnedRow extends StatefulWidget {
+  const _PinnedRow({
+    super.key,
+    required this.name,
+    required this.pid,
+    required this.focused,
+    required this.onFocus,
+    required this.onOpen,
+    required this.build,
+  });
+
+  final String name;
+
+  /// The running process the row opens; `null` once it ended.
+  final int? pid;
+  final bool focused;
+  final VoidCallback onFocus;
+  final VoidCallback? onOpen;
+  final Widget Function(Widget swatch, bool ended) build;
+
+  @override
+  State<_PinnedRow> createState() => _PinnedRowState();
+}
+
+class _PinnedRowState extends State<_PinnedRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final showFocus = _hovered || widget.focused;
+    final ended = widget.pid == null;
+    // The swatch's place, kept while the button shows over it.
+    final swatch = SizedBox.square(
+      dimension: 8,
+      child: showFocus ? null : ProcessSwatch(name: widget.name),
+    );
+    final open = widget.onOpen;
+    final row = widget.build(swatch, ended);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Stack(
+        children: [
+          if (open == null)
+            row
+          else
+            // No tooltip: the pinned tooltip's last line says what a click
+            // does.
+            InkWell(
+              key: Key('top-process-${widget.pid}'),
+              borderRadius: Radii.small,
+              onTap: open,
+              child: row,
+            ),
+          if (showFocus)
+            Positioned(
+              left: -5,
+              top: 0,
+              bottom: 0,
+              width: 18,
+              child: Tooltip(
+                message: widget.focused ? l10n.focusClear : l10n.focusInCharts,
+                child: InkResponse(
+                  key: Key('pinned-focus-${widget.name}'),
+                  radius: 10,
+                  onTap: widget.onFocus,
+                  child: Icon(
+                    Icons.filter_center_focus,
+                    size: 13,
+                    color: widget.focused
+                        ? ProcessColors.of(context, widget.name)
+                        : AppTokens.of(context).muted,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One resource's busiest processes beside a pinned tooltip.
+typedef _PinnedSection = ({
+  ProcessMetric metric,
+  String title,
+  Color color,
+  String? info,
+  Widget body,
+});
+
+/// The details of a clicked moment in a chart's tooltip's place: the
+/// tooltip stays exactly as it was, now clickable, and the other resources
+/// unfold beside and beneath it in the same style, away from the corner it
+/// is anchored at ([left], [up]), so nothing the eye was on moves.
+class _PinnedMoment extends StatelessWidget {
+  const _PinnedMoment({
+    required this.pin,
+    required this.left,
+    required this.up,
+    required this.detail,
+    required this.sections,
+    required this.onClose,
+  });
+
+  final ChartTooltipPin pin;
+  final bool left;
+  final bool up;
+
+  /// What the tooltip listed under its text, now clickable.
+  final Widget? detail;
+  final List<_PinnedSection> sections;
+  final VoidCallback onClose;
+
+  /// The least width of a column.
+  static const columnWidth = 240.0;
+
+  /// About how wide it is for [pin]: two columns.
+  static double widthFor(ChartTooltipPin pin) =>
+      2 * math.max(pin.rect.width, columnWidth);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = ChartColors.of(context);
+    final small = Theme.of(context).textTheme.bodySmall;
+    final muted = AppTokens.of(context).muted;
+    final width = math.max(pin.rect.width, columnWidth);
+
+    final close = SizedBox.square(
+      dimension: 20,
+      child: IconButton(
+        key: const Key('close-top-processes'),
+        tooltip: l10n.close,
+        onPressed: onClose,
+        padding: EdgeInsets.zero,
+        iconSize: 14,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints.tightFor(width: 20, height: 20),
+        icon: Icon(Icons.close, color: muted),
+      ),
+    );
+
+    Widget sectionCell(_PinnedSection s, {bool withClose = false}) => SizedBox(
+      key: Key('pinned-section-${s.metric.name}'),
+      width: width,
+      child: Padding(
+        padding: chartTooltipPadding,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 20,
+              child: Row(
+                children: [
+                  if (withClose && left) ...[
+                    close,
+                    const SizedBox(width: Space.xs),
+                  ],
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: s.color,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(width: Space.iconGap),
+                  Flexible(
+                    child: Text(
+                      s.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: small?.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (s.info case final info?) ...[
+                    const SizedBox(width: Space.xs),
+                    Tooltip(
+                      message: info,
+                      child: Icon(Icons.info_outline, size: 12, color: muted),
+                    ),
+                  ],
+                  const Spacer(),
+                  if (withClose && !left) close,
+                ],
+              ),
+            ),
+            Divider(height: 10, thickness: 1, color: colors.grid),
+            s.body,
+          ],
+        ),
+      ),
+    );
+
+    // The tooltip as it was, at the corner it stays at.
+    final pinned = SizedBox(
+      width: width,
+      child: Align(
+        alignment: left ? Alignment.topRight : Alignment.topLeft,
+        child: SizedBox(
+          key: const Key('pinned-tooltip'),
+          width: pin.rect.width,
+          child: Padding(
+            padding: chartTooltipPadding,
+            child: ChartTooltipContent(
+              text: pin.text,
+              rows: pin.rows,
+              detail: detail,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Two columns, filled from the tooltip's corner outwards.
+    final cells = <Widget? Function(bool withClose)>[
+      (_) => pinned,
+      for (final s in sections)
+        (withClose) => sectionCell(s, withClose: withClose),
+    ];
+    final lines = [
+      for (var i = 0; i < cells.length; i += 2)
+        (cells[i], i + 1 < cells.length ? cells[i + 1] : null),
+    ];
+    // The close button sits in the top line, on the side away from the
+    // tooltip.
+    final topLine = up ? lines.length - 1 : 0;
+    final rows = [
+      for (final (i, (near, far)) in lines.indexed)
+        () {
+          final withClose = i == topLine;
+          final farCell =
+              far?.call(withClose) ??
+              SizedBox(
+                width: width,
+                child: withClose
+                    ? Padding(
+                        padding: chartTooltipPadding,
+                        child: Align(
+                          alignment: left
+                              ? Alignment.topLeft
+                              : Alignment.topRight,
+                          child: close,
+                        ),
+                      )
+                    : null,
+              );
+          final nearCell = near(false)!;
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: up
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
+            children: left ? [farCell, nearCell] : [nearCell, farCell],
+          );
+        }(),
+    ];
+    return KeyedSubtree(
+      key: const Key('top-processes'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: left
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: up ? rows.reversed.toList() : rows,
+      ),
     );
   }
 }

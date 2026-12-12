@@ -117,6 +117,20 @@ class _HomeShellState extends State<HomeShell> {
   /// Steps the current page has opened below itself.
   final _trail = ValueNotifier<List<Crumb>>(const []);
 
+  @override
+  void initState() {
+    super.initState();
+    // The comparison is kept between restarts.
+    final compared = widget.controller.comparedApps;
+    compared.value = List.unmodifiable(
+      _settings.comparedApps.take(MonitorController.maxComparedApps),
+    );
+    compared.addListener(_storeCompared);
+  }
+
+  void _storeCompared() =>
+      _settings.comparedApps = widget.controller.comparedApps.value;
+
   void _go(int page) => setState(() {
     _page = page;
     _trail.value = const [];
@@ -124,6 +138,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    widget.controller.comparedApps.removeListener(_storeCompared);
     _searchFocus.dispose();
     _rootFocus.dispose();
     _connectionSearchFocus.dispose();
@@ -552,6 +567,7 @@ class _HomeShellState extends State<HomeShell> {
                                     LivePanel(
                                       key: const Key('live-panel'),
                                       controller: widget.controller,
+                                      compareHint: _page == 1,
                                       onOpen: (chart) {
                                         _go(0);
                                         _dashboard.currentState?.showChart(

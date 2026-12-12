@@ -889,5 +889,22 @@
   "systemLogCopy": "Meldung kopieren",
   "systemLogCopied": "Meldung kopiert.",
   "systemLogNoMessage": "(keine Meldung)",
-  "systemLogEntryHint": "Klicken, um die ganze Meldung zu zeigen."
+  "systemLogEntryHint": "Klicken, um die ganze Meldung zu zeigen.",
+  "pausedReminder": "Die Diagramme sind angehalten – Klick geht zurück zu live.",
+  "compareTitle": "Vergleich",
+  "compareOpen": "Vergleich groß öffnen",
+  "compareEmpty": "Ziehe Prozesse aus der Prozessliste hierher, um sie nebeneinander über die Zeit zu verfolgen.",
+  "compareDropHere": "Hier ablegen, um diese App über die Zeit zu verfolgen.",
+  "compareDropMore": "Ablegen fügt sie dem Vergleich hinzu",
+  "compareChartHint": "Klick zeigt es groß. Steht still, solange die Maus darauf ist.",
+  "compareHeld": "Angehalten",
+  "compareDialogTitle": "Prozesse vergleichen",
+  "compareDialogEmpty": "Noch nichts zum Vergleichen. Ziehe Prozesse aus der Prozessliste in „Vergleich“ in der Live-Leiste oder wähle „Über die Zeit vergleichen“ im Menü eines Prozesses.",
+  "actionCompare": "Über die Zeit vergleichen",
+  "actionCompareRemove": "Aus dem Vergleich entfernen",
+  "compareShow": "Anzeigen",
+  "compareFull": "Der Vergleich fasst bis zu {count} Apps – entferne zuerst eine.",
+  "compareRemove": "{app} aus dem Vergleich entfernen",
+  "compareHeldAt": "Angehalten bei {time}, solange die Maus auf einem Diagramm ist – Aufzeichnung läuft weiter",
+  "compareAdded": "{app} ist im Vergleich"
 }

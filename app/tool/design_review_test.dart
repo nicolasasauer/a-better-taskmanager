@@ -134,6 +134,79 @@ void main() {
     }
   }
 
+  // The pause reminder on the live button, and the comparison of processes
+  // in the live panel (wide windows only) and opened large.
+  for (final lang in ['en', 'de']) {
+    for (final brightness in Brightness.values) {
+      final theme = brightness == Brightness.dark ? 'dark' : 'light';
+      final prefix = '$lang-$theme-wide';
+      if (!(_only?.contains('compare') ?? true)) continue;
+      testWidgets('compare $prefix', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          final stream = await pumpDemo(
+            tester,
+            brightness: brightness,
+            size: _widths['wide']!,
+            locale: Locale(lang),
+            sources: DemoSources(),
+            comparedApps: ['rustc.exe', 'firefox.exe', 'Code.exe'],
+          );
+          await tester.tap(find.byKey(const Key('pause-toggle')));
+          // Mid-pulse.
+          await tester.pump(const Duration(milliseconds: 700));
+          await _snap('paused/$prefix');
+          await tester.pumpAndSettle();
+          await _snap('paused-rest/$prefix');
+          await tester.tap(find.byKey(const Key('pause-toggle')));
+          await tester.pumpAndSettle();
+          await _go(tester, Icons.list_alt_outlined);
+          await _snap('compare/$prefix');
+          await tester.tap(find.byKey(const Key('compare-chart-cpu')));
+          await tester.pumpAndSettle();
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer(location: Offset.zero);
+          final chart = tester.getRect(
+            find.byKey(const Key('compare-large-cpu')),
+          );
+          await mouse.moveTo(
+            Offset(chart.left + chart.width * 0.6, chart.center.dy),
+          );
+          await tester.pumpAndSettle();
+          await _snap('compare-large/$prefix');
+          await mouse.removePointer();
+          await tester.tap(find.byKey(const Key('compare-close')));
+          await tester.pumpAndSettle();
+          // Empty: it says how to fill it.
+          for (final app in ['rustc.exe', 'firefox.exe', 'Code.exe']) {
+            await tester.tap(find.byKey(Key('compare-remove-$app')));
+            await tester.pumpAndSettle();
+          }
+          await _snap('compare-empty/$prefix');
+          // A row dragged over it.
+          final drag = await tester.startGesture(
+            tester.getCenter(find.byKey(const Key('row-p:5411'))),
+            kind: PointerDeviceKind.mouse,
+          );
+          await drag.moveBy(const Offset(40, 0));
+          await tester.pump();
+          await drag.moveTo(
+            tester.getCenter(find.byKey(const Key('compare-section'))),
+          );
+          await tester.pump();
+          await _snap('compare-drop/$prefix');
+          await drag.up();
+          await tester.pumpAndSettle();
+          await stream.close();
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+  }
+
   for (final lang in ['en', 'de']) {
     for (final brightness in Brightness.values) {
       for (final MapEntry(key: width, value: size) in _widths.entries) {

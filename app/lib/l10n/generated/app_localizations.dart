@@ -5439,6 +5439,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Click to show the whole message.'**
   String get systemLogEntryHint;
+
+  /// No description provided for @pausedReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'The charts are paused – click to go back to live.'**
+  String get pausedReminder;
+
+  /// Heading of the process comparison in the live panel
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get compareTitle;
+
+  /// No description provided for @compareOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the comparison large'**
+  String get compareOpen;
+
+  /// No description provided for @compareEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag processes here from the process list to follow them side by side over time.'**
+  String get compareEmpty;
+
+  /// No description provided for @compareDropHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop here to follow this app over time.'**
+  String get compareDropHere;
+
+  /// No description provided for @compareDropMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop to add it to the comparison'**
+  String get compareDropMore;
+
+  /// No description provided for @compareChartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click to see it large. Holds still while the mouse is on it.'**
+  String get compareChartHint;
+
+  /// No description provided for @compareHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Holding still'**
+  String get compareHeld;
+
+  /// No description provided for @compareDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare processes'**
+  String get compareDialogTitle;
+
+  /// No description provided for @compareDialogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to compare yet. Drag processes from the process list into “Compare” in the live panel, or choose “Compare over time” in a process\'s menu.'**
+  String get compareDialogEmpty;
+
+  /// No description provided for @actionCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare over time'**
+  String get actionCompare;
+
+  /// No description provided for @actionCompareRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from the comparison'**
+  String get actionCompareRemove;
+
+  /// No description provided for @compareShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get compareShow;
+
+  /// Process comparison
+  ///
+  /// In en, this message translates to:
+  /// **'The comparison holds up to {count} apps – remove one first.'**
+  String compareFull(int count);
+
+  /// Process comparison
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {app} from the comparison'**
+  String compareRemove(String app);
+
+  /// Process comparison
+  ///
+  /// In en, this message translates to:
+  /// **'Holding still at {time} while the mouse is on a chart – still recording'**
+  String compareHeldAt(String time);
+
+  /// Process comparison
+  ///
+  /// In en, this message translates to:
+  /// **'{app} is in the comparison'**
+  String compareAdded(String app);
 }
 
 class _AppLocalizationsDelegate

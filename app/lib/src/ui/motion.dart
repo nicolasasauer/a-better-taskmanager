@@ -404,3 +404,105 @@ void revealWhenBuilt(GlobalKey key, {Duration delay = Duration.zero}) {
     });
   });
 }
+
+/// Draws attention to [child] (the button that goes back to live) while
+/// [active]: a soft ring in the accent colour pulses out of it a few times,
+/// then stops – a reminder, not a distraction. It pulses again when
+/// [active] turns on or [restart] changes. With "reduce motion" the ring
+/// just stays. The ring is painted around [child], so nothing moves.
+class PauseReminder extends StatefulWidget {
+  const PauseReminder({
+    super.key,
+    required this.active,
+    this.restart = 0,
+    required this.child,
+  });
+
+  /// How often the ring pulses each time.
+  static const pulses = 4;
+
+  /// One pulse: out and back.
+  static const period = Duration(milliseconds: 1400);
+
+  final bool active;
+  final int restart;
+  final Widget child;
+
+  @override
+  State<PauseReminder> createState() => _PauseReminderState();
+}
+
+class _PauseReminderState extends State<PauseReminder>
+    with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: PauseReminder.period * PauseReminder.pulses,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _pulse.forward();
+  }
+
+  @override
+  void didUpdateWidget(PauseReminder old) {
+    super.didUpdateWidget(old);
+    if (!widget.active) {
+      _pulse.reset();
+    } else if (!old.active || old.restart != widget.restart) {
+      _pulse.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.active) return widget.child;
+    final accent = Theme.of(context).colorScheme.primary;
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return AnimatedBuilder(
+      animation: _pulse,
+      child: widget.child,
+      builder: (context, child) {
+        // 0 → 1 → 0 per pulse; after the last one, a faint ring stays.
+        final phase = (_pulse.value * PauseReminder.pulses) % 1;
+        final wave = _pulse.isAnimating && !still
+            ? Curves.easeInOut.transform(1 - (2 * phase - 1).abs())
+            : 0.0;
+        // The glow behind the button, the ring on top of its edge.
+        return DecoratedBox(
+          key: const Key('pause-reminder'),
+          decoration: ShapeDecoration(
+            shape: const StadiumBorder(),
+            shadows: [
+              BoxShadow(
+                color: accent.withValues(alpha: 0.5 * wave),
+                blurRadius: 4 + 10 * wave,
+                spreadRadius: 1 + 4 * wave,
+              ),
+            ],
+          ),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: ShapeDecoration(
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: accent.withValues(alpha: 0.35 + 0.4 * wave),
+                  width: 2,
+                  strokeAlign: BorderSide.strokeAlignOutside,
+                ),
+              ),
+            ),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}

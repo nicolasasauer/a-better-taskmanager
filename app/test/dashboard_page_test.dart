@@ -435,6 +435,104 @@ void main() {
     expect(cpuChart().endMs, 35000);
   });
 
+  testWidgets('closing a moment picked while live goes back to live; '
+      'one picked while paused stays paused', (tester) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(
+        sample(t: t, cpu: 10, processes: [process(1, 'idle', cpu: 5)]),
+      );
+    }
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    final rect = tester.getRect(find.byType(LiveAreaChart).first);
+    final top = find.byKey(const Key('top-processes'));
+    final paused = find.byKey(const Key('paused-banner'));
+    final reminder = find.byKey(const Key('pause-reminder'));
+
+    // A click on a chart pauses it and opens the moment; the live button
+    // reminds of the pause.
+    await mouse.moveTo(rect.center);
+    await tester.pumpAndSettle();
+    await mouse.down(rect.center);
+    await mouse.up();
+    await tester.pump();
+    expect(reminder, findsOneWidget);
+    await tester.pumpAndSettle();
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(top, findsOneWidget);
+    expect(paused, findsOneWidget);
+    // The details of a process open and close above it: still paused.
+    await tester.tap(find.byKey(const Key('top-process-1')).first);
+    await tester.pumpAndSettle();
+    final sheet = find.byType(ProcessDetailsSheet);
+    expect(sheet, findsOneWidget);
+    Navigator.of(tester.element(sheet)).pop();
+    await tester.pumpAndSettle();
+    expect(paused, findsOneWidget);
+    // Closing the moment: nothing is looked at any more, back to live.
+    await tester.tap(find.byKey(const Key('close-top-processes')));
+    await tester.pumpAndSettle();
+    expect(top, findsNothing);
+    expect(paused, findsNothing);
+    expect(reminder, findsNothing);
+    expect(find.byIcon(Icons.pause), findsOneWidget);
+
+    // Escape does the same.
+    await mouse.moveTo(rect.center);
+    await tester.pumpAndSettle();
+    await mouse.down(rect.center);
+    await mouse.up();
+    await tester.pumpAndSettle();
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(paused, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(paused, findsNothing);
+
+    // Paused with the button first: closing the moment keeps the pause.
+    await tester.tap(find.byKey(const Key('pause-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(rect.center);
+    await tester.pumpAndSettle();
+    expect(top, findsOneWidget);
+    await tester.tap(find.byKey(const Key('close-top-processes')));
+    await tester.pumpAndSettle();
+    expect(top, findsNothing);
+    expect(paused, findsOneWidget);
+    expect(reminder, findsOneWidget);
+    await tester.tap(find.byKey(const Key('pause-toggle')));
+    await tester.pumpAndSettle();
+    expect(paused, findsNothing);
+  });
+
+  testWidgets('the live button pulses a few times when paused, then rests', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 5000; t += 1000) {
+      stream.add(sample(t: t, cpu: 10));
+    }
+    await tester.pumpAndSettle();
+    final button = find.byKey(const Key('pause-toggle'));
+    final before = tester.getRect(button);
+    await tester.tap(button);
+    await tester.pump();
+    // Pulsing: frames keep coming for a few seconds, then stop.
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    await tester.pumpAndSettle();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    // A ring stays while paused; the button doesn't move or change size.
+    expect(find.byKey(const Key('pause-reminder')), findsOneWidget);
+    expect(tester.getRect(button), before);
+    expect(find.byType(FilledButton), findsWidgets);
+  });
+
   testWidgets(
     'an app highlighted from the process menu stands out everywhere',
     (tester) async {

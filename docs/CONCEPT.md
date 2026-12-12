@@ -508,6 +508,16 @@ Done:
   apart from now on (older history keeps one line per adapter of their sum).
   A button swaps the sides (upload above, download below), a switch shows one chart per adapter; the sum of
   all adapters lies behind as a faint area of the same hue, in both views. Both choices are kept.
+- **Back to live by itself:** a pause that came from clicking a moment (a chart or an event) ends when its
+  details are closed – the popover, and the process details opened from it, closed means nothing is looked at
+  any more. A pause from the button, the slider or a zoom stays. While paused, "Back to live" is in the accent
+  colour and pulses a few times (again when a moment closes and the pause stays); with reduced motion a ring
+  just stays.
+- **Compare processes over time:** process rows dragged into "Compare" at the bottom of the live panel (or
+  "Compare over time" in a process's menu, for keyboard and narrow windows) are followed side by side, one
+  line per app (its processes added up, in the app's colour and its own dash), a small chart per resource
+  (CPU, memory, disk, GPU) over the last minute. A click opens them large (1, 5 or 15 minutes, values of all
+  apps in the tooltip); every chart holds still while the mouse is on it. Up to six apps, remembered.
 - **Per-core charts zoom** like the others: drag across a core's chart (the span shows in all of them) or
   Ctrl + mouse wheel.
 - **OS-specific notes** name the system they run on (Windows, macOS, Linux) instead of always Windows.

@@ -161,7 +161,7 @@ class DashboardPageState extends State<DashboardPage> {
       _settings.overviewSection = section;
       // A moment picked in a chart that is no longer shown.
       if (_selectedChart case final c? when !_shows(section, c)) {
-        _selectedMs = null;
+        _clearMoment();
       }
     });
   }
@@ -283,6 +283,30 @@ class DashboardPageState extends State<DashboardPage> {
   /// Right edge of the charts while paused; `null` means live.
   int? _endMs;
 
+  /// Whether the pause came from picking a moment (a click in a chart or on
+  /// an event) rather than from the pause button, the slider or a zoom:
+  /// closing the moment's details then goes back to live, so the charts
+  /// don't stand still once nothing is looked at any more.
+  bool _pausedByMoment = false;
+
+  /// Counts the times the charts stayed paused while the user may have
+  /// stopped looking (a moment's details closed): the live button pulses
+  /// again each time.
+  int _pauseReminder = 0;
+
+  /// Closes the selected moment; back to live if the pause came from it.
+  void _clearMoment() {
+    if (_selectedMs == null) return;
+    _selectedMs = null;
+    if (_pausedByMoment) {
+      _pausedByMoment = false;
+      _endMs = null;
+      _zoom = null;
+    } else if (_endMs != null) {
+      _pauseReminder++;
+    }
+  }
+
   /// Right edge held while the mouse is over a chart (and not paused), so
   /// the data doesn't move away under the pointer; back to live when it
   /// leaves.
@@ -331,7 +355,7 @@ class DashboardPageState extends State<DashboardPage> {
   /// there was one to close (for Escape).
   bool closeMoment() {
     if (_selectedMs == null) return false;
-    setState(() => _selectedMs = null);
+    setState(_clearMoment);
     return true;
   }
 
@@ -398,7 +422,10 @@ class DashboardPageState extends State<DashboardPage> {
   void _select(int ms, OverviewChart chart) {
     setState(() {
       // A click while holding pins the view: it stays when the mouse leaves.
-      if (_endMs == null && _heldMs != null) _endMs = _heldMs;
+      if (_endMs == null && _heldMs != null) {
+        _endMs = _heldMs;
+        _pausedByMoment = true;
+      }
       _selectedMs = ms;
       _selectedChart = chart;
       _storedTop = null;
@@ -677,6 +704,7 @@ class DashboardPageState extends State<DashboardPage> {
     setState(() {
       _endMs = _endMs == null ? (_heldMs ?? newest) : null;
       _zoom = null;
+      _pausedByMoment = false;
     });
   }
 
@@ -691,6 +719,7 @@ class DashboardPageState extends State<DashboardPage> {
     setState(() {
       _zoom = span >= full ? null : Duration(milliseconds: span);
       _endMs = math.min(newest, mid + span ~/ 2);
+      _pausedByMoment = false;
     });
   }
 
@@ -1225,7 +1254,7 @@ class DashboardPageState extends State<DashboardPage> {
         focused: controller.focusedApp.value,
         onFocus: controller.toggleFocus,
         onOpen: widget.onOpenProcess,
-        onClose: () => setState(() => _selectedMs = null),
+        onClose: () => setState(_clearMoment),
       );
     }
 
@@ -1263,7 +1292,10 @@ class DashboardPageState extends State<DashboardPage> {
         point: Offset(x, 60),
         left: fraction > 0.55,
       );
-      setState(() => _endMs = end);
+      setState(() {
+        if (_endMs == null) _pausedByMoment = true;
+        _endMs = end;
+      });
       _select(e.timestampMs, chart);
       showChart(chart);
     }
@@ -2260,7 +2292,7 @@ class DashboardPageState extends State<DashboardPage> {
                 _zoom = null;
                 _settings.chartRange = r;
                 // A moment picked in another span may not be in this one.
-                _selectedMs = null;
+                _clearMoment();
                 if (!storedChartRanges.contains(r)) _window = null;
               }),
               live: !paused,
@@ -2271,6 +2303,7 @@ class DashboardPageState extends State<DashboardPage> {
                   : l10n.zoomedTo(clock(endMs - rangeMs), clock(endMs)),
               onResetZoom: _resetZoom,
               onTogglePause: togglePause,
+              pauseReminder: _pauseReminder,
               focusedApp: controller.focusedApp.value,
               focusInCharts: !stored,
               onClearFocus: () => controller.toggleFocus(null),
@@ -2304,6 +2337,7 @@ class DashboardPageState extends State<DashboardPage> {
                               v >=
                               newestMs - (newestMs - oldestMs - rangeMs) / 100;
                           _endMs = live ? null : v.round();
+                          _pausedByMoment = false;
                           if (live) _zoom = null;
                         }),
                 ),
@@ -2662,6 +2696,7 @@ class _TimelineBar extends StatelessWidget {
     required this.pausedAt,
     this.held = false,
     required this.onTogglePause,
+    this.pauseReminder = 0,
     required this.slider,
     this.zoomedTo,
     this.onResetZoom,
@@ -2696,6 +2731,10 @@ class _TimelineBar extends StatelessWidget {
   /// The charts stand still while the mouse is over one.
   final bool held;
   final VoidCallback onTogglePause;
+
+  /// Changes when the live button should draw attention to itself again
+  /// while paused (see [PauseReminder]).
+  final int pauseReminder;
   final Widget slider;
 
   /// The zoomed-into span, e.g. "14:03:10 – 14:03:40"; `null` when not
@@ -2737,24 +2776,33 @@ class _TimelineBar extends StatelessWidget {
       Tooltip(message: l10n.chartRangeTooltip, child: rangePicker(compact)),
       const SizedBox(width: 12, height: 8),
       Tooltip(
-        message: l10n.pauseShortcutHint,
-        child: FilledButton.tonalIcon(
-          key: const Key('pause-toggle'),
-          style: FilledButton.styleFrom(
-            minimumSize: Size(0, ControlSize.of(context)),
-            maximumSize: Size.fromHeight(ControlSize.of(context)),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.standard,
-            padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-          ),
-          onPressed: onTogglePause,
-          icon: Icon(live ? Icons.pause : Icons.play_arrow),
-          // Sized for the longer label, so the slider beside it doesn't
-          // move when the label changes.
-          label: IndexedStack(
-            index: live ? 0 : 1,
-            alignment: AlignmentDirectional.centerStart,
-            children: [Text(l10n.pause), Text(l10n.backToLive)],
+        message: live
+            ? l10n.pauseShortcutHint
+            : '${l10n.pausedReminder}\n${l10n.pauseShortcutHint}',
+        // While paused, the button to go back to live pulses for a few
+        // seconds and stays in the accent colour, so standing charts never
+        // look like a broken app (usability principle 2).
+        child: PauseReminder(
+          active: !live,
+          restart: pauseReminder,
+          child: (live ? FilledButton.tonalIcon : FilledButton.icon)(
+            key: const Key('pause-toggle'),
+            style: FilledButton.styleFrom(
+              minimumSize: Size(0, ControlSize.of(context)),
+              maximumSize: Size.fromHeight(ControlSize.of(context)),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.standard,
+              padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+            ),
+            onPressed: onTogglePause,
+            icon: Icon(live ? Icons.pause : Icons.play_arrow),
+            // Sized for the longer label, so the slider beside it doesn't
+            // move when the label changes.
+            label: IndexedStack(
+              index: live ? 0 : 1,
+              alignment: AlignmentDirectional.centerStart,
+              children: [Text(l10n.pause), Text(l10n.backToLive)],
+            ),
           ),
         ),
       ),

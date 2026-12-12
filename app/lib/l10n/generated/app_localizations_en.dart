@@ -3614,4 +3614,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get systemLogEntryHint => 'Click to show the whole message.';
+
+  @override
+  String get pausedReminder =>
+      'The charts are paused – click to go back to live.';
+
+  @override
+  String get compareTitle => 'Compare';
+
+  @override
+  String get compareOpen => 'Open the comparison large';
+
+  @override
+  String get compareEmpty =>
+      'Drag processes here from the process list to follow them side by side over time.';
+
+  @override
+  String get compareDropHere => 'Drop here to follow this app over time.';
+
+  @override
+  String get compareDropMore => 'Drop to add it to the comparison';
+
+  @override
+  String get compareChartHint =>
+      'Click to see it large. Holds still while the mouse is on it.';
+
+  @override
+  String get compareHeld => 'Holding still';
+
+  @override
+  String get compareDialogTitle => 'Compare processes';
+
+  @override
+  String get compareDialogEmpty =>
+      'Nothing to compare yet. Drag processes from the process list into “Compare” in the live panel, or choose “Compare over time” in a process\'s menu.';
+
+  @override
+  String get actionCompare => 'Compare over time';
+
+  @override
+  String get actionCompareRemove => 'Remove from the comparison';
+
+  @override
+  String get compareShow => 'Show';
+
+  @override
+  String compareFull(int count) {
+    return 'The comparison holds up to $count apps – remove one first.';
+  }
+
+  @override
+  String compareRemove(String app) {
+    return 'Remove $app from the comparison';
+  }
+
+  @override
+  String compareHeldAt(String time) {
+    return 'Holding still at $time while the mouse is on a chart – still recording';
+  }
+
+  @override
+  String compareAdded(String app) {
+    return '$app is in the comparison';
+  }
 }

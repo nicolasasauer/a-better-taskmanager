@@ -3385,5 +3385,57 @@
   "systemLogEntryHint": "Click to show the whole message.",
   "@systemLogEntryHint": {
     "description": "Dashboard: system log panel"
+  },
+  "pausedReminder": "The charts are paused – click to go back to live.",
+  "compareTitle": "Compare",
+  "@compareTitle": {
+    "description": "Heading of the process comparison in the live panel"
+  },
+  "compareOpen": "Open the comparison large",
+  "compareEmpty": "Drag processes here from the process list to follow them side by side over time.",
+  "compareDropHere": "Drop here to follow this app over time.",
+  "compareDropMore": "Drop to add it to the comparison",
+  "compareChartHint": "Click to see it large. Holds still while the mouse is on it.",
+  "compareHeld": "Holding still",
+  "compareDialogTitle": "Compare processes",
+  "compareDialogEmpty": "Nothing to compare yet. Drag processes from the process list into “Compare” in the live panel, or choose “Compare over time” in a process's menu.",
+  "actionCompare": "Compare over time",
+  "actionCompareRemove": "Remove from the comparison",
+  "compareShow": "Show",
+  "compareFull": "The comparison holds up to {count} apps – remove one first.",
+  "@compareFull": {
+    "description": "Process comparison",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "compareRemove": "Remove {app} from the comparison",
+  "@compareRemove": {
+    "description": "Process comparison",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "compareHeldAt": "Holding still at {time} while the mouse is on a chart – still recording",
+  "@compareHeldAt": {
+    "description": "Process comparison",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "compareAdded": "{app} is in the comparison",
+  "@compareAdded": {
+    "description": "Process comparison",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -276,9 +276,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get sortingPaused => 'Reihenfolge pausiert';
-
-  @override
   String get sortingPausedTooltip =>
       'Solange der Mauszeiger über der Liste ist, bleibt die Reihenfolge stehen, damit Zeilen nicht springen. Die Werte aktualisieren sich weiter.';
 
@@ -378,8 +375,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get close => 'Schließen';
 
   @override
-  String get heldStatus =>
-      'Angehalten, solange die Maus auf dem Diagramm ist – Aufzeichnung läuft weiter; Klick hält es fest';
+  String heldStatus(String time) {
+    return 'Angehalten bei $time, solange die Maus auf dem Diagramm ist – Aufzeichnung läuft weiter; Klick hält es fest';
+  }
 
   @override
   String pausedAt(String time) {
@@ -3701,8 +3699,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get popoverDragHint => 'Ziehen, um es zur Seite zu schieben';
 
   @override
-  String get heldByFlowStatus =>
-      'Angehalten, solange die Maus auf dem Datenträgerfluss ist – Aufzeichnung läuft weiter; die Linie in den Diagrammen zeigt seinen Moment';
+  String heldByFlowStatus(String time) {
+    return 'Angehalten bei $time, solange die Maus auf dem Datenträgerfluss ist – Aufzeichnung läuft weiter; die Linie in den Diagrammen zeigt seinen Moment';
+  }
 
   @override
   String sensorsNotReportedShort(String list) {
@@ -3716,4 +3715,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pinnedHint => 'Prozess anklicken für Details';
+
+  @override
+  String sortingHeldAt(String time) {
+    return 'Reihenfolge angehalten bei $time, solange die Maus auf der Liste oder ihrem Menü ist – die Werte laufen weiter';
+  }
+
+  @override
+  String tilesAt(String time) {
+    return 'Werte von $time';
+  }
 }

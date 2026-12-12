@@ -194,6 +194,12 @@ class _MomentPopoverState extends State<MomentPopover>
   void initState() {
     super.initState();
     _sync();
+    // Always shown (empty while closed), so a popover appears in the very
+    // frame it is asked for: in a tooltip's place, the tooltip doesn't
+    // vanish for a frame before the popover takes over.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _portal.show();
+    });
   }
 
   @override
@@ -214,12 +220,6 @@ class _MomentPopoverState extends State<MomentPopover>
       _shown = popover;
       _anchor = anchor;
       _closing = false;
-      if (!_portal.isShowing) {
-        // Not inside build: the portal shows from the next frame.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && widget.popover != null) _portal.show();
-        });
-      }
       if (moved || old?.popover == null) _animation.forward(from: 0);
     } else if (_shown != null) {
       // A tooltip open in it goes first.
@@ -227,7 +227,6 @@ class _MomentPopoverState extends State<MomentPopover>
       _closing = true;
       _animation.reverse().whenComplete(() {
         if (!mounted || widget.popover != null) return;
-        _portal.hide();
         setState(() => _shown = null);
       });
     }

@@ -13,6 +13,7 @@ class Sparkline extends StatelessWidget {
     required this.color,
     this.max,
     this.window = const Duration(minutes: 2),
+    this.markMs,
   });
 
   /// Sorted by time; only the last [window] is drawn.
@@ -23,22 +24,32 @@ class Sparkline extends StatelessWidget {
   final double? max;
   final Duration window;
 
+  /// A moment to mark with a line, e.g. the one the charts show.
+  final int? markMs;
+
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: CustomPaint(
       size: const Size(double.infinity, 22),
-      painter: _SparklinePainter(points, color, max, window),
+      painter: _SparklinePainter(points, color, max, window, markMs),
     ),
   );
 }
 
 class _SparklinePainter extends CustomPainter {
-  _SparklinePainter(this.points, this.color, this.max, this.window);
+  _SparklinePainter(
+    this.points,
+    this.color,
+    this.max,
+    this.window,
+    this.markMs,
+  );
 
   final List<ChartPoint> points;
   final Color color;
   final double? max;
   final Duration window;
+  final int? markMs;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -75,6 +86,16 @@ class _SparklinePainter extends CustomPainter {
           ..strokeWidth = 1.5
           ..strokeJoin = StrokeJoin.round,
       );
+    if (markMs case final mark? when mark >= fromMs && mark <= endMs) {
+      final x = (mark - fromMs) / window.inMilliseconds * size.width;
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x, size.height),
+        Paint()
+          ..color = color
+          ..strokeWidth = 1.5,
+      );
+    }
   }
 
   @override
@@ -82,5 +103,6 @@ class _SparklinePainter extends CustomPainter {
       !identical(old.points, points) ||
       old.points.length != points.length ||
       old.color != color ||
-      old.max != max;
+      old.max != max ||
+      old.markMs != markMs;
 }

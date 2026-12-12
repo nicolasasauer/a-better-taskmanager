@@ -67,7 +67,6 @@
   "columnDisk": "Datenträger",
   "columnGpu": "GPU",
   "perSecond": "{value}/s",
-  "sortingPaused": "Reihenfolge pausiert",
   "sortingPausedTooltip": "Solange der Mauszeiger über der Liste ist, bleibt die Reihenfolge stehen, damit Zeilen nicht springen. Die Werte aktualisieren sich weiter.",
   "viewList": "Liste",
   "viewTree": "Baum",
@@ -95,7 +94,7 @@
   "unattributedDiskHint": "Auf den Laufwerken gelesen oder geschrieben, aber keinem Prozess angerechnet: meist Dateien, die als Speicherabbild geöffnet werden (ein KI-Modell oder ein Spiel wird geladen), der Dateicache beim Zurückschreiben oder das System selbst. Windows und Linux sagen nicht, welches Programm es war.",
   "ownProcessName": "{name} (diese App)",
   "close": "Schließen",
-  "heldStatus": "Angehalten, solange die Maus auf dem Diagramm ist – Aufzeichnung läuft weiter; Klick hält es fest",
+  "heldStatus": "Angehalten bei {time}, solange die Maus auf dem Diagramm ist – Aufzeichnung läuft weiter; Klick hält es fest",
   "pausedAt": "Pausiert um {time} – Aufzeichnung läuft weiter",
   "actionEndProcess": "Prozess beenden",
   "actionEndTree": "Prozessbaum beenden",
@@ -908,8 +907,10 @@
   "compareHeldAt": "Angehalten bei {time}, solange die Maus auf einem Diagramm ist – Aufzeichnung läuft weiter",
   "compareAdded": "{app} ist im Vergleich",
   "popoverDragHint": "Ziehen, um es zur Seite zu schieben",
-  "heldByFlowStatus": "Angehalten, solange die Maus auf dem Datenträgerfluss ist – Aufzeichnung läuft weiter; die Linie in den Diagrammen zeigt seinen Moment",
+  "heldByFlowStatus": "Angehalten bei {time}, solange die Maus auf dem Datenträgerfluss ist – Aufzeichnung läuft weiter; die Linie in den Diagrammen zeigt seinen Moment",
   "sensorsNotReportedShort": "Von diesem Computer nicht gemeldet: {list}.",
   "sensorsWhyLink": "Warum? {page}",
-  "pinnedHint": "Prozess anklicken für Details"
+  "pinnedHint": "Prozess anklicken für Details",
+  "sortingHeldAt": "Reihenfolge angehalten bei {time}, solange die Maus auf der Liste oder ihrem Menü ist – die Werte laufen weiter",
+  "tilesAt": "Werte von {time}"
 }

@@ -497,12 +497,6 @@ abstract class AppLocalizations {
   /// **'{value}/s'**
   String perSecond(String value);
 
-  /// No description provided for @sortingPaused.
-  ///
-  /// In en, this message translates to:
-  /// **'Order paused'**
-  String get sortingPaused;
-
   /// No description provided for @sortingPausedTooltip.
   ///
   /// In en, this message translates to:
@@ -668,8 +662,8 @@ abstract class AppLocalizations {
   /// No description provided for @heldStatus.
   ///
   /// In en, this message translates to:
-  /// **'Holding still while the mouse is on the chart – still recording; click to keep it'**
-  String get heldStatus;
+  /// **'Holding still at {time} while the mouse is on the chart – still recording; click to keep it'**
+  String heldStatus(String time);
 
   /// No description provided for @pausedAt.
   ///
@@ -5551,8 +5545,8 @@ abstract class AppLocalizations {
   /// No description provided for @heldByFlowStatus.
   ///
   /// In en, this message translates to:
-  /// **'Holding still while the mouse is on the disk flow – still recording; the line in the charts marks its moment'**
-  String get heldByFlowStatus;
+  /// **'Holding still at {time} while the mouse is on the disk flow – still recording; the line in the charts marks its moment'**
+  String heldByFlowStatus(String time);
 
   /// No description provided for @sensorsNotReportedShort.
   ///
@@ -5571,6 +5565,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Click a process for its details'**
   String get pinnedHint;
+
+  /// Status line above the process list while its order is frozen
+  ///
+  /// In en, this message translates to:
+  /// **'Order held at {time} while the mouse is on the list or its menu – the values keep updating'**
+  String sortingHeldAt(String time);
+
+  /// Label on the dashboard tiles while they show a moment instead of now
+  ///
+  /// In en, this message translates to:
+  /// **'Values at {time}'**
+  String tilesAt(String time);
 }
 
 class _AppLocalizationsDelegate

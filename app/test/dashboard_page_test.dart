@@ -400,6 +400,37 @@ void main() {
     expect(tester.widget<LiveAreaChart>(memory).pointedMs?.value, isNull);
   });
 
+  testWidgets('the tiles show the moment the mouse points at', (tester) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 60000; t += 1000) {
+      stream.add(sample(t: t, cpu: t < 30000 ? 10 : 80));
+    }
+    await tester.pumpAndSettle();
+    Finder inCpuTile(String text) => find.descendant(
+      of: find.byKey(const Key('stat-cpu')),
+      matching: find.text(text),
+    );
+    expect(inCpuTile('80%'), findsOneWidget);
+    expect(find.byKey(const Key('tile-at')), findsNothing);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    // Early in the CPU chart, where the load was low.
+    final chart = tester.getRect(find.byType(LiveAreaChart).first);
+    await mouse.moveTo(chart.centerLeft + Offset(chart.width * 0.25, 0));
+    await tester.pumpAndSettle();
+    expect(inCpuTile('10%'), findsOneWidget);
+    // Marked with the time it is from, in every tile.
+    expect(find.byKey(const Key('tile-at')), findsWidgets);
+
+    // Back to now when the mouse leaves.
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(inCpuTile('80%'), findsOneWidget);
+    expect(find.byKey(const Key('tile-at')), findsNothing);
+  });
+
   testWidgets('a click turns the tooltip into the details, where it was', (
     tester,
   ) async {
@@ -431,6 +462,13 @@ void main() {
 
     await mouse.down(at);
     await mouse.up();
+    // Seamless: in the very next frame the tooltip is pinned in place, not
+    // gone for a frame.
+    await tester.pump();
+    expect(
+      tester.getRect(find.byKey(const Key('pinned-tooltip'))).topLeft,
+      offsetMoreOrLessEquals(tooltip.topLeft),
+    );
     await tester.pumpAndSettle();
     final popover = tester.getRect(find.byKey(const Key('moment-popover')));
     // It opens from the tooltip's corner on the same side.

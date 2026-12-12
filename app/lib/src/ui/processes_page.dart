@@ -20,6 +20,7 @@ import 'chart_colors.dart';
 import 'compare_panel.dart';
 import 'design.dart';
 import 'export_dialog.dart';
+import 'hold_status.dart';
 import 'process_colors.dart';
 import 'process_details_sheet.dart';
 import 'process_icon.dart';
@@ -97,6 +98,36 @@ class _ProcessesPageState extends State<ProcessesPage> {
   final Set<String> _expandedGroups = {};
   bool _hovering = false;
   List<String>? _frozenOrder;
+
+  /// When the order last froze.
+  int? _frozenAtMs;
+
+  /// A menu or the details opened from the list are over it: the order
+  /// stays as it was, though the mouse has left the list.
+  int _heldOpen = 0;
+
+  /// Keeps the order frozen while [open] is shown above the list.
+  Future<void> _holdWhile(Future<void> open) async {
+    setState(() {
+      _heldOpen++;
+      _frozenOrder ??= [for (final r in _lastShown) r.key];
+    });
+    try {
+      await open;
+    } finally {
+      if (mounted) {
+        _heldOpen--;
+        // The mouse back over the list keeps it frozen; the pointer's
+        // enter comes after the next frame, so look then.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _heldOpen == 0 && !_hovering) {
+            setState(() => _frozenOrder = null);
+          }
+        });
+      }
+    }
+  }
+
   bool _refreezeAfterSort = false;
   List<ProcessRow> _lastShown = const [];
   String? _selectedKey;
@@ -206,7 +237,11 @@ class _ProcessesPageState extends State<ProcessesPage> {
   void _setHovering(bool hovering) {
     setState(() {
       _hovering = hovering;
-      _frozenOrder = hovering ? [for (final r in _lastShown) r.key] : null;
+      if (hovering) {
+        _frozenOrder ??= [for (final r in _lastShown) r.key];
+      } else if (_heldOpen == 0) {
+        _frozenOrder = null;
+      }
     });
   }
 
@@ -244,12 +279,14 @@ class _ProcessesPageState extends State<ProcessesPage> {
 
   void _showDetails(ProcessSample? process) {
     if (process == null) return;
-    showProcessDetails(
-      context,
-      process: process,
-      controller: widget.controller,
-      actions: widget.actions,
-      onShowConnections: widget.onShowConnections,
+    _holdWhile(
+      showProcessDetails(
+        context,
+        process: process,
+        controller: widget.controller,
+        actions: widget.actions,
+        onShowConnections: widget.onShowConnections,
+      ),
     );
   }
 
@@ -288,18 +325,20 @@ class _ProcessesPageState extends State<ProcessesPage> {
 
   Future<void> _openMenu(ProcessRow row, Offset position) async {
     setState(() => _selectedKey = row.key);
-    await showProcessMenu(
-      context,
-      position: position,
-      row: row,
-      all: widget.controller.processes.value ?? const [],
-      actions: widget.actions,
-      onShowConnections: widget.onShowConnections,
-      onShowDetails: _showDetails,
-      focusedApp: widget.controller.focusedApp.value,
-      onFocus: widget.controller.toggleFocus,
-      compared: widget.controller.isCompared(row.iconName),
-      onCompare: _toggleCompare,
+    await _holdWhile(
+      showProcessMenu(
+        context,
+        position: position,
+        row: row,
+        all: widget.controller.processes.value ?? const [],
+        actions: widget.actions,
+        onShowConnections: widget.onShowConnections,
+        onShowDetails: _showDetails,
+        focusedApp: widget.controller.focusedApp.value,
+        onFocus: widget.controller.toggleFocus,
+        compared: widget.controller.isCompared(row.iconName),
+        onCompare: _toggleCompare,
+      ),
     );
   }
 
@@ -408,6 +447,13 @@ class _ProcessesPageState extends State<ProcessesPage> {
           _refreezeAfterSort = false;
         }
         _lastShown = shown;
+        // Since when the order holds still, for the status line.
+        if (_frozenOrder == null) {
+          _frozenAtMs = null;
+        } else {
+          _frozenAtMs ??= widget.controller.latest?.timestampMs;
+        }
+        final locale = Localizations.localeOf(context).toLanguageTag();
         final unavailable = {
           if (!processes.any((p) => p.gpuPercent != null)) ProcessColumn.gpu,
           if (!processes.any((p) => p.swapBytes != null)) ProcessColumn.swap,
@@ -454,6 +500,29 @@ class _ProcessesPageState extends State<ProcessesPage> {
                     unavailable: unavailable,
                   ),
                 ),
+                // Live, or since when the order holds still: always there,
+                // so the list doesn't move when it changes.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.lg,
+                    0,
+                    Space.lg,
+                    Space.xs,
+                  ),
+                  child: HoldStatus(
+                    key: const Key('process-hold-status'),
+                    held: _frozenAtMs != null,
+                    heldText: _frozenAtMs == null
+                        ? ''
+                        : l10n.sortingHeldAt(
+                            formatClockTime(_frozenAtMs!, locale),
+                          ),
+                    liveText: l10n.liveStatus,
+                    heldKey: const Key('sorting-paused'),
+                    tooltip: l10n.sortingPausedTooltip,
+                    maxLines: 1,
+                  ),
+                ),
                 GestureDetector(
                   // A right-click on the header opens the column settings.
                   onSecondaryTapUp: (d) =>
@@ -464,7 +533,6 @@ class _ProcessesPageState extends State<ProcessesPage> {
                     sortKey: _sortKey,
                     descending: _descending,
                     onSort: _sortBy,
-                    frozen: _hovering,
                   ),
                 ),
                 const Divider(height: 1),
@@ -851,7 +919,6 @@ class _HeaderRow extends StatelessWidget {
     required this.sortKey,
     required this.descending,
     required this.onSort,
-    required this.frozen,
   });
 
   final _RowLayout layout;
@@ -859,7 +926,6 @@ class _HeaderRow extends StatelessWidget {
   final ProcessSortKey sortKey;
   final bool descending;
   final ValueChanged<ProcessSortKey> onSort;
-  final bool frozen;
 
   @override
   Widget build(BuildContext context) {
@@ -915,24 +981,6 @@ class _HeaderRow extends StatelessWidget {
         children: [
           SizedBox(width: layout.toggle + layout.icon + _Cols.swatch),
           cell(l10n.columnName, ProcessSortKey.name),
-          if (frozen)
-            Tooltip(
-              message: l10n.sortingPausedTooltip,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-                child: Row(
-                  children: [
-                    const Icon(Icons.pause, size: 14),
-                    const SizedBox(width: Space.xxs),
-                    Text(
-                      l10n.sortingPaused,
-                      key: const Key('sorting-paused'),
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ],
-                ),
-              ),
-            ),
           for (final c in columns)
             cell(
               columnLabel(l10n, c, windows: windows),

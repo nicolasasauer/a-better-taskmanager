@@ -274,9 +274,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sortingPaused => 'Order paused';
-
-  @override
   String get sortingPausedTooltip =>
       'The order is kept while the pointer is over the list, so rows don\'t jump. Values keep updating.';
 
@@ -376,8 +373,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get close => 'Close';
 
   @override
-  String get heldStatus =>
-      'Holding still while the mouse is on the chart – still recording; click to keep it';
+  String heldStatus(String time) {
+    return 'Holding still at $time while the mouse is on the chart – still recording; click to keep it';
+  }
 
   @override
   String pausedAt(String time) {
@@ -3682,8 +3680,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get popoverDragHint => 'Drag to move it aside';
 
   @override
-  String get heldByFlowStatus =>
-      'Holding still while the mouse is on the disk flow – still recording; the line in the charts marks its moment';
+  String heldByFlowStatus(String time) {
+    return 'Holding still at $time while the mouse is on the disk flow – still recording; the line in the charts marks its moment';
+  }
 
   @override
   String sensorsNotReportedShort(String list) {
@@ -3697,4 +3696,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pinnedHint => 'Click a process for its details';
+
+  @override
+  String sortingHeldAt(String time) {
+    return 'Order held at $time while the mouse is on the list or its menu – the values keep updating';
+  }
+
+  @override
+  String tilesAt(String time) {
+    return 'Values at $time';
+  }
 }

@@ -6,6 +6,7 @@ import 'package:a_better_taskmanager/src/model/export.dart';
 import 'package:a_better_taskmanager/src/model/process_columns.dart';
 import 'package:a_better_taskmanager/src/model/process_search.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
+import 'package:a_better_taskmanager/src/model/process_actions.dart';
 import 'package:a_better_taskmanager/src/model/process_arrangement.dart';
 import 'package:a_better_taskmanager/src/model/process_icons.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
@@ -19,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'export_test.dart' show FakeExporter;
+import 'process_actions_test.dart' show FakeActions;
 import 'helpers.dart';
 
 List<ProcessSample> _list({double editorCpu = 50}) => [
@@ -68,6 +70,7 @@ void main() {
     ProcessSearchDetails? searchDetails,
     Exporter? exporter,
     ExportPathPicker? pickExportPath,
+    ProcessActions? actions,
   }) async {
     await tester.pumpWidget(
       localizedApp(
@@ -80,6 +83,7 @@ void main() {
                 ProcessSearchDetails(read: (_) async => const {}),
             exporter: exporter ?? const RustExporter(),
             pickExportPath: pickExportPath,
+            actions: actions ?? const RustProcessActions(),
           ),
         ),
         locale: locale ?? const Locale('en'),
@@ -145,6 +149,44 @@ void main() {
 
     await mouse.moveTo(const Offset(5, 5));
     await tester.pump();
+    expect(find.byKey(const Key('sorting-paused')), findsNothing);
+    expect(_rowNames(tester), ['daemon', 'browser', 'shell', 'editor']);
+  });
+
+  testWidgets('keeps the order frozen while a row menu is open', (
+    tester,
+  ) async {
+    await pumpPage(tester, actions: FakeActions());
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    final row = tester.getCenter(find.text('editor'));
+    await mouse.moveTo(row);
+    await tester.pump();
+    // A right-click opens the menu, which covers the list.
+    await tester.tapAt(row, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('action-end')), findsOneWidget);
+
+    stream.add(
+      sample(
+        t: 2000,
+        processes: [..._list(editorCpu: 0.1), process(40, 'daemon', cpu: 90)],
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Still in the order the user right-clicked in.
+    expect(_rowNames(tester), ['editor', 'browser', 'shell', 'daemon']);
+    expect(find.byKey(const Key('sorting-paused')), findsOneWidget);
+
+    // Closed with the mouse back over the list: still frozen.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_rowNames(tester), ['editor', 'browser', 'shell', 'daemon']);
+
+    // Away from the list: sorted again.
+    await mouse.moveTo(const Offset(5, 5));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('sorting-paused')), findsNothing);
     expect(_rowNames(tester), ['daemon', 'browser', 'shell', 'editor']);
   });

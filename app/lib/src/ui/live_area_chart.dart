@@ -167,11 +167,9 @@ class LiveAreaChart extends StatefulWidget {
   /// show the same moment.
   final ValueChanged<int?>? onHoverMoment;
 
-  /// Called on a click, before [onSelect], with where the tooltip was (in
-  /// global coordinates) and whether it was left of the pointed-at moment:
-  /// the details can open in its place, as if the tooltip stayed put and
-  /// grew.
-  final void Function(Rect tooltip, bool leftOfMoment)? onPin;
+  /// Called on a click, before [onSelect], with the tooltip as it was: the
+  /// details can open in its place, as if the tooltip stayed put and grew.
+  final ValueChanged<ChartTooltipPin>? onPin;
 
   /// Shows the tooltip while hovering; off while the details of a clicked
   /// moment float in its place.
@@ -224,7 +222,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
 
   /// Where the tooltip was last laid out, in the chart's coordinates, and
   /// whether left of its moment.
-  (Rect, bool)? _tooltip;
+  (Rect, bool, String, List<ChartTooltipRow>)? _tooltip;
 
   void _hoverAt(
     double? x,
@@ -424,11 +422,16 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                       final i = geometry.indexAt(d.localPosition.dx, points);
                       if (i == null) return;
                       final box = context.findRenderObject();
-                      if (_tooltip case (final rect, final left)
+                      if (_tooltip
+                          case (final rect, final left, final text, final rows)
                           when widget.showTooltip && box is RenderBox) {
                         widget.onPin?.call(
-                          rect.shift(box.localToGlobal(Offset.zero)),
-                          left,
+                          ChartTooltipPin(
+                            rect: rect.shift(box.localToGlobal(Offset.zero)),
+                            leftOfMoment: left,
+                            text: text,
+                            rows: rows,
+                          ),
                         );
                       }
                       select(points[i].timestampMs);
@@ -539,7 +542,8 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                     ),
                   if (hoverIndex != null && widget.showTooltip)
                     _Tooltip(
-                      onPlaced: (rect, left) => _tooltip = (rect, left),
+                      onPlaced: (rect, left) =>
+                          _tooltip = (rect, left, tooltip!, rows ?? const []),
                       anchor: geometry.pointFor(points[hoverIndex]),
                       bounds: size,
                       colors: colors,
@@ -1188,45 +1192,97 @@ class _Tooltip extends StatelessWidget {
           : 140.0,
       bounds.width,
     );
-    final detail = this.detail;
     return Positioned.fill(
       child: IgnorePointer(
         child: CustomSingleChildLayout(
           delegate: _TooltipLayout(anchor, width, onPlaced: onPlaced),
           child: DecoratedBox(
             key: const Key('chart-tooltip'),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              border: Border.all(color: colors.grid),
-              borderRadius: Radii.medium,
-              boxShadow: Elevation.floating(Theme.of(context).brightness),
-            ),
+            decoration: chartTooltipDecoration(context),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    text,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.textPrimary),
-                  ),
-                  if (rows.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: _table(context, rows),
-                    ),
-                  if (detail != null) ...[
-                    Divider(height: 10, thickness: 1, color: colors.grid),
-                    detail,
-                  ],
-                ],
+              padding: chartTooltipPadding,
+              child: ChartTooltipContent(
+                text: text,
+                rows: rows,
+                detail: detail,
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A chart's tooltip as it was when the chart was clicked: where it was on
+/// screen, on which side of the moment, and what it said.
+class ChartTooltipPin {
+  const ChartTooltipPin({
+    required this.rect,
+    required this.leftOfMoment,
+    required this.text,
+    this.rows = const [],
+  });
+
+  /// In global coordinates.
+  final Rect rect;
+  final bool leftOfMoment;
+  final String text;
+  final List<ChartTooltipRow> rows;
+}
+
+/// The surface of a chart's tooltip, also for the details pinned in its
+/// place.
+BoxDecoration chartTooltipDecoration(BuildContext context) {
+  final colors = ChartColors.of(context);
+  return BoxDecoration(
+    color: colors.surface,
+    border: Border.all(color: colors.grid),
+    borderRadius: Radii.medium,
+    boxShadow: Elevation.floating(Theme.of(context).brightness),
+  );
+}
+
+/// The space between a tooltip's edge and its text.
+const chartTooltipPadding = EdgeInsets.symmetric(horizontal: 8, vertical: 6);
+
+/// What a chart's tooltip says: [text], the [rows] as a table, and a
+/// [detail] under a line.
+class ChartTooltipContent extends StatelessWidget {
+  const ChartTooltipContent({
+    super.key,
+    required this.text,
+    this.rows = const [],
+    this.detail,
+  });
+
+  final String text;
+  final List<ChartTooltipRow> rows;
+  final Widget? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ChartColors.of(context);
+    final detail = this.detail;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          text,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: colors.textPrimary),
+        ),
+        if (rows.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: _table(context, rows),
+          ),
+        if (detail != null) ...[
+          Divider(height: 10, thickness: 1, color: colors.grid),
+          detail,
+        ],
+      ],
     );
   }
 }

@@ -3456,5 +3456,9 @@
         "type": "String"
       }
     }
+  },
+  "pinnedHint": "Click a process for its details",
+  "@pinnedHint": {
+    "description": "Last line of a chart tooltip once a click pinned it: its process rows can be clicked."
   }
 }

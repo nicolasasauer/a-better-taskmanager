@@ -515,6 +515,12 @@ Done:
   just stays.
 - **The moment's popover can be moved:** dragged with the mouse by its grip on top (or anywhere on it), e.g.
   to see the chart beneath; it stays inside the window, and the next moment opens at its click again.
+- **A click pins the tooltip:** clicking a chart with the mouse keeps its hover tooltip exactly where it was,
+  with the same lines at the same places, and unfolds the other resources (CPU, memory, disk, not in RAM)
+  beside and beneath it in the same style, away from its corner, so the eye doesn't have to search again. Its
+  rows open a process's details, pointing at one shows a button in place of its colour that highlights it in
+  all charts, and ended processes are marked. Clicks without a tooltip (touch, keyboard) open the details
+  card as before; it is moved by dragging anywhere on it.
 - **The disk flow holds still under the mouse,** at the moment it showed (its title then names the time), so
   its bands and boxes don't move away while one is read or clicked; the charts hold still with it, the status
   line says why, and every chart marks its moment. Leaving it goes back to now.

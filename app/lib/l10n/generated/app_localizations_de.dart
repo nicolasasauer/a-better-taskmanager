@@ -3632,4 +3632,85 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get systemLogEntryHint => 'Klicken, um die ganze Meldung zu zeigen.';
+
+  @override
+  String get pausedReminder =>
+      'Die Diagramme sind angehalten – Klick geht zurück zu live.';
+
+  @override
+  String get compareTitle => 'Vergleich';
+
+  @override
+  String get compareOpen => 'Vergleich groß öffnen';
+
+  @override
+  String get compareEmpty =>
+      'Ziehe Prozesse aus der Prozessliste hierher, um sie nebeneinander über die Zeit zu verfolgen.';
+
+  @override
+  String get compareDropHere =>
+      'Hier ablegen, um diese App über die Zeit zu verfolgen.';
+
+  @override
+  String get compareDropMore => 'Ablegen fügt sie dem Vergleich hinzu';
+
+  @override
+  String get compareChartHint =>
+      'Klick zeigt es groß. Steht still, solange die Maus darauf ist.';
+
+  @override
+  String get compareHeld => 'Angehalten';
+
+  @override
+  String get compareDialogTitle => 'Prozesse vergleichen';
+
+  @override
+  String get compareDialogEmpty =>
+      'Noch nichts zum Vergleichen. Ziehe Prozesse aus der Prozessliste in „Vergleich“ in der Live-Leiste oder wähle „Über die Zeit vergleichen“ im Menü eines Prozesses.';
+
+  @override
+  String get actionCompare => 'Über die Zeit vergleichen';
+
+  @override
+  String get actionCompareRemove => 'Aus dem Vergleich entfernen';
+
+  @override
+  String get compareShow => 'Anzeigen';
+
+  @override
+  String compareFull(int count) {
+    return 'Der Vergleich fasst bis zu $count Apps – entferne zuerst eine.';
+  }
+
+  @override
+  String compareRemove(String app) {
+    return '$app aus dem Vergleich entfernen';
+  }
+
+  @override
+  String compareHeldAt(String time) {
+    return 'Angehalten bei $time, solange die Maus auf einem Diagramm ist – Aufzeichnung läuft weiter';
+  }
+
+  @override
+  String compareAdded(String app) {
+    return '$app ist im Vergleich';
+  }
+
+  @override
+  String get popoverDragHint => 'Ziehen, um es zur Seite zu schieben';
+
+  @override
+  String get heldByFlowStatus =>
+      'Angehalten, solange die Maus auf dem Datenträgerfluss ist – Aufzeichnung läuft weiter; die Linie in den Diagrammen zeigt seinen Moment';
+
+  @override
+  String sensorsNotReportedShort(String list) {
+    return 'Von diesem Computer nicht gemeldet: $list.';
+  }
+
+  @override
+  String sensorsWhyLink(String page) {
+    return 'Warum? $page';
+  }
 }

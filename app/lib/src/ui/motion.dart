@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import 'app_theme.dart';
 import 'design.dart';
 
@@ -95,6 +97,9 @@ class PopoverAnchor {
 ///
 /// It grows out of the clicked point when [child] is set and shrinks back
 /// when it is cleared. A click outside it, Escape or [onDismiss] close it.
+/// With a mouse it can be dragged aside (by its handle on top or anywhere
+/// on it), e.g. to see the chart beneath; it stays on screen, and the next
+/// moment opens at its click again.
 class MomentPopover extends StatefulWidget {
   const MomentPopover({
     super.key,
@@ -137,6 +142,45 @@ class _MomentPopoverState extends State<MomentPopover>
   /// It is shrinking away.
   bool _closing = false;
 
+  /// How far the user dragged it from where it opened.
+  Offset _dragged = Offset.zero;
+  final _cardKey = GlobalKey();
+
+  /// Where the card was and how far it had been dragged when the current
+  /// drag started, and how far the pointer has moved since. Measured from
+  /// the start, as several moves can come within one frame.
+  Rect? _dragFrom;
+  Offset _draggedBefore = Offset.zero;
+  Offset _pointerMoved = Offset.zero;
+
+  void _dragStart() {
+    final box = _cardKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    _dragFrom = box.localToGlobal(Offset.zero) & box.size;
+    _draggedBefore = _dragged;
+    _pointerMoved = Offset.zero;
+  }
+
+  /// Moves it with the pointer, as far as it stays inside the window.
+  void _drag(Offset delta) {
+    final from = _dragFrom;
+    if (from == null) return;
+    _pointerMoved += delta;
+    final screen = MediaQuery.sizeOf(context);
+    const margin = 8.0;
+    final dx = _pointerMoved.dx.clamp(
+      math.min(0.0, margin - from.left),
+      math.max(0.0, screen.width - margin - from.right),
+    );
+    final dy = _pointerMoved.dy.clamp(
+      math.min(0.0, margin - from.top),
+      math.max(0.0, screen.height - margin - from.bottom),
+    );
+    setState(
+      () => _dragged = _draggedBefore + Offset(dx.toDouble(), dy.toDouble()),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -156,6 +200,8 @@ class _MomentPopoverState extends State<MomentPopover>
       final moved =
           old?.anchor?.link != anchor.link ||
           old?.anchor?.point != anchor.point;
+      // A new moment opens at its click, not where the last one was dragged.
+      if (moved || old?.popover == null || _closing) _dragged = Offset.zero;
       _shown = popover;
       _anchor = anchor;
       _closing = false;
@@ -211,7 +257,7 @@ class _MomentPopoverState extends State<MomentPopover>
       top: 0,
       child: CompositedTransformFollower(
         link: anchor.link,
-        offset: anchor.point + gap,
+        offset: anchor.point + gap + _dragged,
         followerAnchor: anchor.corner,
         targetAnchor: Alignment.topLeft,
         showWhenUnlinked: false,
@@ -262,6 +308,7 @@ class _MomentPopoverState extends State<MomentPopover>
       ),
       // A soft shadow and a fine edge: it floats, without a heavy frame.
       child: DecoratedBox(
+        key: _cardKey,
         decoration: BoxDecoration(
           borderRadius: radius,
           border: Border.all(color: tokens.border),
@@ -274,7 +321,53 @@ class _MomentPopoverState extends State<MomentPopover>
           borderRadius: radius,
           clipBehavior: Clip.antiAlias,
           color: tokens.panel,
-          child: SingleChildScrollView(child: child),
+          // Dragged with a mouse only: on touch screens a swipe scrolls it.
+          child: GestureDetector(
+            supportedDevices: const {
+              PointerDeviceKind.mouse,
+              PointerDeviceKind.trackpad,
+            },
+            onPanStart: (_) => _dragStart(),
+            onPanUpdate: (d) => _drag(d.delta),
+            onPanEnd: (_) => _dragFrom = null,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _DragHandle(),
+                Flexible(child: SingleChildScrollView(child: child)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The grip on top of a [MomentPopover]: shows that it can be moved.
+class _DragHandle extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Tooltip(
+      message: l10n.popoverDragHint,
+      waitDuration: const Duration(milliseconds: 600),
+      child: MouseRegion(
+        key: const Key('popover-drag-handle'),
+        cursor: SystemMouseCursors.move,
+        child: SizedBox(
+          height: 14,
+          child: Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppTokens.of(context).border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -403,4 +496,110 @@ void revealWhenBuilt(GlobalKey key, {Duration delay = Duration.zero}) {
       );
     });
   });
+}
+
+/// Draws attention to [child] (the button that goes back to live) while
+/// [active]: a soft ring in the accent colour pulses out of it a few times,
+/// then stops – a reminder, not a distraction. It pulses again when
+/// [active] turns on or [restart] changes. With "reduce motion" the ring
+/// just stays. The ring is painted around [child] in the controls' shape, so
+/// nothing moves.
+class PauseReminder extends StatefulWidget {
+  const PauseReminder({
+    super.key,
+    required this.active,
+    this.restart = 0,
+    required this.child,
+  });
+
+  /// How often the ring pulses each time.
+  static const pulses = 4;
+
+  /// One pulse: out and back.
+  static const period = Duration(milliseconds: 1400);
+
+  final bool active;
+  final int restart;
+  final Widget child;
+
+  @override
+  State<PauseReminder> createState() => _PauseReminderState();
+}
+
+class _PauseReminderState extends State<PauseReminder>
+    with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: PauseReminder.period * PauseReminder.pulses,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _pulse.forward();
+  }
+
+  @override
+  void didUpdateWidget(PauseReminder old) {
+    super.didUpdateWidget(old);
+    if (!widget.active) {
+      _pulse.reset();
+    } else if (!old.active || old.restart != widget.restart) {
+      _pulse.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.active) return widget.child;
+    final accent = Theme.of(context).colorScheme.primary;
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    // The shape of the controls, so the ring hugs the button.
+    final radius = BorderRadius.circular(Radii.md);
+    return AnimatedBuilder(
+      animation: _pulse,
+      child: widget.child,
+      builder: (context, child) {
+        // 0 → 1 → 0 per pulse; after the last one, a faint ring stays.
+        final phase = (_pulse.value * PauseReminder.pulses) % 1;
+        final wave = _pulse.isAnimating && !still
+            ? Curves.easeInOut.transform(1 - (2 * phase - 1).abs())
+            : 0.0;
+        // The glow behind the button, the ring on top of its edge.
+        return DecoratedBox(
+          key: const Key('pause-reminder'),
+          decoration: ShapeDecoration(
+            shape: RoundedRectangleBorder(borderRadius: radius),
+            shadows: [
+              BoxShadow(
+                color: accent.withValues(alpha: 0.5 * wave),
+                blurRadius: 2 + 6 * wave,
+                spreadRadius: 3 * wave,
+              ),
+            ],
+          ),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: ShapeDecoration(
+              shape: RoundedRectangleBorder(
+                borderRadius: radius,
+                side: BorderSide(
+                  color: accent.withValues(alpha: 0.35 + 0.4 * wave),
+                  width: 2,
+                  strokeAlign: BorderSide.strokeAlignOutside,
+                ),
+              ),
+            ),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
 }

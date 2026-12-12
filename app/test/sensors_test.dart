@@ -13,6 +13,7 @@ import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/sensors_view.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
+import 'package:a_better_taskmanager/src/ui/capabilities_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -229,6 +230,21 @@ void main() {
         ),
         findsOne,
       );
+      // One click to the page that says why.
+      final link = find.byKey(
+        const Key('sensors-capabilities'),
+        skipOffstage: false,
+      );
+      expect(link, findsOne);
+      await tester.ensureVisible(link);
+      await tester.pumpAndSettle();
+      await tester.tap(link);
+      // The page checks in the background: no settling.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(CapabilitiesPage), findsOne);
+      Navigator.of(tester.element(find.byType(CapabilitiesPage))).pop();
+      await tester.pump(const Duration(seconds: 3));
     });
 
     testWidgets('a machine without sensors has no tile', (tester) async {

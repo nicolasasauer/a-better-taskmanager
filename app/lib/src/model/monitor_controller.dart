@@ -108,6 +108,35 @@ class MonitorController extends ChangeNotifier {
   /// highlighted in all charts while pointed at, ahead of [focusedApp].
   final ValueNotifier<String?> hoveredApp = ValueNotifier(null);
 
+  /// The apps followed side by side in the comparison charts (live panel),
+  /// in the order they were added; names as the process list shows them.
+  final ValueNotifier<List<String>> comparedApps = ValueNotifier(const []);
+
+  /// How many apps the comparison holds; more lines can't be told apart.
+  static const maxComparedApps = 6;
+
+  /// Whether the app [name] is in the comparison (case-insensitive).
+  bool isCompared(String name) =>
+      comparedApps.value.any((a) => a.toLowerCase() == name.toLowerCase());
+
+  /// Adds the app [name] to the comparison (nothing if it is in already).
+  /// Returns `false` when the comparison is full.
+  bool addToCompare(String name) {
+    if (isCompared(name)) return true;
+    if (comparedApps.value.length >= maxComparedApps) return false;
+    comparedApps.value = List.unmodifiable([...comparedApps.value, name]);
+    return true;
+  }
+
+  /// Takes the app [name] out of the comparison.
+  void removeFromCompare(String name) {
+    if (!isCompared(name)) return;
+    comparedApps.value = List.unmodifiable([
+      for (final a in comparedApps.value)
+        if (a.toLowerCase() != name.toLowerCase()) a,
+    ]);
+  }
+
   /// The app the charts highlight now: the one pointed at, else the chosen
   /// one.
   String? get highlightedApp => hoveredApp.value ?? focusedApp.value;
@@ -680,6 +709,7 @@ class MonitorController extends ChangeNotifier {
     processes.dispose();
     focusedApp.dispose();
     hoveredApp.dispose();
+    comparedApps.dispose();
     super.dispose();
   }
 }

@@ -11,6 +11,7 @@ import 'design.dart';
 enum _MenuAction {
   details,
   focus,
+  compare,
   end,
   endTree,
   connections,
@@ -34,6 +35,8 @@ Future<void> showProcessMenu(
   ValueChanged<ProcessSample>? onShowDetails,
   String? focusedApp,
   ValueChanged<String>? onFocus,
+  bool compared = false,
+  ValueChanged<String>? onCompare,
 }) async {
   final l10n = AppLocalizations.of(context);
   final members = processesOf(row, all);
@@ -74,6 +77,21 @@ Future<void> showProcessMenu(
               focusedApp != null && sameApp(focusedApp, members.first.name)
                   ? l10n.focusClear
                   : l10n.focusInCharts,
+            ),
+          ),
+        ),
+        if (onCompare == null) const PopupMenuDivider(),
+      ],
+      if (onCompare != null) ...[
+        PopupMenuItem(
+          key: const Key('action-compare'),
+          value: _MenuAction.compare,
+          child: ListTile(
+            leading: Icon(
+              compared ? Icons.remove_circle_outline : Icons.stacked_line_chart,
+            ),
+            title: Text(
+              compared ? l10n.actionCompareRemove : l10n.actionCompare,
             ),
           ),
         ),
@@ -171,6 +189,8 @@ Future<void> showProcessMenu(
       onShowDetails?.call(single!);
     case _MenuAction.focus:
       onFocus?.call(name);
+    case _MenuAction.compare:
+      onCompare?.call(name);
     case _MenuAction.lookUp:
       final outcome = await actions.openUrl(lookUpUrl(name));
       if (outcome.status != ActionStatus.done) {

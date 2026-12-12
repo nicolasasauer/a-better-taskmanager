@@ -474,6 +474,7 @@ Future<StreamController<SystemSample>> pumpDemo(
   Locale locale = const Locale('en'),
   ProcessView processView = ProcessView.list,
   DemoSources? sources,
+  List<String> comparedApps = const [],
 }) async {
   await tester.runAsync(loadFonts);
   tester.view.physicalSize = size;
@@ -488,6 +489,7 @@ Future<StreamController<SystemSample>> pumpDemo(
     // Single processes by default, so the details open on one browser
     // process.
     ..processView = processView
+    ..comparedApps = comparedApps
     ..themeMode = brightness == Brightness.dark
         ? ThemeMode.dark
         : ThemeMode.light;

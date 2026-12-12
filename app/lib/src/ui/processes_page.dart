@@ -17,6 +17,7 @@ import '../rust/api/monitor.dart';
 import '../util/format.dart';
 import 'app_theme.dart';
 import 'chart_colors.dart';
+import 'compare_panel.dart';
 import 'design.dart';
 import 'export_dialog.dart';
 import 'process_colors.dart';
@@ -297,7 +298,39 @@ class _ProcessesPageState extends State<ProcessesPage> {
       onShowDetails: _showDetails,
       focusedApp: widget.controller.focusedApp.value,
       onFocus: widget.controller.toggleFocus,
+      compared: widget.controller.isCompared(row.iconName),
+      onCompare: _toggleCompare,
     );
+  }
+
+  /// The menu's "Compare over time": adds the app to the comparison (and
+  /// says so, with a way to see it), or takes it out again.
+  void _toggleCompare(String app) {
+    final controller = widget.controller;
+    if (controller.isCompared(app)) {
+      controller.removeFromCompare(app);
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final added = controller.addToCompare(app);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            added
+                ? l10n.compareAdded(app)
+                : l10n.compareFull(MonitorController.maxComparedApps),
+          ),
+          action: added
+              ? SnackBarAction(
+                  label: l10n.compareShow,
+                  onPressed: () =>
+                      showCompareDialog(context, controller: controller),
+                )
+              : null,
+        ),
+      );
   }
 
   /// Delete key: end the selected process (after confirmation).
@@ -1008,93 +1041,99 @@ class _ProcessRow extends StatelessWidget {
         : r.isGroup
         ? text?.copyWith(fontWeight: FontWeight.w500)
         : text;
-    return Material(
-      key: Key('row-${r.key}'),
-      // The accent marks the selection, as everywhere (V7).
-      color: selected
-          ? scheme.primary.withValues(alpha: 0.14)
-          : focused
-          ? ProcessColors.of(context, r.iconName).withValues(alpha: 0.14)
-          : Colors.transparent,
-      child: InkWell(
-        onTap: () => onSelect(r),
-        onSecondaryTapUp: (d) => onMenu(r, d.globalPosition),
-        onLongPress: () {
-          final box = context.findRenderObject()! as RenderBox;
-          onMenu(r, box.localToGlobal(box.size.centerLeft(Offset.zero)));
-        },
-        child: Tooltip(
-          message: r.exePath ?? r.label,
-          waitDuration: const Duration(milliseconds: 600),
-          child: Padding(
-            padding: _Cols.padding,
-            child: Row(
-              children: [
-                SizedBox(width: r.depth * _Cols.indent),
-                SizedBox(
-                  width: layout.toggle,
-                  child: r.expandable && layout.expanders
-                      ? IconButton(
-                          key: Key('toggle-${r.key}'),
+    // Dragged into the comparison in the live panel, it is followed there
+    // over time.
+    return ProcessDragSource(
+      app: r.iconName,
+      child: Material(
+        key: Key('row-${r.key}'),
+        // The accent marks the selection, as everywhere (V7).
+        color: selected
+            ? scheme.primary.withValues(alpha: 0.14)
+            : focused
+            ? ProcessColors.of(context, r.iconName).withValues(alpha: 0.14)
+            : Colors.transparent,
+        child: InkWell(
+          onTap: () => onSelect(r),
+          onSecondaryTapUp: (d) => onMenu(r, d.globalPosition),
+          onLongPress: () {
+            final box = context.findRenderObject()! as RenderBox;
+            onMenu(r, box.localToGlobal(box.size.centerLeft(Offset.zero)));
+          },
+          child: Tooltip(
+            message: r.exePath ?? r.label,
+            waitDuration: const Duration(milliseconds: 600),
+            child: Padding(
+              padding: _Cols.padding,
+              child: Row(
+                children: [
+                  SizedBox(width: r.depth * _Cols.indent),
+                  SizedBox(
+                    width: layout.toggle,
+                    child: r.expandable && layout.expanders
+                        ? IconButton(
+                            key: Key('toggle-${r.key}'),
+                            iconSize: 18,
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            tooltip: r.expanded ? l10n.collapse : l10n.expand,
+                            onPressed: () => onToggle(r),
+                            icon: Icon(
+                              r.expanded
+                                  ? Icons.expand_more
+                                  : Icons.chevron_right,
+                            ),
+                          )
+                        : null,
+                  ),
+                  if (!layout.narrow) ...[
+                    ProcessIcon(name: r.iconName, exePath: r.iconExePath),
+                    const SizedBox(width: _Cols.icon - 18),
+                  ],
+                  ProcessSwatch(name: r.iconName),
+                  const SizedBox(width: _Cols.swatch - 8),
+                  Expanded(
+                    child: search.isEmpty
+                        ? Text(
+                            name,
+                            overflow: TextOverflow.ellipsis,
+                            style: nameStyle,
+                          )
+                        : _MatchedName(
+                            name: name,
+                            row: r,
+                            search: search,
+                            details: details,
+                            style: nameStyle,
+                          ),
+                  ),
+                  for (final c in columns)
+                    SizedBox(width: c.width, child: cell(c)),
+                  if (!layout.narrow)
+                    SizedBox(
+                      width: _Cols.menu,
+                      child: Builder(
+                        builder: (context) => IconButton(
+                          key: Key('row-menu-${r.key}'),
                           iconSize: 18,
                           padding: EdgeInsets.zero,
                           visualDensity: VisualDensity.compact,
-                          tooltip: r.expanded ? l10n.collapse : l10n.expand,
-                          onPressed: () => onToggle(r),
-                          icon: Icon(
-                            r.expanded
-                                ? Icons.expand_more
-                                : Icons.chevron_right,
-                          ),
-                        )
-                      : null,
-                ),
-                if (!layout.narrow) ...[
-                  ProcessIcon(name: r.iconName, exePath: r.iconExePath),
-                  const SizedBox(width: _Cols.icon - 18),
-                ],
-                ProcessSwatch(name: r.iconName),
-                const SizedBox(width: _Cols.swatch - 8),
-                Expanded(
-                  child: search.isEmpty
-                      ? Text(
-                          name,
-                          overflow: TextOverflow.ellipsis,
-                          style: nameStyle,
-                        )
-                      : _MatchedName(
-                          name: name,
-                          row: r,
-                          search: search,
-                          details: details,
-                          style: nameStyle,
+                          tooltip: l10n.moreActions,
+                          color: AppTokens.of(context).muted,
+                          icon: const Icon(Icons.more_vert),
+                          onPressed: () {
+                            final box =
+                                context.findRenderObject()! as RenderBox;
+                            onMenu(
+                              r,
+                              box.localToGlobal(box.size.center(Offset.zero)),
+                            );
+                          },
                         ),
-                ),
-                for (final c in columns)
-                  SizedBox(width: c.width, child: cell(c)),
-                if (!layout.narrow)
-                  SizedBox(
-                    width: _Cols.menu,
-                    child: Builder(
-                      builder: (context) => IconButton(
-                        key: Key('row-menu-${r.key}'),
-                        iconSize: 18,
-                        padding: EdgeInsets.zero,
-                        visualDensity: VisualDensity.compact,
-                        tooltip: l10n.moreActions,
-                        color: AppTokens.of(context).muted,
-                        icon: const Icon(Icons.more_vert),
-                        onPressed: () {
-                          final box = context.findRenderObject()! as RenderBox;
-                          onMenu(
-                            r,
-                            box.localToGlobal(box.size.center(Offset.zero)),
-                          );
-                        },
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

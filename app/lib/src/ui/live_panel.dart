@@ -7,6 +7,7 @@ import '../model/devices.dart';
 import '../model/monitor_controller.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'compare_panel.dart';
 import 'dashboard_page.dart';
 import 'live_area_chart.dart';
 import 'design.dart';
@@ -30,9 +31,15 @@ class LivePanel extends StatelessWidget {
     required this.controller,
     required this.onOpen,
     required this.onHide,
+    this.compareHint = false,
   });
 
   final MonitorController controller;
+
+  /// Whether the empty comparison says how to fill it (on the process
+  /// list, where rows can be dragged into it); elsewhere it shows only once
+  /// it holds something.
+  final bool compareHint;
   final ValueChanged<OverviewChart> onOpen;
   final VoidCallback onHide;
 
@@ -148,6 +155,7 @@ class LivePanel extends StatelessWidget {
             points: controller.gpuChart,
             onTap: () => onOpen(OverviewChart.gpu),
           ),
+        CompareSection(controller: controller, hintWhenEmpty: compareHint),
       ],
     );
   }

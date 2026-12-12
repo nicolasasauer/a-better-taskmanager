@@ -53,6 +53,7 @@ class LiveAreaChart extends StatefulWidget {
     this.onSelect,
     this.markers = const [],
     this.highlightedMarkers = const [],
+    this.pointedMs,
     this.markerLabel,
     this.peaks = const [],
     this.onZoom,
@@ -132,6 +133,11 @@ class LiveAreaChart extends StatefulWidget {
   /// Timestamps of the events to point out (e.g. those of the event track's
   /// row under the pointer), drawn solid and stronger than [markers].
   final List<int> highlightedMarkers;
+
+  /// The moment pointed at elsewhere (another chart, the disk flow), drawn
+  /// as a thin line while the pointer isn't on this chart, so every chart
+  /// shows the same moment. Repaints on its own, without a rebuild.
+  final ValueListenable<int?>? pointedMs;
 
   /// The highest value of each span, for downsampled history where
   /// [points] are averages: drawn as a thin line above the area.
@@ -515,6 +521,19 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                                   0.65,
                                 )!.withValues(alpha: 0.7),
                           surface: colors.surface,
+                        ),
+                      ),
+                    ),
+                  if (widget.pointedMs case final pointed?
+                      when hoverIndex == null)
+                    IgnorePointer(
+                      child: CustomPaint(
+                        key: const Key('chart-pointed'),
+                        size: size,
+                        painter: _PointedPainter(
+                          pointed: pointed,
+                          geometry: geometry,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ),
@@ -1331,6 +1350,44 @@ Offset? _lastDrawn(List<ChartPoint> points, _ChartGeometry geometry) {
 /// The marker of the newest reading, repainted on every [tick] without
 /// rebuilding the chart (see [LiveAreaChart.newest]). A short line joins it
 /// to where the chart's line ends, so the two never look apart.
+/// The moment pointed at in another view: a thin vertical line across the
+/// plot, when it lies in the span shown.
+class _PointedPainter extends CustomPainter {
+  _PointedPainter({
+    required this.pointed,
+    required this.geometry,
+    required this.color,
+  }) : super(repaint: pointed);
+
+  final ValueListenable<int?> pointed;
+  final _ChartGeometry geometry;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ms = pointed.value;
+    if (ms == null) return;
+    final plot = geometry.plot;
+    final x = geometry.xFor(ms);
+    if (x < plot.left || x > plot.right) return;
+    canvas.drawLine(
+      Offset(x, plot.top),
+      Offset(x, plot.bottom),
+      Paint()
+        ..color = color.withValues(alpha: 0.8)
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PointedPainter old) =>
+      old.pointed != pointed ||
+      old.geometry.plot != geometry.plot ||
+      old.geometry.newestMs != geometry.newestMs ||
+      old.geometry.window != geometry.window ||
+      old.color != color;
+}
+
 class _NewestPainter extends CustomPainter {
   _NewestPainter({
     required this.newest,

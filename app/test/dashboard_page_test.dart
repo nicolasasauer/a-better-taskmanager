@@ -302,6 +302,102 @@ void main() {
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
     expect(shown(), 'Disk flow now');
+
+    // On the flow itself, it holds still: new samples don't change it.
+    final card = find.byKey(const Key('disk-flow'));
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await mouse.moveTo(tester.getCenter(card));
+    await tester.pumpAndSettle();
+    expect(shown(), startsWith('Disk flow at '));
+    final held = shown();
+    // The charts stand still with it, say why, and mark its moment.
+    expect(find.byKey(const Key('held-banner')), findsOneWidget);
+    expect(find.textContaining('on the disk flow'), findsOneWidget);
+    int? pointed(Finder chart) {
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: chart,
+          matching: find.byKey(const Key('chart-pointed')),
+        ),
+      );
+      final chartWidget = tester.widget<LiveAreaChart>(
+        find.descendant(of: chart, matching: find.byType(LiveAreaChart)),
+      );
+      expect(paint.painter, isNotNull);
+      return chartWidget.pointedMs?.value;
+    }
+
+    expect(pointed(chart), 30000);
+    final rate = find.descendant(
+      of: card,
+      matching: find.textContaining('31.0 MB/s'),
+    );
+    expect(rate, findsWidgets);
+    for (var t = 31000; t <= 33000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          drives: [drive('0 C:', active: 50, read: 90 << 20)],
+          processes: [process(1, 'copy', read: 90 << 20)],
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(shown(), held);
+    expect(rate, findsWidgets);
+    expect(
+      tester
+          .widget<LiveAreaChart>(
+            find.descendant(of: chart, matching: find.byType(LiveAreaChart)),
+          )
+          .endMs,
+      30000,
+    );
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(shown(), 'Disk flow now');
+    expect(find.byKey(const Key('held-banner')), findsNothing);
+    expect(pointed(chart), isNull);
+  });
+
+  testWidgets('pointing at one chart marks the same moment in the others', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(sample(t: t, cpu: 10));
+    }
+    await tester.pumpAndSettle();
+    final cpu = find.byType(LiveAreaChart).first;
+    final memory = find.byType(LiveAreaChart).at(1);
+    final line = find.descendant(
+      of: memory,
+      matching: find.byKey(const Key('chart-pointed')),
+    );
+    expect(tester.widget<LiveAreaChart>(memory).pointedMs?.value, isNull);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    final rect = tester.getRect(cpu);
+    // In the newer half, where the samples are.
+    await mouse.moveTo(rect.centerLeft + Offset(rect.width * 0.85, 0));
+    await tester.pumpAndSettle();
+    expect(line, findsOneWidget);
+    final ms = tester.widget<LiveAreaChart>(memory).pointedMs?.value;
+    expect(ms, isNotNull);
+    expect(ms, greaterThan(0));
+    // The chart under the mouse has its own crosshair instead.
+    expect(
+      find.descendant(
+        of: cpu,
+        matching: find.byKey(const Key('chart-pointed')),
+      ),
+      findsNothing,
+    );
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(tester.widget<LiveAreaChart>(memory).pointedMs?.value, isNull);
   });
 
   testWidgets('a click turns the tooltip into the details, where it was', (
@@ -433,6 +529,150 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('paused-banner')), findsOneWidget);
     expect(cpuChart().endMs, 35000);
+  });
+
+  testWidgets('closing a moment picked while live goes back to live; '
+      'one picked while paused stays paused', (tester) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(
+        sample(t: t, cpu: 10, processes: [process(1, 'idle', cpu: 5)]),
+      );
+    }
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    final rect = tester.getRect(find.byType(LiveAreaChart).first);
+    final top = find.byKey(const Key('top-processes'));
+    final paused = find.byKey(const Key('paused-banner'));
+    final reminder = find.byKey(const Key('pause-reminder'));
+
+    // A click on a chart pauses it and opens the moment; the live button
+    // reminds of the pause.
+    await mouse.moveTo(rect.center);
+    await tester.pumpAndSettle();
+    await mouse.down(rect.center);
+    await mouse.up();
+    await tester.pump();
+    expect(reminder, findsOneWidget);
+    await tester.pumpAndSettle();
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(top, findsOneWidget);
+    expect(paused, findsOneWidget);
+    // The details of a process open and close above it: still paused.
+    await tester.tap(find.byKey(const Key('top-process-1')).first);
+    await tester.pumpAndSettle();
+    final sheet = find.byType(ProcessDetailsSheet);
+    expect(sheet, findsOneWidget);
+    Navigator.of(tester.element(sheet)).pop();
+    await tester.pumpAndSettle();
+    expect(paused, findsOneWidget);
+    // Closing the moment: nothing is looked at any more, back to live.
+    await tester.tap(find.byKey(const Key('close-top-processes')));
+    await tester.pumpAndSettle();
+    expect(top, findsNothing);
+    expect(paused, findsNothing);
+    expect(reminder, findsNothing);
+    expect(find.byIcon(Icons.pause), findsOneWidget);
+
+    // Escape does the same.
+    await mouse.moveTo(rect.center);
+    await tester.pumpAndSettle();
+    await mouse.down(rect.center);
+    await mouse.up();
+    await tester.pumpAndSettle();
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(paused, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(paused, findsNothing);
+
+    // Paused with the button first: closing the moment keeps the pause.
+    await tester.tap(find.byKey(const Key('pause-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(rect.center);
+    await tester.pumpAndSettle();
+    expect(top, findsOneWidget);
+    await tester.tap(find.byKey(const Key('close-top-processes')));
+    await tester.pumpAndSettle();
+    expect(top, findsNothing);
+    expect(paused, findsOneWidget);
+    expect(reminder, findsOneWidget);
+    await tester.tap(find.byKey(const Key('pause-toggle')));
+    await tester.pumpAndSettle();
+    expect(paused, findsNothing);
+  });
+
+  testWidgets('the moment popover can be dragged aside, within the window', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 30000; t += 1000) {
+      stream.add(
+        sample(t: t, cpu: 10, processes: [process(1, 'idle', cpu: 5)]),
+      );
+    }
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byType(LiveAreaChart).first);
+    final click = rect.center - const Offset(100, 0);
+    await tester.tapAt(click);
+    await tester.pumpAndSettle();
+    final popover = find.byKey(const Key('moment-popover'));
+    final opened = tester.getRect(popover);
+
+    // By its handle, with the mouse.
+    await tester.drag(
+      find.byKey(const Key('popover-drag-handle')),
+      const Offset(-150, 200),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    final moved = tester.getRect(popover);
+    expect(moved.left, closeTo(opened.left - 150, 1));
+    expect(moved.top, closeTo(opened.top + 200, 1));
+    expect(find.byKey(const Key('top-processes')), findsOneWidget);
+
+    // Never out of the window.
+    await tester.drag(
+      find.byKey(const Key('popover-drag-handle')),
+      const Offset(-5000, -5000),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(popover).topLeft, const Offset(8, 8));
+
+    // Closed and opened again: at its click.
+    await tester.tap(find.byKey(const Key('close-top-processes')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(click);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(popover), opened);
+  });
+
+  testWidgets('the live button pulses a few times when paused, then rests', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    for (var t = 0; t <= 5000; t += 1000) {
+      stream.add(sample(t: t, cpu: 10));
+    }
+    await tester.pumpAndSettle();
+    final button = find.byKey(const Key('pause-toggle'));
+    final before = tester.getRect(button);
+    await tester.tap(button);
+    await tester.pump();
+    // Pulsing: frames keep coming for a few seconds, then stop.
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    await tester.pumpAndSettle();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    // A ring stays while paused; the button doesn't move or change size.
+    expect(find.byKey(const Key('pause-reminder')), findsOneWidget);
+    expect(tester.getRect(button), before);
+    expect(find.byType(FilledButton), findsWidgets);
   });
 
   testWidgets(

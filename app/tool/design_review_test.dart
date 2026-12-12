@@ -134,6 +134,128 @@ void main() {
     }
   }
 
+  // The pause reminder on the live button, and the comparison of processes
+  // in the live panel (wide windows only) and opened large.
+  for (final lang in ['en', 'de']) {
+    for (final brightness in Brightness.values) {
+      final theme = brightness == Brightness.dark ? 'dark' : 'light';
+      final prefix = '$lang-$theme-wide';
+      if (!(_only?.contains('compare') ?? true)) continue;
+      testWidgets('compare $prefix', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          final stream = await pumpDemo(
+            tester,
+            brightness: brightness,
+            size: _widths['wide']!,
+            locale: Locale(lang),
+            sources: DemoSources(),
+            comparedApps: ['rustc.exe', 'firefox.exe', 'Code.exe'],
+          );
+          await tester.tap(find.byKey(const Key('pause-toggle')));
+          // Mid-pulse.
+          await tester.pump(const Duration(milliseconds: 700));
+          await _snap('paused/$prefix');
+          await tester.pumpAndSettle();
+          await _snap('paused-rest/$prefix');
+          await tester.tap(find.byKey(const Key('pause-toggle')));
+          await tester.pumpAndSettle();
+          // The disk flow under the mouse: the charts hold still with it
+          // and mark its moment.
+          await tester.tap(find.byKey(const Key('stat-disk')).first);
+          await tester.pumpAndSettle();
+          // Tall enough for the disk charts and the flow below them.
+          tester.view.physicalSize = const Size(1440, 1500);
+          await tester.pumpAndSettle();
+          final flow = find.byKey(const Key('disk-flow'));
+          await tester.scrollUntilVisible(
+            flow,
+            200,
+            scrollable: find
+                .byWidgetPredicate(
+                  (w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                )
+                .first,
+          );
+          // The disk charts at the top, the flow below them.
+          await tester.ensureVisible(find.byKey(const Key('chart-diskActive')));
+          await tester.pumpAndSettle();
+          // One mouse for all the pointing below (a second one on the
+          // same device trips the mouse tracker).
+          final hover = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await hover.addPointer(location: Offset.zero);
+          await hover.moveTo(
+            tester.getRect(flow).topCenter + const Offset(0, 40),
+          );
+          await tester.pumpAndSettle();
+          await _snap('flow-held/$prefix');
+          await hover.moveTo(Offset.zero);
+          tester.view.physicalSize = _widths['wide']!;
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.byKey(const Key('stat-disk'), skipOffstage: false).first,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('stat-disk')).first);
+          await tester.pumpAndSettle();
+          // A moment's details, dragged aside by their handle.
+          await _selectBuild(tester);
+          await tester.drag(
+            find.byKey(const Key('popover-drag-handle')),
+            const Offset(260, 120),
+            kind: PointerDeviceKind.mouse,
+          );
+          await tester.pumpAndSettle();
+          await _snap('moment-dragged/$prefix');
+          await tester.tap(find.byKey(const Key('close-top-processes')));
+          await tester.pumpAndSettle();
+          await _go(tester, Icons.list_alt_outlined);
+          await _snap('compare/$prefix');
+          await tester.tap(find.byKey(const Key('compare-chart-cpu')));
+          await tester.pumpAndSettle();
+          final mouse = hover;
+          final chart = tester.getRect(
+            find.byKey(const Key('compare-large-cpu')),
+          );
+          await mouse.moveTo(
+            Offset(chart.left + chart.width * 0.6, chart.center.dy),
+          );
+          await tester.pumpAndSettle();
+          await _snap('compare-large/$prefix');
+          await mouse.removePointer();
+          await tester.tap(find.byKey(const Key('compare-close')));
+          await tester.pumpAndSettle();
+          // Empty: it says how to fill it.
+          for (final app in ['rustc.exe', 'firefox.exe', 'Code.exe']) {
+            await tester.tap(find.byKey(Key('compare-remove-$app')));
+            await tester.pumpAndSettle();
+          }
+          await _snap('compare-empty/$prefix');
+          // A row dragged over it.
+          final drag = await tester.startGesture(
+            tester.getCenter(find.byKey(const Key('row-p:5411'))),
+            kind: PointerDeviceKind.mouse,
+          );
+          await drag.moveBy(const Offset(40, 0));
+          await tester.pump();
+          await drag.moveTo(
+            tester.getCenter(find.byKey(const Key('compare-section'))),
+          );
+          await tester.pump();
+          await _snap('compare-drop/$prefix');
+          await drag.up();
+          await tester.pumpAndSettle();
+          await stream.close();
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+  }
+
   for (final lang in ['en', 'de']) {
     for (final brightness in Brightness.values) {
       for (final MapEntry(key: width, value: size) in _widths.entries) {

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -117,6 +118,7 @@ class AppSettings extends ChangeNotifier {
   static const _appColorsKey = 'appColors';
   static const _overviewSectionKey = 'overviewSection';
   static const _momentHintHiddenKey = 'momentHintHidden';
+  static const _comparedAppsKey = 'comparedApps';
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) {
     final stored = _store.read(key);
@@ -245,6 +247,22 @@ class AppSettings extends ChangeNotifier {
   /// appear (on by default).
   bool get watchFiles => _store.read(_watchFilesKey) != 'false';
   set watchFiles(bool value) => _set(_watchFilesKey, '$value');
+
+  /// The apps followed in the comparison charts, in their order.
+  List<String> get comparedApps {
+    try {
+      final list = jsonDecode(_store.read(_comparedAppsKey) ?? '[]');
+      return [
+        for (final a in list as List)
+          if (a is String && a.isNotEmpty) a,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  set comparedApps(List<String> value) =>
+      _set(_comparedAppsKey, jsonEncode(value));
 
   /// Whether the live panel with small charts is shown beside the pages.
   bool get livePanel => _store.read(_livePanelKey) != 'false';

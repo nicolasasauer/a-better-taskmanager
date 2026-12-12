@@ -143,11 +143,20 @@ List<String> missingSensors(AppLocalizations l10n, SensorsSample? s) => [
 /// Every sensor with its current value, grouped by what it measures; and
 /// what this computer doesn't report, so nothing just looks empty.
 class SensorsCard extends StatelessWidget {
-  const SensorsCard({super.key, required this.sensors, required this.color});
+  const SensorsCard({
+    super.key,
+    required this.sensors,
+    required this.color,
+    this.onOpenCapabilities,
+  });
 
   /// `null` before the first reading.
   final SensorsSample? sensors;
   final Color color;
+
+  /// Opens "What works on this computer", which says why sensors are
+  /// missing; `null` where it can't be opened from here.
+  final VoidCallback? onOpenCapabilities;
 
   @override
   Widget build(BuildContext context) {
@@ -265,13 +274,30 @@ class SensorsCard extends StatelessWidget {
                   const SizedBox(width: Space.iconGap),
                   Expanded(
                     child: Text(
-                      l10n.sensorsNotReported(missing.join(', ')),
+                      onOpenCapabilities == null
+                          ? l10n.sensorsNotReported(missing.join(', '))
+                          : l10n.sensorsNotReportedShort(missing.join(', ')),
                       style: muted,
                     ),
                   ),
                 ],
               ),
             ],
+            // Straight to the page that says why.
+            if (missing.isNotEmpty && onOpenCapabilities != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16),
+                child: TextButton.icon(
+                  key: const Key('sensors-capabilities'),
+                  onPressed: onOpenCapabilities,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const Icon(Icons.arrow_forward, size: 16),
+                  label: Text(l10n.sensorsWhyLink(l10n.capTitle)),
+                ),
+              ),
           ],
         ),
       ),

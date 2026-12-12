@@ -508,6 +508,24 @@ Done:
   apart from now on (older history keeps one line per adapter of their sum).
   A button swaps the sides (upload above, download below), a switch shows one chart per adapter; the sum of
   all adapters lies behind as a faint area of the same hue, in both views. Both choices are kept.
+- **Back to live by itself:** a pause that came from clicking a moment (a chart or an event) ends when its
+  details are closed – the popover, and the process details opened from it, closed means nothing is looked at
+  any more. A pause from the button, the slider or a zoom stays. While paused, "Back to live" is in the accent
+  colour and pulses a few times (again when a moment closes and the pause stays); with reduced motion a ring
+  just stays.
+- **The moment's popover can be moved:** dragged with the mouse by its grip on top (or anywhere on it), e.g.
+  to see the chart beneath; it stays inside the window, and the next moment opens at its click again.
+- **The disk flow holds still under the mouse,** at the moment it showed (its title then names the time), so
+  its bands and boxes don't move away while one is read or clicked; the charts hold still with it, the status
+  line says why, and every chart marks its moment. Leaving it goes back to now.
+- **One moment in every chart:** pointing at a chart draws a thin line at the same moment in all the others.
+- **Missing sensors lead to their explanation:** "Why? What works on this computer" under the sensors opens
+  that page.
+- **Compare processes over time:** process rows dragged into "Compare" at the bottom of the live panel (or
+  "Compare over time" in a process's menu, for keyboard and narrow windows) are followed side by side, one
+  line per app (its processes added up, in the app's colour and its own dash), a small chart per resource
+  (CPU, memory, disk, GPU) over the last minute. A click opens them large (1, 5 or 15 minutes, values of all
+  apps in the tooltip); every chart holds still while the mouse is on it. Up to six apps, remembered.
 - **Per-core charts zoom** like the others: drag across a core's chart (the span shows in all of them) or
   Ctrl + mouse wheel.
 - **OS-specific notes** name the system they run on (Windows, macOS, Linux) instead of always Windows.

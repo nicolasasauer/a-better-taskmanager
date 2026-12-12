@@ -233,8 +233,9 @@ class ProcessHistory {
   /// while nothing changed.
   List<ChartPoint> seriesOfApp(String name, ProcessMetric metric) {
     final key = (name.toLowerCase(), metric);
-    // Only the few apps asked for lately are kept.
-    if (!_apps.containsKey(key) && _apps.length >= 8) _apps.clear();
+    // Only the few apps asked for lately are kept: the highlighted one and
+    // those compared, a series per metric each.
+    if (!_apps.containsKey(key) && _apps.length >= 48) _apps.clear();
     final series = _apps[key] ??= _AppSeries();
     if (_frames.isEmpty) {
       series.lastMs = -1;

@@ -718,12 +718,20 @@ fn events(args: &Value, ctx: &Context, settings: &McpSettings) -> Result<Value, 
     }))
 }
 
+/// Network shares and device paths (`\\host\share`, `//host/share`,
+/// `\\?\`, `\\.\`): on Windows even looking at one authenticates to that
+/// host with the user's credentials. Windows takes `/` and `\` alike, in
+/// any mix (`\/host\share`, `/\host/share`), so two separators of either
+/// kind at the start make such a path.
+fn is_network_or_device_path(path: &str) -> bool {
+    let mut start = path.chars();
+    let is_separator = |c: Option<char>| matches!(c, Some('/' | '\\'));
+    is_separator(start.next()) && is_separator(start.next())
+}
+
 fn file_users(args: &Value) -> Result<Value, String> {
     let path = str_arg(args, "path").ok_or("path is required")?;
-    // Network shares and device paths (\\host\share, //host/share, \\?\,
-    // \\.\) are refused: on Windows even looking at one authenticates to
-    // that host with the user's credentials.
-    if path.starts_with(r"\\") || path.starts_with("//") {
+    if is_network_or_device_path(path) {
         return Err(
             "Only files and folders on this computer's local drives can be checked.".into(),
         );
@@ -994,9 +1002,28 @@ mod tests {
             "//attacker.example/share/x",
             r"\\?\UNC\attacker.example\share",
             r"\\.\pipe\x",
+            // Windows reads mixed separators as the same thing.
+            r"\/attacker.example\share\x",
+            r"/\attacker.example/share/x",
+            r"\/?/UNC/attacker.example/share",
         ] {
             let e = file_users(&json!({ "path": path })).unwrap_err();
             assert!(e.contains("local"), "{path}: {e}");
+        }
+    }
+
+    #[test]
+    fn local_paths_are_not_taken_for_network_paths() {
+        for path in [
+            r"C:\Users\me\file.txt",
+            "C:/Users/me/file.txt",
+            "/home/me/file.txt",
+            r"\Windows\notepad.exe",
+            "relative/file.txt",
+            "",
+            "/",
+        ] {
+            assert!(!is_network_or_device_path(path), "{path}");
         }
     }
 

@@ -1778,11 +1778,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get cleanupTempWhat =>
-      'Dateien, die Programme kurzzeitig angelegt und liegen gelassen haben.';
+      'Dateien, die Programme kurzzeitig angelegt und vor über einem Tag liegen gelassen haben.';
 
   @override
   String get cleanupTempAfter =>
-      'Es geht nichts verloren. Dateien, die gerade benutzt werden, bleiben.';
+      'Es geht nichts verloren. Neuere Dateien und solche, die gerade benutzt werden, bleiben.';
 
   @override
   String get cleanupCrashDumps => 'Absturzberichte';

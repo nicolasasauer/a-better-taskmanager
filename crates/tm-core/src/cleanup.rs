@@ -16,6 +16,9 @@ pub const MIN_SIZE: u64 = 1 << 20;
 /// A project's build folder is suggested once the project has been left
 /// alone this long.
 pub const UNTOUCHED_FOR: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+/// Temporary files are only offered and removed once they are this old:
+/// younger ones may belong to an installer or a program that is running.
+pub const TEMP_MIN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CleanupKind {
@@ -39,7 +42,9 @@ pub enum CleanupMode {
     Contents,
     /// Moves the folder itself to the recycle bin.
     Folder,
-    /// Empties the recycle bin – the one step that can't be undone.
+    /// Empties the recycle bin the suggestion names (one drive's on
+    /// Windows, one trash folder elsewhere) – the one step that can't be
+    /// undone.
     EmptyRecycleBin,
 }
 
@@ -120,12 +125,18 @@ fn suggestions_with(
             continue;
         };
         let n = &scan.nodes[node];
+        // Temporary files: only what `clean` will take, see TEMP_MIN_AGE.
+        let (size, files) = if k.kind == CleanupKind::Temp {
+            old_contents(scan, node, &k.path, now)
+        } else {
+            (n.size, n.files)
+        };
         out.push(CleanupSuggestion {
             kind: k.kind,
             name: k.name.to_string(),
             path: k.path.clone(),
-            size: n.size,
-            files: n.files,
+            size,
+            files,
             untouched_days: None,
             needs_admin: k.kind == CleanupKind::WindowsUpdate
                 && !crate::capabilities::is_elevated(),
@@ -190,6 +201,58 @@ fn build_folders(scan: &StorageScan, known: &[Known], now: SystemTime) -> Vec<Cl
     out
 }
 
+/// Whether a file or folder was created and last changed at least `age`
+/// before `now`. Unknown times count as young: when in doubt, it stays.
+fn older_than(meta: &std::fs::Metadata, now: SystemTime, age: Duration) -> bool {
+    // An unpacked file keeps the change time from its archive, so the time
+    // it was created here counts too (where the file system tells).
+    let newest = match (meta.modified().ok(), meta.created().ok()) {
+        (Some(m), Some(c)) => Some(m.max(c)),
+        (m, c) => m.or(c),
+    };
+    newest
+        .and_then(|t| now.duration_since(t).ok())
+        .is_some_and(|d| d >= age)
+}
+
+/// Bytes and files of the entries directly in `path` (the scan's `node`)
+/// that are at least [`TEMP_MIN_AGE`] old.
+fn old_contents(scan: &StorageScan, node: usize, path: &Path, now: SystemTime) -> (u64, u64) {
+    let Ok(entries) = std::fs::read_dir(path) else {
+        return (0, 0);
+    };
+    let (mut size, mut files) = (0, 0);
+    for entry in entries.flatten() {
+        let Ok(meta) = std::fs::symlink_metadata(entry.path()) else {
+            continue;
+        };
+        if !older_than(&meta, now, TEMP_MIN_AGE) {
+            continue;
+        }
+        if meta.is_dir() {
+            let name = entry.file_name();
+            let child = scan.nodes[node].children.iter().find(|&&c| {
+                let n = &scan.nodes[c].name;
+                name.to_str().is_some_and(|name| {
+                    if cfg!(windows) {
+                        n.eq_ignore_ascii_case(name)
+                    } else {
+                        n == name
+                    }
+                })
+            });
+            if let Some(&c) = child {
+                size += scan.nodes[c].size;
+                files += scan.nodes[c].files;
+            }
+        } else {
+            size += meta.len();
+            files += 1;
+        }
+    }
+    (size, files)
+}
+
 fn has_ancestor_in(scan: &StorageScan, node: usize, set: &[usize]) -> bool {
     let mut cur = scan.nodes[node].parent;
     while let Some(i) = cur {
@@ -235,10 +298,15 @@ pub fn find(scan: &StorageScan, path: &Path) -> Option<usize> {
     Some(node)
 }
 
-/// Moves a suggestion to the recycle bin, or empties the recycle bin.
+/// Moves a suggestion to the recycle bin, or empties the recycle bin it
+/// names.
 pub fn clean(s: &CleanupSuggestion) -> Result<CleanResult, CleanError> {
+    clean_at(s, SystemTime::now())
+}
+
+fn clean_at(s: &CleanupSuggestion, now: SystemTime) -> Result<CleanResult, CleanError> {
     if s.mode == CleanupMode::EmptyRecycleBin {
-        return empty_recycle_bin();
+        return empty_recycle_bin(&s.path);
     }
     let meta = std::fs::symlink_metadata(&s.path).map_err(io_error)?;
     if meta.file_type().is_symlink() || !meta.is_dir() {
@@ -256,6 +324,13 @@ pub fn clean(s: &CleanupSuggestion) -> Result<CleanResult, CleanError> {
                     result.failed += 1;
                     continue;
                 };
+                // Young temporary files stay: something may be using them.
+                if s.kind == CleanupKind::Temp
+                    && !std::fs::symlink_metadata(entry.path())
+                        .is_ok_and(|m| older_than(&m, now, TEMP_MIN_AGE))
+                {
+                    continue;
+                }
                 match move_to_trash(&entry.path()) {
                     Ok(()) => result.moved += 1,
                     Err(_) => result.failed += 1,
@@ -272,13 +347,36 @@ pub fn clean(s: &CleanupSuggestion) -> Result<CleanResult, CleanError> {
     }
 }
 
-fn empty_recycle_bin() -> Result<CleanResult, CleanError> {
+/// Whether an item of the system's recycle bins lies in `bin`: on Windows
+/// the bin of one drive (`C:\$Recycle.Bin`, told by where the item came
+/// from), elsewhere one trash folder (told by where its record is kept).
+#[cfg_attr(any(target_os = "macos", target_os = "android"), allow(dead_code))]
+fn in_bin(bin: &Path, id: &std::ffi::OsStr, original_parent: &Path) -> bool {
+    if cfg!(windows) {
+        let Some(drive) = bin.parent().and_then(|d| d.to_str()) else {
+            return false;
+        };
+        let from = original_parent.to_string_lossy();
+        from.get(..drive.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(drive))
+    } else {
+        Path::new(id).starts_with(bin)
+    }
+}
+
+/// Empties `bin` only – other drives' bins and other trash folders keep
+/// what they hold, as the suggestion showed the size of this one.
+fn empty_recycle_bin(bin: &Path) -> Result<CleanResult, CleanError> {
     #[cfg(any(
         windows,
         all(unix, not(target_os = "macos"), not(target_os = "android"))
     ))]
     {
-        let items = trash::os_limited::list().map_err(trash_error)?;
+        let items: Vec<_> = trash::os_limited::list()
+            .map_err(trash_error)?
+            .into_iter()
+            .filter(|i| in_bin(bin, &i.id, &i.original_parent))
+            .collect();
         let count = items.len() as u64;
         trash::os_limited::purge_all(items).map_err(trash_error)?;
         Ok(CleanResult {
@@ -290,7 +388,10 @@ fn empty_recycle_bin() -> Result<CleanResult, CleanError> {
         windows,
         all(unix, not(target_os = "macos"), not(target_os = "android"))
     )))]
-    Err(CleanError::Failed("unsupported".into()))
+    {
+        let _ = bin;
+        Err(CleanError::Failed("unsupported".into()))
+    }
 }
 
 /// Moves one file or folder to the recycle bin. Android has no recycle bin
@@ -609,6 +710,86 @@ mod tests {
         );
         assert!(cache.is_dir(), "the folder itself stays");
         assert_eq!(fs::read_dir(&cache).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn empties_only_the_bin_the_suggestion_names() {
+        use std::ffi::OsStr;
+        if cfg!(windows) {
+            let bin = Path::new(r"D:\$Recycle.Bin");
+            let id = OsStr::new("anything");
+            assert!(in_bin(bin, id, Path::new(r"D:\photos\2024")));
+            assert!(in_bin(bin, id, Path::new(r"d:\")), "any case");
+            assert!(
+                !in_bin(bin, id, Path::new(r"C:\Users\me\Documents")),
+                "another drive's bin is left alone"
+            );
+            assert!(!in_bin(bin, id, Path::new("")));
+        } else {
+            let bin = Path::new("/home/me/.local/share/Trash");
+            let from = Path::new("/home/me/Documents");
+            let here = OsStr::new("/home/me/.local/share/Trash/info/a.trashinfo");
+            let usb = OsStr::new("/media/usb/.Trash-1000/info/a.trashinfo");
+            let alike = OsStr::new("/home/me/.local/share/Trash2/info/a.trashinfo");
+            assert!(in_bin(bin, here, from));
+            assert!(!in_bin(bin, usb, from), "another drive's trash stays");
+            assert!(!in_bin(bin, alike, from), "whole folder names only");
+        }
+    }
+
+    fn temp_suggestion(path: &Path) -> CleanupSuggestion {
+        CleanupSuggestion {
+            kind: CleanupKind::Temp,
+            name: String::new(),
+            path: path.to_path_buf(),
+            size: 0,
+            files: 0,
+            untouched_days: None,
+            needs_admin: false,
+            mode: CleanupMode::Contents,
+        }
+    }
+
+    #[test]
+    fn offers_only_temporary_files_older_than_a_day() {
+        let dir = tempfile::tempdir().unwrap();
+        let temp = dir.path().join("temp");
+        write(&temp.join("setup/payload.bin"), 2 * MB);
+        write(&temp.join("log.txt"), MB);
+        let known = [Known {
+            kind: CleanupKind::Temp,
+            name: "",
+            path: temp.clone(),
+            mode: CleanupMode::Contents,
+        }];
+        let s = scanned(dir.path());
+        assert!(
+            suggestions_with(&s, &known, SystemTime::now()).is_empty(),
+            "just written: an installer may be running"
+        );
+        let found = suggestions_with(&s, &known, later(2));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].size, 3 * MB as u64);
+        assert_eq!(found[0].files, 2);
+    }
+
+    /// Leaves two tiny files in the recycle bin of whoever runs the tests.
+    #[test]
+    fn keeps_temporary_files_younger_than_a_day() {
+        let dir = tempfile::tempdir().unwrap();
+        let temp = dir.path().join("temp");
+        write(&temp.join("setup/payload.bin"), 10);
+        write(&temp.join("log.txt"), 10);
+        let s = temp_suggestion(&temp);
+
+        let now = clean_at(&s, SystemTime::now()).unwrap();
+        assert_eq!(now, CleanResult::default(), "nothing moved, nothing failed");
+        assert!(temp.join("setup/payload.bin").is_file());
+        assert!(temp.join("log.txt").is_file());
+
+        let later = clean_at(&s, later(2)).unwrap();
+        assert_eq!(later.moved, 2);
+        assert_eq!(fs::read_dir(&temp).unwrap().count(), 0);
     }
 
     #[test]

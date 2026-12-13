@@ -2696,13 +2696,13 @@ abstract class AppLocalizations {
   /// No description provided for @cleanupTempWhat.
   ///
   /// In en, this message translates to:
-  /// **'Files programs created for short-term use and left behind.'**
+  /// **'Files programs created for short-term use and left behind more than a day ago.'**
   String get cleanupTempWhat;
 
   /// No description provided for @cleanupTempAfter.
   ///
   /// In en, this message translates to:
-  /// **'Nothing is lost. Files still in use are skipped.'**
+  /// **'Nothing is lost. Newer files and files still in use are skipped.'**
   String get cleanupTempAfter;
 
   /// No description provided for @cleanupCrashDumps.

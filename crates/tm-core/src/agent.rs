@@ -49,6 +49,217 @@ pub fn data_dir() -> PathBuf {
     }
 }
 
+/// Makes `dir` the service's data folder: a folder only the service and
+/// administrators can write to, and everyone can read. Called when the
+/// service is installed, with administrator rights.
+///
+/// The service opens what it finds there with the system's rights, so it
+/// must not be a folder somebody else prepared: Windows lets every user
+/// create folders in `C:\ProgramData`. A folder (or link) that is already
+/// there and doesn't belong to the system or the administrators is renamed
+/// to `<name>.set-aside-<time>` and a new one is made; so are files inside
+/// a folder that is kept.
+pub fn secure_data_dir(dir: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        secure_with(dir, acl::trusted_owner)?;
+        acl::protect(dir)
+    }
+    #[cfg(not(windows))]
+    {
+        // /var/lib is root's: nobody else can have put anything there.
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))
+    }
+}
+
+/// [`secure_data_dir`] without the access rights; `trusted` tells whether
+/// a file or folder belongs to the system or the administrators.
+#[cfg(windows)]
+fn secure_with(dir: &Path, trusted: impl Fn(&Path) -> bool) -> Result<(), String> {
+    let set_aside = |path: &Path| -> Result<(), String> {
+        let mut aside = path.as_os_str().to_owned();
+        aside.push(format!(".set-aside-{}", now_ms()));
+        std::fs::rename(path, &aside).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    if let Ok(meta) = std::fs::symlink_metadata(dir) {
+        // A link (or junction) would send the service's files elsewhere.
+        if meta.file_type().is_symlink() || !meta.is_dir() || !trusted(dir) {
+            set_aside(dir)?;
+        }
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for folder in [dir.to_path_buf(), history_dir(dir)] {
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !trusted(&path) {
+                set_aside(&path)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+mod acl {
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::Path;
+    use std::ptr::{null, null_mut};
+
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSecurityDescriptorToSecurityDescriptorW, GetNamedSecurityInfoW,
+        SetNamedSecurityInfoW, SDDL_REVISION_1, SE_FILE_OBJECT,
+    };
+    use windows_sys::Win32::Security::{
+        GetSecurityDescriptorDacl, IsWellKnownSid, WinBuiltinAdministratorsSid, WinLocalSystemSid,
+        ACL, DACL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION,
+        PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
+    };
+
+    /// Full access for the system and the administrators, reading for
+    /// users; for the folder and everything in it (OICI), and nothing
+    /// inherited from the folder above (P).
+    pub(super) const RIGHTS: &str = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)";
+
+    fn wide(path: &Path) -> Vec<u16> {
+        path.as_os_str().encode_wide().chain([0]).collect()
+    }
+
+    /// Whether `path` belongs to the system or the administrators group
+    /// (what an administrator creates belongs to the group).
+    pub(super) fn trusted_owner(path: &Path) -> bool {
+        let name = wide(path);
+        let mut owner: PSID = null_mut();
+        let mut descriptor: PSECURITY_DESCRIPTOR = null_mut();
+        // SAFETY: `name` is NUL-terminated; the out pointers are valid, and
+        // `owner` points into `descriptor`, which is freed below.
+        let rc = unsafe {
+            GetNamedSecurityInfoW(
+                name.as_ptr(),
+                SE_FILE_OBJECT,
+                OWNER_SECURITY_INFORMATION,
+                &mut owner,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                &mut descriptor,
+            )
+        };
+        if rc != 0 {
+            return false;
+        }
+        // SAFETY: `owner` is a valid SID while `descriptor` lives.
+        let trusted = !owner.is_null()
+            && unsafe {
+                IsWellKnownSid(owner, WinLocalSystemSid) != 0
+                    || IsWellKnownSid(owner, WinBuiltinAdministratorsSid) != 0
+            };
+        // SAFETY: allocated by GetNamedSecurityInfoW.
+        unsafe { LocalFree(descriptor) };
+        trusted
+    }
+
+    /// Sets [`RIGHTS`] on the folder `path`.
+    pub(super) fn protect(path: &Path) -> Result<(), String> {
+        let name = wide(path);
+        let rights: Vec<u16> = RIGHTS.encode_utf16().chain([0]).collect();
+        let mut descriptor: PSECURITY_DESCRIPTOR = null_mut();
+        // SAFETY: `rights` is NUL-terminated; `descriptor` is freed below.
+        let ok = unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                rights.as_ptr(),
+                SDDL_REVISION_1,
+                &mut descriptor,
+                null_mut(),
+            )
+        };
+        if ok == 0 {
+            return Err(std::io::Error::last_os_error().to_string());
+        }
+        let (mut present, mut defaulted) = (0, 0);
+        let mut dacl: *mut ACL = null_mut();
+        // SAFETY: `descriptor` is valid; `dacl` points into it.
+        let ok = unsafe {
+            GetSecurityDescriptorDacl(descriptor, &mut present, &mut dacl, &mut defaulted)
+        };
+        let rc = if ok == 0 || present == 0 {
+            1
+        } else {
+            // SAFETY: `name` is NUL-terminated, `dacl` valid until the free.
+            unsafe {
+                SetNamedSecurityInfoW(
+                    name.as_ptr(),
+                    SE_FILE_OBJECT,
+                    DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                    null_mut(),
+                    null_mut(),
+                    dacl,
+                    null(),
+                )
+            }
+        };
+        // SAFETY: allocated by the conversion above.
+        unsafe { LocalFree(descriptor) };
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(format!(
+                "{}: {}",
+                path.display(),
+                std::io::Error::from_raw_os_error(rc as i32)
+            ))
+        }
+    }
+
+    /// The access rights of `path` as text, for the tests.
+    #[cfg(test)]
+    pub(super) fn rights_of(path: &Path) -> String {
+        use windows_sys::Win32::Security::Authorization::ConvertSecurityDescriptorToStringSecurityDescriptorW;
+        let name = wide(path);
+        let mut descriptor: PSECURITY_DESCRIPTOR = null_mut();
+        // SAFETY: as in `trusted_owner`.
+        let rc = unsafe {
+            GetNamedSecurityInfoW(
+                name.as_ptr(),
+                SE_FILE_OBJECT,
+                DACL_SECURITY_INFORMATION,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                &mut descriptor,
+            )
+        };
+        assert_eq!(rc, 0);
+        let mut text: *mut u16 = null_mut();
+        let mut len = 0;
+        // SAFETY: `descriptor` is valid; `text` is freed below.
+        let ok = unsafe {
+            ConvertSecurityDescriptorToStringSecurityDescriptorW(
+                descriptor,
+                SDDL_REVISION_1,
+                DACL_SECURITY_INFORMATION,
+                &mut text,
+                &mut len,
+            )
+        };
+        assert_ne!(ok, 0);
+        // SAFETY: `text` holds `len` characters, the last one NUL.
+        let out = String::from_utf16_lossy(unsafe {
+            std::slice::from_raw_parts(text, (len as usize).saturating_sub(1))
+        });
+        // SAFETY: both were allocated by the calls above.
+        unsafe {
+            LocalFree(text.cast());
+            LocalFree(descriptor);
+        }
+        out
+    }
+}
+
 /// The history the service records (pass to `HistoryStore::open`).
 pub fn history_dir(data: &Path) -> PathBuf {
     data.join("history")
@@ -245,6 +456,62 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The service runs with the system's rights: what a user put where
+    /// its data goes must not be opened by it.
+    #[cfg(windows)]
+    #[test]
+    fn a_prepared_data_folder_is_set_aside() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("data");
+        std::fs::create_dir_all(history_dir(&data)).unwrap();
+        std::fs::write(history_dir(&data).join("history.sqlite3"), b"planted").unwrap();
+
+        secure_with(&data, |_| false).unwrap();
+
+        assert!(data.is_dir());
+        assert_eq!(std::fs::read_dir(&data).unwrap().count(), 0, "a new one");
+        let aside: Vec<_> = std::fs::read_dir(tmp.path())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("data.set-aside-"))
+            .collect();
+        assert_eq!(aside.len(), 1, "kept beside, not deleted");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn planted_files_in_the_services_own_folder_are_set_aside() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("data");
+        let history = history_dir(&data);
+        std::fs::create_dir_all(&history).unwrap();
+        std::fs::write(history.join("history.sqlite3"), b"the service's").unwrap();
+        std::fs::write(history.join("history.sqlite3-shm"), b"planted").unwrap();
+        std::fs::write(data.join(STATUS_FILE), b"the service's").unwrap();
+
+        secure_with(&data, |p| !p.to_string_lossy().ends_with("-shm")).unwrap();
+
+        assert!(history.join("history.sqlite3").is_file());
+        assert!(data.join(STATUS_FILE).is_file());
+        assert!(!history.join("history.sqlite3-shm").exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_data_folder_is_written_by_the_system_and_read_by_users() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        acl::protect(&data).unwrap();
+        let rights = acl::rights_of(&data);
+        assert!(rights.starts_with("D:PAI"), "nothing inherited: {rights}");
+        assert!(rights.contains("(A;OICI;FA;;;SY)"), "{rights}");
+        assert!(rights.contains("(A;OICI;FA;;;BA)"), "{rights}");
+        assert!(rights.contains("(A;OICI;0x1200a9;;;BU)"), "{rights}");
+        assert_eq!(rights.matches("(A;").count(), 3, "nobody else: {rights}");
+    }
 
     /// A heartbeat from the future (the clock was set back after the service
     /// stopped) doesn't mean the service runs.

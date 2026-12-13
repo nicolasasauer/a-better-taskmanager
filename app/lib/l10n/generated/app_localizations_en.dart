@@ -1763,11 +1763,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cleanupTempWhat =>
-      'Files programs created for short-term use and left behind.';
+      'Files programs created for short-term use and left behind more than a day ago.';
 
   @override
   String get cleanupTempAfter =>
-      'Nothing is lost. Files still in use are skipped.';
+      'Nothing is lost. Newer files and files still in use are skipped.';
 
   @override
   String get cleanupCrashDumps => 'Crash reports';

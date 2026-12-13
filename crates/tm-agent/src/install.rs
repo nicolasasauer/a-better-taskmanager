@@ -102,8 +102,7 @@ mod systemd {
     pub fn install() -> Result<(), String> {
         require_root()?;
         let exe = copy_self()?;
-        let data = agent::data_dir();
-        std::fs::create_dir_all(&data).map_err(|e| format!("{}: {e}", data.display()))?;
+        agent::secure_data_dir(&agent::data_dir())?;
         std::fs::write(unit_path(), unit(&exe)).map_err(|e| e.to_string())?;
         systemctl(&["daemon-reload"])?;
         // `restart` also picks up a newer program when installing again.
@@ -172,7 +171,7 @@ mod scm {
     pub fn install() -> Result<(), String> {
         stop_existing(); // a running copy can't be replaced
         let exe = copy_self()?;
-        std::fs::create_dir_all(agent::data_dir()).map_err(|e| e.to_string())?;
+        agent::secure_data_dir(&agent::data_dir())?;
         let m = manager(ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE)?;
         let info = ServiceInfo {
             name: OsString::from(SERVICE_NAME),

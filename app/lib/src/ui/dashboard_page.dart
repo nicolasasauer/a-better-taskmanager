@@ -3542,8 +3542,8 @@ class _AppLegend extends StatelessWidget {
   }
 }
 
-/// The stack at the pointed-at moment for a chart's tooltip: each app as
-/// drawn from the top down, "Other", and what no listed process explains.
+/// The stack at the pointed-at moment for a chart's tooltip: the apps
+/// busiest first, "Other", and what no listed process explains.
 class _StackDetail extends StatelessWidget {
   const _StackDetail({
     required this.layers,
@@ -3598,19 +3598,18 @@ class _StackDetail extends StatelessWidget {
       children: [
         Text(l10n.stackTooltipTitle, style: muted),
         const SizedBox(height: Space.xxs),
-        // Above the stack, as the gap between the areas and the total line.
-        if (unattributed case final rest?)
-          KeyedSubtree(
-            key: const Key('chart-tooltip-unattributed'),
-            child: row(
-              const SizedBox(width: Space.sm),
-              unattributedLabel,
-              muted?.copyWith(fontStyle: FontStyle.italic),
-              rest,
-            ),
-          ),
-        for (final (name, value) in layers)
-          if (name == null)
+        for (final (name, value) in _byValue(layers, unattributed))
+          if (identical(name, _unattributed))
+            KeyedSubtree(
+              key: const Key('chart-tooltip-unattributed'),
+              child: row(
+                const SizedBox(width: Space.sm),
+                unattributedLabel,
+                muted?.copyWith(fontStyle: FontStyle.italic),
+                value,
+              ),
+            )
+          else if (name == null)
             row(
               ExcludeSemantics(
                 child: Container(
@@ -3653,6 +3652,34 @@ class _StackDetail extends StatelessWidget {
         _hintLine(pinned?.hint ?? l10n.chartTooltipClickHint, muted, pinned),
       ],
     );
+  }
+
+  /// Stands for what no listed process explains among the rows.
+  static const _unattributed = '\u0000unattributed';
+
+  /// The rows busiest first at this moment: the apps and what no listed
+  /// process explains (the gap between the areas and the total line), with
+  /// equal values in the stack's order; "Other" always last. The tooltip
+  /// is read for what used the most; the swatches tie each row to its area.
+  static List<(String?, double)> _byValue(
+    List<(String?, double)> layers,
+    double? unattributed,
+  ) {
+    final ranked = [
+      if (unattributed != null) (_unattributed, unattributed),
+      for (final layer in layers)
+        if (layer.$1 != null) layer,
+    ];
+    final order = {for (final (i, r) in ranked.indexed) r: i};
+    ranked.sort((a, b) {
+      final byValue = b.$2.compareTo(a.$2);
+      return byValue != 0 ? byValue : order[a]!.compareTo(order[b]!);
+    });
+    return [
+      ...ranked,
+      for (final layer in layers)
+        if (layer.$1 == null) layer,
+    ];
   }
 }
 

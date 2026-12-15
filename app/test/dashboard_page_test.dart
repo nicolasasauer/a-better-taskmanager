@@ -861,11 +861,10 @@ void main() {
         )
         .map((t) => t.data)
         .toList();
-    // As stacked, from the top down: "Other", then the apps, the busiest
-    // at the bottom; processes of one name added up, with the value
-    // beside each name.
-    expect(names.indexOf('Other'), lessThan(names.indexOf('idle')));
-    expect(names.indexOf('idle'), lessThan(names.indexOf('compiler')));
+    // The apps busiest first at that moment, then "Other"; processes of
+    // one name added up, with the value beside each name.
+    expect(names.indexOf('compiler'), lessThan(names.indexOf('idle')));
+    expect(names.indexOf('idle'), lessThan(names.indexOf('Other')));
     expect(names.any((n) => n != null && n.startsWith('49')), isTrue);
 
     // The popup follows the mouse and stays inside the chart.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -202,6 +203,12 @@ class LiveAreaChart extends StatefulWidget {
 /// How close (in pixels) the pointer must be to an event marker to show it.
 const markerHitWidth = 6.0;
 
+/// The shortest time between two hover updates of a chart: about 30 a
+/// second. Faster is not seen in a tooltip, but each update draws the whole
+/// window again – at a mouse's rate of 60 to 144 and more a second, the app
+/// was a noticeable GPU load of its own while the pointer moved over a chart.
+const chartHoverInterval = Duration(milliseconds: 33);
+
 /// A drag shorter than this (in pixels) is no time span.
 const minZoomDrag = 8.0;
 
@@ -224,13 +231,59 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
   /// whether left of its moment.
   (Rect, bool, String, List<ChartTooltipRow>)? _tooltip;
 
+  /// Runs while hover updates wait; the latest move waiting in [_pending].
+  Timer? _hoverPause;
+  (double, _ChartGeometry, List<ChartPoint>, double?)? _pending;
+
   void _hoverAt(
     double? x,
     _ChartGeometry geometry,
     List<ChartPoint> points, {
     double? y,
   }) {
-    setState(() => _hoverX = x);
+    if (x == null) {
+      // Leaving shows at once.
+      _hoverPause?.cancel();
+      _hoverPause = null;
+      _pending = null;
+    } else if (_hoverPause != null) {
+      _pending = (x, geometry, points, y);
+      return;
+    } else {
+      _hoverPause = Timer(chartHoverInterval, _hoverPaused);
+    }
+    _applyHover(x, geometry, points, y: y);
+  }
+
+  void _hoverPaused() {
+    _hoverPause = null;
+    final pending = _pending;
+    _pending = null;
+    if (pending == null || !mounted) return;
+    final (x, geometry, points, y) = pending;
+    _hoverAt(x, geometry, points, y: y);
+  }
+
+  @override
+  void dispose() {
+    _hoverPause?.cancel();
+    super.dispose();
+  }
+
+  void _applyHover(
+    double? x,
+    _ChartGeometry geometry,
+    List<ChartPoint> points, {
+    double? y,
+  }) {
+    // Redraw only when what is shown changes: the moment or the marker
+    // under the pointer. Other moves would draw the same frame again.
+    final before = _hoverX == null
+        ? null
+        : _pointedAt(_hoverX!, geometry, points);
+    final after = x == null ? null : _pointedAt(x, geometry, points);
+    _hoverX = x;
+    if (before != after) setState(() {});
     if (x == null) _tooltip = null;
     final stack = widget.stack;
     _reportApp(
@@ -243,6 +296,27 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
     if (ms == _hoverMs) return;
     _hoverMs = ms;
     widget.onHoverMoment?.call(ms);
+  }
+
+  /// The point and the marker (the one nearest, if close enough to mean
+  /// it) at [x]: all that the pointer changes in the picture.
+  (int?, int?) _pointedAt(
+    double x,
+    _ChartGeometry geometry,
+    List<ChartPoint> points,
+  ) {
+    int? marker;
+    if (widget.markerLabel != null) {
+      var best = markerHitWidth;
+      for (final ms in widget.markers) {
+        final d = (geometry.xFor(ms) - x).abs();
+        if (d <= best) {
+          best = d;
+          marker = ms;
+        }
+      }
+    }
+    return (geometry.indexAt(x, points), marker);
   }
 
   /// Start and current x of a drag that selects a span to zoom into.
@@ -332,21 +406,9 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
           minValue: minValue,
         );
         final drag = _drag;
-        final hoverIndex = _hoverX == null || drag != null
-            ? null
-            : geometry.indexAt(_hoverX!, points);
-        // The marker nearest the pointer, if close enough to mean it.
-        int? hoverMarker;
-        if (_hoverX != null && drag == null && widget.markerLabel != null) {
-          var best = markerHitWidth;
-          for (final ms in widget.markers) {
-            final d = (geometry.xFor(ms) - _hoverX!).abs();
-            if (d <= best) {
-              best = d;
-              hoverMarker = ms;
-            }
-          }
-        }
+        final (hoverIndex, hoverMarker) = _hoverX == null || drag != null
+            ? (null, null)
+            : _pointedAt(_hoverX!, geometry, points);
         final liveMarker =
             widget.newest != null &&
             widget.newestTick != null &&

@@ -861,12 +861,14 @@ void main() {
         )
         .map((t) => t.data)
         .toList();
-    // The busiest first, "Other" last; processes of one name added up,
-    // with the value beside each name.
+    // The apps busiest first at that moment, then "Other" (left out at
+    // 0 %, like every row that shows as zero); processes of one name added
+    // up, with the value beside each name.
     expect(names.indexOf('compiler'), lessThan(names.indexOf('idle')));
     if (names.contains('Other')) {
       expect(names.indexOf('idle'), lessThan(names.indexOf('Other')));
     }
+    expect(names.where((n) => n == '0 %' || n == '0%'), isEmpty);
     expect(names.any((n) => n != null && n.startsWith('49')), isTrue);
 
     // The popup follows the mouse and stays inside the chart.
@@ -1864,7 +1866,8 @@ void main() {
       );
       // A few pixels beside it: the event too.
       await mouse.moveTo(Offset(xOf(tester, spikeMs, 60000, 60000) + 4, y));
-      await tester.pump();
+      // Hover updates come at most every [chartHoverInterval].
+      await tester.pump(chartHoverInterval);
       expect(find.textContaining(text, skipOffstage: false), findsNWidgets(2));
     });
 

@@ -1,5 +1,6 @@
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,6 +41,67 @@ void main() {
     );
     expect(visibleRange(points, -100, 2000), same(points));
     expect(visibleRange(const [], 0, 100), isEmpty);
+  });
+
+  testWidgets('hovering redraws only for a new moment, at most 30 a second', (
+    tester,
+  ) async {
+    // Every redraw draws the whole window: at a mouse's rate, the app was a
+    // GPU load of its own while the pointer moved over a chart.
+    final moments = <int?>[];
+    var builds = 0;
+    await tester.pumpWidget(
+      localizedApp(
+        Center(
+          child: SizedBox(
+            width: 400,
+            height: 200,
+            child: LiveAreaChart(
+              points: [
+                for (var t = 0; t <= 10000; t += 1000) ChartPoint(t, 50),
+              ],
+              window: const Duration(seconds: 10),
+              color: const Color(0xFFF2A600),
+              tooltipBuilder: (p) {
+                builds++;
+                return '${p.timestampMs}';
+              },
+              onHoverMoment: moments.add,
+            ),
+          ),
+        ),
+      ),
+    );
+    final chart = tester.getRect(find.byType(LiveAreaChart));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(chart.center);
+    await tester.pump();
+    expect(moments, hasLength(1));
+    expect(find.text('${moments.single}'), findsOneWidget);
+    builds = 0;
+    // Within the same moment: nothing to draw, even after the pause.
+    for (var i = 0; i < 5; i++) {
+      await mouse.moveBy(const Offset(1, 0));
+      await tester.pump(const Duration(milliseconds: 7));
+    }
+    await tester.pump(chartHoverInterval);
+    expect(builds, 0);
+    expect(moments, hasLength(1));
+    // Quickly across several moments: the first at once, the last after
+    // the pause, the ones between skipped.
+    for (var i = 0; i < 4; i++) {
+      await mouse.moveBy(const Offset(40, 0));
+      await tester.pump(const Duration(milliseconds: 5));
+    }
+    expect(moments, hasLength(2));
+    await tester.pump(chartHoverInterval);
+    expect(moments, hasLength(3));
+    expect(find.text('${moments.last}'), findsOneWidget);
+    // Leaving clears at once.
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(moments.last, isNull);
   });
 
   testWidgets('a mirrored chart keeps zero in the middle', (tester) async {

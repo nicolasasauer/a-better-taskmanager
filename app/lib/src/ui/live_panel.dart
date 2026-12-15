@@ -11,6 +11,7 @@ import 'compare_panel.dart';
 import 'dashboard_page.dart';
 import 'live_area_chart.dart';
 import 'design.dart';
+import 'shown_listenable_builder.dart';
 
 /// Width of the live panel.
 const livePanelWidth = 232.0;
@@ -77,9 +78,10 @@ class LivePanel extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: ListenableBuilder(
+            // Holds still while not seen, e.g. behind the comparison.
+            child: ShownListenableBuilder(
               listenable: controller,
-              builder: (context, _) => _entries(context),
+              builder: _entries,
             ),
           ),
         ],

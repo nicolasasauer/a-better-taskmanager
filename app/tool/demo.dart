@@ -23,6 +23,7 @@ import 'package:a_better_taskmanager/src/model/process_icons.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/app_theme.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
+import 'package:a_better_taskmanager/src/ui/shown_listenable_builder.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -499,6 +500,7 @@ Future<StreamController<SystemSample>> pumpDemo(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
+      navigatorObservers: [DialogObserver()],
       theme: appTheme(brightness),
       home: HomeShell(
         controller: controller,

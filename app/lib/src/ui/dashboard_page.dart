@@ -3598,8 +3598,8 @@ class _AppLegend extends StatelessWidget {
   }
 }
 
-/// The stack at the pointed-at moment for a chart's tooltip: each app as
-/// drawn from the top down, "Other", and what no listed process explains.
+/// The stack at the pointed-at moment for a chart's tooltip: the apps
+/// busiest first, "Other", and what no listed process explains.
 class _StackDetail extends StatelessWidget {
   const _StackDetail({
     required this.layers,
@@ -3641,14 +3641,14 @@ class _StackDetail extends StatelessWidget {
     final number = small?.copyWith(
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    // Busiest first; those that show as zero are left out, so the rows
+    // that matter stay in view where the tooltip runs out of room. What no
+    // listed process explains comes last, set apart (see below).
     final zero = this.format(0);
     final shown = [
-      for (final l in layers)
-        if (l.$1 != null && this.format(l.$2) != zero) l,
-    ]..sort((a, b) => b.$2.compareTo(a.$2));
-    for (final l in layers) {
-      if (l.$1 == null && this.format(l.$2) != zero) shown.add(l);
-    }
+      for (final r in _byValue(layers))
+        if (this.format(r.$2) != zero) r,
+    ];
     final format =
         formatFor?.call([for (final (_, v) in shown) v, ?unattributed]) ??
         this.format;
@@ -3741,6 +3741,26 @@ class _StackDetail extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// The apps busiest first at this moment, with equal values in the
+  /// stack's order; "Other" always last. The tooltip is read for what used
+  /// the most; the swatches tie each row to its area.
+  static List<(String?, double)> _byValue(List<(String?, double)> layers) {
+    final ranked = [
+      for (final layer in layers)
+        if (layer.$1 != null) layer,
+    ];
+    final order = {for (final (i, r) in ranked.indexed) r: i};
+    ranked.sort((a, b) {
+      final byValue = b.$2.compareTo(a.$2);
+      return byValue != 0 ? byValue : order[a]!.compareTo(order[b]!);
+    });
+    return [
+      ...ranked,
+      for (final layer in layers)
+        if (layer.$1 == null) layer,
+    ];
   }
 }
 

@@ -25,6 +25,7 @@ import 'process_colors.dart';
 import 'process_details_sheet.dart';
 import 'process_icon.dart';
 import 'process_menu.dart';
+import 'shown_listenable_builder.dart';
 
 /// Searchable, sortable list of all processes, as a flat list, a process
 /// tree, or grouped by application.
@@ -420,9 +421,11 @@ class _ProcessesPageState extends State<ProcessesPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return ValueListenableBuilder<List<ProcessSample>?>(
-      valueListenable: widget.controller.processes,
-      builder: (context, processes, _) {
+    // Holds still while not seen, e.g. behind the comparison.
+    return ShownListenableBuilder(
+      listenable: widget.controller.processes,
+      builder: (context) {
+        final processes = widget.controller.processes.value;
         if (widget.controller.error != null) {
           return const SizedBox.shrink();
         }

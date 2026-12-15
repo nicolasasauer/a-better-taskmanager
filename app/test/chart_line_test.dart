@@ -96,4 +96,34 @@ void main() {
     settings.chartLineStyle = ChartLineStyle.step;
     expect(settings.chartLineStyle, ChartLineStyle.step);
   });
+
+  group('stacked edges', () {
+    const points = [
+      Offset(0, 50),
+      Offset(10, 10),
+      Offset(20, 40),
+      Offset(30, 30),
+    ];
+    for (final style in ChartLineStyle.values) {
+      test('traced backwards, $style follows the same line', () {
+        final forward = chartLine(points, style);
+        final back = Path()..moveTo(points.last.dx, points.last.dy);
+        continueChartLine(back, points, style, backwards: true);
+        for (final x in [2.0, 5.0, 9.0, 14.0, 21.0, 27.0]) {
+          expect(_yAt(back, x), closeTo(_yAt(forward, x), 0.5), reason: '$x');
+        }
+      });
+    }
+  });
+
+  test('chartRuns splits a series where values are missing', () {
+    final runs = chartRuns(const [
+      ChartPoint(0, 1),
+      ChartPoint(1, 2),
+      ChartPoint(2, double.nan),
+      ChartPoint(3, double.nan),
+      ChartPoint(4, 5),
+    ]);
+    expect([for (final r in runs) r.length], [2, 1]);
+  });
 }

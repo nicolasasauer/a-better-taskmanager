@@ -1611,8 +1611,9 @@ class DashboardPageState extends State<DashboardPage> {
         );
       }
       if (series.length == 1) return (const [], entries, null);
-      // A table for the tooltip: the busiest first, those at zero summed
-      // up in one row, so the values that matter stand out.
+      // A table for the tooltip: the busiest first, those that show as
+      // zero left out, so the values that matter stand out (and stay in
+      // view where the tooltip runs out of room).
       List<ChartTooltipRow> at(int ms) {
         final values = <(int, double, double?)>[
           for (final (i, s) in series.indexed)
@@ -1626,20 +1627,19 @@ class DashboardPageState extends State<DashboardPage> {
                     : nearest(s.peaks!, ms, (p) => p.timestampMs)?.value,
               ),
         ]..sort((a, b) => b.$2.compareTo(a.$2));
-        bool idle((int, double, double?) v) => v.$2 <= 0 && (v.$3 ?? 0) <= 0;
-        final busy = values.where((v) => !idle(v)).toList();
-        final shown = busy.isEmpty ? values : busy;
-        final rest = values.length - shown.length;
+        final zero = format(0);
+        bool idle((int, double, double?) v) =>
+            format(v.$2) == zero && (v.$3 == null || format(v.$3!) == zero);
         return [
-          for (final (i, value, peak) in shown)
-            ChartTooltipRow(
-              entries[i].label,
-              peak == null
-                  ? format(value)
-                  : l10n.valueWithPeak(format(value), format(peak)),
-              line: lines[i],
-            ),
-          if (rest > 0) ChartTooltipRow(l10n.devicesMore(rest), format(0)),
+          for (final (i, value, peak) in values)
+            if (!idle((i, value, peak)))
+              ChartTooltipRow(
+                entries[i].label,
+                peak == null
+                    ? format(value)
+                    : l10n.valueWithPeak(format(value), format(peak)),
+                line: lines[i],
+              ),
         ];
       }
 
@@ -1715,7 +1715,6 @@ class DashboardPageState extends State<DashboardPage> {
       removed: l10n.deviceRemoved,
       allAdapters: l10n.networkAllAdapters,
       withPeak: l10n.valueWithPeak,
-      more: l10n.devicesMore,
       uploadAbove: uploadAbove,
       only: only,
     );
@@ -3557,7 +3556,9 @@ class _StackDetail extends StatelessWidget {
   /// Set once the tooltip is pinned: its apps open and highlight.
   final _PinnedRows? pinned;
 
-  /// From the top of the stack down; `null` names "Other".
+  /// The stack's layers at the moment; `null` names "Other". Listed with
+  /// the largest first and "Other" last, without those that show as zero,
+  /// so the biggest users stay in view where the tooltip runs out of room.
   final List<(String?, double)> layers;
   final String Function(double) format;
   final String? highlighted;
@@ -3591,6 +3592,14 @@ class _StackDetail extends StatelessWidget {
             Text(format(value), style: number),
           ],
         );
+    final zero = format(0);
+    final shown = [
+      for (final l in layers)
+        if (l.$1 != null && format(l.$2) != zero) l,
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    for (final l in layers) {
+      if (l.$1 == null && format(l.$2) != zero) shown.add(l);
+    }
     return Column(
       key: const Key('chart-tooltip-stack'),
       mainAxisSize: MainAxisSize.min,
@@ -3609,7 +3618,7 @@ class _StackDetail extends StatelessWidget {
               rest,
             ),
           ),
-        for (final (name, value) in layers)
+        for (final (name, value) in shown)
           if (name == null)
             row(
               ExcludeSemantics(
@@ -4865,7 +4874,6 @@ _MirroredAdapters _mirroredAdapters(
   required String removed,
   required String allAdapters,
   required String Function(String value, String peak) withPeak,
-  required String Function(int count) more,
   bool uploadAbove = false,
   int? only,
 }) {
@@ -4951,8 +4959,8 @@ _MirroredAdapters _mirroredAdapters(
     );
   }
 
-  // The busiest first; adapters idle at that moment summed up in one row,
-  // so the values that matter stand out. The sum of all comes last.
+  // The busiest first; adapters idle at that moment left out, so the
+  // values that matter stand out. The sum of all comes last.
   List<ChartTooltipRow> at(int ms) {
     (double, double?) valueAt(DeviceSeries s) {
       final p = nearest(s.points, ms, (p) => p.timestampMs);
@@ -4970,12 +4978,12 @@ _MirroredAdapters _mirroredAdapters(
       for (final (name, line, down, up) in rows)
         (name, line, valueAt(down), valueAt(up)),
     ];
-    final busy = values.where((v) => load(v.$3) > 0 || load(v.$4) > 0).toList()
+    final zero = rate(0);
+    bool busy((double, double?) v) => rate(load(v)) != zero;
+    final shown = values.where((v) => busy(v.$3) || busy(v.$4)).toList()
       ..sort(
         (a, b) => (load(b.$3) + load(b.$4)).compareTo(load(a.$3) + load(a.$4)),
       );
-    final shown = busy.isEmpty ? values : busy;
-    final rest = values.length - shown.length;
     final total = totalLine;
     return [
       for (final (name, line, down, up) in shown)
@@ -4985,7 +4993,6 @@ _MirroredAdapters _mirroredAdapters(
           second: '↑ ${format(up)}',
           line: line,
         ),
-      if (rest > 0) ChartTooltipRow(more(rest), rate(0)),
       if (total != null)
         ChartTooltipRow(
           allAdapters,

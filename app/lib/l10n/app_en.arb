@@ -3185,10 +3185,6 @@
   "@valueWithPeak": {
     "placeholders": { "value": {"type": "String"}, "peak": {"type": "String"} }
   },
-  "devicesMore": "{count} more",
-  "@devicesMore": {
-    "placeholders": { "count": {"type": "int"} }
-  },
   "networkReceived": "Received",
   "networkSent": "Sent",
   "sensors": "Sensors",
@@ -3395,6 +3391,10 @@
   "compareDropHere": "Drop here to follow this app over time.",
   "compareDropMore": "Drop to add it to the comparison",
   "compareChartHint": "Click to see it large. Holds still while the mouse is on it.",
+  "compareNotRunning": "not running",
+  "@compareNotRunning": {
+    "description": "Process comparison: an app that had no process running at that moment"
+  },
   "compareHeld": "Holding still",
   "compareDialogTitle": "Compare processes",
   "compareDialogEmpty": "Nothing to compare yet. Drag processes from the process list into “Compare” in the live panel, or choose “Compare over time” in a process's menu.",

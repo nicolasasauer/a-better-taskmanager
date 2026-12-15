@@ -110,6 +110,16 @@ void main() {
     );
   });
 
+  test('with gaps, a moment the app did not run is NaN, not 0', () {
+    final h = ProcessHistory(retention: const Duration(seconds: 10))
+      ..add(1000, [process(1, 'compiler', cpu: 0)])
+      ..add(2000, [process(3, 'shell', cpu: 2)]);
+    final series = h.seriesOfApp('compiler', ProcessMetric.cpu, gaps: true);
+    expect(series.first.value, 0, reason: 'running, but idle');
+    expect(series.last.value.isNaN, isTrue, reason: 'not running');
+    expect(h.seriesOfApp('compiler', ProcessMetric.cpu).last.value, 0);
+  });
+
   test('keeps an app series up to date and within the retention', () {
     final h = ProcessHistory(retention: const Duration(seconds: 2))
       ..add(1000, [process(1, 'app', memory: 100)]);

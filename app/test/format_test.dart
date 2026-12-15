@@ -48,4 +48,21 @@ void main() {
     }
     expect(previousDay(DateTime(2026, 1, 1)), DateTime(2025, 12, 31));
   });
+
+  test('a list of byte values shares the unit of the largest', () {
+    const kb = 1024.0, mb = kb * 1024, gb = mb * 1024;
+    // Beside hundreds of MB/s, a tenth is enough.
+    final disk = bytesFormatFor([416 * mb, 6 * mb, 300 * kb, 68 * kb], 'de');
+    expect(disk(416 * mb), '416,0 MB');
+    expect(disk(300 * kb), '0,3 MB');
+    expect(disk(68 * kb), '0,1 MB');
+    // A few GB: two decimals keep the small ones readable.
+    final memory = bytesFormatFor([3.09 * gb, 0.3 * gb], 'en');
+    expect(memory(3.09 * gb), '3.09 GB');
+    expect(memory(0.3 * gb), '0.30 GB');
+    // All in the same unit, as before.
+    final swap = bytesFormatFor([240 * mb, 2 * mb], 'en');
+    expect(swap(2 * mb), '2.0 MB');
+    expect(swap(0), '0 MB');
+  });
 }

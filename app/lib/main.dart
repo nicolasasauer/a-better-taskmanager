@@ -20,6 +20,7 @@ import 'src/ui/app_theme.dart';
 import 'src/ui/dashboard_page.dart';
 import 'src/ui/home_shell.dart';
 import 'src/ui/process_colors.dart';
+import 'src/ui/shown_listenable_builder.dart';
 import 'src/ui/theme_reveal.dart';
 
 Future<void> main() async {
@@ -182,6 +183,8 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         debugShowCheckedModeBanner: false,
+        // Lets lists behind a dialog hold still (ShownListenableBuilder).
+        navigatorObservers: [DialogObserver()],
         themeMode: _themeMode,
         themeAnimationDuration: _toggled
             ? Duration.zero

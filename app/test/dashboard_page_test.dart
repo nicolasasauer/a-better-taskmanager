@@ -861,10 +861,14 @@ void main() {
         )
         .map((t) => t.data)
         .toList();
-    // The apps busiest first at that moment, then "Other"; processes of
-    // one name added up, with the value beside each name.
+    // The apps busiest first at that moment, then "Other" (left out at
+    // 0 %, like every row that shows as zero); processes of one name added
+    // up, with the value beside each name.
     expect(names.indexOf('compiler'), lessThan(names.indexOf('idle')));
-    expect(names.indexOf('idle'), lessThan(names.indexOf('Other')));
+    if (names.contains('Other')) {
+      expect(names.indexOf('idle'), lessThan(names.indexOf('Other')));
+    }
+    expect(names.where((n) => n == '0 %' || n == '0%'), isEmpty);
     expect(names.any((n) => n != null && n.startsWith('49')), isTrue);
 
     // The popup follows the mouse and stays inside the chart.
@@ -1550,11 +1554,15 @@ void main() {
     expect(inRows('Ethernet'), findsOneWidget);
     expect(inRows('↓ 2.0 MB/s'), findsNWidgets(2), reason: 'and the sum');
     expect(inRows('↑ 512.0 KB/s'), findsNWidgets(2));
-    expect(inRows('1 more'), findsOneWidget, reason: 'the idle adapter');
+    expect(
+      find.descendant(of: rows, matching: find.textContaining('more')),
+      findsNothing,
+      reason: 'the idle adapter is left out',
+    );
     expect(inRows('All adapters'), findsOneWidget);
 
     // Several busy: a row per busy adapter with both directions, the idle
-    // ones summed up.
+    // ones left out.
     stream.add(
       sample(
         t: 2000,
@@ -1572,8 +1580,7 @@ void main() {
     expect(inRows('↑ 512.0 KB/s'), findsNWidgets(2), reason: 'and the sum');
     expect(inRows('↓ 1.0 MB/s'), findsOneWidget);
     expect(inRows('↓ 3.0 MB/s'), findsOneWidget, reason: 'the sum');
-    expect(inRows('1 more'), findsOneWidget, reason: 'the idle adapter');
-    expect(inRows('Bluetooth'), findsNothing);
+    expect(inRows('Bluetooth'), findsNothing, reason: 'idle: left out');
     expect(find.byKey(const Key('drives')), findsNothing, reason: 'disk only');
 
     // Swapped: upload above the zero line, download below; kept.

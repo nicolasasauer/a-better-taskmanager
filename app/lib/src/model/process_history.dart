@@ -122,7 +122,7 @@ class ProcessHistory {
   final ListQueue<_Frame> _frames = ListQueue();
   final Map<int, String> _names = {};
   final Map<int, int> _lastSeenMs = {};
-  final Map<(String, ProcessMetric), _AppSeries> _apps = {};
+  final Map<(String, ProcessMetric, bool), _AppSeries> _apps = {};
   final _stacks = LiveAppStacks(metrics: ProcessMetric.values.length);
 
   int get length => _frames.length;
@@ -226,13 +226,19 @@ class ProcessHistory {
 
   /// [metric] summed over all processes of the app [name] (its program
   /// name, case-insensitive) in every stored list, oldest first; 0 where
-  /// none of them ran.
+  /// none of them ran – or, with [gaps], NaN there, so a chart can leave
+  /// the moments out instead of showing a process that wasn't running as
+  /// idle.
   ///
   /// Kept up to date incrementally, so asking again on every redraw only
   /// looks at lists that arrived since; the same list object is returned
   /// while nothing changed.
-  List<ChartPoint> seriesOfApp(String name, ProcessMetric metric) {
-    final key = (name.toLowerCase(), metric);
+  List<ChartPoint> seriesOfApp(
+    String name,
+    ProcessMetric metric, {
+    bool gaps = false,
+  }) {
+    final key = (name.toLowerCase(), metric, gaps);
     // Only the few apps asked for lately are kept: the highlighted one and
     // those compared, a series per metric each.
     if (!_apps.containsKey(key) && _apps.length >= 48) _apps.clear();
@@ -255,11 +261,15 @@ class ProcessHistory {
     for (final f in _frames) {
       if (f.timestampMs <= series.lastMs) continue;
       var sum = 0.0;
+      var running = false;
       for (var i = 0; i < f.pids.length; i++) {
         final n = _names[f.pids[i]];
-        if (n != null && n.toLowerCase() == key.$1) sum += f.valueAt(metric, i);
+        if (n != null && n.toLowerCase() == key.$1) {
+          sum += f.valueAt(metric, i);
+          running = true;
+        }
       }
-      added.add(ChartPoint(f.timestampMs, sum));
+      added.add(ChartPoint(f.timestampMs, running || !gaps ? sum : double.nan));
     }
     if (added.isNotEmpty) {
       series.lastMs = added.last.timestampMs;

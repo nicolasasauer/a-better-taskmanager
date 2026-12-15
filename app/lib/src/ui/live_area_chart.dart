@@ -372,7 +372,10 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                 ...peaks,
                 for (final l in lines) ...l.points,
                 ...?focus?.points,
-              ].fold(0.0, (m, p) => math.max(m, p.value.abs())),
+              ].fold(
+                0.0,
+                (m, p) => p.value.isNaN ? m : math.max(m, p.value.abs()),
+              ),
               stack?.highest(endMs - widget.window.inMilliseconds, endMs) ?? 0,
             ),
           )
@@ -1032,18 +1035,21 @@ class _AreaChartPainter extends CustomPainter {
     final highlighted = stack.highlightedLayer;
     canvas.save();
     canvas.clipRect(plot);
+    // Each edge in the chart's line style, like the total drawn over the
+    // stack, so the two meet at every moment; the lower edge of an area is
+    // the upper edge of the one below, traced back.
+    List<Offset> edgeOf(Float64List? top) => [
+      for (var j = start; j < end; j++)
+        Offset(xs[j - start], geometry.yFor(top?[j] ?? 0)),
+    ];
+    var below = edgeOf(null);
     for (var i = 0; i < stack.tops.length; i++) {
-      final top = stack.tops[i];
-      final below = i == 0 ? null : stack.tops[i - 1];
-      final path = Path()..moveTo(xs.first, geometry.yFor(top[start]));
-      for (var j = start + 1; j < end; j++) {
-        path.lineTo(xs[j - start], geometry.yFor(top[j]));
-      }
-      final edge = Path.from(path);
-      for (var j = end - 1; j >= start; j--) {
-        path.lineTo(xs[j - start], geometry.yFor(below?[j] ?? 0));
-      }
+      final top = edgeOf(stack.tops[i]);
+      final edge = chartLine(top, lineStyle);
+      final path = Path.from(edge)..lineTo(below.last.dx, below.last.dy);
+      continueChartLine(path, below, lineStyle, backwards: true);
       path.close();
+      below = top;
       final base = stack.colors[i];
       final strong = highlighted == null || highlighted == i;
       final fill = strong
@@ -1097,7 +1103,9 @@ class _AreaChartPainter extends CustomPainter {
         ? geometry.newestMs
         : points[hoverIndex!].timestampMs;
     final p = nearest(focus.points, at, (p) => p.timestampMs);
-    if (p == null || (p.timestampMs - at).abs() > 5000) return;
+    if (p == null || p.value.isNaN || (p.timestampMs - at).abs() > 5000) {
+      return;
+    }
     final o = geometry.pointFor(p);
     if (o.dx < plot.left - 0.5 || o.dx > plot.right + 0.5) return;
     canvas.drawCircle(o, 5, Paint()..color = colors.surface);
@@ -1116,10 +1124,7 @@ class _AreaChartPainter extends CustomPainter {
       for (final l in lines) {
         if (l.background != background || l.points.isEmpty) continue;
         if (!l.fill && !l.background) continue;
-        final path = _lineThrough(l.points, plot.width)
-          ..lineTo(geometry.xFor(l.points.last.timestampMs), zero)
-          ..lineTo(geometry.xFor(l.points.first.timestampMs), zero)
-          ..close();
+        final path = _areaThrough(l.points, plot.width, zero);
         canvas.drawPath(
           path,
           Paint()
@@ -1156,7 +1161,7 @@ class _AreaChartPainter extends CustomPainter {
       final p = at == null
           ? (l.points.isEmpty ? null : l.points.last)
           : nearest(l.points, at, (p) => p.timestampMs);
-      if (p == null) continue;
+      if (p == null || p.value.isNaN) continue;
       // No dot for a line that ended earlier (an unplugged device) or has
       // no point near the hovered moment.
       final ms = at ?? geometry.newestMs;
@@ -1170,8 +1175,45 @@ class _AreaChartPainter extends CustomPainter {
 
   /// A line through [points]; with more points than pixels, one vertex per
   /// pixel column at the column's maximum, so spikes survive.
-  Path _lineThrough(List<ChartPoint> points, double width) =>
-      chartLine(downsample(points, geometry.pointFor, width), lineStyle);
+  /// Where values are missing (NaN: e.g. a process that wasn't running)
+  /// the line breaks off; a lone point between two gaps gets a short tick,
+  /// so a moment of activity stays visible.
+  Path _lineThrough(List<ChartPoint> points, double width) {
+    final runs = chartRuns(points);
+    if (runs.length == 1) {
+      return chartLine(downsample(points, geometry.pointFor, width), lineStyle);
+    }
+    final path = Path();
+    for (final run in runs) {
+      final offsets = downsample(run, geometry.pointFor, width);
+      if (offsets.length == 1) {
+        final o = offsets.single;
+        path
+          ..moveTo(o.dx - 1, o.dy)
+          ..lineTo(o.dx + 1, o.dy);
+      } else {
+        path.addPath(chartLine(offsets, lineStyle), Offset.zero);
+      }
+    }
+    return path;
+  }
+
+  /// The area between the line through [points] and [zero], closed per run
+  /// of values, so gaps stay empty.
+  Path _areaThrough(List<ChartPoint> points, double width, double zero) {
+    final path = Path();
+    for (final run in chartRuns(points)) {
+      if (run.length < 2) continue;
+      path.addPath(
+        _lineThrough(run, width)
+          ..lineTo(geometry.xFor(run.last.timestampMs), zero)
+          ..lineTo(geometry.xFor(run.first.timestampMs), zero)
+          ..close(),
+        Offset.zero,
+      );
+    }
+    return path;
+  }
 
   void _drawText(
     Canvas canvas,
@@ -1618,37 +1660,90 @@ Path chartLine(List<Offset> points, ChartLineStyle style) {
   final path = Path();
   if (points.isEmpty) return path;
   path.moveTo(points.first.dx, points.first.dy);
+  continueChartLine(path, points, style);
+  return path;
+}
+
+/// Adds the line through [points] in [style] to [path], which must already
+/// stand at the first of them – or, [backwards], at the last: then the same
+/// line is traced from right to left, so the lower edge of a stacked area
+/// follows the upper edge of the area below exactly.
+void continueChartLine(
+  Path path,
+  List<Offset> points,
+  ChartLineStyle style, {
+  bool backwards = false,
+}) {
+  final n = points.length;
+  if (n < 2) return;
   switch (style) {
     case ChartLineStyle.straight:
-      for (final p in points.skip(1)) {
-        path.lineTo(p.dx, p.dy);
+      if (backwards) {
+        for (var i = n - 2; i >= 0; i--) {
+          path.lineTo(points[i].dx, points[i].dy);
+        }
+      } else {
+        for (final p in points.skip(1)) {
+          path.lineTo(p.dx, p.dy);
+        }
       }
     case ChartLineStyle.step:
-      for (var i = 1; i < points.length; i++) {
-        path
-          ..lineTo(points[i].dx, points[i - 1].dy)
-          ..lineTo(points[i].dx, points[i].dy);
+      if (backwards) {
+        for (var i = n - 1; i >= 1; i--) {
+          path
+            ..lineTo(points[i].dx, points[i - 1].dy)
+            ..lineTo(points[i - 1].dx, points[i - 1].dy);
+        }
+      } else {
+        for (var i = 1; i < n; i++) {
+          path
+            ..lineTo(points[i].dx, points[i - 1].dy)
+            ..lineTo(points[i].dx, points[i].dy);
+        }
       }
     case ChartLineStyle.smooth:
       final tangents = monotoneTangents(points);
-      for (var i = 0; i < points.length - 1; i++) {
+      void segment(int i) {
         final a = points[i], b = points[i + 1];
         final third = (b.dx - a.dx) / 3;
+        final to = backwards ? a : b;
         if (third <= 0) {
-          path.lineTo(b.dx, b.dy);
-          continue;
+          path.lineTo(to.dx, to.dy);
+          return;
         }
-        path.cubicTo(
-          a.dx + third,
-          a.dy + third * tangents[i],
-          b.dx - third,
-          b.dy - third * tangents[i + 1],
-          b.dx,
-          b.dy,
-        );
+        final c1 = Offset(a.dx + third, a.dy + third * tangents[i]);
+        final c2 = Offset(b.dx - third, b.dy - third * tangents[i + 1]);
+        final (first, second) = backwards ? (c2, c1) : (c1, c2);
+        path.cubicTo(first.dx, first.dy, second.dx, second.dy, to.dx, to.dy);
+      }
+      if (backwards) {
+        for (var i = n - 2; i >= 0; i--) {
+          segment(i);
+        }
+      } else {
+        for (var i = 0; i < n - 1; i++) {
+          segment(i);
+        }
       }
   }
-  return path;
+}
+
+/// [points] split where a value is missing (NaN, e.g. a process that
+/// wasn't running): the runs of points to join, oldest first.
+List<List<ChartPoint>> chartRuns(List<ChartPoint> points) {
+  if (!points.any((p) => p.value.isNaN)) return [points];
+  final runs = <List<ChartPoint>>[];
+  var run = <ChartPoint>[];
+  for (final p in points) {
+    if (p.value.isNaN) {
+      if (run.isNotEmpty) runs.add(run);
+      run = <ChartPoint>[];
+    } else {
+      run.add(p);
+    }
+  }
+  if (run.isNotEmpty) runs.add(run);
+  return runs;
 }
 
 /// The slope at each of [points] for a monotone cubic curve

@@ -4954,12 +4954,6 @@ abstract class AppLocalizations {
   /// **'{value} (peak {peak})'**
   String valueWithPeak(String value, String peak);
 
-  /// No description provided for @devicesMore.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} more'**
-  String devicesMore(int count);
-
   /// No description provided for @networkReceived.
   ///
   /// In en, this message translates to:
@@ -5475,6 +5469,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Click to see it large. Holds still while the mouse is on it.'**
   String get compareChartHint;
+
+  /// Process comparison: an app that had no process running at that moment
+  ///
+  /// In en, this message translates to:
+  /// **'not running'**
+  String get compareNotRunning;
 
   /// No description provided for @compareHeld.
   ///

@@ -3314,11 +3314,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String devicesMore(int count) {
-    return '$count more';
-  }
-
-  @override
   String get networkReceived => 'Received';
 
   @override
@@ -3636,6 +3631,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get compareChartHint =>
       'Click to see it large. Holds still while the mouse is on it.';
+
+  @override
+  String get compareNotRunning => 'not running';
 
   @override
   String get compareHeld => 'Holding still';

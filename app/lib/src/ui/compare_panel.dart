@@ -154,7 +154,9 @@ List<(String, ChartLine)> compareLines(
     (
       app,
       ChartLine(
-        controller.processHistory.seriesOfApp(app, metric),
+        // Where the app wasn't running, the line breaks off instead of
+        // showing it as idle.
+        controller.processHistory.seriesOfApp(app, metric, gaps: true),
         ProcessColors.of(context, app),
         dash: _dashes[i % _dashes.length],
       ),
@@ -415,7 +417,11 @@ class _SmallCompareChartState extends State<_SmallCompareChart> {
     final label = compareMetricLabel(l10n, widget.metric);
     final values = [
       for (final (app, line) in lines)
-        '$app: ${line.points.isEmpty ? '–' : format(line.points.last.value)}',
+        '$app: ${switch (line.points.lastOrNull?.value) {
+          null => '–',
+          final v when v.isNaN => l10n.compareNotRunning,
+          final v => format(v),
+        }}',
     ];
     return Semantics(
       button: true,
@@ -509,7 +515,7 @@ class _MultiSparkline extends CustomPainter {
     );
     final highest = lines
         .expand((l) => l.points)
-        .fold(0.0, (m, p) => math.max(m, p.value));
+        .fold(0.0, (m, p) => p.value.isNaN ? m : math.max(m, p.value));
     final maxValue = ceiling(highest);
     final span = livePanelSpan.inMilliseconds;
     double x(int ms) => size.width - (endMs - ms) / span * size.width;
@@ -518,12 +524,14 @@ class _MultiSparkline extends CustomPainter {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     for (final line in lines) {
-      final points = line.points;
-      if (points.length < 2) continue;
-      final path = Path()
-        ..moveTo(x(points.first.timestampMs), y(points.first.value));
-      for (final p in points.skip(1)) {
-        path.lineTo(x(p.timestampMs), y(p.value));
+      // Broken off where the app wasn't running.
+      final path = Path();
+      for (final run in chartRuns(line.points)) {
+        if (run.length < 2) continue;
+        path.moveTo(x(run.first.timestampMs), y(run.first.value));
+        for (final p in run.skip(1)) {
+          path.lineTo(x(p.timestampMs), y(p.value));
+        }
       }
       final paint = Paint()
         ..color = line.color
@@ -777,8 +785,9 @@ class _CompareViewState extends State<_CompareView> {
     final lines = compareLines(context, controller, apps, metric);
     final format = compareFormat(l10n, locale, metric);
     // Every app's series has a point per process list, so any of them
-    // gives the moments to point at.
-    final base = lines.first.$2.points;
+    // gives the moments to point at – one without gaps, so the tooltip
+    // always has a value to sit at.
+    final base = controller.processHistory.seriesOfApp(apps.first, metric);
     return Padding(
       key: _keys[metric],
       padding: const EdgeInsets.only(bottom: Space.lg),
@@ -814,6 +823,7 @@ class _CompareViewState extends State<_CompareView> {
                     ms,
                     (p) => p.timestampMs,
                   )) {
+                    final p? when p.value.isNaN => l10n.compareNotRunning,
                     final p? => format(p.value),
                     null => '–',
                   }, line: line),

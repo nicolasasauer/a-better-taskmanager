@@ -16,6 +16,7 @@ import 'live_area_chart.dart';
 import 'dashboard_page.dart' show chartRangeLabel;
 import 'live_panel.dart' show livePanelSpan;
 import 'process_colors.dart';
+import 'shown_listenable_builder.dart';
 
 /// What a process row carries while it is dragged: the app it belongs to.
 @immutable
@@ -267,9 +268,9 @@ class CompareSection extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ListenableBuilder(
+                  ShownListenableBuilder(
                     listenable: controller,
-                    builder: (context, _) => Column(
+                    builder: (context) => Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final metric in compareMetrics(controller))

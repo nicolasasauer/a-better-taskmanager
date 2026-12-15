@@ -1859,7 +1859,8 @@ void main() {
       );
       // A few pixels beside it: the event too.
       await mouse.moveTo(Offset(xOf(tester, spikeMs, 60000, 60000) + 4, y));
-      await tester.pump();
+      // Hover updates come at most every [chartHoverInterval].
+      await tester.pump(chartHoverInterval);
       expect(find.textContaining(text, skipOffstage: false), findsNWidgets(2));
     });
 

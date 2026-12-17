@@ -2476,6 +2476,50 @@ class AppLocalizationsDe extends AppLocalizations {
       'Glatte Linien laufen durch jeden Messwert und nie darüber oder darunter. Stufen halten jeden Wert bis zum nächsten.';
 
   @override
+  String updateAvailableChip(String version) {
+    return 'Update $version';
+  }
+
+  @override
+  String get updateAvailableTooltip => 'Eine neue Version ist verfügbar';
+
+  @override
+  String updateDialogTitle(String version) {
+    return 'Version $version ist verfügbar';
+  }
+
+  @override
+  String updateDialogCurrent(String current) {
+    return 'Du hast Version $current. Nichts wird von selbst heruntergeladen: Der Button öffnet die Release-Seite auf GitHub.';
+  }
+
+  @override
+  String get updateDialogNotes => 'Was ist neu';
+
+  @override
+  String get updateDialogNoNotes =>
+      'Die Release-Seite listet, was sich geändert hat.';
+
+  @override
+  String get updateSkip => 'Diese Version überspringen';
+
+  @override
+  String get updateLater => 'Später';
+
+  @override
+  String get updateOpen => 'Download-Seite öffnen';
+
+  @override
+  String get updateCheckTitle => 'Updates';
+
+  @override
+  String get updateCheckLabel => 'Nach neuen Versionen suchen';
+
+  @override
+  String get updateCheckHint =>
+      'Einmal am Tag fragt die App bei GitHub nach der neuesten Version und zeigt einen Hinweis, wenn es eine gibt. Heruntergeladen oder installiert wird nichts von selbst.';
+
+  @override
   String get processEnded => 'beendet';
 
   @override

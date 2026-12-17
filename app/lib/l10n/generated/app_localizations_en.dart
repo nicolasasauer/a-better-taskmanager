@@ -2462,6 +2462,49 @@ class AppLocalizationsEn extends AppLocalizations {
       'Smooth lines pass through every measured value and never above or below it. Steps hold each value until the next one.';
 
   @override
+  String updateAvailableChip(String version) {
+    return 'Update $version';
+  }
+
+  @override
+  String get updateAvailableTooltip => 'A new version is available';
+
+  @override
+  String updateDialogTitle(String version) {
+    return 'Version $version is available';
+  }
+
+  @override
+  String updateDialogCurrent(String current) {
+    return 'You have version $current. Nothing is downloaded by itself: the button opens the release page on GitHub.';
+  }
+
+  @override
+  String get updateDialogNotes => 'What\'s new';
+
+  @override
+  String get updateDialogNoNotes => 'The release page lists what changed.';
+
+  @override
+  String get updateSkip => 'Skip this version';
+
+  @override
+  String get updateLater => 'Later';
+
+  @override
+  String get updateOpen => 'Open download page';
+
+  @override
+  String get updateCheckTitle => 'Updates';
+
+  @override
+  String get updateCheckLabel => 'Look for new versions';
+
+  @override
+  String get updateCheckHint =>
+      'Once a day the app asks GitHub for the newest release and shows a notice if there is one. Nothing is downloaded or installed by itself.';
+
+  @override
   String get processEnded => 'ended';
 
   @override

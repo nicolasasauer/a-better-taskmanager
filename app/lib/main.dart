@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'l10n/generated/app_localizations.dart';
 import 'src/model/system_log.dart';
@@ -16,6 +17,8 @@ import 'src/model/history.dart';
 import 'src/model/app_color_slots.dart';
 import 'src/model/mcp.dart';
 import 'src/model/monitor_controller.dart';
+import 'src/model/update_check.dart';
+import 'src/ui/about.dart' show repositoryUrl;
 import 'src/ui/app_theme.dart';
 import 'src/ui/dashboard_page.dart';
 import 'src/ui/home_shell.dart';
@@ -144,9 +147,29 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
 
   Timer? _fileTimer;
 
+  /// Looks for new releases where nothing else updates the app: not in the
+  /// Store's package (it updates itself) and not in development builds.
+  late final _updates = UpdateChecker(
+    settings: _settings,
+    source: GitHubReleaseSource(Uri.parse(repositoryUrl).path.substring(1)),
+    currentVersion: () async => (await PackageInfo.fromPlatform()).version,
+    supported: kReleaseMode && !isStoreInstall(),
+  );
+  Timer? _updateTimer;
+
   @override
   void initState() {
     super.initState();
+    // A little after the start, so it never competes with the first frames;
+    // then hourly, for an app left running for days (the checker asks
+    // GitHub at most once a day).
+    _updateTimer = Timer(const Duration(seconds: 5), () {
+      _updates.checkIfDue();
+      _updateTimer = Timer.periodic(
+        const Duration(hours: 1),
+        (_) => _updates.checkIfDue(),
+      );
+    });
     final fetch = widget.fileActivity;
     if (fetch != null) {
       // One check at a time (a saturated disk can make one slow), and a
@@ -170,6 +193,8 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
   @override
   void dispose() {
     _fileTimer?.cancel();
+    _updateTimer?.cancel();
+    _updates.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -213,6 +238,7 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
           systemLogSource: Platform.isWindows || Platform.isLinux
               ? const RustSystemLogSource()
               : null,
+          updateChecker: _updates.supported ? _updates : null,
         ),
       ),
     );

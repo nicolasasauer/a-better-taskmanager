@@ -287,7 +287,19 @@ void main() {
     tester,
   ) async {
     final dir = Directory.systemTemp.createTempSync('export-all');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    // On Windows the last file can still be open for a moment after the
+    // dialog reports it, so deleting the folder is retried briefly.
+    addTearDown(() {
+      for (var attempt = 0; ; attempt++) {
+        try {
+          dir.deleteSync(recursive: true);
+          return;
+        } on FileSystemException {
+          if (attempt == 20) rethrow;
+          sleep(const Duration(milliseconds: 100));
+        }
+      }
+    });
     final history = FakeHistory()
       ..storedDevices = [
         HistoryDeviceSeries(

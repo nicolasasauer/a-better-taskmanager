@@ -16,7 +16,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'demo.dart';
-import 'demo_sources.dart';
 
 final _tag = Platform.environment['DESIGN_REVIEW_TAG'] ?? 'current';
 

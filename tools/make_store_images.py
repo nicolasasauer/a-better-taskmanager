@@ -9,9 +9,9 @@ Needs Pillow and Flutter (its Roboto font is used, as in the app).
 import shutil
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from make_icon import LINE, draw as draw_icon
+from make_icon import METERS, draw as draw_icon
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store" / "images"
@@ -26,7 +26,6 @@ FORMATS = {"box-art-1x1": (2160, 2160), "poster-2x3": (1440, 2160)}
 # The app's dark surface and accent colours.
 TOP, BOTTOM = (23, 30, 52), (11, 14, 24)
 TEXT, MUTED = (240, 243, 250), (170, 182, 210)
-BLUE, AMBER = (59, 130, 246), (251, 179, 21)
 
 
 def fonts_dir() -> Path:
@@ -54,17 +53,21 @@ def background(w: int, h: int) -> Image.Image:
 
 
 def chart(img: Image.Image, top: float, bottom: float) -> None:
-    """The icon's usage line, wide and faint, across the lower part."""
-    w = img.width
+    """A row of the icon's resource meters, frosted, across the lower part."""
+    w, h = img.size
+    heights = [0.55, 0.80, 0.40, 0.65, 0.95, 0.50, 0.70, 0.35,
+               0.85, 0.60, 0.45, 0.75, 0.55, 0.90, 0.40, 0.65]
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    pts = [(w * x, top + (bottom - top) * y) for x, y in LINE]
-    d.polygon(pts + [(w, img.height), (0, img.height)], fill=BLUE + (40,))
-    d.line(pts, fill=BLUE + (200,), width=round(w * 0.008), joint="curve")
-    x, y = pts[5]  # the spike: the moment the PC was slow
-    for r, c in ((w * 0.022, TEXT), (w * 0.013, AMBER)):
-        d.ellipse([x - r, y - r, x + r, y + r], fill=c + (255,))
-    img.alpha_composite(layer)
+    step = w / len(heights)
+    bar = step * 0.6
+    for i, height in enumerate(heights):
+        colour = METERS[i % len(METERS)][0]
+        x = i * step + (step - bar) / 2
+        d.rounded_rectangle(
+            [x, bottom - (bottom - top) * height, x + bar, h + bar],
+            radius=bar / 2, fill=colour + (90,))
+    img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(w * 0.012)))
 
 
 def centred(d: ImageDraw.ImageDraw, w: int, y: float, text: str,

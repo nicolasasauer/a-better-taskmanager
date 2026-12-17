@@ -1,67 +1,102 @@
-"""Draws the app icon (a usage chart on a blue tile) and writes it in every
-size the platforms need. Run from the repository root:
+"""Draws the app icon and writes it in every size the platforms need. Run from
+the repository root:
 
     python3 tools/make_icon.py
 
 Needs Pillow.
+
+The icon: four resource meters (CPU, memory, disk, network in the app's chart
+colours) behind frosted glass, with one clear pane through which they are
+sharp. The blurred meters keep the icon readable in the taskbar, the pane
+carries the "glass" of the name.
 """
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "app"
 SIZE = 1024
-SCALE = 4  # supersampling for smooth edges
 
-# The usage line, as (x, y) in 0..1 of the plot: calm, a spike, calm again.
-LINE = [
-    (0.00, 0.70), (0.12, 0.62), (0.22, 0.68), (0.32, 0.55), (0.40, 0.60),
-    (0.48, 0.18), (0.56, 0.30), (0.64, 0.50), (0.74, 0.44), (0.86, 0.58),
-    (1.00, 0.40),
+# Tile gradient (top -> bottom) and the light chart colours of the app.
+TOP, BOTTOM = (30, 41, 82), (12, 18, 40)
+METERS = [  # (colour, height as share of the tile)
+    ((37, 125, 224), 0.46),  # CPU
+    ((244, 114, 48), 0.62),  # memory
+    ((0, 184, 148), 0.36),   # disk
+    ((242, 166, 0), 0.54),   # network
 ]
+PANE = (0.10, 0.10, 0.66, 0.58)  # clear glass, as x0, y0, x1, y1
+BLUR = 0.06       # blur radius of the frosted part, as share of the tile
+FROST = 40        # alpha of the light veil over the frosted part
 
 
-def lerp(a, b, t):
-    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+def rounded_mask(s, box, radius):
+    mask = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(box, radius=radius, fill=255)
+    return mask
 
 
 def draw(size: int) -> Image.Image:
-    s = size * SCALE
-    top, bottom = (37, 99, 235), (30, 58, 138)  # blue 600 -> 900
-    tile = Image.new("RGBA", (s, s))
-    grad = ImageDraw.Draw(tile)
-    for y in range(s):
-        grad.line([(0, y), (s, y)], fill=lerp(top, bottom, y / s) + (255,))
-    mask = Image.new("L", (s, s), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        [0, 0, s - 1, s - 1], radius=round(s * 0.22), fill=255
-    )
-    icon = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    icon.paste(tile, (0, 0), mask)
+    s = min(size * 4, 2048)  # supersampling for smooth edges
+    tile_mask = rounded_mask(s, [0, 0, s - 1, s - 1], round(s * 0.22))
 
-    layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    left, right = s * 0.16, s * 0.84
-    ptop, pbottom = s * 0.20, s * 0.80
-    pts = [(left + (right - left) * x, ptop + (pbottom - ptop) * y)
-           for x, y in LINE]
-    d.polygon(pts + [(right, pbottom), (left, pbottom)],
-              fill=(255, 255, 255, 70))
-    width = round(s * (0.055 if size >= 48 else 0.075))
-    d.line(pts, fill=(255, 255, 255, 255), width=width, joint="curve")
-    r = width * 0.5
-    for x, y in (pts[0], pts[-1]):
-        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, 255))
-    # The newest point, as in the app's charts.
-    x, y = pts[-1]
-    r = width * 1.3
-    d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, 255))
-    r = width * 0.7
-    d.ellipse([x - r, y - r, x + r, y + r], fill=(251, 179, 21, 255))
-    icon.alpha_composite(layer)
-    return icon.resize((size, size), Image.LANCZOS)
+    grad = Image.linear_gradient("L").resize((s, s))
+    tile = Image.composite(Image.new("RGBA", (s, s), BOTTOM + (255,)),
+                           Image.new("RGBA", (s, s), TOP + (255,)), grad)
+
+    meters = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(meters)
+    w, bottom = s * 0.13, s * 0.80
+    for i, (colour, height) in enumerate(METERS):
+        x = s * (0.17 + i * 0.18)
+        d.rounded_rectangle([x, bottom - s * height, x + w, bottom],
+                            radius=w / 2, fill=colour + (255,))
+
+    sharp = tile.copy()
+    sharp.alpha_composite(meters)
+    sharp = ImageEnhance.Color(sharp).enhance(1.15)
+
+    # Frosted everywhere: blurred meters under a light veil (blurred at a
+    # quarter of the size, which looks the same and is much faster).
+    q = max(s // 4, 1)
+    blurred = (meters.resize((q, q))
+               .filter(ImageFilter.GaussianBlur(s * BLUR / 4))
+               .resize((s, s), Image.BICUBIC))
+    icon = tile.copy()
+    icon.alpha_composite(blurred)
+    veil = Image.new("RGBA", (s, s), (200, 210, 235, 0))
+    veil.putalpha(tile_mask.point(lambda v: v * FROST // 255))
+    icon.alpha_composite(veil)
+
+    # The clear pane: shadow, sharp content, glare, bright edge.
+    x0, y0, x1, y1 = [round(v * s) for v in PANE]
+    radius = round(s * 0.09)
+    pane = rounded_mask(s, [x0, y0, x1, y1], radius)
+    shadow = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    shadow.putalpha(rounded_mask(
+        s, [x0, y0 + s * 0.015, x1, y1 + s * 0.03], radius
+    ).point(lambda v: v * 115 // 255))
+    icon.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(s * 0.02)))
+    icon.paste(sharp, (0, 0), pane)
+    glare = Image.new("L", (s, s), 0)
+    pw, ph = x1 - x0, y1 - y0
+    ImageDraw.Draw(glare).polygon(
+        [(x0, y0 + ph * 0.55), (x0 + pw * 0.55, y0),
+         (x0 + pw * 0.75, y0), (x0, y0 + ph * 0.8)], fill=45)
+    light = Image.new("RGBA", (s, s), (255, 255, 255, 0))
+    light.putalpha(ImageChops.multiply(glare, pane))
+    icon.alpha_composite(light)
+    edge = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    ImageDraw.Draw(edge).rounded_rectangle(
+        [x0, y0, x1, y1], radius=radius, outline=(255, 255, 255, 220),
+        width=round(s * (0.010 if size >= 48 else 0.016)))
+    icon.alpha_composite(edge)
+
+    out = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    out.paste(icon, (0, 0), tile_mask)
+    return out.resize((size, size), Image.LANCZOS)
 
 
 def main():

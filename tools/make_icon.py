@@ -20,7 +20,7 @@ APP = ROOT / "app"
 SIZE = 1024
 
 # Tile gradient (top -> bottom) and the light chart colours of the app.
-TOP, BOTTOM = (30, 41, 82), (12, 18, 40)
+TOP, BOTTOM = (22, 30, 64), (8, 12, 28)
 METERS = [  # (colour, height as share of the tile)
     ((37, 125, 224), 0.46),  # CPU
     ((244, 114, 48), 0.62),  # memory
@@ -29,7 +29,8 @@ METERS = [  # (colour, height as share of the tile)
 ]
 PANE = (0.10, 0.10, 0.66, 0.58)  # clear glass, as x0, y0, x1, y1
 BLUR = 0.045      # blur radius of the frosted part, as share of the tile
-FROST = 40        # alpha of the light veil over the frosted part
+FROST = 12        # alpha of the light veil over the frosted part
+GLOW = 170        # opacity of the blurred meters in percent (over 100 makes them denser)
 
 
 def rounded_mask(s, box, radius):
@@ -64,6 +65,8 @@ def draw(size: int) -> Image.Image:
     blurred = (meters.resize((q, q))
                .filter(ImageFilter.GaussianBlur(s * BLUR / 4))
                .resize((s, s), Image.BICUBIC))
+    blurred.putalpha(blurred.getchannel("A").point(
+        lambda v: min(255, v * GLOW // 100)))
     icon = tile.copy()
     icon.alpha_composite(blurred)
     veil = Image.new("RGBA", (s, s), (200, 210, 235, 0))

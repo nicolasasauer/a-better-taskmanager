@@ -18,7 +18,7 @@ The first submission has to be made in Partner Center; later versions are upload
 (planned, see `docs/CONCEPT.md`). Name: **Glasstask** (formerly *Afterlag*, before that *A Better Taskmanager*; see "Renaming" below).
 
 1. **Package:** run the Release workflow (Actions → Release), download the `windows` artifact and upload
-   `afterlag-<version>-windows-x64.msix` under *Packages*. It carries the identity from the
+   `glasstask-<version>-windows-x64.msix` under *Packages*. It carries the identity from the
    repository variables `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER` and `MSIX_PUBLISHER_DISPLAY_NAME`, and is
    unsigned on purpose: the Store signs it.
 2. **Store listings:** Partner Center can import listings from a CSV file. Export the (empty) listing once
@@ -31,11 +31,11 @@ The first submission has to be made in Partner Center; later versions are upload
 3. **Properties:**
    - Category: *Utilities & tools*, subcategory none.
    - Privacy policy: answer **"Yes, my product uses personal information"** and give
-     `https://afterlag.nicolas-iot.eu/privacy` (covers the app: no account, no telemetry, local history
+     `https://glasstask.nicolas-iot.eu/privacy` (covers the app: no account, no telemetry, local history
      only). The app sends nothing anywhere, but it *accesses* data that can identify a person – user names
      of process owners, command lines and file paths, network addresses – and "access" alone counts in the
      App Developer Agreement. Answering "No" risks failing certification.
-   - Website: `https://afterlag.nicolas-iot.eu/`; support: `https://github.com/nicolasasauer/a-better-taskmanager/issues`.
+   - Website: `https://glasstask.nicolas-iot.eu/`; support: `https://github.com/nicolasasauer/a-better-taskmanager/issues`.
    - Product declarations: works with keyboard and mouse.
    - System requirements: *Minimum* – nothing (it runs on any 64-bit Windows 10/11 PC, and a minimum
      would only show a warning); *Recommended* – Keyboard and Mouse (hover values and the held charts need
@@ -84,8 +84,8 @@ manual submission – and the next release creates its own submission again.
 Same steps as the first rename below, with the new name: reserve **Glasstask** under *Manage app names*,
 upload a package whose manifest display name is *Glasstask*, set the product name in both listings
 (`listing.md`), and replace the display images (`python3 tools/make_store_images.py`) and any screenshot
-that shows the old name. The package identity stays the same. Website and privacy addresses only change
-once a Glasstask domain is decided; until then they stay on `afterlag.nicolas-iot.eu`.
+that shows the old name. The package identity stays the same. *Properties*: website and privacy policy
+point to `glasstask.nicolas-iot.eu`; `afterlag.` and `taskmanager.` keep redirecting there.
 
 ## Renaming (A Better Taskmanager → Afterlag)
 

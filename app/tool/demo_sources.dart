@@ -56,10 +56,10 @@ class DemoSources {
       executable: r'C:\Program Files\Microsoft OneDrive\OneDrive.exe',
     ),
     entry(
-      'afterlag',
-      'Afterlag',
-      command: r'"C:\Program Files\Afterlag\afterlag.exe" --minimized',
-      executable: r'C:\Program Files\Afterlag\afterlag.exe',
+      'glasstask',
+      'Glasstask',
+      command: r'"C:\Program Files\Glasstask\glasstask.exe" --minimized',
+      executable: r'C:\Program Files\Glasstask\glasstask.exe',
     ),
     entry(
       'updater',

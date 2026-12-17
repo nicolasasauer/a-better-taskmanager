@@ -144,7 +144,7 @@ fn initialize(params: &Value) -> Value {
         "protocolVersion": version,
         "capabilities": { "tools": { "listChanged": false } },
         "serverInfo": {
-            "name": "afterlag",
+            "name": "glasstask",
             "title": "Glasstask",
             "version": env!("CARGO_PKG_VERSION"),
         },
@@ -191,7 +191,7 @@ mod tests {
         );
         assert_eq!(r["id"], 7);
         assert_eq!(r["result"]["protocolVersion"], "2025-03-26");
-        assert_eq!(r["result"]["serverInfo"]["name"], "afterlag");
+        assert_eq!(r["result"]["serverInfo"]["name"], "glasstask");
         let r = call(
             &mut s,
             "initialize",

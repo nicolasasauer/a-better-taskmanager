@@ -367,7 +367,7 @@ impl Table {
     fn write_json(&self, out: &mut impl Write) -> io::Result<()> {
         let columns = self.kind.columns();
         writeln!(out, "{{")?;
-        writeln!(out, "  \"format\": \"afterlag-export\",")?;
+        writeln!(out, "  \"format\": \"glasstask-export\",")?;
         writeln!(out, "  \"version\": 1,")?;
         writeln!(out, "  \"kind\": {},", json_string(self.kind.name()))?;
         writeln!(
@@ -628,7 +628,7 @@ mod tests {
         odd.exe_path = None;
         let table = Table::processes(1_765_000_000_000, &[odd]);
         let json = written(&table, ExportFormat::Json);
-        assert!(json.contains("\"format\": \"afterlag-export\""));
+        assert!(json.contains("\"format\": \"glasstask-export\""));
         assert!(json.contains("\"kind\": \"processes\""));
         assert!(json.contains("\"exported_at_utc\": \"2025-12-06T05:46:40Z\""));
         assert!(json.contains("{\"name\": \"pid\", \"description\": \"Process ID\"}"));

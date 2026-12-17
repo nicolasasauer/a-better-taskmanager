@@ -46,7 +46,7 @@ void main() {
     test('names the content and the moment', () {
       expect(
         exportFileName(ExportContent.processes, ExportFormat.csv, now: now),
-        'afterlag-processes-2026-12-10_1432.csv',
+        'glasstask-processes-2026-12-10_1432.csv',
       );
     });
 
@@ -58,7 +58,7 @@ void main() {
           now: now,
           from: now.subtract(const Duration(hours: 1)),
         ),
-        'afterlag-system-history-2026-12-10_1332-1432.json',
+        'glasstask-system-history-2026-12-10_1332-1432.json',
       );
       expect(
         exportFileName(
@@ -67,7 +67,7 @@ void main() {
           now: now,
           from: DateTime(2026, 12, 3, 9, 5),
         ),
-        'afterlag-process-history-2026-12-03_0905-2026-12-10_1432.csv',
+        'glasstask-process-history-2026-12-03_0905-2026-12-10_1432.csv',
       );
     });
   });
@@ -120,7 +120,7 @@ void main() {
       await open(tester);
       await tester.tap(find.byKey(const Key('export-save')));
       await tester.pumpAndSettle();
-      expect(suggested, ['afterlag-processes-2026-12-10_1432.csv']);
+      expect(suggested, ['glasstask-processes-2026-12-10_1432.csv']);
       // The extension is added when the dialog's name lacks it.
       expect(exporter.calls, ['processes /home/me/out.csv csv (1, 2, 3)']);
       expect(find.text('Exported 3 rows to out.csv.'), findsOneWidget);

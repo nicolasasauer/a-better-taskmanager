@@ -47,7 +47,7 @@ void main() {
     // The visible processes barely move; the load is in protected ones.
     final quiet = [
       process(1, 'init'),
-      process(5, 'afterlag.exe', cpu: 2.3),
+      process(5, 'glasstask.exe', cpu: 2.3),
       process(6, 'code.exe', cpu: 1),
     ];
     final d = EventDetector()..add(0, quiet, cpuPercent: 5);

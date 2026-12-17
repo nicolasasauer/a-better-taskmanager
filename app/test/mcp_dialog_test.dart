@@ -182,7 +182,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('mcp-copy-code')));
     await tester.pump();
-    expect(copied.last, 'claude mcp add afterlag -- "$path"');
+    expect(copied.last, 'claude mcp add glasstask -- "$path"');
     await tester.pump(const Duration(seconds: 3));
   });
 

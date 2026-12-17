@@ -127,7 +127,8 @@ mod tests {
 
     #[test]
     fn writes_the_process_list_to_a_file() {
-        let path = std::env::temp_dir().join(format!("afterlag-export-{}.csv", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("glasstask-export-{}.csv", std::process::id()));
         let path_text = path.to_string_lossy().into_owned();
         let rows = export_processes(
             path_text.clone(),

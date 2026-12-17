@@ -24,10 +24,10 @@
 param(
   [double]$Minutes = 10,
   [int]$IntervalSeconds = 5,
-  [string]$Csv = "afterlag-footprint.csv",
+  [string]$Csv = "glasstask-footprint.csv",
   # Program names without ".exe": the app (new and old name), the
   # background service and the MCP server.
-  [string[]]$Names = @("afterlag", "a_better_taskmanager", "tm-agent", "tm-mcp")
+  [string[]]$Names = @("glasstask", "afterlag", "a_better_taskmanager", "tm-agent", "tm-mcp")
 )
 
 $ErrorActionPreference = "Stop"

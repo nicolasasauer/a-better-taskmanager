@@ -82,7 +82,7 @@ void main() {
         sample(
           t: t,
           processes: [
-            process(pid, 'afterlag', cpu: t < 30000 ? 1 : 3, memory: 90 << 20),
+            process(pid, 'glasstask', cpu: t < 30000 ? 1 : 3, memory: 90 << 20),
             process(77, 'tm-agent.exe', cpu: 0.2, memory: 5 << 20, write: 2048),
           ],
         ),

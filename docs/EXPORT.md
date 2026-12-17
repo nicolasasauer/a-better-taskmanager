@@ -8,9 +8,9 @@ Three tables can be exported:
 
 | Content | What it is | Default file name |
 |---|---|---|
-| **Process list (now)** | Every running process at the moment of the export, in the list's sort order. Optionally only the processes the current search shows. | `afterlag-processes-2026-12-10_1432.csv` |
-| **System history** | System totals over a time range (last 15 minutes … 7 days, or everything recorded): CPU, memory, swap, paging, disk, network, GPU – each as the average and the peak of a span. | `afterlag-system-history-2026-12-10_1332-1432.csv` |
-| **Process history** | The processes stored for every recorded moment of a time range. | `afterlag-process-history-2026-12-03_1432-2026-12-10_1432.json` |
+| **Process list (now)** | Every running process at the moment of the export, in the list's sort order. Optionally only the processes the current search shows. | `glasstask-processes-2026-12-10_1432.csv` |
+| **System history** | System totals over a time range (last 15 minutes … 7 days, or everything recorded): CPU, memory, swap, paging, disk, network, GPU – each as the average and the peak of a span. | `glasstask-system-history-2026-12-10_1332-1432.csv` |
+| **Process history** | The processes stored for every recorded moment of a time range. | `glasstask-process-history-2026-12-03_1432-2026-12-10_1432.json` |
 
 File names use local time; the times *inside* the files are UTC.
 
@@ -25,7 +25,7 @@ File names use local time; the times *inside* the files are UTC.
 
   ```json
   {
-    "format": "afterlag-export",
+    "format": "glasstask-export",
     "version": 1,
     "kind": "system_history",
     "exported_at_utc": "2026-12-10T14:32:05Z",
@@ -37,6 +37,7 @@ File names use local time; the times *inside* the files are UTC.
   ```
 
   `kind` is `processes`, `system_history` or `process_history`; the range fields exist for the histories only.
+  Files written before the rename to Glasstask say `afterlag-export`; the layout is the same.
   Unknown values are `null`. `columns` repeats the descriptions below, so a file explains itself.
 
 Fractions (percentages) have at most two decimals; byte counts and rates are whole numbers.

@@ -17,9 +17,9 @@ tm-mcp – MCP server of Glasstask (read-only)
 Started by an AI assistant, not by hand. Add it to the assistant's MCP
 configuration, for example for Claude Desktop:
 
-  \"mcpServers\": { \"afterlag\": { \"command\": \"<path to tm-mcp>\" } }
+  \"mcpServers\": { \"glasstask\": { \"command\": \"<path to tm-mcp>\" } }
 
-or for Claude Code:  claude mcp add afterlag -- <path to tm-mcp>
+or for Claude Code:  claude mcp add glasstask -- <path to tm-mcp>
 
 Which tools it offers is chosen in the app: Settings → AI assistants.
 

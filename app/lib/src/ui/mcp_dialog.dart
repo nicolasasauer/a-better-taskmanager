@@ -314,7 +314,7 @@ class _McpDialogState extends State<McpDialog> {
                       'desktop',
                       const JsonEncoder.withIndent('  ').convert({
                         'mcpServers': {
-                          'afterlag': {'command': server},
+                          'glasstask': {'command': server},
                         },
                       }),
                     ),
@@ -324,7 +324,7 @@ class _McpDialogState extends State<McpDialog> {
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: Space.iconGap),
-                    snippet('code', 'claude mcp add afterlag -- "$server"'),
+                    snippet('code', 'claude mcp add glasstask -- "$server"'),
                   ],
                 ],
               ),

@@ -3818,7 +3818,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String networkAppsUnavailable(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
-      'windows': 'Traffic per app needs administrator rights: start Afterlag as administrator, or install the background service in the settings.',
+      'windows': 'Traffic per app needs administrator rights: start GlassTask as administrator, or install the background service in the settings.',
       'linux': 'Traffic per app isn\'t available: this system doesn\'t share its socket statistics.',
       'other': 'Traffic per app isn\'t available on this system yet.',
     });
@@ -3827,7 +3827,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get capReasonAdminOrService =>
-      'Windows reports it only to programs with administrator rights: start Afterlag as administrator, or install the background service, which counts it for the app.';
+      'Windows reports it only to programs with administrator rights: start GlassTask as administrator, or install the background service, which counts it for the app.';
 
   @override
   String get capReasonTcpOnly =>

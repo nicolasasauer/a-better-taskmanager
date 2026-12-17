@@ -119,6 +119,8 @@ fn is_own_process(_pid: u32) -> bool {
 
 /// File in the service's data folder with its latest reading.
 const LIVE_FILE: &str = "process-network.live";
+/// Kept from before the rename to GlassTask: a service installed by an older
+/// version writes it, and an app that updates first must still read it.
 const LIVE_HEADER: &str = "afterlag-process-network 1";
 
 /// Writes `reading`, taken at `timestamp_ms`, for the app to pick up (the
@@ -565,8 +567,8 @@ mod imp {
         let program = std::env::current_exe()
             .ok()
             .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
-            .unwrap_or_else(|| "afterlag".into());
-        format!("Afterlag network ({program})")
+            .unwrap_or_else(|| "glasstask".into());
+        format!("GlassTask network ({program})")
             .encode_utf16()
             .chain(Some(0))
             .collect()

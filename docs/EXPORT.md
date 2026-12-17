@@ -118,7 +118,7 @@ A cell is empty where that line has no value at that moment: process lists come 
 totals several times a second. In a stored span (1 h, 24 h, 7 days) each line has an average and a peak column
 (`cpu_avg_percent`, `cpu_max_percent`), read again from the history at full resolution rather than the chart's
 roughly one point per pixel. The JSON file says which chart in `"chart"`. Default file name:
-`afterlag-chart-disk-active-2026-12-10_1427-1432.csv`.
+`glasstask-chart-disk-active-2026-12-10_1427-1432.csv`.
 
 ## Everything stored
 

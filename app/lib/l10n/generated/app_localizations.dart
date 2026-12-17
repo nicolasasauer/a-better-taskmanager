@@ -5743,13 +5743,13 @@ abstract class AppLocalizations {
   /// No description provided for @networkAppsUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'{os, select, windows{Traffic per app needs administrator rights: start Afterlag as administrator, or install the background service in the settings.} linux{Traffic per app isn\'t available: this system doesn\'t share its socket statistics.} other{Traffic per app isn\'t available on this system yet.}}'**
+  /// **'{os, select, windows{Traffic per app needs administrator rights: start GlassTask as administrator, or install the background service in the settings.} linux{Traffic per app isn\'t available: this system doesn\'t share its socket statistics.} other{Traffic per app isn\'t available on this system yet.}}'**
   String networkAppsUnavailable(String os);
 
   /// No description provided for @capReasonAdminOrService.
   ///
   /// In en, this message translates to:
-  /// **'Windows reports it only to programs with administrator rights: start Afterlag as administrator, or install the background service, which counts it for the app.'**
+  /// **'Windows reports it only to programs with administrator rights: start GlassTask as administrator, or install the background service, which counts it for the app.'**
   String get capReasonAdminOrService;
 
   /// No description provided for @capReasonTcpOnly.

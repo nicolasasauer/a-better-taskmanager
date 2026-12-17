@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sysinfo::{
@@ -8,6 +9,7 @@ use sysinfo::{
 
 use crate::nt_process::NtProcess;
 use crate::process::is_listed;
+use crate::process_net::{NetCoverage, ProcessNetReader};
 use crate::{
     CpuSnapshot, DriveReader, GpuReader, MemorySnapshot, NetworkReader, PagingReader,
     ProcessSnapshot, SensorReader, SystemSnapshot,
@@ -45,6 +47,12 @@ pub struct Collector {
     /// The kernel's boot time when [`Collector::system`] was created, which
     /// sysinfo keeps for its start times (see [`shift_start`]).
     boot_time_s: u64,
+    /// Network traffic per process, where these rights allow it.
+    process_net: Option<ProcessNetReader>,
+    /// The background service's data folder, whose readings of the traffic
+    /// per process are used where [`Collector::process_net`] can't count
+    /// every process (see [`Collector::use_service_network`]).
+    service_net: Option<PathBuf>,
 }
 
 impl Collector {
@@ -70,6 +78,8 @@ impl Collector {
             nt_before: HashMap::new(),
             cpu_before: HashMap::new(),
             boot_time_s: System::boot_time().unwrap_or(0),
+            process_net: ProcessNetReader::new(),
+            service_net: None,
         })
     }
 
@@ -82,6 +92,21 @@ impl Collector {
         self.process_interval = interval;
     }
 
+    /// Takes the traffic per process from the background service whose
+    /// data folder is `data`, while it runs and this program can't count
+    /// every process itself (without administrator or root rights).
+    pub fn use_service_network(&mut self, data: Option<PathBuf>) {
+        self.service_net = data;
+    }
+
+    /// Whether this program counts the network traffic of every process
+    /// itself.
+    pub fn counts_all_network(&self) -> bool {
+        self.process_net
+            .as_ref()
+            .is_some_and(|r| r.coverage() == NetCoverage::All)
+    }
+
     pub fn sample(&mut self) -> SystemSnapshot {
         self.system.refresh_cpu_usage();
         self.system.refresh_memory();
@@ -92,6 +117,9 @@ impl Collector {
             self.process_due = due;
         }
         let mut processes = processes_due.then(|| self.refresh_processes());
+        if let Some(list) = &mut processes {
+            self.apply_network(list);
+        }
         let gpu = processes_due.then(|| self.gpus.read());
         if let (Some(list), Some(gpu)) = (&mut processes, &gpu) {
             apply_gpu(list, gpu);
@@ -141,6 +169,32 @@ impl Collector {
             networks,
             gpus: gpu.map(|g| g.gpus),
             sensors,
+        }
+    }
+
+    /// Fills in each process's network traffic: counted here where these
+    /// rights allow it for every process, else the background service's
+    /// reading while it runs, else counted here for the processes that can
+    /// be looked into (Linux: the user's own).
+    fn apply_network(&mut self, list: &mut [ProcessSnapshot]) {
+        let own = self.process_net.as_mut().map(|r| r.read());
+        let service = match &self.service_net {
+            Some(dir) if !self.counts_all_network() => {
+                crate::process_net::read_live(dir, now_ms(), SERVICE_NET_MAX_AGE_MS)
+            }
+            _ => None,
+        };
+        let reader = self.process_net.as_ref();
+        for p in list.iter_mut() {
+            let value = match (&service, &own, reader) {
+                (Some(s), ..) => Some(s.per_pid.get(&p.pid).copied().unwrap_or_default()),
+                (None, Some(own), Some(r)) if r.covers(p.pid) => {
+                    Some(own.per_pid.get(&p.pid).copied().unwrap_or_default())
+                }
+                _ => None,
+            };
+            p.net_received_bytes_per_sec = value.map(|v| v.0);
+            p.net_sent_bytes_per_sec = value.map(|v| v.1);
         }
     }
 
@@ -210,6 +264,10 @@ impl Collector {
         list
     }
 }
+
+/// How old the background service's reading of the traffic per process
+/// may be (it writes one a second).
+const SERVICE_NET_MAX_AGE_MS: u64 = 3000;
 
 /// Whether a process refresh is due `now`, given when the last one was due
 /// (`last_due`): the time it is counted as due, or `None` if it isn't.
@@ -468,6 +526,8 @@ mod tests {
             gpu_percent: None,
             start_time_s: 0,
             swap_bytes: None,
+            net_received_bytes_per_sec: None,
+            net_sent_bytes_per_sec: None,
         };
         let card = |engines: Vec<GpuEngine>| GpuSnapshot {
             id: "0000:01:00.0".into(),

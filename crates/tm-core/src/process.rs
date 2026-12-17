@@ -24,6 +24,10 @@ pub struct ProcessSnapshot {
     /// Memory of the process that is not in RAM, in bytes; `None` if
     /// unknown (see [`swapped_bytes`]).
     pub swap_bytes: Option<u64>,
+    /// Network traffic of the process, bytes per second; `None` where it
+    /// isn't known (see [`crate::process_net`]).
+    pub net_received_bytes_per_sec: Option<u64>,
+    pub net_sent_bytes_per_sec: Option<u64>,
 }
 
 impl ProcessSnapshot {
@@ -51,6 +55,8 @@ impl ProcessSnapshot {
             start_time_s: p.start_time(),
             // Filled in by the collector.
             swap_bytes: None,
+            net_received_bytes_per_sec: None,
+            net_sent_bytes_per_sec: None,
         }
     }
 }

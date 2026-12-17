@@ -1686,6 +1686,101 @@ void main() {
     expect(find.text('GPU-Auslastung (pro Engine)'), findsNothing);
   });
 
+  testWidgets('the network chart stacks each app\'s download and upload '
+      'and adds up the span', (tester) async {
+    final settings = AppSettings.inMemory();
+    await tester.pumpWidget(shell(settings: settings));
+    for (var t = 1000; t <= 5000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          networks: [
+            adapter('Ethernet', down: 5 << 20, up: 200 << 10),
+            adapter('WLAN'),
+          ],
+          processes: [
+            process(1, 'chrome', down: 1 << 20, up: 100 << 10),
+            process(2, 'steam', down: 4 << 20, up: 0),
+            process(3, 'idle', down: 0, up: 0),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+    await _open(tester, 'stat-network');
+    final chart = tester.widget<LiveAreaChart>(
+      find.descendant(
+        of: find.byKey(const Key('chart-network')),
+        matching: find.byType(LiveAreaChart),
+      ),
+    );
+    // Download above the zero line, upload below, with the same apps.
+    expect(chart.stack!.source.names, containsAll(['chrome', 'steam']));
+    expect(chart.stack!.tops.last.last, 5 << 20);
+    expect(chart.mirrorStack!.below, isTrue);
+    expect(chart.mirrorStack!.tops.last.last, -(100 << 10));
+    // The adapters stay as lines over the apps, without their faint sum.
+    expect(chart.lines.where((l) => l.background), isEmpty);
+    expect(chart.lines.where((l) => l.fill), isEmpty);
+
+    // What each app moved in the span shown, the most first.
+    final totals = find.byKey(const Key('network-totals'));
+    await tester.scrollUntilVisible(totals, 300, scrollable: _page);
+    Finder inTotals(String text) =>
+        find.descendant(of: totals, matching: find.text(text));
+    expect(inTotals('steam'), findsOneWidget);
+    expect(inTotals('20.0 MB'), findsOneWidget, reason: '5 s of 4 MB/s');
+    expect(inTotals('500.0 KB'), findsOneWidget, reason: "chrome's upload");
+    expect(
+      tester.getTopLeft(inTotals('steam')).dy,
+      lessThan(tester.getTopLeft(inTotals('chrome')).dy),
+    );
+    expect(inTotals('All adapters'), findsOneWidget);
+    expect(inTotals('25.0 MB'), findsOneWidget, reason: 'all adapters');
+
+    // Pointing at the chart lists each app's rates at that moment.
+    final net = tester.getRect(find.byKey(const Key('chart-network')));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(Offset(net.right - 30, net.center.dy));
+    await tester.pumpAndSettle();
+    final apps = find.byKey(const Key('chart-tooltip-network-apps'));
+    expect(apps, findsOneWidget);
+    Finder inApps(String text) =>
+        find.descendant(of: apps, matching: find.text(text));
+    expect(inApps('steam'), findsOneWidget);
+    expect(inApps('↓ 4.0 MB/s'), findsOneWidget);
+    expect(inApps('↑ 100.0 KB/s'), findsOneWidget);
+    expect(inApps('idle'), findsNothing, reason: 'idle apps are left out');
+  });
+
+  testWidgets('without the traffic per app, the network card says why', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell(settings: AppSettings.inMemory()));
+    stream.add(
+      sample(
+        t: 1000,
+        networks: [adapter('Ethernet', down: 5 << 20, up: 200 << 10)],
+        processes: [process(1, 'chrome')],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _open(tester, 'stat-network');
+    final hint = find.byKey(const Key('network-totals-unavailable'));
+    await tester.scrollUntilVisible(hint, 300, scrollable: _page);
+    expect(hint, findsOneWidget);
+    final chart = tester.widget<LiveAreaChart>(
+      find.descendant(
+        of: find.byKey(const Key('chart-network')),
+        matching: find.byType(LiveAreaChart),
+      ),
+    );
+    expect(chart.stack, isNull);
+  });
+
   testWidgets('hides drive and network charts when there are none', (
     tester,
   ) async {

@@ -17,6 +17,8 @@ ProcessSample process(
   int? parent,
   int start = 0,
   int? swap,
+  int? down,
+  int? up,
 }) => ProcessSample(
   pid: pid,
   parentPid: parent,
@@ -29,6 +31,8 @@ ProcessSample process(
   gpuPercent: gpu,
   startTimeS: start,
   swapBytes: swap,
+  netReceivedBytesPerSec: down ?? (up == null ? null : 0),
+  netSentBytesPerSec: up ?? (down == null ? null : 0),
 );
 
 SystemSample sample({

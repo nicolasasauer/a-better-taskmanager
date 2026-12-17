@@ -13,6 +13,9 @@ enum ProcessColumn {
   diskWrite(ProcessSortKey.diskWrite, 112),
   swap(ProcessSortKey.swap, 112),
   gpu(ProcessSortKey.gpu, 80),
+  network(ProcessSortKey.network, 112),
+  netReceived(ProcessSortKey.netReceived, 112),
+  netSent(ProcessSortKey.netSent, 112),
   started(ProcessSortKey.started, 104);
 
   const ProcessColumn(this.sortKey, this.width);
@@ -50,13 +53,22 @@ class ColumnLayout {
       ProcessColumn.cpu,
       ProcessColumn.memory,
       ProcessColumn.disk,
+      ProcessColumn.network,
       ProcessColumn.swap,
       ProcessColumn.gpu,
       ProcessColumn.diskRead,
       ProcessColumn.diskWrite,
+      ProcessColumn.netReceived,
+      ProcessColumn.netSent,
       ProcessColumn.started,
     ],
-    {ProcessColumn.diskRead, ProcessColumn.diskWrite, ProcessColumn.started},
+    {
+      ProcessColumn.diskRead,
+      ProcessColumn.diskWrite,
+      ProcessColumn.netReceived,
+      ProcessColumn.netSent,
+      ProcessColumn.started,
+    },
   );
 
   /// Reads a stored layout; `null` or garbage gives [defaults].

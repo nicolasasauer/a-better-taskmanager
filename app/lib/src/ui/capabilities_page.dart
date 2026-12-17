@@ -499,4 +499,7 @@ String? _reason(AppLocalizations l10n, CapabilityReason r, String os) =>
       CapabilityReason.needsElevatedService =>
         l10n.capReasonNeedsElevatedService,
       CapabilityReason.thermalZonesOnly => l10n.capReasonThermalZonesOnly,
+      CapabilityReason.adminOrService => l10n.capReasonAdminOrService,
+      CapabilityReason.tcpOnly => l10n.capReasonTcpOnly,
+      CapabilityReason.ownProcessesTcpOnly => l10n.capReasonOwnProcessesTcpOnly,
     };

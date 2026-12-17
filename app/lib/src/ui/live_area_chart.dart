@@ -67,6 +67,7 @@ class LiveAreaChart extends StatefulWidget {
     this.lines = const [],
     this.focus,
     this.stack,
+    this.mirrorStack,
     this.onHoverApp,
     this.newest,
     this.newestTick,
@@ -191,6 +192,10 @@ class LiveAreaChart extends StatefulWidget {
   /// drawn as a line only: the total, which the apps can stay below).
   final ChartStack? stack;
 
+  /// A second stack below the zero line of a [mirrored] chart (made with
+  /// a negative scale), e.g. the apps' upload under their download.
+  final ChartStack? mirrorStack;
+
   /// Called with the app whose area is under the pointer when it changes,
   /// and with `null` over "Other", outside the areas or when the pointer
   /// leaves, so all charts can highlight it.
@@ -286,11 +291,13 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
     if (before != after) setState(() {});
     if (x == null) _tooltip = null;
     final stack = widget.stack;
-    _reportApp(
-      x == null || y == null || stack == null
-          ? null
-          : stack.appAt(geometry.msFor(x), geometry.valueFor(y)),
-    );
+    final below = widget.mirrorStack;
+    String? appAt(double x, double y) {
+      final ms = geometry.msFor(x), value = geometry.valueFor(y);
+      return stack?.appAt(ms, value) ?? below?.appAt(ms, value);
+    }
+
+    _reportApp(x == null || y == null ? null : appAt(x, y));
     final i = x == null ? null : geometry.indexAt(x, points);
     final ms = i == null ? null : points[i].timestampMs;
     if (ms == _hoverMs) return;
@@ -376,7 +383,15 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                 0.0,
                 (m, p) => p.value.isNaN ? m : math.max(m, p.value.abs()),
               ),
-              stack?.highest(endMs - widget.window.inMilliseconds, endMs) ?? 0,
+              math.max(
+                stack?.highest(endMs - widget.window.inMilliseconds, endMs) ??
+                    0,
+                widget.mirrorStack?.highest(
+                      endMs - widget.window.inMilliseconds,
+                      endMs,
+                    ) ??
+                    0,
+              ),
             ),
           )
         : 100.0;
@@ -543,6 +558,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                         lines: lines,
                         focus: focus,
                         stack: stack,
+                        mirrorStack: widget.mirrorStack,
                         geometry: geometry,
                         lineStyle: widget.lineStyle,
                         color: widget.color,
@@ -756,6 +772,7 @@ class _AreaChartPainter extends CustomPainter {
     required this.lines,
     required this.focus,
     required this.stack,
+    this.mirrorStack,
     required this.geometry,
     required this.lineStyle,
     required this.color,
@@ -781,6 +798,7 @@ class _AreaChartPainter extends CustomPainter {
   final List<ChartLine> lines;
   final ChartLine? focus;
   final ChartStack? stack;
+  final ChartStack? mirrorStack;
   final _ChartGeometry geometry;
   final ChartLineStyle lineStyle;
   final Color color;
@@ -925,7 +943,8 @@ class _AreaChartPainter extends CustomPainter {
       );
     }
 
-    _paintStack(canvas);
+    _paintStack(canvas, stack);
+    _paintStack(canvas, mirrorStack);
     if (lines.isNotEmpty) {
       _paintLines(canvas);
       _paintFocus(canvas);
@@ -1020,8 +1039,7 @@ class _AreaChartPainter extends CustomPainter {
   /// The apps' areas, stacked bottom up, each with a thin edge on top so
   /// neighbours stay apart without colour alone. With an app highlighted,
   /// its area is strong and the others step back.
-  void _paintStack(Canvas canvas) {
-    final stack = this.stack;
+  void _paintStack(Canvas canvas, ChartStack? stack) {
     if (stack == null || stack.isEmpty) return;
     final plot = geometry.plot;
     final (start, end) = stack.visible(
@@ -1238,6 +1256,7 @@ class _AreaChartPainter extends CustomPainter {
       !listEquals(old.lines, lines) ||
       old.focus != focus ||
       old.stack != stack ||
+      old.mirrorStack != mirrorStack ||
       old.hoverIndex != hoverIndex ||
       old.markNewest != markNewest ||
       old.hoverMarkerX != hoverMarkerX ||
@@ -1829,6 +1848,7 @@ class ChartStack {
     this.tops,
     this.highlighted,
     this.tolerance,
+    this.below,
   );
 
   /// [stack] scaled by [scale] into chart units, each app in its fixed
@@ -1861,6 +1881,7 @@ class ChartStack {
       tops,
       highlighted?.toLowerCase(),
       tolerance,
+      scale < 0,
     );
   }
 
@@ -1882,6 +1903,9 @@ class ChartStack {
   /// How far (in milliseconds) a moment of the stack may lie from a
   /// pointed-at time to count for it.
   final int tolerance;
+
+  /// The stack grows down from the zero line (a negative scale).
+  final bool below;
 
   bool get isEmpty => timestampsMs.isEmpty;
 
@@ -1918,13 +1942,14 @@ class ChartStack {
     );
   }
 
-  /// The top of the stack's highest moment from [fromMs] to [toMs].
+  /// How far the stack reaches from zero at its highest moment from
+  /// [fromMs] to [toMs] (down, for a stack below the zero line).
   double highest(int fromMs, int toMs) {
     if (tops.isEmpty) return 0;
     final (start, end) = visible(fromMs, toMs);
     var max = 0.0;
     for (var j = start; j < end; j++) {
-      max = math.max(max, tops.last[j]);
+      max = math.max(max, tops.last[j].abs());
     }
     return max;
   }
@@ -1933,9 +1958,9 @@ class ChartStack {
   /// `null` over "Other", above the stack or without a moment near.
   String? appAt(int atMs, double value) {
     final i = source.indexAt(atMs, tolerance: tolerance);
-    if (i == null || value < 0) return null;
+    if (i == null || value == 0 || (value < 0) != below) return null;
     for (var layer = 0; layer < tops.length; layer++) {
-      if (value <= tops[layer][i]) return apps[layer];
+      if (value.abs() <= tops[layer][i].abs()) return apps[layer];
     }
     return null;
   }

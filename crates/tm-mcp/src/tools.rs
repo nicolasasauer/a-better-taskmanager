@@ -40,6 +40,7 @@ impl Context {
         if self.collector.is_none() {
             let mut c = Collector::new().map_err(|e| format!("cannot read the system: {e}"))?;
             c.set_process_interval(Duration::ZERO);
+            c.use_service_network(Some(tm_core::agent::data_dir()));
             self.collector = Some(c);
         }
         let collector = self.collector.as_mut().expect("just created");
@@ -152,7 +153,7 @@ pub fn definitions() -> Vec<Value> {
             json!({"type": "object", "required": ["minutes_ago"], "properties": {
                 "minutes_ago": {"type": "number", "minimum": 0,
                                 "description": "How many minutes ago the moment was."},
-                "sort_by": {"type": "string", "enum": ["cpu", "memory", "disk", "gpu"], "default": "cpu"},
+                "sort_by": {"type": "string", "enum": ["cpu", "memory", "disk", "gpu", "network"], "default": "cpu"},
                 "limit": limit(10, 100),
             }}),
         ),
@@ -454,6 +455,8 @@ fn list_processes(args: &Value, ctx: &mut Context) -> Result<Value, String> {
             m.insert("disk_write_kib_per_s".into(), json!(kib(p.disk_write_bytes_per_sec)));
             put(&mut m, "gpu_percent", p.gpu_percent.map(r1));
             put(&mut m, NOT_IN_RAM, p.swap_bytes.map(mib));
+            put(&mut m, "network_received_kib_per_s", p.net_received_bytes_per_sec.map(kib));
+            put(&mut m, "network_sent_kib_per_s", p.net_sent_bytes_per_sec.map(kib));
             put(&mut m, "parent_pid", p.parent_pid);
             put(&mut m, "program", p.exe_path.clone());
             put(&mut m, "started", started(p.start_time_s));
@@ -646,6 +649,7 @@ fn processes_at(args: &Value, ctx: &Context, settings: &McpSettings) -> Result<V
             "memory" => p.memory as f64,
             "disk" => p.disk as f64,
             "gpu" => f64::from(p.gpu.unwrap_or(0.0)),
+            "network" => (p.net_rx.unwrap_or(0) + p.net_tx.unwrap_or(0)) as f64,
             _ => f64::from(p.cpu),
         };
         list.sort_by(|a, b| key(b).total_cmp(&key(a)));
@@ -661,6 +665,8 @@ fn processes_at(args: &Value, ctx: &Context, settings: &McpSettings) -> Result<V
                 m.insert("disk_kib_per_s".into(), json!(kib(p.disk)));
                 put(&mut m, "gpu_percent", p.gpu.map(r1));
                 put(&mut m, NOT_IN_RAM, p.swap.map(mib));
+                put(&mut m, "network_received_kib_per_s", p.net_rx.map(kib));
+                put(&mut m, "network_sent_kib_per_s", p.net_tx.map(kib));
                 mark_own(&mut m, &p.name);
                 Value::Object(m)
             }).collect::<Vec<_>>(),
@@ -1059,6 +1065,8 @@ mod tests {
             gpu_percent: None,
             start_time_s: 0,
             swap_bytes: None,
+            net_received_bytes_per_sec: None,
+            net_sent_bytes_per_sec: None,
         };
         assert!((unattributed_cpu(62.9, &[p(0.2), p(0.1)]) - 62.6).abs() < 1e-3);
         assert_eq!(unattributed_cpu(5.0, &[p(4.0), p(3.0)]), 0.0);

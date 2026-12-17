@@ -170,6 +170,9 @@ pub struct ProcessRecord {
     pub gpu: Option<f32>,
     /// Bytes not in RAM (see [`ProcessSnapshot::swap_bytes`]).
     pub swap: Option<u64>,
+    /// Network bytes received and sent per second; `None` where unknown.
+    pub net_rx: Option<u64>,
+    pub net_tx: Option<u64>,
 }
 
 impl Record {
@@ -345,6 +348,13 @@ fn busiest(list: &[ProcessSnapshot]) -> Vec<ProcessRecord> {
         TOP_GPU_PER_LIST,
     );
     add_top(&|p| p.swap_bytes.unwrap_or(0) as f64, TOP_PER_LIST);
+    add_top(
+        &|p| {
+            (p.net_received_bytes_per_sec.unwrap_or(0) + p.net_sent_bytes_per_sec.unwrap_or(0))
+                as f64
+        },
+        TOP_PER_LIST,
+    );
     chosen
         .into_iter()
         .map(|p| ProcessRecord {
@@ -355,6 +365,8 @@ fn busiest(list: &[ProcessSnapshot]) -> Vec<ProcessRecord> {
             disk: disk(p),
             gpu: p.gpu_percent,
             swap: p.swap_bytes,
+            net_rx: p.net_received_bytes_per_sec,
+            net_tx: p.net_sent_bytes_per_sec,
         })
         .collect()
 }
@@ -427,6 +439,10 @@ pub struct StoredProcess {
     pub gpu: Option<f32>,
     /// `None` where unknown, also in history written before it was stored.
     pub swap: Option<u64>,
+    /// Network bytes received and sent per second (averaged over a
+    /// minute); `None` where unknown or written before they were stored.
+    pub net_rx: Option<u64>,
+    pub net_tx: Option<u64>,
 }
 
 /// The processes stored for one moment (see
@@ -453,6 +469,10 @@ pub enum AppMetric {
     Gpu,
     /// Bytes not in RAM.
     Swap,
+    /// Network bytes received per second.
+    NetReceived,
+    /// Network bytes sent per second.
+    NetSent,
 }
 
 /// The apps (processes added up by program name, case-insensitively) over
@@ -658,8 +678,10 @@ const BUCKET_POINTS: &str = "
            AVG(gpu_avg), MAX(gpu_max)
     FROM samples_min WHERE ts >= ?2 AND ts < ?3 GROUP BY 1 ORDER BY 1";
 
-/// Tables that gained the `swap` column after the first release.
-const SWAP_TABLES: [&str; 2] = ["processes", "processes_min"];
+/// Tables that gained columns after the first release.
+const PROCESS_TABLES: [&str; 2] = ["processes", "processes_min"];
+/// The columns they gained, in order.
+const ADDED_COLUMNS: [&str; 3] = ["swap", "net_rx", "net_tx"];
 
 /// Whether `table` has a column named `column`.
 fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool> {
@@ -681,6 +703,8 @@ pub struct HistoryStore {
     /// The process tables have the `swap` column. A read-only database
     /// written by an older version may not.
     has_swap: bool,
+    /// The process tables have the `net_rx` and `net_tx` columns.
+    has_net: bool,
     /// The per-device tables exist (an older read-only database may lack
     /// them).
     has_devices: bool,
@@ -764,6 +788,7 @@ impl HistoryStore {
             Err(e) => return Err(e),
         };
         let has_swap = has_column(&conn, "processes", "swap")?;
+        let has_net = has_column(&conn, "processes", "net_rx")?;
         let has_devices = conn.query_row(
             "SELECT COUNT(*) FROM sqlite_master WHERE name = 'device_samples'",
             [],
@@ -774,6 +799,7 @@ impl HistoryStore {
             path: Some(path),
             retention: Retention::default(),
             has_swap,
+            has_net,
             has_devices,
         })
     }
@@ -795,9 +821,13 @@ impl HistoryStore {
         // Keep the write-ahead log from staying large after a burst.
         conn.execute_batch("PRAGMA synchronous = NORMAL; PRAGMA journal_size_limit = 4194304;")?;
         conn.execute_batch(SCHEMA)?;
-        for table in SWAP_TABLES {
-            if !has_column(&conn, table, "swap")? {
-                conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN swap INTEGER"))?;
+        for table in PROCESS_TABLES {
+            for column in ADDED_COLUMNS {
+                if !has_column(&conn, table, column)? {
+                    conn.execute_batch(&format!(
+                        "ALTER TABLE {table} ADD COLUMN {column} INTEGER"
+                    ))?;
+                }
             }
         }
         Ok(Self {
@@ -805,6 +835,7 @@ impl HistoryStore {
             path,
             retention,
             has_swap: true,
+            has_net: true,
             has_devices: true,
         })
     }
@@ -826,8 +857,8 @@ impl HistoryStore {
                 "INSERT OR REPLACE INTO samples VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             )?;
             let mut process = tx.prepare_cached(
-                "INSERT INTO processes (ts, pid, name, cpu, mem, disk, gpu, swap)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT INTO processes (ts, pid, name, cpu, mem, disk, gpu, swap, net_rx, net_tx)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             )?;
             let mut device =
                 tx.prepare_cached("INSERT INTO device_samples VALUES (?1, ?2, ?3, ?4)")?;
@@ -873,6 +904,8 @@ impl HistoryStore {
                         i64_of(p.disk),
                         p.gpu,
                         p.swap.map(i64_of),
+                        p.net_rx.map(i64_of),
+                        p.net_tx.map(i64_of),
                     ])?;
                 }
             }
@@ -1181,6 +1214,9 @@ impl HistoryStore {
                 AppMetric::Gpu => "gpu",
                 AppMetric::Swap if self.has_swap => "swap",
                 AppMetric::Swap => "NULL",
+                AppMetric::NetReceived if self.has_net => "net_rx",
+                AppMetric::NetSent if self.has_net => "net_tx",
+                AppMetric::NetReceived | AppMetric::NetSent => "NULL",
             })
             .collect::<Vec<_>>()
             .join(", ");
@@ -1289,8 +1325,9 @@ impl HistoryStore {
             }
         };
         let swap = if self.has_swap { "swap" } else { "NULL" };
+        let net = self.net_columns();
         let mut stmt = self.conn.prepare_cached(&format!(
-            "SELECT pid, name, cpu, mem, disk, gpu, {swap} FROM {table}
+            "SELECT pid, name, cpu, mem, disk, gpu, {swap}, {net} FROM {table}
              WHERE ts = ?1 ORDER BY cpu DESC"
         ))?;
         let rows = stmt.query_map([at], |r| {
@@ -1302,6 +1339,8 @@ impl HistoryStore {
                 disk: u64_of(r.get(4)?),
                 gpu: r.get::<_, Option<f64>>(5)?.map(|v| v as f32),
                 swap: r.get::<_, Option<i64>>(6)?.map(u64_of),
+                net_rx: r.get::<_, Option<i64>>(7)?.map(u64_of),
+                net_tx: r.get::<_, Option<i64>>(8)?.map(u64_of),
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -1326,10 +1365,11 @@ impl HistoryStore {
             None => to + 1,
         };
         let swap = if self.has_swap { "swap" } else { "NULL" };
+        let net = self.net_columns();
         let mut out: Vec<ProcessesAt> = Vec::new();
         let mut read = |table: &str, minute: bool, lower: i64, upper: i64| -> Result<()> {
             let mut stmt = self.conn.prepare_cached(&format!(
-                "SELECT ts, pid, name, cpu, mem, disk, gpu, {swap} FROM {table}
+                "SELECT ts, pid, name, cpu, mem, disk, gpu, {swap}, {net} FROM {table}
                  WHERE ts >= ?1 AND ts < ?2 ORDER BY ts, cpu DESC, pid"
             ))?;
             let mut rows = stmt.query([lower, upper])?;
@@ -1343,6 +1383,8 @@ impl HistoryStore {
                     disk: u64_of(r.get(5)?),
                     gpu: r.get::<_, Option<f64>>(6)?.map(|v| v as f32),
                     swap: r.get::<_, Option<i64>>(7)?.map(u64_of),
+                    net_rx: r.get::<_, Option<i64>>(8)?.map(u64_of),
+                    net_tx: r.get::<_, Option<i64>>(9)?.map(u64_of),
                 };
                 match out.last_mut() {
                     Some(last) if last.timestamp_ms == ts => last.processes.push(process),
@@ -1362,6 +1404,16 @@ impl HistoryStore {
             read("processes", false, split, to + 1)?;
         }
         Ok(out)
+    }
+
+    /// The network columns to read: NULL in a database written before
+    /// they were stored.
+    fn net_columns(&self) -> &'static str {
+        if self.has_net {
+            "net_rx, net_tx"
+        } else {
+            "NULL, NULL"
+        }
     }
 
     /// Timestamp of the oldest stored data, if any.
@@ -1432,12 +1484,14 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
         mem: i64,
         gpu: Option<f64>,
         swap: Option<i64>,
+        net_rx: Option<f64>,
+        net_tx: Option<f64>,
     }
     let mut lists: HashMap<i64, std::collections::HashSet<i64>> = HashMap::new();
     let mut by_bucket: HashMap<i64, HashMap<i64, Agg>> = HashMap::new();
     {
         let mut stmt = tx.prepare(
-            "SELECT ts, pid, name, cpu, mem, disk, gpu, swap FROM processes
+            "SELECT ts, pid, name, cpu, mem, disk, gpu, swap, net_rx, net_tx FROM processes
              WHERE ts >= ?1 AND ts < ?2",
         )?;
         let mut rows = stmt.query([from, to])?;
@@ -1456,6 +1510,8 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
                     mem: 0,
                     gpu: None,
                     swap: None,
+                    net_rx: None,
+                    net_tx: None,
                 });
             a.name = r.get(2)?;
             a.cpu += r.get::<_, f64>(3)?;
@@ -1467,11 +1523,18 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
             if let Some(v) = r.get::<_, Option<i64>>(7)? {
                 a.swap = Some(a.swap.unwrap_or(0).max(v));
             }
+            // Traffic is averaged like CPU and disk: summed here.
+            if let Some(v) = r.get::<_, Option<i64>>(8)? {
+                a.net_rx = Some(a.net_rx.unwrap_or(0.0) + v as f64);
+            }
+            if let Some(v) = r.get::<_, Option<i64>>(9)? {
+                a.net_tx = Some(a.net_tx.unwrap_or(0.0) + v as f64);
+            }
         }
     }
     let mut insert = tx.prepare(
-        "INSERT INTO processes_min (ts, pid, name, cpu, mem, disk, gpu, swap)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT INTO processes_min (ts, pid, name, cpu, mem, disk, gpu, swap, net_rx, net_tx)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
     )?;
     for (b, procs) in by_bucket {
         let n = lists.get(&b).map_or(1, |l| l.len().max(1)) as f64;
@@ -1489,6 +1552,7 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
         top(&|a| a.mem as f64);
         top(&|a| a.disk);
         top(&|a| a.swap.unwrap_or(0) as f64);
+        top(&|a| a.net_rx.unwrap_or(0.0) + a.net_tx.unwrap_or(0.0));
         for (pid, a) in all.iter().filter(|(pid, _)| keep.contains(pid)) {
             insert.execute(params![
                 b,
@@ -1499,6 +1563,8 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
                 (a.disk / n).round() as i64,
                 a.gpu,
                 a.swap,
+                a.net_rx.map(|v| (v / n).round() as i64),
+                a.net_tx.map(|v| (v / n).round() as i64),
             ])?;
         }
     }
@@ -1976,6 +2042,8 @@ mod tests {
             disk: 100,
             gpu: None,
             swap: None,
+            net_rx: None,
+            net_tx: None,
         }
     }
 
@@ -2047,6 +2115,8 @@ mod tests {
                 gpu_percent: None,
                 start_time_s: 0,
                 swap_bytes: Some(if i == 5 { 1 << 30 } else { 0 }),
+                net_received_bytes_per_sec: None,
+                net_sent_bytes_per_sec: None,
             })
             .collect();
         let kept = busiest(&list);
@@ -2099,6 +2169,50 @@ mod tests {
     }
 
     #[test]
+    fn stores_traffic_per_process_and_averages_it_per_minute() {
+        let mut store = HistoryStore::open_in_memory(Retention::default()).unwrap();
+        let busy = |ts: u64, rx: u64, tx: u64| {
+            let mut p = proc(4, "browser", 0.0);
+            p.net_rx = Some(rx);
+            p.net_tx = Some(tx);
+            record(ts, 5.0, vec![p, proc(1, "idle", 1.0)])
+        };
+        store
+            .record(&[busy(10 * MIN, 1000, 100), busy(10 * MIN + 1000, 3000, 300)])
+            .unwrap();
+        let at = store
+            .processes_at(10 * MIN + 1000, Duration::from_millis(100))
+            .unwrap();
+        let browser = at.iter().find(|p| p.pid == 4).unwrap();
+        assert_eq!((browser.net_rx, browser.net_tx), (Some(3000), Some(300)));
+        assert_eq!(at.iter().find(|p| p.pid == 1).unwrap().net_rx, None);
+
+        let apps = store
+            .app_points(
+                10 * MIN,
+                11 * MIN,
+                1,
+                &[AppMetric::NetReceived, AppMetric::NetSent],
+            )
+            .unwrap();
+        assert_eq!(apps[0].apps[0].name, "browser");
+        assert_eq!(apps[0].apps[0].values, vec![2000.0], "average of the lists");
+        assert_eq!(apps[1].apps[0].values, vec![200.0]);
+
+        store.maintain(12 * MIN).unwrap();
+        store.conn.execute("DELETE FROM processes", []).unwrap();
+        let minute = store
+            .processes_at(10 * MIN + 30_000, Duration::from_millis(100))
+            .unwrap();
+        let browser = minute.iter().find(|p| p.pid == 4).unwrap();
+        assert_eq!(
+            (browser.net_rx, browser.net_tx),
+            (Some(2000), Some(200)),
+            "the minute's average"
+        );
+    }
+
+    #[test]
     fn adds_the_swap_column_to_an_older_database() {
         let dir = std::env::temp_dir().join(format!("tm-history-old-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -2113,18 +2227,26 @@ mod tests {
             )
             .unwrap();
         }
-        // An older version's database read as is: no swap, but no error.
+        // An older version's database read as is: no swap or traffic, but
+        // no error.
         let reader = HistoryStore::open_read_only(&dir).unwrap();
         let old = reader.processes_at(1000, Duration::ZERO).unwrap();
         assert_eq!((old[0].name.as_str(), old[0].swap), ("old", None));
+        assert_eq!(old[0].net_rx, None);
+        let apps = reader
+            .app_points(0, 5000, 1, &[AppMetric::NetReceived])
+            .unwrap();
+        assert!(apps[0].apps.is_empty());
         drop(reader);
 
         let mut store = HistoryStore::open(&dir, Retention::default()).unwrap();
         let mut p = proc(8, "new", 1.0);
         p.swap = Some(42);
+        p.net_tx = Some(7);
         store.record(&[record(2000, 1.0, vec![p])]).unwrap();
         let new = store.processes_at(2000, Duration::ZERO).unwrap();
         assert_eq!(new[0].swap, Some(42));
+        assert_eq!(new[0].net_tx, Some(7));
         assert_eq!(
             store.processes_at(1000, Duration::ZERO).unwrap()[0].swap,
             None
@@ -2614,6 +2736,8 @@ mod tests {
                                 disk: (u64::from(p * 7) + n) % 40 * 1000,
                                 gpu: None,
                                 swap: Some(u64::from(p) << 20),
+                                net_rx: None,
+                                net_tx: None,
                             })
                             .collect()
                     } else {

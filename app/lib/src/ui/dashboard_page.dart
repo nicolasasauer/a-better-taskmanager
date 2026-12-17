@@ -13,6 +13,7 @@ import '../model/events.dart';
 import '../model/history.dart';
 import '../model/memory_pressure.dart';
 import '../model/monitor_controller.dart';
+import '../model/network_traffic.dart';
 import '../model/own_process.dart';
 import '../model/process_history.dart';
 import '../model/sensors.dart';
@@ -31,6 +32,7 @@ import 'design.dart';
 import 'event_track.dart';
 import 'live_area_chart.dart';
 import 'motion.dart';
+import 'network_apps.dart';
 import 'process_colors.dart';
 import 'sensors_view.dart';
 import 'sparkline.dart';
@@ -980,7 +982,9 @@ class DashboardPageState extends State<DashboardPage> {
       ProcessMetric.gpu => formatPercent(v, locale),
       ProcessMetric.memory ||
       ProcessMetric.swap => formatBytes(v.round(), locale),
-      ProcessMetric.disk => l10n.perSecond(formatBytes(v.round(), locale)),
+      ProcessMetric.disk ||
+      ProcessMetric.netReceived ||
+      ProcessMetric.netSent => l10n.perSecond(formatBytes(v.round(), locale)),
     };
     // Holds the view still while the mouse is over a chart.
     void hold(bool inside) => setState(
@@ -1107,7 +1111,9 @@ class DashboardPageState extends State<DashboardPage> {
       List<ChartTooltipRow> Function(int)? rows,
       List<ChartLine> lines = const [],
       ChartStack? stack,
+      ChartStack? mirrorStack,
       List<ChartPoint>? stackTotal,
+      Widget? Function(int ms, _PinnedRows? pinned)? detail,
     }) {
       history = tailed(history, points);
       final format = valueLabel ?? (v) => formatPercent(v, locale);
@@ -1153,6 +1159,7 @@ class DashboardPageState extends State<DashboardPage> {
       }
       // The processes in the tooltip; [pinned] once the tooltip is pinned.
       Widget? detailAt(int ms, [_PinnedRows? pinned]) {
+        if (detail != null) return detail(ms, pinned);
         if (metric == null) return null;
         if (stack != null) {
           final i = stack.source.indexAt(ms, tolerance: stackTolerance);
@@ -1185,14 +1192,16 @@ class DashboardPageState extends State<DashboardPage> {
         return processesAt(ms, metric, pinned: pinned);
       }
 
-      if (metric != null) _pinnedDetail[which] = detailAt;
+      final hasDetail = metric != null || detail != null;
+      if (hasDetail) _pinnedDetail[which] = detailAt;
       return LiveAreaChart(
         newest: newestOf(which),
         newestTick: controller,
         lines: lines,
         focus: focus,
         stack: stack,
-        onHoverApp: stack == null ? null : hoverApp,
+        mirrorStack: mirrorStack,
+        onHoverApp: stack == null && mirrorStack == null ? null : hoverApp,
         points: history?.average ?? points,
         peaks: history?.peak ?? const [],
         window: span,
@@ -1213,7 +1222,7 @@ class DashboardPageState extends State<DashboardPage> {
         pointedMs: _chartPointMs,
         markerLabel: markerLabel,
         onSelect: (ms) => _select(ms, which),
-        hoverDetail: metric == null ? null : detailAt,
+        hoverDetail: hasDetail ? detailAt : null,
         onZoom: _zoomTo,
         onZoomAt: _zoomAt,
         onMouseInside: hold,
@@ -1844,6 +1853,59 @@ class DashboardPageState extends State<DashboardPage> {
         : stackOf(ProcessMetric.memory, scale: 100 / memoryTotal);
     final diskStack = stackOf(ProcessMetric.disk);
     final gpuStack = stackOf(ProcessMetric.gpu);
+
+    // The apps' download and upload, stacked on either side of the network
+    // chart's zero line with the same apps (those with the most traffic
+    // both ways), in the chart's units: download up unless upload is.
+    final (netReceivedApps, netSentApps) = stored
+        ? window?.networkStacks(
+                previous: _stackTop[ProcessMetric.netReceived] ?? const [],
+              ) ??
+              (AppStack.empty, AppStack.empty)
+        : controller.processHistory.networkStacks(
+            endMs - rangeMs,
+            endMs,
+            previous: _stackTop[ProcessMetric.netReceived] ?? const [],
+          );
+    final netKnown = stored
+        ? !netReceivedApps.isEmpty || !netSentApps.isEmpty
+        : controller.processHistory.knowsNetwork;
+    if (netReceivedApps.keys.isNotEmpty) {
+      _stackTop[ProcessMetric.netReceived] = netReceivedApps.keys;
+    }
+    ChartStack? netStackOf(ProcessMetric metric, AppStack apps, double scale) {
+      if (apps.keys.isEmpty && apps.other.every((v) => v <= 0)) return null;
+      final cached = _chartStacks[metric];
+      if (cached != null &&
+          identical(cached.$1, apps) &&
+          cached.$2 == highlightedApp &&
+          cached.$3 == dark &&
+          cached.$4 == scale) {
+        return cached.$5;
+      }
+      final stack = ChartStack.of(
+        apps,
+        colorOf: (name) => ProcessColors.forName(name, dark: dark),
+        otherColor: colors.textSecondary,
+        scale: scale,
+        highlighted: highlightedApp,
+        tolerance: stackTolerance,
+      );
+      _chartStacks[metric] = (apps, highlightedApp, dark, scale, stack);
+      return stack;
+    }
+
+    final netUploadAbove = _settings.networkUploadAbove;
+    final netReceivedStack = netStackOf(
+      ProcessMetric.netReceived,
+      netReceivedApps,
+      netUploadAbove ? -1 : 1,
+    );
+    final netSentStack = netStackOf(
+      ProcessMetric.netSent,
+      netSentApps,
+      netUploadAbove ? 1 : -1,
+    );
     // The GPU chart keeps room for its apps where processes report GPU use,
     // so the legend doesn't come and go with the load.
     final gpuByApp =
@@ -1864,6 +1926,7 @@ class DashboardPageState extends State<DashboardPage> {
       bool fit = false,
       bool byApp = false,
       ChartStack? apps,
+      Widget? footer,
     }) => KeyedSubtree(
       key: _chartKeys[which],
       // Remembers where a click lands, so the moment's details open there.
@@ -1907,6 +1970,7 @@ class DashboardPageState extends State<DashboardPage> {
                     onHover: hoverApp,
                   )
                 : null,
+            footer: footer,
             child: chart,
           ),
         ),
@@ -2038,15 +2102,54 @@ class DashboardPageState extends State<DashboardPage> {
         (
           OverviewChart.network,
           () {
+            // The apps' areas in the chart with all adapters; there the
+            // adapters are lines over them, without their faint sum.
+            final byApp = mirrored && !split && netKnown;
+            final appsShown = byApp && netReceivedStack != null;
             Widget networkChart(
               List<ChartLine> lines,
-              List<ChartTooltipRow> Function(int)? rows,
-            ) => chart(
+              List<ChartTooltipRow> Function(int)? rows, {
+              bool apps = false,
+            }) => chart(
               OverviewChart.network,
               controller.networkChart,
               colors.network,
-              lines: lines,
+              lines: apps && appsShown
+                  ? [
+                      for (final l in lines)
+                        if (!l.background)
+                          ChartLine(l.points, l.color, dash: l.dash),
+                    ]
+                  : lines,
               rows: rows,
+              stack: apps ? netReceivedStack : null,
+              mirrorStack: apps ? netSentStack : null,
+              detail: !apps
+                  ? null
+                  : (ms, pinned) {
+                      final at = trafficAt(
+                        netReceivedApps,
+                        netSentApps,
+                        ms,
+                        tolerance: stackTolerance,
+                      );
+                      if (at == null) return null;
+                      return NetworkAppsDetail(
+                        apps: at,
+                        rate: rate,
+                        highlighted: highlightedApp,
+                        pinned: pinned == null
+                            ? null
+                            : (name, build) =>
+                                  pinned.row(name, const [], build),
+                        hint: _hintLine(
+                          pinned?.hint ?? l10n.chartTooltipClickHint,
+                          Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppTokens.of(context).muted),
+                          pinned,
+                        ),
+                      );
+                    },
               history: window?.network ?? (stored ? StoredSeries.empty : null),
               autoScale: true,
               mirrored: mirrored,
@@ -2093,6 +2196,49 @@ class DashboardPageState extends State<DashboardPage> {
                           setState(() => _settings.networkSplit = v),
                     )
                   : null,
+              byApp: byApp,
+              apps: netReceivedStack ?? netSentStack,
+              footer: !mirrored || split
+                  ? null
+                  : NetworkTotals(
+                      apps: netKnown
+                          ? trafficOf(
+                              netReceivedApps,
+                              netSentApps,
+                              fromMs: endMs - rangeMs,
+                              toMs: endMs,
+                              forward: stored,
+                            )
+                          : const [],
+                      adapters: directions.received.isEmpty
+                          ? null
+                          : AppTraffic(
+                              null,
+                              [
+                                for (final d in directions.received)
+                                  bytesOf(
+                                    d.points,
+                                    fromMs: endMs - rangeMs,
+                                    toMs: endMs,
+                                    forward: stored,
+                                  ),
+                              ].fold(0.0, (a, b) => a + b),
+                              [
+                                for (final d in directions.sent)
+                                  bytesOf(
+                                    d.points,
+                                    fromMs: endMs - rangeMs,
+                                    toMs: endMs,
+                                    forward: stored,
+                                  ),
+                              ].fold(0.0, (a, b) => a + b),
+                            ),
+                      highlighted: highlightedApp,
+                      onHover: hoverApp,
+                      unavailable: netKnown
+                          ? null
+                          : l10n.networkAppsUnavailable(platformOs),
+                    ),
               chart: split
                   ? Column(
                       key: const Key('network-split'),
@@ -2122,7 +2268,7 @@ class DashboardPageState extends State<DashboardPage> {
                             ),
                       ],
                     )
-                  : networkChart(networkLines, networkTooltip),
+                  : networkChart(networkLines, networkTooltip, apps: byApp),
             );
           }(),
         ),
@@ -2835,6 +2981,8 @@ List<ProcessContribution> _topOf(
     ProcessMetric.disk => p.disk.toDouble(),
     ProcessMetric.swap => (p.swap ?? 0).toDouble(),
     ProcessMetric.gpu => p.gpu ?? 0,
+    ProcessMetric.netReceived => (p.netReceived ?? 0).toDouble(),
+    ProcessMetric.netSent => (p.netSent ?? 0).toDouble(),
   };
   final busy = [
     for (final p in processes)
@@ -4676,10 +4824,14 @@ class _ChartCard extends StatelessWidget {
     this.action,
     this.fit = false,
     this.appLegend,
+    this.footer,
   });
 
   final String title;
   final Widget child;
+
+  /// Under the chart, e.g. the network chart's totals per app.
+  final Widget? footer;
 
   /// The apps of a stacked chart, under the title (and the devices).
   final Widget? appLegend;
@@ -4791,6 +4943,7 @@ class _ChartCard extends StatelessWidget {
                   (appLegend == null ? 0 : _AppLegend.height + 2),
               child: child,
             ),
+          if (footer != null) ...[const SizedBox(height: Space.sm), footer!],
         ],
       ),
     );

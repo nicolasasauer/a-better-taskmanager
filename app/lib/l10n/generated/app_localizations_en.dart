@@ -1891,8 +1891,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String agentExplain(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
-      'windows': 'Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.',
-      'other': 'Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.',
+      'windows': 'Records the system history while the app is closed, and notices big new files on whole drives and counts each app\'s network traffic, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.',
+      'other': 'Records the system history while the app is closed, and notices big new files on whole drives and counts each app\'s network traffic, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.',
     });
     return '$_temp0';
   }
@@ -3704,4 +3704,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String tilesAt(String time) {
     return 'Values at $time';
   }
+
+  @override
+  String get networkAppsTooltipTitle => 'Apps at this moment';
+
+  @override
+  String get networkAppsIdle => 'No app sent or received anything.';
+
+  @override
+  String get networkTotalsTitle => 'Received and sent in the span shown';
+
+  @override
+  String get networkTotalsAdaptersHint =>
+      'Everything the network adapters carried in this span. It can be more than the apps together: processes that ended between two readings, parts of the system without a process of their own and, on Linux, UDP (for example QUIC in browsers) are counted here only.';
+
+  @override
+  String networkAppsUnavailable(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Traffic per app needs administrator rights: start Afterlag as administrator, or install the background service in the settings.',
+      'linux': 'Traffic per app isn\'t available: this system doesn\'t share its socket statistics.',
+      'other': 'Traffic per app isn\'t available on this system yet.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get capReasonAdminOrService =>
+      'Windows reports it only to programs with administrator rights: start Afterlag as administrator, or install the background service, which counts it for the app.';
+
+  @override
+  String get capReasonTcpOnly =>
+      'TCP connections only: Linux counts no bytes for UDP (for example QUIC in browsers). The adapter totals include everything.';
+
+  @override
+  String get capReasonOwnProcessesTcpOnly =>
+      'TCP connections of your own processes only; other users\' processes need root rights or the background service. Linux counts no bytes for UDP (for example QUIC in browsers).';
+
+  @override
+  String get columnNetwork => 'Network';
+
+  @override
+  String get columnNetworkHint =>
+      'What the process received and sent over the network, per second (download + upload). Empty where it isn\'t known: on Windows without administrator rights or the background service; on Linux for other users\' processes.';
+
+  @override
+  String get columnNetReceived => 'Received';
+
+  @override
+  String get columnNetSent => 'Sent';
 }

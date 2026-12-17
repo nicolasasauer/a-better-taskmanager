@@ -127,7 +127,7 @@ class Demo {
     _Proc(
       7000,
       'glasstask.exe',
-      r'C:\Program Files\Glasstask\glasstask.exe',
+      r'C:\Program Files\GlassTask\glasstask.exe',
       parent: 3120,
       start: 600,
     ),

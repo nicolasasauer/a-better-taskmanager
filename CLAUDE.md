@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## Project
-Glasstask (formerly Afterlag, originally the working title a-better-taskmanager) – a cross-platform task manager (Windows, Linux, Android as a remote viewer)
+GlassTask (formerly Afterlag, originally the working title a-better-taskmanager) – a cross-platform task manager (Windows, Linux, Android as a remote viewer)
 with a Rust core and a Flutter UI. Concept and decisions: `docs/CONCEPT.md`.
 Open source, licensed under MIT OR Apache-2.0. The repository is meant to be public – never commit
 private data, secrets or local paths.

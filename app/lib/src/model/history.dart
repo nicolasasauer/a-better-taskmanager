@@ -61,7 +61,7 @@ abstract interface class HistoryService {
   /// Why the history is unavailable, if it is.
   String? get error;
 
-  /// The folder Glasstask keeps its data in (the history among it), if
+  /// The folder GlassTask keeps its data in (the history among it), if
   /// known.
   String? get directory;
 

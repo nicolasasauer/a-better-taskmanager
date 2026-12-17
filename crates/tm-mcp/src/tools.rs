@@ -846,7 +846,7 @@ fn services(args: &Value) -> Result<Value, String> {
 // --- helpers ---------------------------------------------------------------
 
 fn no_history() -> String {
-    "There is no history yet. It is recorded while the app Glasstask runs \
+    "There is no history yet. It is recorded while the app GlassTask runs \
      (or by its optional background service); open the app once and try again later."
         .into()
 }

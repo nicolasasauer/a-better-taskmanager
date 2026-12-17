@@ -1,6 +1,6 @@
 # Export
 
-Glasstask exports your data as **CSV** or **JSON** – always, without Pro (see the business model principles in
+GlassTask exports your data as **CSV** or **JSON** – always, without Pro (see the business model principles in
 [CONCEPT.md](CONCEPT.md), section 6.2: *the data belongs to the user*). Open the export with the download button in
 the process list.
 
@@ -37,7 +37,7 @@ File names use local time; the times *inside* the files are UTC.
   ```
 
   `kind` is `processes`, `system_history` or `process_history`; the range fields exist for the histories only.
-  Files written before the rename to Glasstask say `afterlag-export`; the layout is the same.
+  Files written before the rename to GlassTask say `afterlag-export`; the layout is the same.
   Unknown values are `null`. `columns` repeats the descriptions below, so a file explains itself.
 
 Fractions (percentages) have at most two decimals; byte counts and rates are whole numbers.
@@ -84,7 +84,7 @@ Values the computer doesn't provide (e.g. paging on some systems, GPU without a 
 
 ### Process history (`process_history`)
 
-One row per process and recorded moment. To keep the history small, Glasstask stores only the **busiest processes**
+One row per process and recorded moment. To keep the history small, GlassTask stores only the **busiest processes**
 of each moment (the top ones by CPU, memory, disk, GPU and memory not in RAM), not every process.
 
 | Column | Meaning |

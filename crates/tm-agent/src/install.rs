@@ -198,7 +198,7 @@ mod scm {
             }
         };
         let _ = service
-            .set_description("Records the system history for Glasstask while the app is closed.");
+            .set_description("Records the system history for GlassTask while the app is closed.");
         service.start::<&str>(&[]).map_err(|e| e.to_string())
     }
 

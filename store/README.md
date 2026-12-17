@@ -15,7 +15,7 @@ by `python3 tools/make_store_images.py` (needs Pillow and Flutter's Roboto font)
 ## First submission (once, in Partner Center)
 
 The first submission has to be made in Partner Center; later versions are uploaded by the release workflow
-(planned, see `docs/CONCEPT.md`). Name: **Glasstask** (formerly *Afterlag*, before that *A Better Taskmanager*; see "Renaming" below).
+(planned, see `docs/CONCEPT.md`). Name: **GlassTask** (formerly *Afterlag*, before that *A Better Taskmanager*; see "Renaming" below).
 
 1. **Package:** run the Release workflow (Actions → Release), download the `windows` artifact and upload
    `glasstask-<version>-windows-x64.msix` under *Packages*. It carries the identity from the
@@ -79,10 +79,10 @@ is in certification, wait until it is published; a draft left over, delete it in
 the job. Listing changes (texts, screenshots) are best made while no submission is pending, or in the same
 manual submission – and the next release creates its own submission again.
 
-## Renaming (Afterlag → Glasstask)
+## Renaming (Afterlag → GlassTask)
 
-Same steps as the first rename below, with the new name: reserve **Glasstask** under *Manage app names*,
-upload a package whose manifest display name is *Glasstask*, set the product name in both listings
+Same steps as the first rename below, with the new name: reserve **GlassTask** under *Manage app names*,
+upload a package whose manifest display name is *GlassTask*, set the product name in both listings
 (`listing.md`), and replace the display images (`python3 tools/make_store_images.py`) and any screenshot
 that shows the old name. The package identity stays the same. *Properties*: website and privacy policy
 point to `glasstask.nicolas-iot.eu`; `afterlag.` and `taskmanager.` keep redirecting there.

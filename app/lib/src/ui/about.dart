@@ -61,7 +61,7 @@ Future<void> showAbout(
   );
 }
 
-/// What Glasstask itself costs on this computer: the app and, if it runs,
+/// What GlassTask itself costs on this computer: the app and, if it runs,
 /// the background service, averaged over the process history, plus the
 /// history it keeps on disk.
 class FootprintSection extends StatefulWidget {

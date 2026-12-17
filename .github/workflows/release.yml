@@ -218,17 +218,17 @@ jobs:
         run: |
           mkdir -p ../dist
           cd build/macos/Build/Products/Release
-          mv a_better_taskmanager.app "Glasstask.app"
+          mv a_better_taskmanager.app "GlassTask.app"
           # The MCP server next to the app's program, for both processors;
           # the bundle is signed again (ad hoc) as it changed.
           (cd "$GITHUB_WORKSPACE" && cargo build --release -p tm-mcp \
             --target aarch64-apple-darwin --target x86_64-apple-darwin)
-          lipo -create -output "Glasstask.app/Contents/MacOS/tm-mcp" \
+          lipo -create -output "GlassTask.app/Contents/MacOS/tm-mcp" \
             "$GITHUB_WORKSPACE/target/aarch64-apple-darwin/release/tm-mcp" \
             "$GITHUB_WORKSPACE/target/x86_64-apple-darwin/release/tm-mcp"
-          codesign --force --deep --sign - "Glasstask.app"
+          codesign --force --deep --sign - "GlassTask.app"
           # ditto keeps the bundle's links and attributes, as Finder's "Compress" does.
-          ditto -c -k --keepParent "Glasstask.app" \
+          ditto -c -k --keepParent "GlassTask.app" \
             "$GITHUB_WORKSPACE/dist/glasstask-$VERSION-macos-universal.zip"
           echo "macOS app not signed or notarised: on first start, right-click it and choose Open (see README)." \
             > "$GITHUB_WORKSPACE/dist/notes-macos.md"

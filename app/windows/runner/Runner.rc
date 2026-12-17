@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Glasstask contributors" "\0"
-            VALUE "FileDescription", "Glasstask" "\0"
+            VALUE "CompanyName", "GlassTask contributors" "\0"
+            VALUE "FileDescription", "GlassTask" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "glasstask" "\0"
-            VALUE "LegalCopyright", "(C) 2026 Glasstask contributors. MIT OR Apache-2.0." "\0"
+            VALUE "LegalCopyright", "(C) 2026 GlassTask contributors. MIT OR Apache-2.0." "\0"
             VALUE "OriginalFilename", "glasstask.exe" "\0"
-            VALUE "ProductName", "Glasstask" "\0"
+            VALUE "ProductName", "GlassTask" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

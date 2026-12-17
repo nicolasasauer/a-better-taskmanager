@@ -1,4 +1,4 @@
-// The design system of Glasstask: tokens (space, radii, type, status colours,
+// The design system of GlassTask: tokens (space, radii, type, status colours,
 // elevation, motion, control sizes) and the few shared components built from
 // them (panels with a header, segmented toggles, status badges).
 //

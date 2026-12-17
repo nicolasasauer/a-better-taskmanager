@@ -42,7 +42,7 @@ void main() {
     stream.add(sample(t: 0, processes: [process(1, 'init')]));
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('About Glasstask'), findsOne);
+    expect(find.byTooltip('About GlassTask'), findsOne);
     await tester.tap(find.byKey(const Key('about')));
     await tester.pumpAndSettle();
     expect(find.text('Version 1.4.2 (build 57)'), findsOne);
@@ -52,7 +52,7 @@ void main() {
     expect(actions.calls, ['open $repositoryUrl']);
     await stream.close();
   });
-  testWidgets('it says what Glasstask itself costs, service included', (
+  testWidgets('it says what GlassTask itself costs, service included', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 900);
@@ -93,7 +93,7 @@ void main() {
     await tester.tap(find.byKey(const Key('about')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Glasstask on this computer'), findsOne);
+    expect(find.text('GlassTask on this computer'), findsOne);
     expect(
       find.descendant(
         of: find.byKey(const Key('footprint-app')),

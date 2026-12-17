@@ -98,7 +98,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'Glasstask'**
+  /// **'GlassTask'**
   String get appTitle;
 
   /// No description provided for @cpu.
@@ -776,7 +776,7 @@ abstract class AppLocalizations {
   /// No description provided for @ownProcessWarning.
   ///
   /// In en, this message translates to:
-  /// **'This is Glasstask itself – the app will close.'**
+  /// **'This is GlassTask itself – the app will close.'**
   String get ownProcessWarning;
 
   /// No description provided for @cancel.
@@ -3440,7 +3440,7 @@ abstract class AppLocalizations {
   /// Tooltip of the app icon and title
   ///
   /// In en, this message translates to:
-  /// **'About Glasstask'**
+  /// **'About GlassTask'**
   String get aboutTooltip;
 
   /// About dialog
@@ -4355,19 +4355,19 @@ abstract class AppLocalizations {
   /// **'Files and smaller folders'**
   String get storageSmallerHere;
 
-  /// Heading in the About dialog: what Glasstask itself costs.
+  /// Heading in the About dialog: what GlassTask itself costs.
   ///
   /// In en, this message translates to:
-  /// **'Glasstask on this computer'**
+  /// **'GlassTask on this computer'**
   String get footprintTitle;
 
-  /// Row label: the Glasstask app.
+  /// Row label: the GlassTask app.
   ///
   /// In en, this message translates to:
   /// **'This app'**
   String get footprintApp;
 
-  /// Row label: Glasstask's optional background service (tm-agent).
+  /// Row label: GlassTask's optional background service (tm-agent).
   ///
   /// In en, this message translates to:
   /// **'Background service'**
@@ -4475,10 +4475,10 @@ abstract class AppLocalizations {
   /// **'writes {rate}'**
   String diskFlowWrites1(String rate);
 
-  /// Card on the storage page: what Glasstask stores itself.
+  /// Card on the storage page: what GlassTask stores itself.
   ///
   /// In en, this message translates to:
-  /// **'Glasstask\'s own data'**
+  /// **'GlassTask\'s own data'**
   String get ownDataTitle;
 
   /// Row: size of the usage history.

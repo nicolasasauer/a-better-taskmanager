@@ -1,3 +1,3 @@
-# Glasstask – Flutter app
+# GlassTask – Flutter app
 
 See the [main README](../README.md).

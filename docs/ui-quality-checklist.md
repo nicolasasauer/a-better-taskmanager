@@ -1,9 +1,9 @@
 # UI quality checklist
 
-*What every screen of Glasstask is checked against before it ships. Written in December 2026, together with the
+*What every screen of GlassTask is checked against before it ships. Written in December 2026, together with the
 design review (`docs/design-review-2026-12.md`) and the design tokens in `app/lib/src/ui/design.dart`.*
 
-The goal: Glasstask looks **modern, professional and calm**, and has **no UI quirks**. Nobody should look at it
+The goal: GlassTask looks **modern, professional and calm**, and has **no UI quirks**. Nobody should look at it
 and think it was thrown together. This list turns that goal into items you can check with a screenshot, a widget
 test or a look at the code.
 
@@ -18,7 +18,7 @@ Each item names where it comes from. The short names:
 | Short | Source |
 |---|---|
 | **M3** | Material Design 3 – layout, states, motion, components, accessibility (m3.material.io). Flutter's widgets follow it. |
-| **Fluent** | Microsoft Fluent 2 and the Windows app design guidelines – density, focus, typography, title bar, context menus, DPI (fluent2.microsoft.design, learn.microsoft.com/windows/apps/design). Most users run Glasstask on Windows. |
+| **Fluent** | Microsoft Fluent 2 and the Windows app design guidelines – density, focus, typography, title bar, context menus, DPI (fluent2.microsoft.design, learn.microsoft.com/windows/apps/design). Most users run GlassTask on Windows. |
 | **HIG** | Apple Human Interface Guidelines – clarity, deference, consistency, touch targets, motion. |
 | **WCAG x.y.z** | WCAG 2.2, level A and AA success criteria (w3.org/TR/WCAG22). The number is the criterion. |
 | **NN-n** | Nielsen's 10 usability heuristics (nngroup.com), heuristic *n*: 1 visibility of system status · 2 match with the real world · 3 user control and freedom · 4 consistency and standards · 5 error prevention · 6 recognition rather than recall · 7 flexibility and efficiency · 8 aesthetic and minimalist design · 9 help users recover from errors · 10 help and documentation. |
@@ -194,10 +194,10 @@ it needs a token, or a comment saying why not.
 
 ## Tells of generic AI-generated UI – avoid
 
-Things that make an interface look "vibe-coded". Glasstask avoids all of them, and a review flags each one as at
+Things that make an interface look "vibe-coded". GlassTask avoids all of them, and a review flags each one as at
 least Medium.
 
-1. **Random gradients** on buttons, headers, card backgrounds or text. Glasstask uses flat fills. The only gradient
+1. **Random gradients** on buttons, headers, card backgrounds or text. GlassTask uses flat fills. The only gradient
    allowed is a chart area fading out.
 2. **Card soup**: everything in its own card, cards inside cards, each with a shadow. Group with space and one
    border instead. A panel inside a panel is a smell.

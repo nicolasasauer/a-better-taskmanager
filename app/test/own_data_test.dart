@@ -50,7 +50,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text("Glasstask's own data"), findsOne);
+    expect(find.text("GlassTask's own data"), findsOne);
     expect(find.text('42.0 MB'), findsOne);
     expect(find.text('40.0 MB'), findsOne);
 

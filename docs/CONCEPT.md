@@ -1,4 +1,4 @@
-# Glasstask – Concept
+# GlassTask – Concept
 
 *Formerly "a-better-taskmanager" (see the decision of 2026-12-09).*
 
@@ -214,7 +214,7 @@ Usability is a feature, not polish. Every change is checked against these rules:
    (CPU, memory and disk stress) before releases.
 
 ### 2.6 Visualisation concept
-Glasstask should show at a glance **which process loads which hardware, and how much** – now and at any
+GlassTask should show at a glance **which process loads which hardware, and how much** – now and at any
 moment in the past. The UI answers questions instead of only showing data: *Who is slowing the computer
 down right now? Why did it stutter at 14:32?*
 
@@ -387,7 +387,7 @@ app grouping, charts, connections, GPU per app). The service additionally answer
     lists kept every 3 s (each process's peak in those 3 s) and the upkeep every 5 min: the service writes about
     9 MiB an hour (2.6 KiB/s). `tools/measure-footprint.ps1` measures the same on Windows, including handles and
     threads over a long run. The About
-    dialog shows what Glasstask itself uses. Still open: the app's ~330 MB RAM (mostly the Flutter engine).
+    dialog shows what GlassTask itself uses. Still open: the app's ~330 MB RAM (mostly the Flutter engine).
 
 ### Sampling rates
 
@@ -638,7 +638,7 @@ sends licence keys (e.g. Lemon Squeezy or Paddle), and as an in-app purchase in 
 | 2026-12-09 | Business model | **Free core, one-time Pro purchase, no subscription** (section 6.2). Free solves the problem; Pro adds comfort and reach (remote view, unlimited history, rules, several computers). The user's data stays theirs and exportable; no account, no telemetry; the code stays open source. |
 | 2026-12-09 | Name | **Afterlag** (was the working title "a-better-taskmanager"; "Better Task Manager" is another product). It says when you open the app – after the lag – and what sets it apart: looking back. In the Store, the short description carries the question "why was my PC slow?". Only names change: the Store package identity, the Android application ID, the Dart package name, the background service's name and the folders where data is kept stay as they were, so updates and existing histories keep working. Website: `afterlag.nicolas-iot.eu`, the old `taskmanager.` subdomain redirects there. |
 | 2026-12-09 | Visualisation | **Visualisation concept adopted** (section 2.6): small multiples with a focus chart, one shared timeline, fixed app colours, stacked areas (top 5 + "Other"), focus highlighting across charts. Built step by step, starting with app colours and focus. |
-| 2026-12-17 | Name | **Glasstask** replaces Afterlag. Like glass, it makes the computer transparent: you see through to the task behind every load, now and a minute ago. As with the first rename, only names change: the Store package identity, the Android application ID, the Dart package name, the background service's name and the folders where data is kept stay as they were. The program file (`glasstask.exe` / `glasstask`), release files, export files (format tag `glasstask-export`) and the MCP server key follow the new name. Website: `glasstask.nicolas-iot.eu`; `afterlag.` and `taskmanager.` redirect there. |
+| 2026-12-17 | Name | **GlassTask** replaces Afterlag. Like glass, it makes the computer transparent: you see through to the task behind every load, now and a minute ago. As with the first rename, only names change: the Store package identity, the Android application ID, the Dart package name, the background service's name and the folders where data is kept stay as they were. The program file (`glasstask.exe` / `glasstask`), release files, export files (format tag `glasstask-export`) and the MCP server key follow the new name. Website: `glasstask.nicolas-iot.eu`; `afterlag.` and `taskmanager.` redirect there. |
 
 ## 8. Open questions
 

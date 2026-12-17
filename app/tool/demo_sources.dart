@@ -57,9 +57,9 @@ class DemoSources {
     ),
     entry(
       'glasstask',
-      'Glasstask',
-      command: r'"C:\Program Files\Glasstask\glasstask.exe" --minimized',
-      executable: r'C:\Program Files\Glasstask\glasstask.exe',
+      'GlassTask',
+      command: r'"C:\Program Files\GlassTask\glasstask.exe" --minimized',
+      executable: r'C:\Program Files\GlassTask\glasstask.exe',
     ),
     entry(
       'updater',

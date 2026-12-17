@@ -7,7 +7,7 @@
 //! - Windows: ACPI thermal zones and the processor performance through
 //!   performance counters, the battery through the battery driver's
 //!   documented requests. Fans and most CPU/board temperatures need a
-//!   kernel driver there, which Glasstask doesn't install (see the concept,
+//!   kernel driver there, which GlassTask doesn't install (see the concept,
 //!   section 3.1).
 //!
 //! A sensor the computer doesn't have is simply missing from the snapshot;

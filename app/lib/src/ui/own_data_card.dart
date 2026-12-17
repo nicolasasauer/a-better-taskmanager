@@ -8,7 +8,7 @@ import '../model/own_data.dart';
 import '../util/format.dart';
 import 'design.dart';
 
-/// What Glasstask itself keeps on this computer, by kind, with a way to
+/// What GlassTask itself keeps on this computer, by kind, with a way to
 /// open the folder and to delete the history.
 class OwnDataCard extends StatefulWidget {
   const OwnDataCard({

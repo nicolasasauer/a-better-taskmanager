@@ -5,12 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 const c = ProcessColumn.values;
 
 void main() {
-  test('defaults show what the list always showed', () {
+  test('defaults show what the list always showed, and the network', () {
     expect(ColumnLayout.defaults.visible, [
       ProcessColumn.pid,
       ProcessColumn.cpu,
       ProcessColumn.memory,
       ProcessColumn.disk,
+      ProcessColumn.network,
       ProcessColumn.swap,
       ProcessColumn.gpu,
     ]);
@@ -46,7 +47,12 @@ void main() {
     expect(old.isVisible(ProcessColumn.pid), isFalse);
     expect(old.isVisible(ProcessColumn.swap), isTrue);
     expect(old.isVisible(ProcessColumn.started), isFalse);
-    expect(old.order.indexOf(ProcessColumn.swap), 4);
+    // The network column (newer) right after the disk, shown; its
+    // directions after the disk's, hidden.
+    expect(old.order.indexOf(ProcessColumn.network), 4);
+    expect(old.isVisible(ProcessColumn.network), isTrue);
+    expect(old.isVisible(ProcessColumn.netReceived), isFalse);
+    expect(old.order.indexOf(ProcessColumn.swap), 5);
   });
 
   test('moves stay within the list', () {
@@ -70,13 +76,16 @@ void main() {
       ProcessColumn.cpu,
       ProcessColumn.memory,
     ]);
-    expect(l.fitting(10000, unavailable: {ProcessColumn.gpu}), [
-      ProcessColumn.pid,
-      ProcessColumn.cpu,
-      ProcessColumn.memory,
-      ProcessColumn.disk,
-      ProcessColumn.swap,
-    ]);
+    expect(
+      l.fitting(10000, unavailable: {ProcessColumn.gpu, ProcessColumn.network}),
+      [
+        ProcessColumn.pid,
+        ProcessColumn.cpu,
+        ProcessColumn.memory,
+        ProcessColumn.disk,
+        ProcessColumn.swap,
+      ],
+    );
     // Switched-off essentials stay off.
     expect(l.withVisible(ProcessColumn.cpu, false).fitting(0), [
       ProcessColumn.memory,

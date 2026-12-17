@@ -464,7 +464,7 @@
   "capReasonServiceStopped": "Der Hintergrunddienst ist installiert, läuft aber nicht.",
   "capReasonPlanned": "Geplant für eine spätere Version des Hintergrunddienstes.",
   "agentTitle": "Hintergrunddienst",
-  "agentExplain": "{os, select, windows{Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Administrator-Rechten und niedriger Priorität; die Installation fragt einmal danach.} other{Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Root-Rechten und niedriger Priorität; die Installation fragt einmal danach.}}",
+  "agentExplain": "{os, select, windows{Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken und zählt den Netzwerkverkehr jeder App – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Administrator-Rechten und niedriger Priorität; die Installation fragt einmal danach.} other{Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken und zählt den Netzwerkverkehr jeder App – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Root-Rechten und niedriger Priorität; die Installation fragt einmal danach.}}",
   "agentRunning": "Läuft",
   "agentStopped": "Installiert, läuft aber nicht",
   "agentNotInstalled": "Nicht installiert",
@@ -912,5 +912,17 @@
   "sensorsWhyLink": "Warum? {page}",
   "pinnedHint": "Prozess anklicken für Details",
   "sortingHeldAt": "Reihenfolge angehalten bei {time}, solange die Maus auf der Liste oder ihrem Menü ist – die Werte laufen weiter",
-  "tilesAt": "Werte von {time}"
+  "tilesAt": "Werte von {time}",
+  "networkAppsTooltipTitle": "Apps in diesem Moment",
+  "networkAppsIdle": "Keine App hat etwas gesendet oder empfangen.",
+  "networkTotalsTitle": "Empfangen und gesendet im gezeigten Zeitraum",
+  "networkTotalsAdaptersHint": "Alles, was die Netzwerkadapter in diesem Zeitraum übertragen haben. Das kann mehr sein als alle Apps zusammen: Prozesse, die zwischen zwei Messungen endeten, Teile des Systems ohne eigenen Prozess und unter Linux UDP (zum Beispiel QUIC in Browsern) zählen nur hier.",
+  "networkAppsUnavailable": "{os, select, windows{Verkehr pro App braucht Administratorrechte: Afterlag als Administrator starten oder den Hintergrunddienst in den Einstellungen installieren.} linux{Verkehr pro App ist nicht verfügbar: Dieses System gibt seine Socket-Statistik nicht heraus.} other{Verkehr pro App gibt es auf diesem System noch nicht.}}",
+  "capReasonAdminOrService": "Windows meldet das nur Programmen mit Administratorrechten: Afterlag als Administrator starten oder den Hintergrunddienst installieren, der es für die App zählt.",
+  "capReasonTcpOnly": "Nur TCP-Verbindungen: Linux zählt für UDP (zum Beispiel QUIC in Browsern) keine Bytes. Die Summen der Adapter enthalten alles.",
+  "capReasonOwnProcessesTcpOnly": "Nur TCP-Verbindungen deiner eigenen Prozesse; die anderer Benutzer brauchen Root-Rechte oder den Hintergrunddienst. Linux zählt für UDP (zum Beispiel QUIC in Browsern) keine Bytes.",
+  "columnNetwork": "Netzwerk",
+  "columnNetworkHint": "Was der Prozess pro Sekunde über das Netzwerk empfangen und gesendet hat (Download + Upload). Leer, wo es nicht bekannt ist: unter Windows ohne Administratorrechte oder Hintergrunddienst, unter Linux bei Prozessen anderer Benutzer.",
+  "columnNetReceived": "Empfangen",
+  "columnNetSent": "Gesendet"
 }

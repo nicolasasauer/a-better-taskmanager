@@ -223,6 +223,9 @@ pub struct HistoryProcess {
     pub gpu: Option<f32>,
     /// Bytes not in RAM; `None` where unknown.
     pub swap: Option<i64>,
+    /// Network bytes received and sent per second; `None` where unknown.
+    pub net_received: Option<i64>,
+    pub net_sent: Option<i64>,
 }
 
 /// System totals between `from_ms` and `to_ms` in at most `max_points` spans.
@@ -406,6 +409,8 @@ pub fn history_processes_at(
             disk: i64_of(p.disk),
             gpu: p.gpu,
             swap: p.swap.map(i64_of),
+            net_received: p.net_rx.map(i64_of),
+            net_sent: p.net_tx.map(i64_of),
         })
         .collect())
 }
@@ -429,7 +434,8 @@ pub struct HistoryAppSeries {
 
 /// What the `limit` busiest apps used between `from_ms` and `to_ms`, in the
 /// spans of [`history_points`]: CPU (percent), memory (bytes), disk (bytes
-/// per second) and GPU (percent), in this order. The background service's
+/// per second), GPU (percent), network received and network sent (bytes
+/// per second), in this order. The background service's
 /// history fills spans the app didn't record.
 pub fn history_app_points(
     from_ms: i64,
@@ -438,11 +444,13 @@ pub fn history_app_points(
     limit: u32,
 ) -> anyhow::Result<Vec<HistoryAppPoints>> {
     use tm_core::history_store::{AppMetric, AppPoints};
-    const METRICS: [AppMetric; 4] = [
+    const METRICS: [AppMetric; 6] = [
         AppMetric::Cpu,
         AppMetric::Memory,
         AppMetric::Disk,
         AppMetric::Gpu,
+        AppMetric::NetReceived,
+        AppMetric::NetSent,
     ];
     let (from, to) = (u64_of(from_ms), u64_of(to_ms));
     let own = with_reader(|store| Ok(store.app_points(from, to, max_points, &METRICS)?));

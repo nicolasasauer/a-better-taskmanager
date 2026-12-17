@@ -335,6 +335,11 @@ class ProcessSample {
   /// (Windows – paged out or compressed). `None` where unknown.
   final PlatformInt64? swapBytes;
 
+  /// Network bytes received and sent per second; `None` where unknown
+  /// (Windows without administrator rights or the background service).
+  final PlatformInt64? netReceivedBytesPerSec;
+  final PlatformInt64? netSentBytesPerSec;
+
   const ProcessSample({
     required this.pid,
     this.parentPid,
@@ -347,6 +352,8 @@ class ProcessSample {
     this.gpuPercent,
     required this.startTimeS,
     this.swapBytes,
+    this.netReceivedBytesPerSec,
+    this.netSentBytesPerSec,
   });
 
   @override
@@ -361,7 +368,9 @@ class ProcessSample {
       diskWriteBytesPerSec.hashCode ^
       gpuPercent.hashCode ^
       startTimeS.hashCode ^
-      swapBytes.hashCode;
+      swapBytes.hashCode ^
+      netReceivedBytesPerSec.hashCode ^
+      netSentBytesPerSec.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -378,7 +387,9 @@ class ProcessSample {
           diskWriteBytesPerSec == other.diskWriteBytesPerSec &&
           gpuPercent == other.gpuPercent &&
           startTimeS == other.startTimeS &&
-          swapBytes == other.swapBytes;
+          swapBytes == other.swapBytes &&
+          netReceivedBytesPerSec == other.netReceivedBytesPerSec &&
+          netSentBytesPerSec == other.netSentBytesPerSec;
 }
 
 /// Where a temperature is measured.

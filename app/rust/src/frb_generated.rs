@@ -2699,6 +2699,9 @@ impl SseDecode for crate::api::capabilities::CapabilityReason {
             12 => crate::api::capabilities::CapabilityReason::NoBattery,
             13 => crate::api::capabilities::CapabilityReason::NeedsElevatedService,
             14 => crate::api::capabilities::CapabilityReason::ThermalZonesOnly,
+            15 => crate::api::capabilities::CapabilityReason::AdminOrService,
+            16 => crate::api::capabilities::CapabilityReason::TcpOnly,
+            17 => crate::api::capabilities::CapabilityReason::OwnProcessesTcpOnly,
             _ => unreachable!("Invalid variant for CapabilityReason: {}", inner),
         };
     }
@@ -3258,6 +3261,8 @@ impl SseDecode for crate::api::history::HistoryProcess {
         let mut var_disk = <i64>::sse_decode(deserializer);
         let mut var_gpu = <Option<f32>>::sse_decode(deserializer);
         let mut var_swap = <Option<i64>>::sse_decode(deserializer);
+        let mut var_netReceived = <Option<i64>>::sse_decode(deserializer);
+        let mut var_netSent = <Option<i64>>::sse_decode(deserializer);
         return crate::api::history::HistoryProcess {
             pid: var_pid,
             name: var_name,
@@ -3266,6 +3271,8 @@ impl SseDecode for crate::api::history::HistoryProcess {
             disk: var_disk,
             gpu: var_gpu,
             swap: var_swap,
+            net_received: var_netReceived,
+            net_sent: var_netSent,
         };
     }
 }
@@ -4391,6 +4398,8 @@ impl SseDecode for crate::api::monitor::ProcessSample {
         let mut var_gpuPercent = <Option<f32>>::sse_decode(deserializer);
         let mut var_startTimeS = <i64>::sse_decode(deserializer);
         let mut var_swapBytes = <Option<i64>>::sse_decode(deserializer);
+        let mut var_netReceivedBytesPerSec = <Option<i64>>::sse_decode(deserializer);
+        let mut var_netSentBytesPerSec = <Option<i64>>::sse_decode(deserializer);
         return crate::api::monitor::ProcessSample {
             pid: var_pid,
             parent_pid: var_parentPid,
@@ -4403,6 +4412,8 @@ impl SseDecode for crate::api::monitor::ProcessSample {
             gpu_percent: var_gpuPercent,
             start_time_s: var_startTimeS,
             swap_bytes: var_swapBytes,
+            net_received_bytes_per_sec: var_netReceivedBytesPerSec,
+            net_sent_bytes_per_sec: var_netSentBytesPerSec,
         };
     }
 }
@@ -5522,6 +5533,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityReaso
             Self::NoBattery => 12.into_dart(),
             Self::NeedsElevatedService => 13.into_dart(),
             Self::ThermalZonesOnly => 14.into_dart(),
+            Self::AdminOrService => 15.into_dart(),
+            Self::TcpOnly => 16.into_dart(),
+            Self::OwnProcessesTcpOnly => 17.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -6273,6 +6287,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::history::HistoryProcess {
             self.disk.into_into_dart().into_dart(),
             self.gpu.into_into_dart().into_dart(),
             self.swap.into_into_dart().into_dart(),
+            self.net_received.into_into_dart().into_dart(),
+            self.net_sent.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6591,6 +6607,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::monitor::ProcessSample {
             self.gpu_percent.into_into_dart().into_dart(),
             self.start_time_s.into_into_dart().into_dart(),
             self.swap_bytes.into_into_dart().into_dart(),
+            self.net_received_bytes_per_sec.into_into_dart().into_dart(),
+            self.net_sent_bytes_per_sec.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -7719,6 +7737,9 @@ impl SseEncode for crate::api::capabilities::CapabilityReason {
                 crate::api::capabilities::CapabilityReason::NoBattery => 12,
                 crate::api::capabilities::CapabilityReason::NeedsElevatedService => 13,
                 crate::api::capabilities::CapabilityReason::ThermalZonesOnly => 14,
+                crate::api::capabilities::CapabilityReason::AdminOrService => 15,
+                crate::api::capabilities::CapabilityReason::TcpOnly => 16,
+                crate::api::capabilities::CapabilityReason::OwnProcessesTcpOnly => 17,
                 _ => {
                     unimplemented!("");
                 }
@@ -8151,6 +8172,8 @@ impl SseEncode for crate::api::history::HistoryProcess {
         <i64>::sse_encode(self.disk, serializer);
         <Option<f32>>::sse_encode(self.gpu, serializer);
         <Option<i64>>::sse_encode(self.swap, serializer);
+        <Option<i64>>::sse_encode(self.net_received, serializer);
+        <Option<i64>>::sse_encode(self.net_sent, serializer);
     }
 }
 
@@ -9044,6 +9067,8 @@ impl SseEncode for crate::api::monitor::ProcessSample {
         <Option<f32>>::sse_encode(self.gpu_percent, serializer);
         <i64>::sse_encode(self.start_time_s, serializer);
         <Option<i64>>::sse_encode(self.swap_bytes, serializer);
+        <Option<i64>>::sse_encode(self.net_received_bytes_per_sec, serializer);
+        <Option<i64>>::sse_encode(self.net_sent_bytes_per_sec, serializer);
     }
 }
 

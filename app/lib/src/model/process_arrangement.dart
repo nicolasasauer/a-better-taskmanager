@@ -16,6 +16,9 @@ enum ProcessSortKey {
   swap,
   diskRead,
   diskWrite,
+  network,
+  netReceived,
+  netSent,
   started,
 }
 
@@ -48,6 +51,8 @@ class ProcessRow {
     this.appExePath,
     this.gpuPercent,
     this.swapBytes,
+    this.netReceivedBytesPerSec,
+    this.netSentBytesPerSec,
     this.depth = 0,
     this.childCount = 0,
     this.expanded = false,
@@ -76,6 +81,17 @@ class ProcessRow {
 
   /// Memory not in RAM (see [ProcessSample.swapBytes]).
   final int? swapBytes;
+
+  /// Network traffic per second; `null` where unknown (see
+  /// [ProcessSample.netReceivedBytesPerSec]).
+  final int? netReceivedBytesPerSec;
+  final int? netSentBytesPerSec;
+
+  /// Received and sent per second; `null` where unknown.
+  int? get networkBytesPerSec =>
+      netReceivedBytesPerSec == null && netSentBytesPerSec == null
+      ? null
+      : (netReceivedBytesPerSec ?? 0) + (netSentBytesPerSec ?? 0);
 
   /// Indentation level (tree view, group members).
   final int depth;
@@ -189,6 +205,8 @@ ProcessRow _processRow(
   startTimeS: p.startTimeS,
   gpuPercent: p.gpuPercent,
   swapBytes: p.swapBytes,
+  netReceivedBytesPerSec: p.netReceivedBytesPerSec,
+  netSentBytesPerSec: p.netSentBytesPerSec,
   depth: depth,
   childCount: childCount,
   expanded: expanded,
@@ -218,6 +236,15 @@ Comparator<ProcessRow> _comparator(
       ),
       ProcessSortKey.started => (a.startTimeS ?? -1).compareTo(
         b.startTimeS ?? -1,
+      ),
+      ProcessSortKey.network => (a.networkBytesPerSec ?? -1).compareTo(
+        b.networkBytesPerSec ?? -1,
+      ),
+      ProcessSortKey.netReceived => (a.netReceivedBytesPerSec ?? -1).compareTo(
+        b.netReceivedBytesPerSec ?? -1,
+      ),
+      ProcessSortKey.netSent => (a.netSentBytesPerSec ?? -1).compareTo(
+        b.netSentBytesPerSec ?? -1,
       ),
     };
     // Stable tie-breaker so equal values don't shuffle between updates.
@@ -363,6 +390,10 @@ List<ProcessRow> _appRows(
     }
     final gpus = members.map((p) => p.gpuPercent).whereType<double>();
     final swaps = members.map((p) => p.swapBytes).whereType<int>();
+    final received = members
+        .map((p) => p.netReceivedBytesPerSec)
+        .whereType<int>();
+    final sent = members.map((p) => p.netSentBytesPerSec).whereType<int>();
     top.add(
       ProcessRow(
         key: key,
@@ -382,6 +413,12 @@ List<ProcessRow> _appRows(
         startTimeS: members.map((p) => p.startTimeS).reduce(math.min),
         gpuPercent: gpus.isEmpty ? null : gpus.fold<double>(0, (s, g) => s + g),
         swapBytes: swaps.isEmpty ? null : swaps.fold<int>(0, (s, b) => s + b),
+        netReceivedBytesPerSec: received.isEmpty
+            ? null
+            : received.fold<int>(0, (s, b) => s + b),
+        netSentBytesPerSec: sent.isEmpty
+            ? null
+            : sent.fold<int>(0, (s, b) => s + b),
         childCount: members.length,
         expanded: expandedGroups.contains(key),
       ),

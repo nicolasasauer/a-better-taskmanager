@@ -20,6 +20,8 @@ Future<HistoryRetention?> showSettingsDialog(
   ChartLineStyle? lineStyle,
   ValueChanged<ChartLineStyle>? onLineStyle,
   McpSource? mcp,
+  bool? updateCheck,
+  ValueChanged<bool>? onUpdateCheck,
 }) => showDialog<HistoryRetention>(
   context: context,
   builder: (context) => SettingsDialog(
@@ -30,6 +32,8 @@ Future<HistoryRetention?> showSettingsDialog(
     lineStyle: lineStyle,
     onLineStyle: onLineStyle,
     mcp: mcp,
+    updateCheck: updateCheck,
+    onUpdateCheck: onUpdateCheck,
   ),
 );
 
@@ -54,6 +58,8 @@ class SettingsDialog extends StatefulWidget {
     this.lineStyle,
     this.onLineStyle,
     this.mcp,
+    this.updateCheck,
+    this.onUpdateCheck,
   });
 
   final HistoryRetention current;
@@ -72,6 +78,11 @@ class SettingsDialog extends StatefulWidget {
   /// The MCP server's settings; the section is shown when given (desktop).
   final McpSource? mcp;
 
+  /// Whether the app looks for new versions; the switch is shown (and
+  /// applied right away) when both this and [onUpdateCheck] are given.
+  final bool? updateCheck;
+  final ValueChanged<bool>? onUpdateCheck;
+
   @override
   State<SettingsDialog> createState() => _SettingsDialogState();
 }
@@ -81,6 +92,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late ThemeMode _theme = widget.themeMode ?? ThemeMode.system;
   late ChartLineStyle _line = widget.lineStyle ?? ChartLineStyle.smooth;
   late McpSettingsInfo? _mcp = widget.mcp?.load();
+  late bool? _updateCheck = widget.updateCheck;
 
   /// Space used now; `null` while it is being measured.
   int? _size;
@@ -406,6 +418,24 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 label: Text(l10n.historyDelete),
               ),
             ),
+            if ((_updateCheck, widget.onUpdateCheck) case (
+              final on?,
+              final setCheck?,
+            )) ...[
+              const SizedBox(height: Space.lg),
+              Text(l10n.updateCheckTitle, style: theme.textTheme.titleMedium),
+              SwitchListTile(
+                key: const Key('settings-update-check'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.updateCheckLabel),
+                subtitle: Text(l10n.updateCheckHint, style: secondary),
+                value: on,
+                onChanged: (v) {
+                  setState(() => _updateCheck = v);
+                  setCheck(v);
+                },
+              ),
+            ],
             if (widget.mcp case final mcp?) ...[
               const SizedBox(height: Space.lg),
               Text(l10n.mcpTitle, style: theme.textTheme.titleMedium),

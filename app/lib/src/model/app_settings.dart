@@ -11,6 +11,7 @@ import 'process_arrangement.dart';
 import 'process_columns.dart';
 import 'system_log.dart' show SystemLogFilter;
 import 'table_sort.dart';
+import 'update_check.dart' show Release;
 
 /// Where settings are kept: shared preferences in the app, a map in tests.
 abstract interface class SettingsStore {
@@ -119,6 +120,10 @@ class AppSettings extends ChangeNotifier {
   static const _overviewSectionKey = 'overviewSection';
   static const _momentHintHiddenKey = 'momentHintHidden';
   static const _comparedAppsKey = 'comparedApps';
+  static const _updateCheckKey = 'updateCheck';
+  static const _updateCheckedAtKey = 'updateCheckedAtMs';
+  static const _updateLatestKey = 'updateLatest';
+  static const _updateSkippedKey = 'updateSkipped';
 
   T _enum<T extends Enum>(String key, List<T> values, T fallback) {
     final stored = _store.read(key);
@@ -247,6 +252,37 @@ class AppSettings extends ChangeNotifier {
   /// appear (on by default).
   bool get watchFiles => _store.read(_watchFilesKey) != 'false';
   set watchFiles(bool value) => _set(_watchFilesKey, '$value');
+
+  /// Whether the app looks for a new version once a day (on by default;
+  /// not offered where the Store updates the app).
+  bool get updateCheck => _store.read(_updateCheckKey) != 'false';
+  set updateCheck(bool value) => _set(_updateCheckKey, '$value');
+
+  /// When the newest release was last looked up (milliseconds since the
+  /// epoch), or `null` if never.
+  int? get updateCheckedAtMs => _int(_updateCheckedAtKey);
+  set updateCheckedAtMs(int? value) {
+    if (value != null) _set(_updateCheckedAtKey, '$value');
+  }
+
+  /// The newest release found then, or `null`.
+  Release? get updateLatest {
+    try {
+      return Release.fromJson(jsonDecode(_store.read(_updateLatestKey) ?? ''));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  set updateLatest(Release? value) {
+    if (value != null) _set(_updateLatestKey, jsonEncode(value.toJson()));
+  }
+
+  /// The release whose notice was put away ("Skip this version").
+  String? get updateSkipped => _store.read(_updateSkippedKey);
+  set updateSkipped(String? value) {
+    if (value != null) _set(_updateSkippedKey, value);
+  }
 
   /// The apps followed in the comparison charts, in their order.
   List<String> get comparedApps {

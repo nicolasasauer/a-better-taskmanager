@@ -16,6 +16,7 @@ import '../model/process_icons.dart';
 import '../model/services.dart';
 import '../model/startup.dart';
 import '../model/storage.dart';
+import '../model/update_check.dart';
 import 'about.dart';
 import 'app_theme.dart';
 import 'breadcrumbs.dart';
@@ -29,6 +30,7 @@ import 'processes_page.dart';
 import 'settings_dialog.dart';
 import 'startup_page.dart';
 import 'storage_page.dart';
+import 'update_notice.dart';
 import 'design.dart';
 
 /// App frame: app bar with the sampling-interval menu, and navigation
@@ -61,6 +63,7 @@ class HomeShell extends StatefulWidget {
     this.mcpSource,
     this.systemLogSource,
     this.packageInfo = PackageInfo.fromPlatform,
+    this.updateChecker,
   });
 
   final MonitorController controller;
@@ -90,6 +93,10 @@ class HomeShell extends StatefulWidget {
 
   /// The MCP server's settings, where the app can host one (desktop).
   final McpSource? mcpSource;
+
+  /// Looks for new releases, where the app doesn't update itself; `null`
+  /// shows neither a notice nor the setting.
+  final UpdateChecker? updateChecker;
 
   /// Name and version of this build, for the About dialog.
   final Future<PackageInfo> Function() packageInfo;
@@ -168,6 +175,11 @@ class _HomeShellState extends State<HomeShell> {
       lineStyle: _settings.chartLineStyle,
       onLineStyle: (style) => _settings.chartLineStyle = style,
       mcp: widget.mcpSource,
+      updateCheck: switch (widget.updateChecker) {
+        final c? when c.supported => _settings.updateCheck,
+        _ => null,
+      },
+      onUpdateCheck: (on) => _settings.updateCheck = on,
     );
     if (chosen == null) return;
     _settings.historyRetention = chosen;
@@ -386,6 +398,15 @@ class _HomeShellState extends State<HomeShell> {
       ),
       null => null,
     };
+    Widget? updateNotice({bool compact = false}) =>
+        switch (widget.updateChecker) {
+          final checker? => UpdateNotice(
+            checker: checker,
+            actions: widget.processActions,
+            compact: compact,
+          ),
+          null => null,
+        };
     Widget about({required double size}) => Tooltip(
       message: l10n.aboutTooltip,
       child: InkWell(
@@ -468,6 +489,7 @@ class _HomeShellState extends State<HomeShell> {
                         ],
                       ),
                       actions: [
+                        ?updateNotice(compact: true),
                         ?themeToggle,
                         interval,
                         capabilities,
@@ -534,7 +556,12 @@ class _HomeShellState extends State<HomeShell> {
                                 onSearch: _page == 1 || _page == 2
                                     ? null
                                     : _focusSearch,
-                                actions: [?panelToggle, ?themeToggle, interval],
+                                actions: [
+                                  ?updateNotice(),
+                                  ?panelToggle,
+                                  ?themeToggle,
+                                  interval,
+                                ],
                               ),
                             ),
                             Expanded(

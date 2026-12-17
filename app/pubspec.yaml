@@ -130,12 +130,12 @@ flutter:
 # Windows app package (MSIX). The release workflow passes the version and,
 # where the repository has them, the Store identity or a signing certificate.
 msix_config:
-  display_name: Afterlag
-  publisher_display_name: Afterlag contributors
+  display_name: GlassTask
+  publisher_display_name: GlassTask contributors
   identity_name: io.github.abettertaskmanager.ABetterTaskmanager
   logo_path: assets/icon/app_icon.png
   languages: en-us, de-de
   capabilities: internetClient
-  executable_file_name: afterlag.exe
+  executable_file_name: glasstask.exe
   build_windows: false
   install_certificate: false

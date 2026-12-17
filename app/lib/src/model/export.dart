@@ -55,16 +55,16 @@ String _time(DateTime t) => '${_two(t.hour)}${_two(t.minute)}';
 
 /// A file name that says what is inside and when it is from, in local time
 /// and without characters any file system rejects:
-/// `afterlag-processes-2026-12-10_1432.csv`,
-/// `afterlag-system-history-2026-12-10_1332-1432.json`, or across days
-/// `afterlag-process-history-2026-12-03_1432-2026-12-10_1432.csv`.
+/// `glasstask-processes-2026-12-10_1432.csv`,
+/// `glasstask-system-history-2026-12-10_1332-1432.json`, or across days
+/// `glasstask-process-history-2026-12-03_1432-2026-12-10_1432.csv`.
 String exportFileName(
   ExportContent content,
   ExportFormat format, {
   required DateTime now,
   DateTime? from,
 }) {
-  final stem = 'afterlag-${content.fileStem}';
+  final stem = 'glasstask-${content.fileStem}';
   final end = '${_date(now)}_${_time(now)}';
   if (!content.isHistory || from == null) {
     return '$stem-$end.${format.extension}';

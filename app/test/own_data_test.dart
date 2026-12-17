@@ -10,7 +10,7 @@ import 'helpers.dart';
 
 void main() {
   test('adds up the data folder by kind', () async {
-    final dir = await Directory.systemTemp.createTemp('afterlag-data-');
+    final dir = await Directory.systemTemp.createTemp('glasstask-data-');
     addTearDown(() => dir.delete(recursive: true));
     File('${dir.path}/history.sqlite3').writeAsBytesSync(List.filled(3000, 0));
     File('${dir.path}/history.sqlite3-wal')
@@ -29,7 +29,7 @@ void main() {
   testWidgets('shows the sizes and deletes the history after asking', (
     tester,
   ) async {
-    final history = FakeHistory()..directory = '/data/afterlag';
+    final history = FakeHistory()..directory = '/data/glasstask';
     var sizes = const OwnDataSizes(
       history: 40 << 20,
       storageHistory: 2 << 20,
@@ -50,12 +50,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text("Afterlag's own data"), findsOne);
+    expect(find.text("GlassTask's own data"), findsOne);
     expect(find.text('42.0 MB'), findsOne);
     expect(find.text('40.0 MB'), findsOne);
 
     await tester.tap(find.byKey(const Key('own-data-open')));
-    expect(revealed, ['/data/afterlag']);
+    expect(revealed, ['/data/glasstask']);
 
     // Asks first; cancelling keeps everything.
     await tester.tap(find.byKey(const Key('own-data-clear')));

@@ -1,4 +1,4 @@
-//! `tm-mcp` – the optional MCP server of Afterlag.
+//! `tm-mcp` – the optional MCP server of GlassTask.
 //!
 //! An AI assistant (Claude Desktop, Claude Code and other MCP clients) starts
 //! it and talks to it over stdin/stdout. It reads what the computer is doing
@@ -12,14 +12,14 @@ mod tools;
 use std::io::{BufRead, Write};
 
 const HELP: &str = "\
-tm-mcp – MCP server of Afterlag (read-only)
+tm-mcp – MCP server of GlassTask (read-only)
 
 Started by an AI assistant, not by hand. Add it to the assistant's MCP
 configuration, for example for Claude Desktop:
 
-  \"mcpServers\": { \"afterlag\": { \"command\": \"<path to tm-mcp>\" } }
+  \"mcpServers\": { \"glasstask\": { \"command\": \"<path to tm-mcp>\" } }
 
-or for Claude Code:  claude mcp add afterlag -- <path to tm-mcp>
+or for Claude Code:  claude mcp add glasstask -- <path to tm-mcp>
 
 Which tools it offers is chosen in the app: Settings → AI assistants.
 

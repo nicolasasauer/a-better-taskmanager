@@ -27,7 +27,7 @@ The Store shows the first two or three lines of the description and the first sc
 
 ### Product name
 
-Afterlag
+GlassTask
 
 ### Short description
 
@@ -35,7 +35,7 @@ Your PC was slow a minute ago – find out why. A free task manager with history
 
 ### Description
 
-Your PC was slow a minute ago, and by the time you open the Task Manager, everything looks fine again? Afterlag
+Your PC was slow a minute ago, and by the time you open the Task Manager, everything looks fine again? GlassTask
 keeps a history. Click the spike, and see which app caused it.
 
 Free, no ads, no account, no telemetry – and open source.
@@ -114,7 +114,7 @@ https://github.com/nicolasasauer/a-better-taskmanager#license
 
 ### Produktname
 
-Afterlag
+GlassTask
 
 ### Kurzbeschreibung
 
@@ -123,7 +123,7 @@ Dein PC war vor einer Minute langsam – finde heraus, warum. Ein kostenloser Ta
 ### Beschreibung
 
 Dein PC war vor einer Minute langsam, und sobald der Task-Manager offen ist, sieht alles wieder normal aus?
-Afterlag zeichnet einen Verlauf auf. Klick auf die Spitze und sieh, welche App es war.
+GlassTask zeichnet einen Verlauf auf. Klick auf die Spitze und sieh, welche App es war.
 
 Kostenlos, ohne Werbung, ohne Konto, ohne Telemetrie – und Open Source.
 

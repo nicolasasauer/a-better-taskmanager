@@ -98,7 +98,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'Afterlag'**
+  /// **'GlassTask'**
   String get appTitle;
 
   /// No description provided for @cpu.
@@ -842,7 +842,7 @@ abstract class AppLocalizations {
   /// No description provided for @ownProcessWarning.
   ///
   /// In en, this message translates to:
-  /// **'This is Afterlag itself – the app will close.'**
+  /// **'This is GlassTask itself – the app will close.'**
   String get ownProcessWarning;
 
   /// No description provided for @cancel.
@@ -3506,7 +3506,7 @@ abstract class AppLocalizations {
   /// Tooltip of the app icon and title
   ///
   /// In en, this message translates to:
-  /// **'About Afterlag'**
+  /// **'About GlassTask'**
   String get aboutTooltip;
 
   /// About dialog
@@ -4493,19 +4493,19 @@ abstract class AppLocalizations {
   /// **'Files and smaller folders'**
   String get storageSmallerHere;
 
-  /// Heading in the About dialog: what Afterlag itself costs.
+  /// Heading in the About dialog: what GlassTask itself costs.
   ///
   /// In en, this message translates to:
-  /// **'Afterlag on this computer'**
+  /// **'GlassTask on this computer'**
   String get footprintTitle;
 
-  /// Row label: the Afterlag app.
+  /// Row label: the GlassTask app.
   ///
   /// In en, this message translates to:
   /// **'This app'**
   String get footprintApp;
 
-  /// Row label: Afterlag's optional background service (tm-agent).
+  /// Row label: GlassTask's optional background service (tm-agent).
   ///
   /// In en, this message translates to:
   /// **'Background service'**
@@ -4613,10 +4613,10 @@ abstract class AppLocalizations {
   /// **'writes {rate}'**
   String diskFlowWrites1(String rate);
 
-  /// Card on the storage page: what Afterlag stores itself.
+  /// Card on the storage page: what GlassTask stores itself.
   ///
   /// In en, this message translates to:
-  /// **'Afterlag\'s own data'**
+  /// **'GlassTask\'s own data'**
   String get ownDataTitle;
 
   /// Row: size of the usage history.
@@ -5743,13 +5743,13 @@ abstract class AppLocalizations {
   /// No description provided for @networkAppsUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'{os, select, windows{Traffic per app needs administrator rights: start Afterlag as administrator, or install the background service in the settings.} linux{Traffic per app isn\'t available: this system doesn\'t share its socket statistics.} other{Traffic per app isn\'t available on this system yet.}}'**
+  /// **'{os, select, windows{Traffic per app needs administrator rights: start GlassTask as administrator, or install the background service in the settings.} linux{Traffic per app isn\'t available: this system doesn\'t share its socket statistics.} other{Traffic per app isn\'t available on this system yet.}}'**
   String networkAppsUnavailable(String os);
 
   /// No description provided for @capReasonAdminOrService.
   ///
   /// In en, this message translates to:
-  /// **'Windows reports it only to programs with administrator rights: start Afterlag as administrator, or install the background service, which counts it for the app.'**
+  /// **'Windows reports it only to programs with administrator rights: start GlassTask as administrator, or install the background service, which counts it for the app.'**
   String get capReasonAdminOrService;
 
   /// No description provided for @capReasonTcpOnly.

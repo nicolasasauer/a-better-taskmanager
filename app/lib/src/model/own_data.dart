@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-/// What Afterlag keeps in its data folder, by kind, in bytes.
+/// What GlassTask keeps in its data folder, by kind, in bytes.
 @immutable
 class OwnDataSizes {
   const OwnDataSizes({

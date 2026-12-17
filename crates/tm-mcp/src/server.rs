@@ -12,7 +12,7 @@ use crate::tools::{self, Context};
 /// Protocol versions this server speaks, newest first.
 const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 
-const INSTRUCTIONS: &str = "Tools of Afterlag, a task manager on this computer. \
+const INSTRUCTIONS: &str = "Tools of GlassTask, a task manager on this computer. \
 They read what the computer is doing now (CPU, memory, disks, network, GPU, processes) and \
 what it was doing earlier (a local history with notable events), and change nothing. Start \
 with system_overview; use history, events and processes_at for questions like 'why was my \
@@ -107,13 +107,13 @@ impl Server {
         let settings = (self.settings)();
         if settings.access == McpAccess::Off {
             return Ok(tool_error(
-                "Afterlag doesn't allow AI assistants right now \
+                "GlassTask doesn't allow AI assistants right now \
                  (Settings → AI assistants). Ask the user to allow reading there.",
             ));
         }
         if !settings.allows(name) {
             return Ok(tool_error(&format!(
-                "The tool {name} is turned off in the settings of Afterlag \
+                "The tool {name} is turned off in the settings of GlassTask \
                  (Settings → AI assistants). Ask the user to turn it on there."
             )));
         }
@@ -144,8 +144,8 @@ fn initialize(params: &Value) -> Value {
         "protocolVersion": version,
         "capabilities": { "tools": { "listChanged": false } },
         "serverInfo": {
-            "name": "afterlag",
-            "title": "Afterlag",
+            "name": "glasstask",
+            "title": "GlassTask",
             "version": env!("CARGO_PKG_VERSION"),
         },
         "instructions": INSTRUCTIONS,
@@ -191,7 +191,7 @@ mod tests {
         );
         assert_eq!(r["id"], 7);
         assert_eq!(r["result"]["protocolVersion"], "2025-03-26");
-        assert_eq!(r["result"]["serverInfo"]["name"], "afterlag");
+        assert_eq!(r["result"]["serverInfo"]["name"], "glasstask");
         let r = call(
             &mut s,
             "initialize",

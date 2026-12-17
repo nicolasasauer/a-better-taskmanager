@@ -10,7 +10,7 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
-  String get appTitle => 'Afterlag';
+  String get appTitle => 'GlassTask';
 
   @override
   String get cpu => 'CPU';
@@ -507,7 +507,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get ownProcessWarning =>
-      'Das ist Afterlag selbst – die App wird geschlossen.';
+      'Das ist GlassTask selbst – die App wird geschlossen.';
 
   @override
   String get cancel => 'Abbrechen';
@@ -2305,7 +2305,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get aboutTooltip => 'Über Afterlag';
+  String get aboutTooltip => 'Über GlassTask';
 
   @override
   String aboutVersion(String version) {
@@ -2910,7 +2910,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get storageSmallerHere => 'Dateien und kleinere Ordner';
 
   @override
-  String get footprintTitle => 'Afterlag auf diesem Computer';
+  String get footprintTitle => 'GlassTask auf diesem Computer';
 
   @override
   String get footprintApp => 'Diese App';
@@ -2994,7 +2994,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get ownDataTitle => 'Daten von Afterlag';
+  String get ownDataTitle => 'Daten von GlassTask';
 
   @override
   String get ownDataHistory =>
@@ -3839,7 +3839,7 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String networkAppsUnavailable(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
-      'windows': 'Verkehr pro App braucht Administratorrechte: Afterlag als Administrator starten oder den Hintergrunddienst in den Einstellungen installieren.',
+      'windows': 'Verkehr pro App braucht Administratorrechte: GlassTask als Administrator starten oder den Hintergrunddienst in den Einstellungen installieren.',
       'linux': 'Verkehr pro App ist nicht verfügbar: Dieses System gibt seine Socket-Statistik nicht heraus.',
       'other': 'Verkehr pro App gibt es auf diesem System noch nicht.',
     });
@@ -3848,7 +3848,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get capReasonAdminOrService =>
-      'Windows meldet das nur Programmen mit Administratorrechten: Afterlag als Administrator starten oder den Hintergrunddienst installieren, der es für die App zählt.';
+      'Windows meldet das nur Programmen mit Administratorrechten: GlassTask als Administrator starten oder den Hintergrunddienst installieren, der es für die App zählt.';
 
   @override
   String get capReasonTcpOnly =>

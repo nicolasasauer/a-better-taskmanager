@@ -852,7 +852,7 @@ fn services(args: &Value) -> Result<Value, String> {
 // --- helpers ---------------------------------------------------------------
 
 fn no_history() -> String {
-    "There is no history yet. It is recorded while the app Afterlag runs \
+    "There is no history yet. It is recorded while the app GlassTask runs \
      (or by its optional background service); open the app once and try again later."
         .into()
 }
@@ -890,7 +890,7 @@ fn is_own(name: &str) -> bool {
     let n = n.strip_suffix(".exe").unwrap_or(&n);
     matches!(
         n,
-        "afterlag" | "a_better_taskmanager" | "tm-agent" | "tm-mcp"
+        "glasstask" | "afterlag" | "a_better_taskmanager" | "tm-agent" | "tm-mcp"
     )
 }
 
@@ -1045,6 +1045,7 @@ mod tests {
     fn own_processes_and_unknown_start_times() {
         assert!(is_own("a_better_taskmanager.exe"));
         assert!(is_own("Afterlag.exe"));
+        assert!(is_own("glasstask.exe"));
         assert!(is_own("tm-mcp"));
         assert!(!is_own("tm-mcpx.exe"));
         assert_eq!(started(0), None);

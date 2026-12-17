@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Afterlag';
+  String get appTitle => 'GlassTask';
 
   @override
   String get cpu => 'CPU';
@@ -504,7 +504,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ownProcessWarning =>
-      'This is Afterlag itself – the app will close.';
+      'This is GlassTask itself – the app will close.';
 
   @override
   String get cancel => 'Cancel';
@@ -2290,7 +2290,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aboutTooltip => 'About Afterlag';
+  String get aboutTooltip => 'About GlassTask';
 
   @override
   String aboutVersion(String version) {
@@ -2893,7 +2893,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageSmallerHere => 'Files and smaller folders';
 
   @override
-  String get footprintTitle => 'Afterlag on this computer';
+  String get footprintTitle => 'GlassTask on this computer';
 
   @override
   String get footprintApp => 'This app';
@@ -2977,7 +2977,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get ownDataTitle => 'Afterlag\'s own data';
+  String get ownDataTitle => 'GlassTask\'s own data';
 
   @override
   String get ownDataHistory => 'Usage history (CPU, memory, programs, events)';
@@ -3818,7 +3818,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String networkAppsUnavailable(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
-      'windows': 'Traffic per app needs administrator rights: start Afterlag as administrator, or install the background service in the settings.',
+      'windows': 'Traffic per app needs administrator rights: start GlassTask as administrator, or install the background service in the settings.',
       'linux': 'Traffic per app isn\'t available: this system doesn\'t share its socket statistics.',
       'other': 'Traffic per app isn\'t available on this system yet.',
     });
@@ -3827,7 +3827,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get capReasonAdminOrService =>
-      'Windows reports it only to programs with administrator rights: start Afterlag as administrator, or install the background service, which counts it for the app.';
+      'Windows reports it only to programs with administrator rights: start GlassTask as administrator, or install the background service, which counts it for the app.';
 
   @override
   String get capReasonTcpOnly =>

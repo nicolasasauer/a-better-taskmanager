@@ -133,7 +133,7 @@ impl McpSettings {
 
     fn to_text(&self) -> String {
         let mut text = format!(
-            "# Written by Afterlag; change it in the app's settings.\n\
+            "# Written by GlassTask; change it in the app's settings.\n\
              access={}\ndisabled={}\n",
             self.access.name(),
             self.disabled.join(",")

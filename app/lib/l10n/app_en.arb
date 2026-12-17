@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Afterlag",
+  "appTitle": "GlassTask",
   "cpu": "CPU",
   "memory": "Memory",
   "processes": "Processes",
@@ -436,7 +436,7 @@
     }
   },
   "criticalProcessWarning": "This is an essential system process. Ending it can crash or restart the computer.",
-  "ownProcessWarning": "This is Afterlag itself – the app will close.",
+  "ownProcessWarning": "This is GlassTask itself – the app will close.",
   "cancel": "Cancel",
   "resultEnded": "Ended {name}.",
   "@resultEnded": {
@@ -2152,7 +2152,7 @@
       }
     }
   },
-  "aboutTooltip": "About Afterlag",
+  "aboutTooltip": "About GlassTask",
   "@aboutTooltip": {
     "description": "Tooltip of the app icon and title"
   },
@@ -2850,17 +2850,17 @@
     }
   },
   "storageSmallerHere": "Files and smaller folders",
-  "footprintTitle": "Afterlag on this computer",
+  "footprintTitle": "GlassTask on this computer",
   "@footprintTitle": {
-    "description": "Heading in the About dialog: what Afterlag itself costs."
+    "description": "Heading in the About dialog: what GlassTask itself costs."
   },
   "footprintApp": "This app",
   "@footprintApp": {
-    "description": "Row label: the Afterlag app."
+    "description": "Row label: the GlassTask app."
   },
   "footprintAgent": "Background service",
   "@footprintAgent": {
-    "description": "Row label: Afterlag's optional background service (tm-agent)."
+    "description": "Row label: GlassTask's optional background service (tm-agent)."
   },
   "footprintStored": "History on disk",
   "@footprintStored": {
@@ -2983,9 +2983,9 @@
       }
     }
   },
-  "ownDataTitle": "Afterlag's own data",
+  "ownDataTitle": "GlassTask's own data",
   "@ownDataTitle": {
-    "description": "Card on the storage page: what Afterlag stores itself."
+    "description": "Card on the storage page: what GlassTask stores itself."
   },
   "ownDataHistory": "Usage history (CPU, memory, programs, events)",
   "@ownDataHistory": {
@@ -3578,9 +3578,9 @@
   "networkAppsIdle": "No app sent or received anything.",
   "networkTotalsTitle": "Received and sent in the span shown",
   "networkTotalsAdaptersHint": "Everything the network adapters carried in this span. It can be more than the apps together: processes that ended between two readings, parts of the system without a process of their own and, on Linux, UDP (for example QUIC in browsers) are counted here only.",
-  "networkAppsUnavailable": "{os, select, windows{Traffic per app needs administrator rights: start Afterlag as administrator, or install the background service in the settings.} linux{Traffic per app isn't available: this system doesn't share its socket statistics.} other{Traffic per app isn't available on this system yet.}}",
+  "networkAppsUnavailable": "{os, select, windows{Traffic per app needs administrator rights: start GlassTask as administrator, or install the background service in the settings.} linux{Traffic per app isn't available: this system doesn't share its socket statistics.} other{Traffic per app isn't available on this system yet.}}",
   "@networkAppsUnavailable": {"placeholders": {"os": {"type": "String"}}},
-  "capReasonAdminOrService": "Windows reports it only to programs with administrator rights: start Afterlag as administrator, or install the background service, which counts it for the app.",
+  "capReasonAdminOrService": "Windows reports it only to programs with administrator rights: start GlassTask as administrator, or install the background service, which counts it for the app.",
   "capReasonTcpOnly": "TCP connections only: Linux counts no bytes for UDP (for example QUIC in browsers). The adapter totals include everything.",
   "capReasonOwnProcessesTcpOnly": "TCP connections of your own processes only; other users' processes need root rights or the background service. Linux counts no bytes for UDP (for example QUIC in browsers).",
   "columnNetwork": "Network",

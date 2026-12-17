@@ -127,8 +127,8 @@ class Demo {
     ),
     _Proc(
       7000,
-      'afterlag.exe',
-      r'C:\Program Files\Afterlag\afterlag.exe',
+      'glasstask.exe',
+      r'C:\Program Files\GlassTask\glasstask.exe',
       parent: 3120,
       start: 600,
     ),
@@ -217,7 +217,7 @@ class Demo {
         );
       case 'OneDrive.exe':
         return (0.2 + backup * 2, 150 * _mib, 0, 0, null);
-      case 'afterlag.exe':
+      case 'glasstask.exe':
         return (0.6 + n * 0.4, 180 * _mib, 0, 0, 1 + n);
       case 'cargo.exe':
         return (0.5 + n, 120 * _mib, 0, (build * 4 * _mib).round(), null);

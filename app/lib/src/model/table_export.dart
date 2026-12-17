@@ -16,7 +16,7 @@ import 'monitor_controller.dart' show ChartPoint;
 ///   the time range, `columns` (name and description) and `rows`.
 
 /// The first part of every export's file name and of the JSON `format`.
-const exportPrefix = 'afterlag';
+const exportPrefix = 'glasstask';
 
 /// Decimals kept for fractional values (percentages), as in the core.
 const exportDecimals = 2;
@@ -377,7 +377,7 @@ const eventColumns = [
 };
 
 /// A file name for an export of [stem] from [from] to [to], in local time,
-/// as [exportFileName] makes them: `afterlag-chart-cpu-2026-12-10_1427-1432.csv`.
+/// as [exportFileName] makes them: `glasstask-chart-cpu-2026-12-10_1427-1432.csv`.
 String exportRangeFileName(
   String stem,
   ExportFormat format, {

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Measures Afterlag's own footprint on Windows: CPU, memory, handles,
+  Measures Glasstask's own footprint on Windows: CPU, memory, handles,
   threads and disk writes of the app, the background service and the MCP
   server, over a while.
 

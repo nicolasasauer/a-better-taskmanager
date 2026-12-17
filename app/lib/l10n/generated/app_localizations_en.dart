@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Afterlag';
+  String get appTitle => 'Glasstask';
 
   @override
   String get cpu => 'CPU';
@@ -450,7 +450,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ownProcessWarning =>
-      'This is Afterlag itself – the app will close.';
+      'This is Glasstask itself – the app will close.';
 
   @override
   String get cancel => 'Cancel';
@@ -2236,7 +2236,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aboutTooltip => 'About Afterlag';
+  String get aboutTooltip => 'About Glasstask';
 
   @override
   String aboutVersion(String version) {
@@ -2796,7 +2796,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageSmallerHere => 'Files and smaller folders';
 
   @override
-  String get footprintTitle => 'Afterlag on this computer';
+  String get footprintTitle => 'Glasstask on this computer';
 
   @override
   String get footprintApp => 'This app';
@@ -2880,7 +2880,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get ownDataTitle => 'Afterlag\'s own data';
+  String get ownDataTitle => 'Glasstask\'s own data';
 
   @override
   String get ownDataHistory => 'Usage history (CPU, memory, programs, events)';

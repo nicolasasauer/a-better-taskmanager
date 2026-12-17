@@ -1,7 +1,7 @@
 [package]
 name = "tm-core"
 version = "0.1.0"
-description = "Platform-independent metrics collection for Afterlag"
+description = "Platform-independent metrics collection for Glasstask"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

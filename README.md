@@ -1,11 +1,11 @@
-# Afterlag
+# Glasstask
 
-*Formerly "a-better-taskmanager".* A task manager for Windows and Linux (Android to follow) that doesn't just show numbers but **explains what your
+*Formerly "Afterlag", originally "a-better-taskmanager".* A task manager for Windows and Linux (Android to follow) that doesn't just show numbers but **explains what your
 computer is doing – and what it was doing a minute ago**.
 
 ![The overview during a build, an antivirus scan and a backup](docs/screenshots/overview-dark.png)
 
-## Why Afterlag?
+## Why Glasstask?
 
 Most task managers show a snapshot of *now*: a list that keeps jumping and numbers without context. By the time you
 look, the spike that froze your PC is gone. This one is built around the questions you actually have:
@@ -79,7 +79,7 @@ Windows and Linux, no admin rights needed:
 | `app/rust/` | Bridge crate `tm_bridge`: exposes `tm-core` to Dart via `flutter_rust_bridge` |
 | `app/lib/src/rust/` | Generated Dart bindings (do not edit by hand) |
 | `tools/make_icon.py` | Draws the app icon in every size the platforms need (needs Pillow) |
-| `tools/measure-footprint.ps1` | Measures Afterlag's own CPU, memory, handles, threads and disk writes on Windows over a while (leak check) |
+| `tools/measure-footprint.ps1` | Measures Glasstask's own CPU, memory, handles, threads and disk writes on Windows over a while (leak check) |
 
 ## Development
 
@@ -147,7 +147,7 @@ tree, apps, end, priority), drives, history and the storage analyser work; what 
 interfaces (GPU, connections per process, cores per process, services, startup programs, file locks,
 the background service) says "not supported" for now.
 
-**Release zip:** unpack it and move *Afterlag* to Applications. The app is not signed or
+**Release zip:** unpack it and move *Glasstask* to Applications. The app is not signed or
 notarised (that needs a paid Apple developer account), so the first start needs a right-click on the app →
 *Open* → *Open*; after that it starts normally.
 

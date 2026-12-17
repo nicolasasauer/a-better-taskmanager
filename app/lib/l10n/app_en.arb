@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Afterlag",
+  "appTitle": "Glasstask",
   "cpu": "CPU",
   "memory": "Memory",
   "processes": "Processes",
@@ -398,7 +398,7 @@
     }
   },
   "criticalProcessWarning": "This is an essential system process. Ending it can crash or restart the computer.",
-  "ownProcessWarning": "This is Afterlag itself – the app will close.",
+  "ownProcessWarning": "This is Glasstask itself – the app will close.",
   "cancel": "Cancel",
   "resultEnded": "Ended {name}.",
   "@resultEnded": {
@@ -2114,7 +2114,7 @@
       }
     }
   },
-  "aboutTooltip": "About Afterlag",
+  "aboutTooltip": "About Glasstask",
   "@aboutTooltip": {
     "description": "Tooltip of the app icon and title"
   },
@@ -2768,17 +2768,17 @@
     }
   },
   "storageSmallerHere": "Files and smaller folders",
-  "footprintTitle": "Afterlag on this computer",
+  "footprintTitle": "Glasstask on this computer",
   "@footprintTitle": {
-    "description": "Heading in the About dialog: what Afterlag itself costs."
+    "description": "Heading in the About dialog: what Glasstask itself costs."
   },
   "footprintApp": "This app",
   "@footprintApp": {
-    "description": "Row label: the Afterlag app."
+    "description": "Row label: the Glasstask app."
   },
   "footprintAgent": "Background service",
   "@footprintAgent": {
-    "description": "Row label: Afterlag's optional background service (tm-agent)."
+    "description": "Row label: Glasstask's optional background service (tm-agent)."
   },
   "footprintStored": "History on disk",
   "@footprintStored": {
@@ -2901,9 +2901,9 @@
       }
     }
   },
-  "ownDataTitle": "Afterlag's own data",
+  "ownDataTitle": "Glasstask's own data",
   "@ownDataTitle": {
-    "description": "Card on the storage page: what Afterlag stores itself."
+    "description": "Card on the storage page: what Glasstask stores itself."
   },
   "ownDataHistory": "Usage history (CPU, memory, programs, events)",
   "@ownDataHistory": {

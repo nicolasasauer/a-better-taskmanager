@@ -1,6 +1,6 @@
 # Export
 
-Afterlag exports your data as **CSV** or **JSON** – always, without Pro (see the business model principles in
+Glasstask exports your data as **CSV** or **JSON** – always, without Pro (see the business model principles in
 [CONCEPT.md](CONCEPT.md), section 6.2: *the data belongs to the user*). Open the export with the download button in
 the process list.
 
@@ -83,7 +83,7 @@ Values the computer doesn't provide (e.g. paging on some systems, GPU without a 
 
 ### Process history (`process_history`)
 
-One row per process and recorded moment. To keep the history small, Afterlag stores only the **busiest processes**
+One row per process and recorded moment. To keep the history small, Glasstask stores only the **busiest processes**
 of each moment (the top ones by CPU, memory, disk, GPU and memory not in RAM), not every process.
 
 | Column | Meaning |

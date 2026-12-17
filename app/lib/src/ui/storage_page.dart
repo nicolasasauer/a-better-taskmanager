@@ -49,7 +49,7 @@ class StoragePage extends StatefulWidget {
   /// Where the daily analysis is switched on; kept in memory without.
   final AppSettings? settings;
 
-  /// The history on disk: Afterlag's own data is shown first.
+  /// The history on disk: Glasstask's own data is shown first.
   final HistoryService? history;
 
   @override
@@ -335,7 +335,7 @@ class _StoragePageState extends State<StoragePage> {
     final volumes = _volumes ?? const <VolumeInfo>[];
     final history = widget.history;
     return [
-      // First what Afterlag itself keeps, with a way to delete it.
+      // First what Glasstask itself keeps, with a way to delete it.
       if (history != null && history.directory != null) ...[
         OwnDataCard(
           history: history,

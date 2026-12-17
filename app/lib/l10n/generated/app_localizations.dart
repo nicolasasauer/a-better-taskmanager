@@ -437,6 +437,72 @@ abstract class AppLocalizations {
   /// **'Export failed: {error}'**
   String exportFailed(String error);
 
+  /// No description provided for @chartExportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Export this chart\'s data…'**
+  String get chartExportButton;
+
+  /// No description provided for @chartExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export: {chart}'**
+  String chartExportTitle(String chart);
+
+  /// No description provided for @chartExportIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves what the chart shows for {span}: every line and app, each in its own unit. The times inside the file are UTC.'**
+  String chartExportIntro(String span);
+
+  /// No description provided for @storedExportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Export all stored data…'**
+  String get storedExportButton;
+
+  /// No description provided for @storedExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export all stored data'**
+  String get storedExportTitle;
+
+  /// No description provided for @storedExportIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves everything the history holds, from the oldest recorded moment until now, as four files in a folder you choose:'**
+  String get storedExportIntro;
+
+  /// No description provided for @storedExportDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Device history'**
+  String get storedExportDevices;
+
+  /// No description provided for @storedExportDevicesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each drive, network adapter, GPU engine and sensor over time, average and peak'**
+  String get storedExportDevicesHint;
+
+  /// No description provided for @storedExportEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Events'**
+  String get storedExportEvents;
+
+  /// No description provided for @storedExportEventsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU spikes, busy drives, swapping, big files and the other events of the timeline'**
+  String get storedExportEventsHint;
+
+  /// No description provided for @storedExportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{files, plural, =1{1 file} other{{files} files}} with {rows, plural, =1{1 row} other{{rows} rows}} saved to {folder}.'**
+  String storedExportDone(int files, int rows, String folder);
+
   /// No description provided for @searchProcessesHint.
   ///
   /// In en, this message translates to:

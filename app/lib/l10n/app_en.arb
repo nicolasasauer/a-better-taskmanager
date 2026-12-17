@@ -208,7 +208,45 @@
         "type": "String"
       }
     }
+  },  "chartExportButton": "Export this chart's data…",
+  "chartExportTitle": "Export: {chart}",
+  "@chartExportTitle": {
+    "placeholders": {
+      "chart": {
+        "type": "String"
+      }
+    }
   },
+  "chartExportIntro": "Saves what the chart shows for {span}: every line and app, each in its own unit. The times inside the file are UTC.",
+  "@chartExportIntro": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "storedExportButton": "Export all stored data…",
+  "storedExportTitle": "Export all stored data",
+  "storedExportIntro": "Saves everything the history holds, from the oldest recorded moment until now, as four files in a folder you choose:",
+  "storedExportDevices": "Device history",
+  "storedExportDevicesHint": "Each drive, network adapter, GPU engine and sensor over time, average and peak",
+  "storedExportEvents": "Events",
+  "storedExportEventsHint": "CPU spikes, busy drives, swapping, big files and the other events of the timeline",
+  "storedExportDone": "{files, plural, =1{1 file} other{{files} files}} with {rows, plural, =1{1 row} other{{rows} rows}} saved to {folder}.",
+  "@storedExportDone": {
+    "placeholders": {
+      "files": {
+        "type": "int"
+      },
+      "rows": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+
   "searchProcessesHint": "Search name, path, command line, publisher or PID (Ctrl+F)",
   "processesShown": "{shown} of {total} processes",
   "@processesShown": {

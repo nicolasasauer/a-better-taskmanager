@@ -20,11 +20,13 @@ import '../model/sensors.dart';
 import '../model/status_summary.dart';
 import '../model/stored_history.dart';
 import '../model/system_log.dart';
+import '../model/table_export.dart';
 import '../rust/api/history.dart';
 import '../rust/api/monitor.dart';
 import '../rust/api/status.dart';
 import '../util/format.dart';
 import 'chart_colors.dart';
+import 'chart_export.dart';
 import 'core_charts.dart';
 import 'disk_flow_card.dart';
 import 'app_theme.dart';
@@ -465,6 +467,43 @@ class DashboardPageState extends State<DashboardPage> {
     } catch (_) {
       // Keep showing what was there; the next refresh tries again.
     }
+  }
+
+  /// Exports what [chart] (titled [title]) shows from [fromMs] to [toMs]:
+  /// live from memory, a stored span read again from the history at full
+  /// resolution (the chart itself shows about one point per pixel).
+  Future<void> _exportChart(
+    OverviewChart chart,
+    String title,
+    int fromMs,
+    int toMs,
+  ) {
+    final history = _stored ? _history : null;
+    return showChartExportDialog(
+      context,
+      title: title,
+      chart: chartExportName(chart).replaceAll('_', '-'),
+      from: DateTime.fromMillisecondsSinceEpoch(fromMs),
+      to: DateTime.fromMillisecondsSinceEpoch(toMs),
+      table: () async {
+        final window = history == null
+            ? null
+            : await readExportWindow(history, fromMs: fromMs, toMs: toMs);
+        return ExportTable.ofChart(
+          chartExportName(chart),
+          chartExportSeries(
+            chart,
+            controller: controller,
+            fromMs: fromMs,
+            toMs: toMs,
+            window: window,
+          ),
+          fromMs: fromMs,
+          toMs: toMs,
+          exportedAtMs: DateTime.now().millisecondsSinceEpoch,
+        );
+      },
+    );
   }
 
   /// Selects a moment in [chart]; for stored spans, loads its processes.
@@ -1988,6 +2027,7 @@ class DashboardPageState extends State<DashboardPage> {
           child: _ChartCard(
             key: Key('chart-${which.name}'),
             action: action,
+            onExport: () => _exportChart(which, title, endMs - rangeMs, endMs),
             fit: fit,
             title: title,
             // With a line per device, the legend names each one's value.
@@ -2903,6 +2943,12 @@ enum OverviewChart {
   fans,
   battery,
 }
+
+/// [chart]'s name in an export: `cpu`, `disk_active`, …
+String chartExportName(OverviewChart chart) => chart.name.replaceAllMapped(
+  RegExp('[A-Z]'),
+  (m) => '_${m[0]!.toLowerCase()}',
+);
 
 /// The resource [chart] belongs to.
 OverviewSection sectionOf(OverviewChart chart) => switch (chart) {
@@ -4925,10 +4971,15 @@ class _ChartCard extends StatelessWidget {
     this.fit = false,
     this.appLegend,
     this.footer,
+    this.onExport,
   });
 
   final String title;
   final Widget child;
+
+  /// Exports the chart's data of the span in view; a button at the right
+  /// of the title row, after [action].
+  final VoidCallback? onExport;
 
   /// Under the chart, e.g. the network chart's totals per app.
   final Widget? footer;
@@ -4994,6 +5045,20 @@ class _ChartCard extends StatelessWidget {
         else if (value != null)
           valueText(value!),
         ?action,
+        if (onExport != null)
+          IconButton(
+            key: const Key('chart-export'),
+            // As high as the title row and the switches in it (V2).
+            constraints: const BoxConstraints.tightFor(
+              width: ControlSize.dense,
+              height: ControlSize.dense,
+            ),
+            padding: EdgeInsets.zero,
+            iconSize: 18,
+            tooltip: AppLocalizations.of(context).chartExportButton,
+            icon: const Icon(Icons.file_download_outlined),
+            onPressed: onExport,
+          ),
       ],
     );
     final legend = this.legend == null

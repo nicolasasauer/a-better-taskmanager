@@ -237,6 +237,60 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chartExportButton => 'Export this chart\'s data…';
+
+  @override
+  String chartExportTitle(String chart) {
+    return 'Export: $chart';
+  }
+
+  @override
+  String chartExportIntro(String span) {
+    return 'Saves what the chart shows for $span: every line and app, each in its own unit. The times inside the file are UTC.';
+  }
+
+  @override
+  String get storedExportButton => 'Export all stored data…';
+
+  @override
+  String get storedExportTitle => 'Export all stored data';
+
+  @override
+  String get storedExportIntro =>
+      'Saves everything the history holds, from the oldest recorded moment until now, as four files in a folder you choose:';
+
+  @override
+  String get storedExportDevices => 'Device history';
+
+  @override
+  String get storedExportDevicesHint =>
+      'Each drive, network adapter, GPU engine and sensor over time, average and peak';
+
+  @override
+  String get storedExportEvents => 'Events';
+
+  @override
+  String get storedExportEventsHint =>
+      'CPU spikes, busy drives, swapping, big files and the other events of the timeline';
+
+  @override
+  String storedExportDone(int files, int rows, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files files',
+      one: '1 file',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other: '$rows rows',
+      one: '1 row',
+    );
+    return '$_temp0 with $_temp1 saved to $folder.';
+  }
+
+  @override
   String get searchProcessesHint =>
       'Search name, path, command line, publisher or PID (Ctrl+F)';
 

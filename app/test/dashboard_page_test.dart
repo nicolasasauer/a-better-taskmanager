@@ -75,6 +75,34 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsWidgets);
   });
 
+  testWidgets('every chart offers to export the span in view', (tester) async {
+    await tester.pumpWidget(shell());
+    stream
+      ..add(sample(t: 1000, cpu: 10))
+      ..add(sample(t: 1100, cpu: 42));
+    await tester.pumpAndSettle();
+    final cpuChart = find.byKey(const Key('chart-cpu'));
+    final button = find.descendant(
+      of: cpuChart,
+      matching: find.byKey(const Key('chart-export')),
+    );
+    expect(button, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chart-memory')),
+        matching: find.byKey(const Key('chart-export')),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Export: CPU usage'), findsOneWidget);
+    expect(find.textContaining('every line and app'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Export: CPU usage'), findsNothing);
+  });
+
   testWidgets('renders the latest sample in English', (tester) async {
     final settings = AppSettings.inMemory();
     await tester.pumpWidget(shell(settings: settings));

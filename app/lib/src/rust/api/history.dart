@@ -90,7 +90,8 @@ Future<List<HistoryProcess>> historyProcessesAt({
 
 /// What the `limit` busiest apps used between `from_ms` and `to_ms`, in the
 /// spans of [`history_points`]: CPU (percent), memory (bytes), disk (bytes
-/// per second) and GPU (percent), in this order. The background service's
+/// per second), GPU (percent), network received and network sent (bytes
+/// per second), in this order. The background service's
 /// history fills spans the app didn't record.
 Future<List<HistoryAppPoints>> historyAppPoints({
   required PlatformInt64 fromMs,
@@ -365,6 +366,10 @@ class HistoryProcess {
   /// Bytes not in RAM; `None` where unknown.
   final PlatformInt64? swap;
 
+  /// Network bytes received and sent per second; `None` where unknown.
+  final PlatformInt64? netReceived;
+  final PlatformInt64? netSent;
+
   const HistoryProcess({
     required this.pid,
     required this.name,
@@ -373,6 +378,8 @@ class HistoryProcess {
     required this.disk,
     this.gpu,
     this.swap,
+    this.netReceived,
+    this.netSent,
   });
 
   @override
@@ -383,7 +390,9 @@ class HistoryProcess {
       memory.hashCode ^
       disk.hashCode ^
       gpu.hashCode ^
-      swap.hashCode;
+      swap.hashCode ^
+      netReceived.hashCode ^
+      netSent.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -396,5 +405,7 @@ class HistoryProcess {
           memory == other.memory &&
           disk == other.disk &&
           gpu == other.gpu &&
-          swap == other.swap;
+          swap == other.swap &&
+          netReceived == other.netReceived &&
+          netSent == other.netSent;
 }

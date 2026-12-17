@@ -110,6 +110,8 @@ String compareMetricLabel(AppLocalizations l10n, ProcessMetric metric) =>
       ProcessMetric.disk => l10n.disk,
       ProcessMetric.swap => l10n.columnSwap,
       ProcessMetric.gpu => l10n.gpu,
+      ProcessMetric.netReceived => l10n.networkReceived,
+      ProcessMetric.netSent => l10n.networkSent,
     };
 
 /// Formats a value of [metric]: percent, bytes or bytes per second.
@@ -121,7 +123,9 @@ String Function(double) compareFormat(
   ProcessMetric.cpu || ProcessMetric.gpu => (v) => formatPercent(v, locale),
   ProcessMetric.memory ||
   ProcessMetric.swap => (v) => formatBytes(v.round(), locale),
-  ProcessMetric.disk => (v) => l10n.perSecond(formatBytes(v.round(), locale)),
+  ProcessMetric.disk || ProcessMetric.netReceived || ProcessMetric.netSent => (
+    v,
+  ) => l10n.perSecond(formatBytes(v.round(), locale)),
 };
 
 /// The axis maximum for [metric]: round steps up to 100 % for shares, in

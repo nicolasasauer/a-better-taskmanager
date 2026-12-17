@@ -1906,8 +1906,8 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String agentExplain(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
-      'windows': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Administrator-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
-      'other': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Root-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
+      'windows': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken und zählt den Netzwerkverkehr jeder App – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Administrator-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
+      'other': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken und zählt den Netzwerkverkehr jeder App – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Root-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
     });
     return '$_temp0';
   }
@@ -3767,4 +3767,53 @@ class AppLocalizationsDe extends AppLocalizations {
   String tilesAt(String time) {
     return 'Werte von $time';
   }
+
+  @override
+  String get networkAppsTooltipTitle => 'Apps in diesem Moment';
+
+  @override
+  String get networkAppsIdle => 'Keine App hat etwas gesendet oder empfangen.';
+
+  @override
+  String get networkTotalsTitle =>
+      'Empfangen und gesendet im gezeigten Zeitraum';
+
+  @override
+  String get networkTotalsAdaptersHint =>
+      'Alles, was die Netzwerkadapter in diesem Zeitraum übertragen haben. Das kann mehr sein als alle Apps zusammen: Prozesse, die zwischen zwei Messungen endeten, Teile des Systems ohne eigenen Prozess und unter Linux UDP (zum Beispiel QUIC in Browsern) zählen nur hier.';
+
+  @override
+  String networkAppsUnavailable(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Verkehr pro App braucht Administratorrechte: Afterlag als Administrator starten oder den Hintergrunddienst in den Einstellungen installieren.',
+      'linux': 'Verkehr pro App ist nicht verfügbar: Dieses System gibt seine Socket-Statistik nicht heraus.',
+      'other': 'Verkehr pro App gibt es auf diesem System noch nicht.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get capReasonAdminOrService =>
+      'Windows meldet das nur Programmen mit Administratorrechten: Afterlag als Administrator starten oder den Hintergrunddienst installieren, der es für die App zählt.';
+
+  @override
+  String get capReasonTcpOnly =>
+      'Nur TCP-Verbindungen: Linux zählt für UDP (zum Beispiel QUIC in Browsern) keine Bytes. Die Summen der Adapter enthalten alles.';
+
+  @override
+  String get capReasonOwnProcessesTcpOnly =>
+      'Nur TCP-Verbindungen deiner eigenen Prozesse; die anderer Benutzer brauchen Root-Rechte oder den Hintergrunddienst. Linux zählt für UDP (zum Beispiel QUIC in Browsern) keine Bytes.';
+
+  @override
+  String get columnNetwork => 'Netzwerk';
+
+  @override
+  String get columnNetworkHint =>
+      'Was der Prozess pro Sekunde über das Netzwerk empfangen und gesendet hat (Download + Upload). Leer, wo es nicht bekannt ist: unter Windows ohne Administratorrechte oder Hintergrunddienst, unter Linux bei Prozessen anderer Benutzer.';
+
+  @override
+  String get columnNetReceived => 'Empfangen';
+
+  @override
+  String get columnNetSent => 'Gesendet';
 }

@@ -124,12 +124,15 @@ class AppStack {
   /// lower-case key to the name shown and one value per moment; [rest]
   /// (if given) is load already summed up outside the apps. The top apps
   /// are chosen by their total over the moments from [fromMs] to [toMs]
-  /// (all moments without them), see [pickTopApps].
+  /// (all moments without them), see [pickTopApps] – or, with [keys],
+  /// are those apps (lower case, bottom first), e.g. to stack download and
+  /// upload with the same apps.
   factory AppStack.of({
     required Int64List timestampsMs,
     required Map<String, (String, List<double>)> apps,
     List<double>? rest,
     List<String> previous = const [],
+    List<String>? keys,
     int? fromMs,
     int? toMs,
     int count = stackedApps,
@@ -146,7 +149,11 @@ class AppStack {
       }
       totals[key] = sum;
     }
-    final keys = pickTopApps(totals, previous: previous, count: count);
+    keys = [
+      for (final k
+          in keys ?? pickTopApps(totals, previous: previous, count: count))
+        if (apps.containsKey(k)) k,
+    ];
     final other = Float64List(n);
     if (rest != null) {
       for (var i = 0; i < n; i++) {
@@ -273,10 +280,40 @@ class LiveAppStacks {
     return lo;
   }
 
+  /// The apps with the most of [metrics] added up over the lists from
+  /// [fromMs] to [toMs], bottom of the stack first (see [pickTopApps]).
+  List<String> topApps(
+    List<int> metrics,
+    int fromMs,
+    int toMs, {
+    List<String> previous = const [],
+    int count = stackedApps,
+  }) {
+    final totals = Float64List(_names.length);
+    for (var f = _lowerBound(fromMs); f < _frames.length; f++) {
+      final frame = _frames[f];
+      if (frame.timestampMs > toMs) break;
+      for (final m in metrics) {
+        final values = frame.values[m];
+        for (var a = 0; a < frame.apps.length; a++) {
+          totals[frame.apps[a]] += values[a];
+        }
+      }
+    }
+    return pickTopApps(
+      {
+        for (var id = 0; id < totals.length; id++)
+          if (totals[id] > 0) _names[id].toLowerCase(): totals[id],
+      },
+      previous: previous,
+      count: count,
+    );
+  }
+
   /// The stack of [metric] for the lists from [fromMs] to [toMs] (plus
   /// one on each side, so the areas run into the chart's edges), the top
   /// apps chosen over that span with [previous] kept where close (see
-  /// [pickTopApps]).
+  /// [pickTopApps]) – or, with [keys], those apps (lower case).
   ///
   /// The same object is returned while the lists in view, [previous] and
   /// [count] stay the same, so asking on every redraw costs a binary
@@ -286,6 +323,7 @@ class LiveAppStacks {
     int fromMs,
     int toMs, {
     List<String> previous = const [],
+    List<String>? keys,
     int count = stackedApps,
   }) {
     final start = math.max(0, _lowerBound(fromMs) - 1);
@@ -296,6 +334,7 @@ class LiveAppStacks {
       _frames[end - 1].timestampMs,
       end - start,
       Object.hashAll(previous),
+      keys == null ? null : Object.hashAll(keys),
       count,
     );
     final hit = _cache[metric];
@@ -316,8 +355,12 @@ class LiveAppStacks {
       for (var id = 0; id < totals.length; id++)
         if (totals[id] > 0) _names[id].toLowerCase(): totals[id],
     };
-    final keys = pickTopApps(keyed, previous: previous, count: count);
-    final ids = [for (final k in keys) _ids[k]!];
+    final chosen = [
+      for (final k
+          in keys ?? pickTopApps(keyed, previous: previous, count: count))
+        if (_ids.containsKey(k)) k,
+    ];
+    final ids = [for (final k in chosen) _ids[k]!];
     final slotOf = {for (final (i, id) in ids.indexed) id: i};
     final timestamps = Int64List(n);
     final values = [for (final _ in ids) Float64List(n)];
@@ -338,7 +381,7 @@ class LiveAppStacks {
     }
     final stack = AppStack(
       timestampsMs: timestamps,
-      keys: keys,
+      keys: chosen,
       names: [for (final id in ids) _names[id]],
       values: values,
       other: other,

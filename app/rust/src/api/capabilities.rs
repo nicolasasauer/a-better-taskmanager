@@ -54,6 +54,12 @@ pub enum CapabilityReason {
     NeedsElevatedService,
     /// Windows: only the ACPI thermal zones.
     ThermalZonesOnly,
+    /// Windows: needs administrator rights or the background service.
+    AdminOrService,
+    /// Linux: TCP only.
+    TcpOnly,
+    /// Linux without root: TCP of the user's own processes only.
+    OwnProcessesTcpOnly,
 }
 
 pub struct CapabilityEntry {
@@ -135,5 +141,8 @@ fn reason(r: Reason) -> CapabilityReason {
         Reason::NoBattery => C::NoBattery,
         Reason::NeedsElevatedService => C::NeedsElevatedService,
         Reason::ThermalZonesOnly => C::ThermalZonesOnly,
+        Reason::AdminOrService => C::AdminOrService,
+        Reason::TcpOnly => C::TcpOnly,
+        Reason::OwnProcessesTcpOnly => C::OwnProcessesTcpOnly,
     }
 }

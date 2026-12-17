@@ -337,7 +337,10 @@ void main() {
     await tester.pumpAndSettle();
     // The core writes the two histories, the app the devices and events.
     expect(exporter.calls, hasLength(2));
-    expect(exporter.calls.first, startsWith('systemHistory ${dir.path}/'));
+    expect(
+      exporter.calls.first,
+      startsWith('systemHistory ${dir.path}${Platform.pathSeparator}'),
+    );
     final names = dir.listSync().map((f) => f.uri.pathSegments.last).toList()
       ..sort();
     expect(names, [

@@ -168,8 +168,26 @@ void main() {
           for (final (chart, at, name) in [
             ('chart-cpu', 0.3, 'pinned'),
             ('chart-memory', 0.85, 'pinned-left'),
+            // A chart without processes of its own: all four resources
+            // unfold beside its tooltip.
+            ('chart-network', 0.85, 'pinned-network'),
           ]) {
             final finder = find.byKey(Key(chart));
+            if (finder.evaluate().isEmpty) {
+              // In its own section: its tile, at the top, opens it.
+              for (final state in tester.stateList<ScrollableState>(
+                find.byType(Scrollable),
+              )) {
+                if (state.axisDirection == AxisDirection.down) {
+                  state.position.jumpTo(0);
+                }
+              }
+              await tester.pumpAndSettle();
+              await tester.tap(
+                find.byKey(Key('stat-${chart.substring(6)}')).first,
+              );
+              await tester.pumpAndSettle();
+            }
             await tester.ensureVisible(finder);
             await tester.pumpAndSettle();
             final rect = tester.getRect(finder);

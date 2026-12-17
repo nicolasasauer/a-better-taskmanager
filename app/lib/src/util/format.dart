@@ -25,6 +25,53 @@ String formatBytes(int bytes, String locale, {int decimals = 1}) {
   return '$number ${_units[unit]}';
 }
 
+/// The unit [formatBytes] picks for [bytes]: 0 for B, 1 for KB, 2 for MB
+/// and so on.
+int byteUnitOf(double bytes, {int decimals = 1}) {
+  var value = bytes;
+  var unit = 0;
+  final half = 0.5 / math.pow(10, decimals);
+  while (value + half >= 1024 && unit < _units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return unit;
+}
+
+/// Formats [bytes] in the given [unit] (see [byteUnitOf]), so the values of
+/// one list share a unit and line up: `0.4 MB` beside `416.0 MB`.
+String formatBytesIn(
+  double bytes,
+  int unit,
+  String locale, {
+  int decimals = 1,
+}) {
+  if (unit <= 0) return '${bytes.round()} B';
+  final number = NumberFormat.decimalPatternDigits(
+    locale: locale,
+    decimalDigits: decimals,
+  ).format(bytes / math.pow(1024, unit));
+  return '$number ${_units[math.min(unit, _units.length - 1)]}';
+}
+
+/// A formatter for a list of byte [values] in one unit, that of the
+/// largest: with two decimals where a value would otherwise show as zero
+/// or lose its only digit, so small values keep a figure.
+String Function(double) bytesFormatFor(Iterable<double> values, String locale) {
+  final largest = values.fold(0.0, math.max);
+  if (largest <= 0) return (v) => formatBytes(v.round(), locale);
+  final unit = byteUnitOf(largest);
+  final scale = math.pow(1024, unit);
+  // Two decimals only where the largest is a small number in its unit
+  // (`3.09 GB` above `0.30 GB`); beside `416.0 MB/s` a tenth is enough.
+  final small =
+      largest / scale < 10 && values.any((v) => v > 0 && v / scale < 0.95);
+  final decimals = small ? 2 : 1;
+  return (v) => v <= 0
+      ? '0 ${_units[unit]}'
+      : formatBytesIn(v, unit, locale, decimals: decimals);
+}
+
 /// Formats a percentage (0–100) without decimals following [locale]'s
 /// conventions, e.g. `42%` in English and `42 %` in German.
 String formatPercent(double percent, String locale) =>

@@ -16,6 +16,7 @@ import 'package:a_better_taskmanager/src/model/connections.dart';
 import 'package:a_better_taskmanager/src/model/services.dart';
 import 'package:a_better_taskmanager/src/model/startup.dart';
 import 'package:a_better_taskmanager/src/model/storage.dart';
+import 'package:a_better_taskmanager/src/model/update_check.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/process_actions.dart';
 import 'package:a_better_taskmanager/src/model/process_arrangement.dart';
@@ -476,6 +477,7 @@ Future<StreamController<SystemSample>> pumpDemo(
   ProcessView processView = ProcessView.list,
   DemoSources? sources,
   List<String> comparedApps = const [],
+  UpdateChecker Function(AppSettings settings)? updates,
 }) async {
   await tester.runAsync(loadFonts);
   tester.view.physicalSize = size;
@@ -519,6 +521,7 @@ Future<StreamController<SystemSample>> pumpDemo(
         history: sources?.history,
         themeMode: sources == null ? null : ThemeMode.system,
         onThemeModeChanged: sources == null ? null : (_) {},
+        updateChecker: updates?.call(settings),
       ),
     ),
   );

@@ -3725,6 +3725,78 @@ abstract class AppLocalizations {
   /// **'Smooth lines pass through every measured value and never above or below it. Steps hold each value until the next one.'**
   String get chartLinesHint;
 
+  /// Button in the header when a newer release exists
+  ///
+  /// In en, this message translates to:
+  /// **'Update {version}'**
+  String updateAvailableChip(String version);
+
+  /// No description provided for @updateAvailableTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version is available'**
+  String get updateAvailableTooltip;
+
+  /// Title of the update notice
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is available'**
+  String updateDialogTitle(String version);
+
+  /// No description provided for @updateDialogCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'You have version {current}. Nothing is downloaded by itself: the button opens the release page on GitHub.'**
+  String updateDialogCurrent(String current);
+
+  /// No description provided for @updateDialogNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new'**
+  String get updateDialogNotes;
+
+  /// Shown when a release has no notes
+  ///
+  /// In en, this message translates to:
+  /// **'The release page lists what changed.'**
+  String get updateDialogNoNotes;
+
+  /// No description provided for @updateSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip this version'**
+  String get updateSkip;
+
+  /// No description provided for @updateLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get updateLater;
+
+  /// No description provided for @updateOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open download page'**
+  String get updateOpen;
+
+  /// Settings section
+  ///
+  /// In en, this message translates to:
+  /// **'Updates'**
+  String get updateCheckTitle;
+
+  /// Switch in the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Look for new versions'**
+  String get updateCheckLabel;
+
+  /// No description provided for @updateCheckHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Once a day the app asks GitHub for the newest release and shows a notice if there is one. Nothing is downloaded or installed by itself.'**
+  String get updateCheckHint;
+
   /// Beside a process in the busiest processes of a past moment that is no longer running.
   ///
   /// In en, this message translates to:

@@ -101,8 +101,54 @@ of each moment (the top ones by CPU, memory, disk, GPU and memory not in RAM), n
 
 With the background service installed, the history it recorded while the app was closed is included.
 
+## Chart data
+
+Every chart on the overview has a download button at the right of its title. It saves what the chart shows for the
+span in view – the selected time range, or the part zoomed into or paused at – as a `chart` table:
+
+- one row per moment any line of the chart has a value at, oldest first;
+- `time_utc` (ISO 8601 in UTC, with milliseconds where samples come several times a second) and `timestamp_ms`;
+- then one column per line, the unit in its name: the chart's total (`cpu_percent`, `disk_bytes_per_sec`, …), each
+  device of a chart with a line per device (`drive_active_percent [C:]`, `adapter_received_bytes_per_sec [Ethernet]`,
+  `gpu_engine_percent [<GPU> compute]`, `temperature_celsius [k10temp]`, …) and each app of a stacked chart
+  (`app_cpu_percent [chrome]`, `app_memory_bytes [Code]`, … and `[other apps]` for the rest).
+
+A cell is empty where that line has no value at that moment: process lists come about once a second, the system
+totals several times a second. In a stored span (1 h, 24 h, 7 days) each line has an average and a peak column
+(`cpu_avg_percent`, `cpu_max_percent`), read again from the history at full resolution rather than the chart's
+roughly one point per pixel. The JSON file says which chart in `"chart"`. Default file name:
+`afterlag-chart-disk-active-2026-12-10_1427-1432.csv`.
+
+## Everything stored
+
+*Settings → History → Export all stored data…* writes everything the history holds, from the oldest recorded moment
+until now, into a folder: the system history and the process history (as above, range "everything recorded"), and two
+more tables.
+
+### Device history (`device_history`)
+
+One row per device and span, oldest first.
+
+| Column | Meaning |
+|---|---|
+| `time_utc`, `timestamp_ms` | Start of the span |
+| `kind` | `drive_active`, `network` (older history: received + sent), `network_received`, `network_sent`, `gpu_engine`, `temperature`, `fan`, `cpu_clock`, `battery_charge` or `battery_power` |
+| `device` | The drive, adapter, GPU and engine, sensor chip, fan or battery |
+| `label` | A drive's model or a GPU's name; empty if unknown |
+| `avg`, `max` | Average and highest value in the span, in `unit` |
+| `unit` | `percent`, `bytes_per_sec`, `celsius`, `rpm`, `mhz` or `watts` |
+
+### Events (`events`)
+
+One row per event of the timeline: `time_utc`, `timestamp_ms`, `kind` (e.g. `cpuSpike`, `diskBusy`, `swapGrew`,
+`bigFile`), `process`, `pid`, `percent` (CPU of a spike, active time of a busy drive), `drive`, `bytes` (swap growth,
+file or folder size), `process_bytes` (the process's share of a swap growth) and `path`.
+
 ## Implementation
 
 The tables and both formats are written by the Rust core (`crates/tm-core/src/export.rs`, with unit tests); the
 column descriptions above and in the JSON `columns` come from the same place. The Flutter side
 (`app/lib/src/ui/export_dialog.dart`) only asks what to export and where to save it.
+
+The chart tables, the device history and the events are written by the app (`app/lib/src/model/table_export.dart`)
+in exactly the core's layout: same CSV rules, same JSON fields, same number format.

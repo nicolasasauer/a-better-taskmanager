@@ -2,12 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/export.dart';
 import '../model/history.dart';
 import '../model/mcp.dart';
 import '../util/format.dart';
+import 'chart_export.dart'
+    show ExportFolderPicker, pickExportFolderWithSystemDialog;
 import 'live_area_chart.dart';
 import 'mcp_dialog.dart';
 import 'design.dart';
+import 'stored_export.dart';
 
 /// Opens the settings; returns the chosen history retention, or `null` if
 /// nothing was changed.
@@ -53,6 +57,8 @@ class SettingsDialog extends StatefulWidget {
     super.key,
     required this.current,
     required this.history,
+    this.exporter = const RustExporter(),
+    this.pickExportFolder = pickExportFolderWithSystemDialog,
     this.themeMode,
     this.onThemeMode,
     this.lineStyle,
@@ -64,6 +70,10 @@ class SettingsDialog extends StatefulWidget {
 
   final HistoryRetention current;
   final HistoryService history;
+
+  /// Writes the exports of everything stored, into the folder picked.
+  final Exporter exporter;
+  final ExportFolderPicker pickExportFolder;
 
   /// The appearance; shown (and applied right away) when [onThemeMode] is
   /// given.
@@ -409,14 +419,30 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 key: const Key('history-size'),
                 style: secondary,
               ),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                key: const Key('history-delete'),
-                onPressed: unavailable == null ? _delete : null,
-                icon: const Icon(Icons.delete_outline),
-                label: Text(l10n.historyDelete),
-              ),
+            // Side by side where they fit, else below each other, so a long
+            // translation never squeezes a button.
+            Wrap(
+              children: [
+                TextButton.icon(
+                  key: const Key('history-export'),
+                  onPressed: unavailable == null
+                      ? () => showStoredExportDialog(
+                          context,
+                          history: widget.history,
+                          exporter: widget.exporter,
+                          pickFolder: widget.pickExportFolder,
+                        )
+                      : null,
+                  icon: const Icon(Icons.file_download_outlined),
+                  label: Text(l10n.storedExportButton),
+                ),
+                TextButton.icon(
+                  key: const Key('history-delete'),
+                  onPressed: unavailable == null ? _delete : null,
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(l10n.historyDelete),
+                ),
+              ],
             ),
             if ((_updateCheck, widget.onUpdateCheck) case (
               final on?,

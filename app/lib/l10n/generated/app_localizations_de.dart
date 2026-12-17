@@ -239,6 +239,60 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get chartExportButton => 'Daten dieses Diagramms exportieren…';
+
+  @override
+  String chartExportTitle(String chart) {
+    return 'Exportieren: $chart';
+  }
+
+  @override
+  String chartExportIntro(String span) {
+    return 'Speichert, was das Diagramm für $span zeigt: jede Linie und jede App, jeweils in ihrer eigenen Einheit. Die Zeiten in der Datei sind UTC.';
+  }
+
+  @override
+  String get storedExportButton => 'Alle gespeicherten Daten exportieren…';
+
+  @override
+  String get storedExportTitle => 'Alle gespeicherten Daten exportieren';
+
+  @override
+  String get storedExportIntro =>
+      'Speichert alles, was der Verlauf enthält – vom ältesten aufgezeichneten Moment bis jetzt –, als vier Dateien in einem Ordner deiner Wahl:';
+
+  @override
+  String get storedExportDevices => 'Geräteverlauf';
+
+  @override
+  String get storedExportDevicesHint =>
+      'Jeder Datenträger, Netzwerkadapter, jede GPU-Engine und jeder Sensor über die Zeit, Mittel und Spitze';
+
+  @override
+  String get storedExportEvents => 'Ereignisse';
+
+  @override
+  String get storedExportEventsHint =>
+      'CPU-Spitzen, ausgelastete Datenträger, Auslagern, große Dateien und die anderen Ereignisse der Zeitleiste';
+
+  @override
+  String storedExportDone(int files, int rows, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files Dateien',
+      one: '1 Datei',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other: '$rows Zeilen',
+      one: '1 Zeile',
+    );
+    return '$_temp0 mit $_temp1 in $folder gespeichert.';
+  }
+
+  @override
   String get searchProcessesHint =>
       'Name, Pfad, Befehlszeile, Herausgeber oder PID suchen (Strg+F)';
 

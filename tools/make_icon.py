@@ -28,7 +28,7 @@ METERS = [  # (colour, height as share of the tile)
     ((242, 166, 0), 0.54),   # network
 ]
 PANE = (0.10, 0.10, 0.66, 0.58)  # clear glass, as x0, y0, x1, y1
-BLUR = 0.06       # blur radius of the frosted part, as share of the tile
+BLUR = 0.045      # blur radius of the frosted part, as share of the tile
 FROST = 40        # alpha of the light veil over the frosted part
 
 

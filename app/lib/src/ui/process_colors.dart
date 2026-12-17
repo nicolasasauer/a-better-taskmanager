@@ -63,10 +63,19 @@ bool sameApp(String a, String b) => a.toLowerCase() == b.toLowerCase();
 /// A small dot in the colour of the app [name], placed before its name.
 /// Decorative for screen readers: the name next to it says the same.
 class ProcessSwatch extends StatelessWidget {
-  const ProcessSwatch({super.key, required this.name, this.size = 8});
+  const ProcessSwatch({
+    super.key,
+    required this.name,
+    this.size = 8,
+    this.color,
+  });
 
   final String name;
   final double size;
+
+  /// In place of the app's own colour, as where a chart draws it as part
+  /// of "Other".
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -74,7 +83,7 @@ class ProcessSwatch extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: ProcessColors.of(context, name),
+        color: color ?? ProcessColors.of(context, name),
         shape: BoxShape.circle,
       ),
     ),

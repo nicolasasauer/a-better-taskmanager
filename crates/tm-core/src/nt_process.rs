@@ -262,6 +262,8 @@ mod tests {
             gpu_percent: None,
             start_time_s: 0,
             swap_bytes: None,
+            net_received_bytes_per_sec: None,
+            net_sent_bytes_per_sec: None,
         }
     }
 

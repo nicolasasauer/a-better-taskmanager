@@ -460,6 +460,12 @@ class _ProcessesPageState extends State<ProcessesPage> {
         final unavailable = {
           if (!processes.any((p) => p.gpuPercent != null)) ProcessColumn.gpu,
           if (!processes.any((p) => p.swapBytes != null)) ProcessColumn.swap,
+          // Windows without administrator rights or the service.
+          if (!processes.any((p) => p.netReceivedBytesPerSec != null)) ...[
+            ProcessColumn.network,
+            ProcessColumn.netReceived,
+            ProcessColumn.netSent,
+          ],
         };
         final memoryTotal = widget.controller.latest?.memoryTotalBytes ?? 0;
 
@@ -752,6 +758,9 @@ String columnLabel(
   ProcessColumn.diskWrite => l10n.columnDiskWrite,
   ProcessColumn.swap => windows ? l10n.columnNotInRam : l10n.columnSwap,
   ProcessColumn.gpu => l10n.columnGpu,
+  ProcessColumn.network => l10n.columnNetwork,
+  ProcessColumn.netReceived => l10n.columnNetReceived,
+  ProcessColumn.netSent => l10n.columnNetSent,
   ProcessColumn.started => l10n.columnStarted,
 };
 
@@ -989,9 +998,14 @@ class _HeaderRow extends StatelessWidget {
               columnLabel(l10n, c, windows: windows),
               c.sortKey,
               width: c.width,
-              tooltip: c == ProcessColumn.swap
-                  ? (windows ? l10n.notInRamHint : l10n.swapColumnHint)
-                  : null,
+              tooltip: switch (c) {
+                ProcessColumn.swap =>
+                  windows ? l10n.notInRamHint : l10n.swapColumnHint,
+                ProcessColumn.network ||
+                ProcessColumn.netReceived ||
+                ProcessColumn.netSent => l10n.columnNetworkHint,
+                _ => null,
+              },
             ),
           SizedBox(width: layout.menu),
         ],
@@ -1083,6 +1097,9 @@ class _ProcessRow extends StatelessWidget {
             ? '–'
             : formatPercentPrecise(r.gpuPercent!, locale),
       ),
+      ProcessColumn.network => right(rate(r.networkBytesPerSec ?? 0)),
+      ProcessColumn.netReceived => right(rate(r.netReceivedBytesPerSec ?? 0)),
+      ProcessColumn.netSent => right(rate(r.netSentBytesPerSec ?? 0)),
       ProcessColumn.started => right(_startedLabel(r.startTimeS, locale)),
     };
 

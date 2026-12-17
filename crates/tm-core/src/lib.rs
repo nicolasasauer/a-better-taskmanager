@@ -29,6 +29,7 @@ mod pdh;
 pub mod priority;
 mod process;
 pub mod process_details;
+pub mod process_net;
 mod sensors;
 mod services;
 mod snapshot;

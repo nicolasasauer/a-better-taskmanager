@@ -2,12 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/export.dart';
 import '../model/history.dart';
 import '../model/mcp.dart';
 import '../util/format.dart';
+import 'chart_export.dart'
+    show ExportFolderPicker, pickExportFolderWithSystemDialog;
 import 'live_area_chart.dart';
 import 'mcp_dialog.dart';
 import 'design.dart';
+import 'stored_export.dart';
 
 /// Opens the settings; returns the chosen history retention, or `null` if
 /// nothing was changed.
@@ -20,6 +24,8 @@ Future<HistoryRetention?> showSettingsDialog(
   ChartLineStyle? lineStyle,
   ValueChanged<ChartLineStyle>? onLineStyle,
   McpSource? mcp,
+  bool? updateCheck,
+  ValueChanged<bool>? onUpdateCheck,
 }) => showDialog<HistoryRetention>(
   context: context,
   builder: (context) => SettingsDialog(
@@ -30,6 +36,8 @@ Future<HistoryRetention?> showSettingsDialog(
     lineStyle: lineStyle,
     onLineStyle: onLineStyle,
     mcp: mcp,
+    updateCheck: updateCheck,
+    onUpdateCheck: onUpdateCheck,
   ),
 );
 
@@ -49,15 +57,23 @@ class SettingsDialog extends StatefulWidget {
     super.key,
     required this.current,
     required this.history,
+    this.exporter = const RustExporter(),
+    this.pickExportFolder = pickExportFolderWithSystemDialog,
     this.themeMode,
     this.onThemeMode,
     this.lineStyle,
     this.onLineStyle,
     this.mcp,
+    this.updateCheck,
+    this.onUpdateCheck,
   });
 
   final HistoryRetention current;
   final HistoryService history;
+
+  /// Writes the exports of everything stored, into the folder picked.
+  final Exporter exporter;
+  final ExportFolderPicker pickExportFolder;
 
   /// The appearance; shown (and applied right away) when [onThemeMode] is
   /// given.
@@ -72,6 +88,11 @@ class SettingsDialog extends StatefulWidget {
   /// The MCP server's settings; the section is shown when given (desktop).
   final McpSource? mcp;
 
+  /// Whether the app looks for new versions; the switch is shown (and
+  /// applied right away) when both this and [onUpdateCheck] are given.
+  final bool? updateCheck;
+  final ValueChanged<bool>? onUpdateCheck;
+
   @override
   State<SettingsDialog> createState() => _SettingsDialogState();
 }
@@ -81,6 +102,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late ThemeMode _theme = widget.themeMode ?? ThemeMode.system;
   late ChartLineStyle _line = widget.lineStyle ?? ChartLineStyle.smooth;
   late McpSettingsInfo? _mcp = widget.mcp?.load();
+  late bool? _updateCheck = widget.updateCheck;
 
   /// Space used now; `null` while it is being measured.
   int? _size;
@@ -397,15 +419,49 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 key: const Key('history-size'),
                 style: secondary,
               ),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                key: const Key('history-delete'),
-                onPressed: unavailable == null ? _delete : null,
-                icon: const Icon(Icons.delete_outline),
-                label: Text(l10n.historyDelete),
-              ),
+            // Side by side where they fit, else below each other, so a long
+            // translation never squeezes a button.
+            Wrap(
+              children: [
+                TextButton.icon(
+                  key: const Key('history-export'),
+                  onPressed: unavailable == null
+                      ? () => showStoredExportDialog(
+                          context,
+                          history: widget.history,
+                          exporter: widget.exporter,
+                          pickFolder: widget.pickExportFolder,
+                        )
+                      : null,
+                  icon: const Icon(Icons.file_download_outlined),
+                  label: Text(l10n.storedExportButton),
+                ),
+                TextButton.icon(
+                  key: const Key('history-delete'),
+                  onPressed: unavailable == null ? _delete : null,
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(l10n.historyDelete),
+                ),
+              ],
             ),
+            if ((_updateCheck, widget.onUpdateCheck) case (
+              final on?,
+              final setCheck?,
+            )) ...[
+              const SizedBox(height: Space.lg),
+              Text(l10n.updateCheckTitle, style: theme.textTheme.titleMedium),
+              SwitchListTile(
+                key: const Key('settings-update-check'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.updateCheckLabel),
+                subtitle: Text(l10n.updateCheckHint, style: secondary),
+                value: on,
+                onChanged: (v) {
+                  setState(() => _updateCheck = v);
+                  setCheck(v);
+                },
+              ),
+            ],
             if (widget.mcp case final mcp?) ...[
               const SizedBox(height: Space.lg),
               Text(l10n.mcpTitle, style: theme.textTheme.titleMedium),

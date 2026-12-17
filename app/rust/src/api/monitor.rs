@@ -316,6 +316,10 @@ pub struct ProcessSample {
     /// Memory not in RAM, in bytes: in swap (Linux); outside the working set
     /// (Windows – paged out or compressed). `None` where unknown.
     pub swap_bytes: Option<i64>,
+    /// Network bytes received and sent per second; `None` where unknown
+    /// (Windows without administrator rights or the background service).
+    pub net_received_bytes_per_sec: Option<i64>,
+    pub net_sent_bytes_per_sec: Option<i64>,
 }
 
 impl From<ProcessSnapshot> for ProcessSample {
@@ -332,6 +336,8 @@ impl From<ProcessSnapshot> for ProcessSample {
             gpu_percent: p.gpu_percent,
             start_time_s: to_i64(p.start_time_s),
             swap_bytes: p.swap_bytes.map(to_i64),
+            net_received_bytes_per_sec: p.net_received_bytes_per_sec.map(to_i64),
+            net_sent_bytes_per_sec: p.net_sent_bytes_per_sec.map(to_i64),
         }
     }
 }
@@ -406,6 +412,9 @@ pub fn set_sample_interval(interval_ms: u32) -> u32 {
 /// accumulate as drift.
 pub fn watch_system(sink: StreamSink<SystemSample>) -> anyhow::Result<()> {
     let mut collector = Collector::new()?;
+    // Without administrator rights, the background service counts the
+    // traffic per process while it runs.
+    collector.use_service_network(Some(tm_core::agent::data_dir()));
     std::thread::Builder::new()
         .name("tm-collector".into())
         .spawn(move || {

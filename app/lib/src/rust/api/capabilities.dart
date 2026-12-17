@@ -86,6 +86,15 @@ enum CapabilityReason {
 
   /// Windows: only the ACPI thermal zones.
   thermalZonesOnly,
+
+  /// Windows: needs administrator rights or the background service.
+  adminOrService,
+
+  /// Linux: TCP only.
+  tcpOnly,
+
+  /// Linux without root: TCP of the user's own processes only.
+  ownProcessesTcpOnly,
 }
 
 class CapabilityReport {

@@ -16,6 +16,7 @@ import 'package:a_better_taskmanager/src/model/connections.dart';
 import 'package:a_better_taskmanager/src/model/services.dart';
 import 'package:a_better_taskmanager/src/model/startup.dart';
 import 'package:a_better_taskmanager/src/model/storage.dart';
+import 'package:a_better_taskmanager/src/model/update_check.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/process_actions.dart';
 import 'package:a_better_taskmanager/src/model/process_arrangement.dart';
@@ -240,8 +241,14 @@ class Demo {
     return (0, 0, 0, 0, null);
   }
 
+  /// Whether processes report their network traffic (like Windows with
+  /// administrator rights or the background service).
+  bool networkPerProcess = true;
+
   SystemSample sampleAt(int t, int timestampMs) {
     final processes = <ProcessSample>[];
+    // Each process's network traffic, filled in once the totals are known.
+    final traffic = <(_Proc, (double, int, int, int, double?))>[];
     var cpu = 0.0;
     var memory = 9.2 * _gib;
     var read = 0;
@@ -253,6 +260,41 @@ class Demo {
       memory += m;
       read += r;
       write += w;
+      traffic.add((p, (c, m, r, w, g)));
+    }
+    cpu = math.min(100, cpu + 1 + _total.next());
+    final build = _phase(t, 200, 330, ramp: 12);
+    final backup = _phase(t, 400, 520);
+    final scan = _phase(t, 320, 400);
+    final net = _net.next();
+    final download = _phase(t, 204, 228, ramp: 3) * (38 + net * 12) * _mib;
+    final upload = backup * (3 + net * 2) * _mib;
+    final video = _video.next();
+    // Who moves the bytes: cargo fetches crates as the build starts, the
+    // video plays in a browser tab, OneDrive uploads the backup.
+    (int, int) trafficOf(_Proc p) => switch (p.name) {
+      'cargo.exe' => (download.round(), (download * 0.01).round()),
+      'firefox.exe' when p.pid == 5411 => (
+        (2 * _mib * video + net * 600 * 1024).round(),
+        (net * 40 * 1024).round(),
+      ),
+      'firefox.exe' when p.pid == 5400 => (
+        (net * 250 * 1024).round(),
+        (net * 60 * 1024).round(),
+      ),
+      'OneDrive.exe' => (
+        (backup * net * 100 * 1024).round(),
+        (upload * 0.97).round(),
+      ),
+      'svchost.exe' => ((net * 150 * 1024).round(), (net * 50 * 1024).round()),
+      'Code.exe' when p.pid == 6100 => (
+        (net * 50 * 1024).round(),
+        (net * 20 * 1024).round(),
+      ),
+      _ => (0, 0),
+    };
+    for (final (p, (c, m, r, w, g)) in traffic) {
+      final (down, up) = trafficOf(p);
       processes.add(
         ProcessSample(
           pid: p.pid,
@@ -266,16 +308,11 @@ class Demo {
           gpuPercent: g,
           startTimeS: p.startTimeS,
           swapBytes: p.name == 'firefox.exe' ? 40 * _mib : 2 * _mib,
+          netReceivedBytesPerSec: networkPerProcess ? down : null,
+          netSentBytesPerSec: networkPerProcess ? up : null,
         ),
       );
     }
-    cpu = math.min(100, cpu + 1 + _total.next());
-    final build = _phase(t, 200, 330, ramp: 12);
-    final backup = _phase(t, 400, 520);
-    final scan = _phase(t, 320, 400);
-    final net = _net.next();
-    final download = _phase(t, 204, 228, ramp: 3) * (38 + net * 12) * _mib;
-    final upload = backup * (3 + net * 2) * _mib;
     final perCore = Float32List.fromList([
       for (var i = 0; i < _cores; i++)
         (cpu * (0.7 + 0.6 * ((i * 7 + t) % 5) / 4)).clamp(0, 100).toDouble(),
@@ -327,8 +364,8 @@ class Demo {
       networks: [
         NetworkSample(
           name: 'Ethernet',
-          receivedBytesPerSec:
-              (download + net * 400 * 1024 + 2 * _mib * _video.next()).round(),
+          receivedBytesPerSec: (download + net * 400 * 1024 + 2 * _mib * video)
+              .round(),
           sentBytesPerSec: (upload + net * 120 * 1024).round(),
         ),
         NetworkSample(
@@ -476,12 +513,14 @@ Future<StreamController<SystemSample>> pumpDemo(
   ProcessView processView = ProcessView.list,
   DemoSources? sources,
   List<String> comparedApps = const [],
+  bool networkPerProcess = true,
+  UpdateChecker Function(AppSettings settings)? updates,
 }) async {
   await tester.runAsync(loadFonts);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = pixelRatio;
   addTearDown(tester.view.reset);
-  final demo = Demo();
+  final demo = Demo()..networkPerProcess = networkPerProcess;
   final stream = StreamController<SystemSample>();
   final controller = MonitorController(stream.stream);
   addTearDown(controller.dispose);
@@ -519,6 +558,7 @@ Future<StreamController<SystemSample>> pumpDemo(
         history: sources?.history,
         themeMode: sources == null ? null : ThemeMode.system,
         onThemeModeChanged: sources == null ? null : (_) {},
+        updateChecker: updates?.call(settings),
       ),
     ),
   );

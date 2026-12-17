@@ -95,6 +95,8 @@ fn snapshot_of(p: ProcessSample) -> ProcessSnapshot {
         gpu_percent: p.gpu_percent,
         start_time_s: u(p.start_time_s),
         swap_bytes: p.swap_bytes.map(u),
+        net_received_bytes_per_sec: p.net_received_bytes_per_sec.map(u),
+        net_sent_bytes_per_sec: p.net_sent_bytes_per_sec.map(u),
     }
 }
 
@@ -122,6 +124,8 @@ mod tests {
             gpu_percent: None,
             start_time_s: 0,
             swap_bytes: None,
+            net_received_bytes_per_sec: None,
+            net_sent_bytes_per_sec: None,
         }
     }
 

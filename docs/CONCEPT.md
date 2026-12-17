@@ -277,7 +277,7 @@ hard transitions:
 | 1 | Fixed app colours and focus highlighting | ✅ (colours kept across restarts; highlight from the process menu, the details or the busiest processes of a moment) |
 | 2 | Overview as small multiples + focus chart, with density switch | open (the live panel and the per-core charts are first pieces) |
 | 3 | Synchronised hover line across all charts; "paused" hint and "back to live" | hint and button ✅, synchronised line open |
-| 4 | Stacked areas with top 5 + "Other" | ✅ CPU, memory, disk and GPU (where reported per process), live and from the history; network per app needs the elevated service (ETW/eBPF) |
+| 4 | Stacked areas with top 5 + "Other" | ✅ CPU, memory, disk, GPU (where reported per process) and network (download above, upload below, with the span's totals per app), live and from the history; network per app needs admin rights or the service on Windows and is TCP only on Linux |
 | 5 | Details with command line, parent, start time, mini history and clickable paths | ✅ (process details sheet; path → "open folder") |
 | 6 | Event markers and automatic explanations | markers ✅, explanations partly (events name their cause) |
 | 7 | Treemap, heatmap rows and presets | storage treemap ✅, RAM treemap, heatmap and presets open |
@@ -328,7 +328,7 @@ Status: based on research and experience. Every row will be confirmed with a pro
 | **Which file** is being read/written by whom | ❌ | ✅ (ETW) | ❌ | ✅ (eBPF/fanotify) |
 | Total network per adapter | ✅ | ✅ | ✅ | ✅ |
 | Open connections per process (who talks to whom) | ✅ | ✅ | ⚠️ own processes only | ✅ all |
-| **Bandwidth per process** | ❌ | ✅ (ETW) | ❌ | ✅ (eBPF) |
+| **Bandwidth per process** | ❌ (✅ when the app runs as admin) | ✅ (ETW) | ⚠️ own processes, TCP only | ⚠️ all processes, TCP only (eBPF planned for UDP/QUIC) |
 | GPU usage & VRAM per process | ✅ (performance counters) | ✅ | ⚠️ vendor-dependent, own processes only | ✅ vendor-dependent |
 | Temperatures, fans | ⚠️ ACPI thermal zones only, no fans | ⚠️ more sensors¹ (planned) | ✅ (hwmon, thermal zones) | ✅ |
 | CPU clock per core, battery (charge, power, health) | ✅ | ✅ | ✅ (cpufreq, power_supply) | ✅ |
@@ -498,7 +498,12 @@ Done:
   and zooming (a newcomer must have used a quarter more than the app it replaces); pointing at an area or a legend
   entry highlights that app in all charts, and the tooltip lists the stack at that moment. Live data is summed per
   app once per process list and cached; longer spans are summed per app in the Rust core from the SQLite history
-  (one pass over the stored processes for all four resources). Network per app needs per-process bandwidth (ETW/eBPF).
+  (one pass over the stored processes for all resources). Network per app mirrors the stacks: each app's download
+  above the zero line, its upload below, the same apps on both sides; under the chart the bytes each app received
+  and sent in the span shown (rate × time). Per-process bytes come from ETW (Microsoft-Windows-Kernel-Network) on
+  Windows, in the app when it runs as admin, otherwise from the service, which writes them to `process-network.live`
+  in its data folder for the app; on Linux from the TCP socket statistics (`sock_diag`, bytes acked and received per
+  socket, sockets mapped to processes through `/proc/*/fd`). UDP and QUIC are not counted on Linux yet.
 - **System logs on the timeline** (section 2.2.3, first version): the Windows event log (System, Application)
   and the readable systemd journal of the span shown, beside the charts on wide windows and below them
   otherwise; pointing at an entry marks its moment in every chart, pointing at a chart highlights the entries
@@ -574,7 +579,7 @@ Open, **without admin rights** (next):
 
 Open, **needs the background service with elevated rights** (later):
 - Which logical cores a process runs on, on Windows (ETW context switches).
-- Bandwidth per process and per-file I/O (ETW / eBPF); exact hard faults per process.
+- Per-file I/O (ETW / eBPF); exact hard faults per process; UDP/QUIC bandwidth per process on Linux (eBPF).
 - Fast storage analyser and continuous space history (NTFS MFT + USN journal), instead of comparing analyses.
 - End/raise other users' processes, start/stop services, change system startup items from the app.
 - High-resolution mode (ETW CPU sampling).

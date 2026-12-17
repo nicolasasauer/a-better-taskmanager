@@ -7,7 +7,19 @@ import 'app_stacks.dart';
 import 'monitor_controller.dart' show ChartPoint;
 
 /// What a process contributed to, for "who caused this?" lookups.
-enum ProcessMetric { cpu, memory, disk, swap, gpu }
+enum ProcessMetric {
+  cpu,
+  memory,
+  disk,
+  swap,
+  gpu,
+
+  /// Network bytes received per second.
+  netReceived,
+
+  /// Network bytes sent per second.
+  netSent,
+}
 
 /// A process and its value of one [ProcessMetric] at a point in time.
 @immutable
@@ -17,8 +29,8 @@ class ProcessContribution {
   final int pid;
   final String name;
 
-  /// CPU and GPU in percent, memory and swap in bytes, disk in bytes per
-  /// second.
+  /// CPU and GPU in percent, memory and swap in bytes, disk and network in
+  /// bytes per second.
   final double value;
 }
 
@@ -89,7 +101,14 @@ class _Frame {
         for (final p in list) p.diskWriteBytesPerSec,
       ]),
       swap = Int64List.fromList([for (final p in list) p.swapBytes ?? 0]),
-      gpu = Float32List.fromList([for (final p in list) p.gpuPercent ?? 0]);
+      gpu = Float32List.fromList([for (final p in list) p.gpuPercent ?? 0]),
+      netReceived = Int64List.fromList([
+        for (final p in list) p.netReceivedBytesPerSec ?? 0,
+      ]),
+      netSent = Int64List.fromList([
+        for (final p in list) p.netSentBytesPerSec ?? 0,
+      ]),
+      netKnown = list.any((p) => p.netReceivedBytesPerSec != null);
 
   final int timestampMs;
   final Int32List pids;
@@ -99,6 +118,11 @@ class _Frame {
   final Int64List diskWrite;
   final Int64List swap;
   final Float32List gpu;
+  final Int64List netReceived;
+  final Int64List netSent;
+
+  /// Whether the list has the traffic of (some of) its processes.
+  final bool netKnown;
 
   double valueAt(ProcessMetric metric, int i) => switch (metric) {
     ProcessMetric.cpu => cpu[i],
@@ -106,6 +130,8 @@ class _Frame {
     ProcessMetric.disk => (diskRead[i] + diskWrite[i]).toDouble(),
     ProcessMetric.swap => swap[i].toDouble(),
     ProcessMetric.gpu => gpu[i],
+    ProcessMetric.netReceived => netReceived[i].toDouble(),
+    ProcessMetric.netSent => netSent[i].toDouble(),
   };
 
   int get totalDisk =>
@@ -289,6 +315,27 @@ class ProcessHistory {
     int toMs, {
     List<String> previous = const [],
   }) => _stacks.stack(metric.index, fromMs, toMs, previous: previous);
+
+  /// Download and upload per app in the lists from [fromMs] to [toMs],
+  /// both stacked with the same apps: those with the most traffic both
+  /// ways together (see [appStack] for [previous]).
+  (AppStack, AppStack) networkStacks(
+    int fromMs,
+    int toMs, {
+    List<String> previous = const [],
+  }) {
+    final rx = ProcessMetric.netReceived.index;
+    final tx = ProcessMetric.netSent.index;
+    final keys = _stacks.topApps([rx, tx], fromMs, toMs, previous: previous);
+    return (
+      _stacks.stack(rx, fromMs, toMs, keys: keys),
+      _stacks.stack(tx, fromMs, toMs, keys: keys),
+    );
+  }
+
+  /// Whether the newest list knows the network traffic of its processes
+  /// (Windows: only with administrator rights or the background service).
+  bool get knowsNetwork => _frames.isNotEmpty && _frames.last.netKnown;
 
   /// The disk rate of all processes in the list that covers [timestampMs],
   /// with the interval it is an average over: from the list before it (or

@@ -171,6 +171,25 @@ fn run_cli(args: &[String]) -> Result<(), String> {
     record(&data, &STOP, until)
 }
 
+/// Hands the traffic per process to the app, which can't count it without
+/// administrator (Windows) or root (Linux) rights.
+fn share_network(data: &Path, snapshot: &tm_core::SystemSnapshot) {
+    let Some(list) = &snapshot.processes else {
+        return;
+    };
+    let reading = tm_core::process_net::ProcessNetReading {
+        per_pid: list
+            .iter()
+            .filter_map(|p| {
+                let (rx, tx) = (p.net_received_bytes_per_sec?, p.net_sent_bytes_per_sec?);
+                (rx + tx > 0).then_some((p.pid, (rx, tx)))
+            })
+            .collect(),
+    };
+    // A failed write only leaves the app without the traffic per process.
+    let _ = tm_core::process_net::write_live(data, snapshot.timestamp_ms, &reading);
+}
+
 /// Set when the service is asked to stop (see [stop_on_signals]).
 static STOP: AtomicBool = AtomicBool::new(false);
 
@@ -234,7 +253,11 @@ pub fn record(data: &Path, stop: &AtomicBool, until: Option<Duration>) -> Result
         let mut next = Instant::now();
         let mut last_heartbeat: Option<Instant> = None;
         while !stop.load(Ordering::Relaxed) && until.is_none_or(|u| started.elapsed() < u) {
-            recorder.record(Record::of(&collector.sample()));
+            let snapshot = collector.sample();
+            if collector.counts_all_network() {
+                share_network(data, &snapshot);
+            }
+            recorder.record(Record::of(&snapshot));
             if last_heartbeat.is_none_or(|t| t.elapsed() >= HEARTBEAT) {
                 status.heartbeat_ms = agent::now_ms();
                 // A failed write only makes the app think we're stopped.
@@ -259,5 +282,6 @@ pub fn record(data: &Path, stop: &AtomicBool, until: Option<Duration>) -> Result
     });
     drop(recorder); // writes what is buffered
     AgentStatus::remove(data);
+    tm_core::process_net::remove_live(data);
     Ok(())
 }

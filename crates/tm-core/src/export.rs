@@ -526,6 +526,8 @@ mod tests {
             gpu_percent: None,
             start_time_s: 1_765_000_000,
             swap_bytes: Some(4096),
+            net_received_bytes_per_sec: None,
+            net_sent_bytes_per_sec: None,
         }
     }
 
@@ -567,6 +569,8 @@ mod tests {
                 disk: 3,
                 gpu: None,
                 swap: None,
+                net_rx: None,
+                net_tx: None,
             }],
         }];
         let tables = [
@@ -670,6 +674,8 @@ mod tests {
             disk: 3,
             gpu: Some(0.25),
             swap: None,
+            net_rx: None,
+            net_tx: None,
         };
         let moments = [
             ProcessesAt {

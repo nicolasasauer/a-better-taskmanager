@@ -237,6 +237,60 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chartExportButton => 'Export this chart\'s data…';
+
+  @override
+  String chartExportTitle(String chart) {
+    return 'Export: $chart';
+  }
+
+  @override
+  String chartExportIntro(String span) {
+    return 'Saves what the chart shows for $span: every line and app, each in its own unit. The times inside the file are UTC.';
+  }
+
+  @override
+  String get storedExportButton => 'Export all stored data…';
+
+  @override
+  String get storedExportTitle => 'Export all stored data';
+
+  @override
+  String get storedExportIntro =>
+      'Saves everything the history holds, from the oldest recorded moment until now, as four files in a folder you choose:';
+
+  @override
+  String get storedExportDevices => 'Device history';
+
+  @override
+  String get storedExportDevicesHint =>
+      'Each drive, network adapter, GPU engine and sensor over time, average and peak';
+
+  @override
+  String get storedExportEvents => 'Events';
+
+  @override
+  String get storedExportEventsHint =>
+      'CPU spikes, busy drives, swapping, big files and the other events of the timeline';
+
+  @override
+  String storedExportDone(int files, int rows, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files files',
+      one: '1 file',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other: '$rows rows',
+      one: '1 row',
+    );
+    return '$_temp0 with $_temp1 saved to $folder.';
+  }
+
+  @override
   String get searchProcessesHint =>
       'Search name, path, command line, publisher or PID (Ctrl+F)';
 
@@ -1891,8 +1945,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String agentExplain(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
-      'windows': 'Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.',
-      'other': 'Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.',
+      'windows': 'Records the system history while the app is closed, and notices big new files on whole drives and counts each app\'s network traffic, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.',
+      'other': 'Records the system history while the app is closed, and notices big new files on whole drives and counts each app\'s network traffic, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.',
     });
     return '$_temp0';
   }
@@ -2406,6 +2460,49 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chartLinesHint =>
       'Smooth lines pass through every measured value and never above or below it. Steps hold each value until the next one.';
+
+  @override
+  String updateAvailableChip(String version) {
+    return 'Update $version';
+  }
+
+  @override
+  String get updateAvailableTooltip => 'A new version is available';
+
+  @override
+  String updateDialogTitle(String version) {
+    return 'Version $version is available';
+  }
+
+  @override
+  String updateDialogCurrent(String current) {
+    return 'You have version $current. Nothing is downloaded by itself: the button opens the release page on GitHub.';
+  }
+
+  @override
+  String get updateDialogNotes => 'What\'s new';
+
+  @override
+  String get updateDialogNoNotes => 'The release page lists what changed.';
+
+  @override
+  String get updateSkip => 'Skip this version';
+
+  @override
+  String get updateLater => 'Later';
+
+  @override
+  String get updateOpen => 'Open download page';
+
+  @override
+  String get updateCheckTitle => 'Updates';
+
+  @override
+  String get updateCheckLabel => 'Look for new versions';
+
+  @override
+  String get updateCheckHint =>
+      'Once a day the app asks GitHub for the newest release and shows a notice if there is one. Nothing is downloaded or installed by itself.';
 
   @override
   String get processEnded => 'ended';
@@ -3704,4 +3801,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String tilesAt(String time) {
     return 'Values at $time';
   }
+
+  @override
+  String get networkAppsTooltipTitle => 'Apps at this moment';
+
+  @override
+  String get networkAppsIdle => 'No app sent or received anything.';
+
+  @override
+  String get networkTotalsTitle => 'Received and sent in the span shown';
+
+  @override
+  String get networkTotalsAdaptersHint =>
+      'Everything the network adapters carried in this span. It can be more than the apps together: processes that ended between two readings, parts of the system without a process of their own and, on Linux, UDP (for example QUIC in browsers) are counted here only.';
+
+  @override
+  String networkAppsUnavailable(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Traffic per app needs administrator rights: start Afterlag as administrator, or install the background service in the settings.',
+      'linux': 'Traffic per app isn\'t available: this system doesn\'t share its socket statistics.',
+      'other': 'Traffic per app isn\'t available on this system yet.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get capReasonAdminOrService =>
+      'Windows reports it only to programs with administrator rights: start Afterlag as administrator, or install the background service, which counts it for the app.';
+
+  @override
+  String get capReasonTcpOnly =>
+      'TCP connections only: Linux counts no bytes for UDP (for example QUIC in browsers). The adapter totals include everything.';
+
+  @override
+  String get capReasonOwnProcessesTcpOnly =>
+      'TCP connections of your own processes only; other users\' processes need root rights or the background service. Linux counts no bytes for UDP (for example QUIC in browsers).';
+
+  @override
+  String get columnNetwork => 'Network';
+
+  @override
+  String get columnNetworkHint =>
+      'What the process received and sent over the network, per second (download + upload). Empty where it isn\'t known: on Windows without administrator rights or the background service; on Linux for other users\' processes.';
+
+  @override
+  String get columnNetReceived => 'Received';
+
+  @override
+  String get columnNetSent => 'Sent';
 }

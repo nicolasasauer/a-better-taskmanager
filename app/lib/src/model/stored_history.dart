@@ -69,11 +69,14 @@ class StoredWindow {
     ProcessMetric.memory,
     ProcessMetric.disk,
     ProcessMetric.gpu,
+    ProcessMetric.netReceived,
+    ProcessMetric.netSent,
   ];
 
   final _stacks = <ProcessMetric, (int, AppStack)>{};
 
-  /// [metric] per app over the window (CPU, memory, disk or GPU), the
+  /// [metric] per app over the window (CPU, memory, disk, GPU or network
+  /// traffic), the
   /// busiest apps on their own and the rest as "Other"; empty for another
   /// metric or history without processes. The same object is returned
   /// while [previous] stays the same.
@@ -99,6 +102,45 @@ class StoredWindow {
           );
     _stacks[metric] = (key, stack);
     return stack;
+  }
+
+  (int, (AppStack, AppStack))? _network;
+
+  /// Download and upload per app over the window, both stacked with the
+  /// same apps: those with the most traffic both ways together. Empty in
+  /// history without the traffic per process.
+  (AppStack, AppStack) networkStacks({List<String> previous = const []}) {
+    final rxIndex = _appMetrics.indexOf(ProcessMetric.netReceived);
+    final txIndex = _appMetrics.indexOf(ProcessMetric.netSent);
+    if (txIndex >= _apps.length) return (AppStack.empty, AppStack.empty);
+    final key = Object.hashAll(previous);
+    final hit = _network;
+    if (hit != null && hit.$1 == key) return hit.$2;
+    final rx = _apps[rxIndex], tx = _apps[txIndex];
+    final totals = <String, double>{};
+    for (final points in [rx, tx]) {
+      for (final a in points.apps) {
+        final k = a.name.toLowerCase();
+        totals[k] = (totals[k] ?? 0) + a.values.fold(0.0, (s, v) => s + v);
+      }
+    }
+    final keys = pickTopApps(totals, previous: previous);
+    AppStack of(HistoryAppPoints points) => points.timestampsMs.isEmpty
+        ? AppStack.empty
+        : AppStack.of(
+            timestampsMs: Int64List.fromList([
+              for (final t in points.timestampsMs) t.toInt(),
+            ]),
+            apps: {
+              for (final a in points.apps)
+                a.name.toLowerCase(): (a.name, a.values),
+            },
+            rest: points.rest,
+            keys: keys,
+          );
+    final stacks = (of(rx), of(tx));
+    _network = (key, stacks);
+    return stacks;
   }
 
   final List<MonitorEvent> events;

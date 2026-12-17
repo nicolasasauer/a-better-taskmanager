@@ -74,6 +74,14 @@ pub enum Reason {
     /// Windows: only the ACPI thermal zones; the CPU's, graphics card's and
     /// drives' own sensors need the elevated background service.
     ThermalZonesOnly,
+    /// Windows: needs administrator rights, or the background service
+    /// (which has them) running.
+    AdminOrService,
+    /// Linux: TCP only (the kernel counts no bytes for UDP sockets).
+    TcpOnly,
+    /// Linux without root and without the service: TCP of the user's own
+    /// processes only.
+    OwnProcessesTcpOnly,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -242,6 +250,36 @@ fn evaluate(p: &Probe, windows: bool) -> Vec<CapabilityItem> {
         }
     };
 
+    // Traffic per process: Windows needs administrator rights (in the app
+    // or the service); Linux counts TCP, for every process with root.
+    let service_running = matches!(p.agent, AgentState::Running(_));
+    let bandwidth = match (windows, cfg!(target_os = "linux")) {
+        (true, _) if p.elevated || service_running => {
+            item(Feature::BandwidthPerProcess, Available, Reason::None)
+        }
+        (true, _) => match p.agent {
+            AgentState::Stopped => item(
+                Feature::BandwidthPerProcess,
+                Missing,
+                Reason::ServiceStopped,
+            ),
+            _ => item(
+                Feature::BandwidthPerProcess,
+                Missing,
+                Reason::NeedsElevatedService,
+            ),
+        },
+        (false, true) if p.elevated || service_running => {
+            item(Feature::BandwidthPerProcess, Partial, Reason::TcpOnly)
+        }
+        (false, true) => item(
+            Feature::BandwidthPerProcess,
+            Partial,
+            Reason::OwnProcessesTcpOnly,
+        ),
+        _ => item(Feature::BandwidthPerProcess, Missing, Reason::Planned),
+    };
+
     let startup = match p.startup {
         (all, changeable) if changeable < all => {
             item(Feature::StartupChange, Partial, Reason::SomeNeedAdmin)
@@ -268,7 +306,7 @@ fn evaluate(p: &Probe, windows: bool) -> Vec<CapabilityItem> {
         item(Feature::StorageScan, Available, Reason::None),
         item(Feature::StorageFast, Missing, Reason::Planned),
         item(Feature::FileLevelIo, Missing, Reason::Planned),
-        item(Feature::BandwidthPerProcess, Missing, Reason::Planned),
+        bandwidth,
         service(Feature::BackgroundHistory),
         // The service reads file changes on Windows and Linux.
         if cfg!(any(windows, target_os = "linux")) {
@@ -399,13 +437,58 @@ mod tests {
         }
         // Planned service features stay missing, whatever the rights.
         assert_eq!(
-            find(&items, Feature::BandwidthPerProcess),
-            (Availability::Missing, Reason::Planned)
-        );
-        assert_eq!(
             find(&items, Feature::BackgroundHistory),
             (Availability::Missing, Reason::NeedsService)
         );
+    }
+
+    #[test]
+    fn traffic_per_process_needs_rights_on_windows_and_is_tcp_on_linux() {
+        let status = crate::agent::AgentStatus {
+            version: "0.1.0".into(),
+            pid: 1,
+            started_ms: 0,
+            heartbeat_ms: 0,
+        };
+        let user = probe();
+        let admin = Probe {
+            elevated: true,
+            ..probe()
+        };
+        let with_service = Probe {
+            agent: AgentState::Running(status),
+            ..probe()
+        };
+        let stopped = Probe {
+            agent: AgentState::Stopped,
+            ..probe()
+        };
+        let on_windows = |p: &Probe| find(&evaluate(p, true), Feature::BandwidthPerProcess);
+        assert_eq!(
+            on_windows(&user),
+            (Availability::Missing, Reason::NeedsElevatedService)
+        );
+        assert_eq!(
+            on_windows(&stopped),
+            (Availability::Missing, Reason::ServiceStopped)
+        );
+        assert_eq!(on_windows(&admin), (Availability::Available, Reason::None));
+        assert_eq!(
+            on_windows(&with_service),
+            (Availability::Available, Reason::None)
+        );
+        if cfg!(target_os = "linux") {
+            let on_linux = |p: &Probe| find(&evaluate(p, false), Feature::BandwidthPerProcess);
+            assert_eq!(
+                on_linux(&user),
+                (Availability::Partial, Reason::OwnProcessesTcpOnly)
+            );
+            assert_eq!(on_linux(&admin), (Availability::Partial, Reason::TcpOnly));
+            assert_eq!(
+                on_linux(&with_service),
+                (Availability::Partial, Reason::TcpOnly)
+            );
+        }
     }
 
     #[test]

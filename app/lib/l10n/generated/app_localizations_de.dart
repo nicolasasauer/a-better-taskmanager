@@ -239,6 +239,60 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get chartExportButton => 'Daten dieses Diagramms exportieren…';
+
+  @override
+  String chartExportTitle(String chart) {
+    return 'Exportieren: $chart';
+  }
+
+  @override
+  String chartExportIntro(String span) {
+    return 'Speichert, was das Diagramm für $span zeigt: jede Linie und jede App, jeweils in ihrer eigenen Einheit. Die Zeiten in der Datei sind UTC.';
+  }
+
+  @override
+  String get storedExportButton => 'Alle gespeicherten Daten exportieren…';
+
+  @override
+  String get storedExportTitle => 'Alle gespeicherten Daten exportieren';
+
+  @override
+  String get storedExportIntro =>
+      'Speichert alles, was der Verlauf enthält – vom ältesten aufgezeichneten Moment bis jetzt –, als vier Dateien in einem Ordner deiner Wahl:';
+
+  @override
+  String get storedExportDevices => 'Geräteverlauf';
+
+  @override
+  String get storedExportDevicesHint =>
+      'Jeder Datenträger, Netzwerkadapter, jede GPU-Engine und jeder Sensor über die Zeit, Mittel und Spitze';
+
+  @override
+  String get storedExportEvents => 'Ereignisse';
+
+  @override
+  String get storedExportEventsHint =>
+      'CPU-Spitzen, ausgelastete Datenträger, Auslagern, große Dateien und die anderen Ereignisse der Zeitleiste';
+
+  @override
+  String storedExportDone(int files, int rows, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files Dateien',
+      one: '1 Datei',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other: '$rows Zeilen',
+      one: '1 Zeile',
+    );
+    return '$_temp0 mit $_temp1 in $folder gespeichert.';
+  }
+
+  @override
   String get searchProcessesHint =>
       'Name, Pfad, Befehlszeile, Herausgeber oder PID suchen (Strg+F)';
 
@@ -1906,8 +1960,8 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String agentExplain(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
-      'windows': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Administrator-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
-      'other': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Root-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
+      'windows': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken und zählt den Netzwerkverkehr jeder App – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Administrator-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
+      'other': 'Zeichnet den Systemverlauf auf, während die App geschlossen ist, und bemerkt große neue Dateien auf ganzen Laufwerken und zählt den Netzwerkverkehr jeder App – so kannst du später nachsehen, was passiert ist. Er läuft im Hintergrund mit Root-Rechten und niedriger Priorität; die Installation fragt einmal danach.',
     });
     return '$_temp0';
   }
@@ -2420,6 +2474,50 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get chartLinesHint =>
       'Glatte Linien laufen durch jeden Messwert und nie darüber oder darunter. Stufen halten jeden Wert bis zum nächsten.';
+
+  @override
+  String updateAvailableChip(String version) {
+    return 'Update $version';
+  }
+
+  @override
+  String get updateAvailableTooltip => 'Eine neue Version ist verfügbar';
+
+  @override
+  String updateDialogTitle(String version) {
+    return 'Version $version ist verfügbar';
+  }
+
+  @override
+  String updateDialogCurrent(String current) {
+    return 'Du hast Version $current. Nichts wird von selbst heruntergeladen: Der Button öffnet die Release-Seite auf GitHub.';
+  }
+
+  @override
+  String get updateDialogNotes => 'Was ist neu';
+
+  @override
+  String get updateDialogNoNotes =>
+      'Die Release-Seite listet, was sich geändert hat.';
+
+  @override
+  String get updateSkip => 'Diese Version überspringen';
+
+  @override
+  String get updateLater => 'Später';
+
+  @override
+  String get updateOpen => 'Download-Seite öffnen';
+
+  @override
+  String get updateCheckTitle => 'Updates';
+
+  @override
+  String get updateCheckLabel => 'Nach neuen Versionen suchen';
+
+  @override
+  String get updateCheckHint =>
+      'Einmal am Tag fragt die App bei GitHub nach der neuesten Version und zeigt einen Hinweis, wenn es eine gibt. Heruntergeladen oder installiert wird nichts von selbst.';
 
   @override
   String get processEnded => 'beendet';
@@ -3723,4 +3821,53 @@ class AppLocalizationsDe extends AppLocalizations {
   String tilesAt(String time) {
     return 'Werte von $time';
   }
+
+  @override
+  String get networkAppsTooltipTitle => 'Apps in diesem Moment';
+
+  @override
+  String get networkAppsIdle => 'Keine App hat etwas gesendet oder empfangen.';
+
+  @override
+  String get networkTotalsTitle =>
+      'Empfangen und gesendet im gezeigten Zeitraum';
+
+  @override
+  String get networkTotalsAdaptersHint =>
+      'Alles, was die Netzwerkadapter in diesem Zeitraum übertragen haben. Das kann mehr sein als alle Apps zusammen: Prozesse, die zwischen zwei Messungen endeten, Teile des Systems ohne eigenen Prozess und unter Linux UDP (zum Beispiel QUIC in Browsern) zählen nur hier.';
+
+  @override
+  String networkAppsUnavailable(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Verkehr pro App braucht Administratorrechte: Afterlag als Administrator starten oder den Hintergrunddienst in den Einstellungen installieren.',
+      'linux': 'Verkehr pro App ist nicht verfügbar: Dieses System gibt seine Socket-Statistik nicht heraus.',
+      'other': 'Verkehr pro App gibt es auf diesem System noch nicht.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get capReasonAdminOrService =>
+      'Windows meldet das nur Programmen mit Administratorrechten: Afterlag als Administrator starten oder den Hintergrunddienst installieren, der es für die App zählt.';
+
+  @override
+  String get capReasonTcpOnly =>
+      'Nur TCP-Verbindungen: Linux zählt für UDP (zum Beispiel QUIC in Browsern) keine Bytes. Die Summen der Adapter enthalten alles.';
+
+  @override
+  String get capReasonOwnProcessesTcpOnly =>
+      'Nur TCP-Verbindungen deiner eigenen Prozesse; die anderer Benutzer brauchen Root-Rechte oder den Hintergrunddienst. Linux zählt für UDP (zum Beispiel QUIC in Browsern) keine Bytes.';
+
+  @override
+  String get columnNetwork => 'Netzwerk';
+
+  @override
+  String get columnNetworkHint =>
+      'Was der Prozess pro Sekunde über das Netzwerk empfangen und gesendet hat (Download + Upload). Leer, wo es nicht bekannt ist: unter Windows ohne Administratorrechte oder Hintergrunddienst, unter Linux bei Prozessen anderer Benutzer.';
+
+  @override
+  String get columnNetReceived => 'Empfangen';
+
+  @override
+  String get columnNetSent => 'Gesendet';
 }

@@ -437,6 +437,72 @@ abstract class AppLocalizations {
   /// **'Export failed: {error}'**
   String exportFailed(String error);
 
+  /// No description provided for @chartExportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Export this chart\'s data…'**
+  String get chartExportButton;
+
+  /// No description provided for @chartExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export: {chart}'**
+  String chartExportTitle(String chart);
+
+  /// No description provided for @chartExportIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves what the chart shows for {span}: every line and app, each in its own unit. The times inside the file are UTC.'**
+  String chartExportIntro(String span);
+
+  /// No description provided for @storedExportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Export all stored data…'**
+  String get storedExportButton;
+
+  /// No description provided for @storedExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export all stored data'**
+  String get storedExportTitle;
+
+  /// No description provided for @storedExportIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves everything the history holds, from the oldest recorded moment until now, as four files in a folder you choose:'**
+  String get storedExportIntro;
+
+  /// No description provided for @storedExportDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Device history'**
+  String get storedExportDevices;
+
+  /// No description provided for @storedExportDevicesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each drive, network adapter, GPU engine and sensor over time, average and peak'**
+  String get storedExportDevicesHint;
+
+  /// No description provided for @storedExportEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Events'**
+  String get storedExportEvents;
+
+  /// No description provided for @storedExportEventsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU spikes, busy drives, swapping, big files and the other events of the timeline'**
+  String get storedExportEventsHint;
+
+  /// No description provided for @storedExportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{files, plural, =1{1 file} other{{files} files}} with {rows, plural, =1{1 row} other{{rows} rows}} saved to {folder}.'**
+  String storedExportDone(int files, int rows, String folder);
+
   /// No description provided for @searchProcessesHint.
   ///
   /// In en, this message translates to:
@@ -2882,7 +2948,7 @@ abstract class AppLocalizations {
   /// No description provided for @agentExplain.
   ///
   /// In en, this message translates to:
-  /// **'{os, select, windows{Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.} other{Records the system history while the app is closed, and notices big new files on whole drives, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.}}'**
+  /// **'{os, select, windows{Records the system history while the app is closed, and notices big new files on whole drives and counts each app\'s network traffic, so you can look back at what happened. It runs in the background with administrator rights at low priority; installing asks for them once.} other{Records the system history while the app is closed, and notices big new files on whole drives and counts each app\'s network traffic, so you can look back at what happened. It runs in the background with root rights at low priority; installing asks for them once.}}'**
   String agentExplain(String os);
 
   /// No description provided for @agentRunning.
@@ -3724,6 +3790,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Smooth lines pass through every measured value and never above or below it. Steps hold each value until the next one.'**
   String get chartLinesHint;
+
+  /// Button in the header when a newer release exists
+  ///
+  /// In en, this message translates to:
+  /// **'Update {version}'**
+  String updateAvailableChip(String version);
+
+  /// No description provided for @updateAvailableTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version is available'**
+  String get updateAvailableTooltip;
+
+  /// Title of the update notice
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is available'**
+  String updateDialogTitle(String version);
+
+  /// No description provided for @updateDialogCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'You have version {current}. Nothing is downloaded by itself: the button opens the release page on GitHub.'**
+  String updateDialogCurrent(String current);
+
+  /// No description provided for @updateDialogNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new'**
+  String get updateDialogNotes;
+
+  /// Shown when a release has no notes
+  ///
+  /// In en, this message translates to:
+  /// **'The release page lists what changed.'**
+  String get updateDialogNoNotes;
+
+  /// No description provided for @updateSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip this version'**
+  String get updateSkip;
+
+  /// No description provided for @updateLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get updateLater;
+
+  /// No description provided for @updateOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open download page'**
+  String get updateOpen;
+
+  /// Settings section
+  ///
+  /// In en, this message translates to:
+  /// **'Updates'**
+  String get updateCheckTitle;
+
+  /// Switch in the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Look for new versions'**
+  String get updateCheckLabel;
+
+  /// No description provided for @updateCheckHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Once a day the app asks GitHub for the newest release and shows a notice if there is one. Nothing is downloaded or installed by itself.'**
+  String get updateCheckHint;
 
   /// Beside a process in the busiest processes of a past moment that is no longer running.
   ///
@@ -5577,6 +5715,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Values at {time}'**
   String tilesAt(String time);
+
+  /// No description provided for @networkAppsTooltipTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps at this moment'**
+  String get networkAppsTooltipTitle;
+
+  /// No description provided for @networkAppsIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'No app sent or received anything.'**
+  String get networkAppsIdle;
+
+  /// No description provided for @networkTotalsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Received and sent in the span shown'**
+  String get networkTotalsTitle;
+
+  /// No description provided for @networkTotalsAdaptersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything the network adapters carried in this span. It can be more than the apps together: processes that ended between two readings, parts of the system without a process of their own and, on Linux, UDP (for example QUIC in browsers) are counted here only.'**
+  String get networkTotalsAdaptersHint;
+
+  /// No description provided for @networkAppsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Traffic per app needs administrator rights: start Afterlag as administrator, or install the background service in the settings.} linux{Traffic per app isn\'t available: this system doesn\'t share its socket statistics.} other{Traffic per app isn\'t available on this system yet.}}'**
+  String networkAppsUnavailable(String os);
+
+  /// No description provided for @capReasonAdminOrService.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows reports it only to programs with administrator rights: start Afterlag as administrator, or install the background service, which counts it for the app.'**
+  String get capReasonAdminOrService;
+
+  /// No description provided for @capReasonTcpOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP connections only: Linux counts no bytes for UDP (for example QUIC in browsers). The adapter totals include everything.'**
+  String get capReasonTcpOnly;
+
+  /// No description provided for @capReasonOwnProcessesTcpOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP connections of your own processes only; other users\' processes need root rights or the background service. Linux counts no bytes for UDP (for example QUIC in browsers).'**
+  String get capReasonOwnProcessesTcpOnly;
+
+  /// No description provided for @columnNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get columnNetwork;
+
+  /// No description provided for @columnNetworkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What the process received and sent over the network, per second (download + upload). Empty where it isn\'t known: on Windows without administrator rights or the background service; on Linux for other users\' processes.'**
+  String get columnNetworkHint;
+
+  /// No description provided for @columnNetReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get columnNetReceived;
+
+  /// No description provided for @columnNetSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get columnNetSent;
 }
 
 class _AppLocalizationsDelegate

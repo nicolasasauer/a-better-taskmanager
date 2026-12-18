@@ -3586,5 +3586,18 @@
   "columnNetwork": "Network",
   "columnNetworkHint": "What the process received and sent over the network, per second (download + upload). Empty where it isn't known: on Windows without administrator rights or the background service; on Linux for other users' processes.",
   "columnNetReceived": "Received",
-  "columnNetSent": "Sent"
+  "columnNetSent": "Sent",
+  "miniViewEnter": "Mini view: a small window that stays on top of other apps",
+  "@miniViewEnter": {
+    "description": "Tooltip of the header button that shrinks the app to a small, frameless window above all other windows."
+  },
+  "miniViewExit": "Back to the full view",
+  "miniViewHint": "Drag to move it. Double-click for the full view.",
+  "@miniViewHint": {
+    "description": "Tooltip of the mini view's body: how to move it and how to leave it."
+  },
+  "miniMemory": "RAM",
+  "@miniMemory": {
+    "description": "Short label for memory in the small mini view window; screen readers read the full word."
+  }
 }

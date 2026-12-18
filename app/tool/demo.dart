@@ -17,6 +17,7 @@ import 'package:a_better_taskmanager/src/model/services.dart';
 import 'package:a_better_taskmanager/src/model/startup.dart';
 import 'package:a_better_taskmanager/src/model/storage.dart';
 import 'package:a_better_taskmanager/src/model/update_check.dart';
+import 'package:a_better_taskmanager/src/model/window_mode.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/process_actions.dart';
 import 'package:a_better_taskmanager/src/model/process_arrangement.dart';
@@ -515,6 +516,7 @@ Future<StreamController<SystemSample>> pumpDemo(
   List<String> comparedApps = const [],
   bool networkPerProcess = true,
   UpdateChecker Function(AppSettings settings)? updates,
+  WindowMode? windowMode,
 }) async {
   await tester.runAsync(loadFonts);
   tester.view.physicalSize = size;
@@ -559,6 +561,7 @@ Future<StreamController<SystemSample>> pumpDemo(
         themeMode: sources == null ? null : ThemeMode.system,
         onThemeModeChanged: sources == null ? null : (_) {},
         updateChecker: updates?.call(settings),
+        windowMode: windowMode,
       ),
     ),
   );
@@ -576,4 +579,29 @@ Future<StreamController<SystemSample>> pumpDemo(
   });
   await tester.pumpAndSettle();
   return stream;
+}
+
+/// Stands in for the runner's window code: the mini view makes the test's
+/// window small, the full view gives it back its size.
+class DemoWindowMode implements WindowMode {
+  DemoWindowMode(this.tester);
+
+  final WidgetTester tester;
+  Size? _full;
+
+  @override
+  Future<bool> enterMini(Size size, {Offset? position}) async {
+    _full = tester.view.physicalSize;
+    tester.view.physicalSize = size * tester.view.devicePixelRatio;
+    return true;
+  }
+
+  @override
+  Future<Offset?> exitMini() async {
+    if (_full case final full?) tester.view.physicalSize = full;
+    return const Offset(1600, 40);
+  }
+
+  @override
+  Future<void> startDrag() async {}
 }

@@ -5787,6 +5787,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent'**
   String get columnNetSent;
+
+  /// Tooltip of the header button that shrinks the app to a small, frameless window above all other windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Mini view: a small window that stays on top of other apps'**
+  String get miniViewEnter;
+
+  /// No description provided for @miniViewExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the full view'**
+  String get miniViewExit;
+
+  /// Tooltip of the mini view's body: how to move it and how to leave it.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to move it. Double-click for the full view.'**
+  String get miniViewHint;
+
+  /// Short label for memory in the small mini view window; screen readers read the full word.
+  ///
+  /// In en, this message translates to:
+  /// **'RAM'**
+  String get miniMemory;
 }
 
 class _AppLocalizationsDelegate

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/devices.dart';
 import '../model/monitor_controller.dart';
+import '../model/window_mode.dart' show miniWindowSize;
 import '../util/format.dart';
 import 'app_theme.dart';
 import 'chart_colors.dart';
@@ -69,6 +70,24 @@ class _MiniOverviewState extends State<MiniOverview> {
 
   @override
   Widget build(BuildContext context) {
+    // While the window changes size, it is briefly smaller than the mini
+    // view: then the view keeps its size and is cut off, rather than
+    // squeezed.
+    return LayoutBuilder(
+      builder: (context, constraints) => ClipRect(
+        child: OverflowBox(
+          alignment: AlignmentDirectional.topStart,
+          minWidth: math.max(constraints.maxWidth, miniWindowSize.width),
+          maxWidth: math.max(constraints.maxWidth, miniWindowSize.width),
+          minHeight: math.max(constraints.maxHeight, miniWindowSize.height),
+          maxHeight: math.max(constraints.maxHeight, miniWindowSize.height),
+          child: _view(context),
+        ),
+      ),
+    );
+  }
+
+  Widget _view(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final tokens = AppTokens.of(context);
     final theme = Theme.of(context);

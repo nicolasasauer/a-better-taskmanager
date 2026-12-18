@@ -471,9 +471,18 @@ void main() {
       );
       Size windowSize() =>
           tester.view.physicalSize / tester.view.devicePixelRatio;
-      // Waits for the window to take a size (resizing is asynchronous).
-      Future<void> until(bool Function(Size) done) async {
-        for (var i = 0; i < 40 && !done(windowSize()); i++) {
+      bool mini() => find.byKey(const Key('mini-view')).evaluate().isNotEmpty;
+      // Waits for the window to take a size and the view to follow
+      // (both are asynchronous).
+      Future<void> until(
+        bool Function(Size) done, {
+        required bool inMini,
+      }) async {
+        for (
+          var i = 0;
+          i < 40 && !(done(windowSize()) && mini() == inMini);
+          i++
+        ) {
           await tester.pump(const Duration(milliseconds: 100));
         }
       }
@@ -487,14 +496,14 @@ void main() {
       }
       final full = windowSize();
       await tester.tap(find.byKey(const Key('mini-view-enter')));
-      await until((s) => s.width < 400);
+      await until((s) => s.width < 400, inMini: true);
       expect(find.byKey(const Key('mini-view')), findsOneWidget);
       expect(windowSize().width, closeTo(244, 2));
       expect(windowSize().height, closeTo(134, 2));
       expect(find.byKey(const Key('mini-cpu')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('mini-view-exit')));
-      await until((s) => s.width > 400);
+      await until((s) => s.width > 400, inMini: false);
       expect(find.byKey(const Key('mini-view')), findsNothing);
       expect(windowSize().width, closeTo(full.width, 2));
       expect(windowSize().height, closeTo(full.height, 2));

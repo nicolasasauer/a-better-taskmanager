@@ -128,6 +128,13 @@ void main() {
       expect(find.byKey(Key(key)), findsOneWidget, reason: key);
     }
     expect(find.text('37%'), findsOneWidget);
+    // While the window changes size it can be briefly smaller: the view
+    // is cut off then, not squeezed.
+    tester.view.physicalSize = const Size(150, 60);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    tester.view.physicalSize = const Size(244, 134);
+    await tester.pump();
     // The full view is kept, not drawn.
     expect(
       find.byKey(const Key('mini-view-enter')).hitTestable(),

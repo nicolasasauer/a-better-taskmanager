@@ -89,7 +89,7 @@
   "timeRangeMinutes": "{minutes} min",
   "pause": "Pausieren",
   "backToLive": "Zurück zu live",
-  "selectMomentHint": "Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen oder Strg + Mausrad.",
+  "selectMomentHint": "Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; das Mausrad blättert in der Zeit zurück, Strg + Mausrad oder Aufziehen vergrößert.",
   "selectMomentHintTouch": "Tippe auf ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen.",
   "timelineSliderLabel": "Position im Verlauf",
   "appGroupCount": " ({count})",

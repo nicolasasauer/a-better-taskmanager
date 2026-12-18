@@ -18,6 +18,7 @@ import 'src/model/app_color_slots.dart';
 import 'src/model/mcp.dart';
 import 'src/model/monitor_controller.dart';
 import 'src/model/update_check.dart';
+import 'src/model/window_mode.dart';
 import 'src/ui/about.dart' show repositoryUrl;
 import 'src/ui/app_theme.dart';
 import 'src/ui/dashboard_page.dart';
@@ -239,6 +240,10 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
               ? const RustSystemLogSource()
               : null,
           updateChecker: _updates.supported ? _updates : null,
+          // The runners of Windows and Linux can change their window.
+          windowMode: Platform.isWindows || Platform.isLinux
+              ? const NativeWindowMode()
+              : null,
         ),
       ),
     );

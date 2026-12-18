@@ -17,6 +17,7 @@ import '../model/services.dart';
 import '../model/startup.dart';
 import '../model/storage.dart';
 import '../model/update_check.dart';
+import '../model/window_mode.dart';
 import 'about.dart';
 import 'app_theme.dart';
 import 'breadcrumbs.dart';
@@ -25,6 +26,7 @@ import 'connections_page.dart';
 import 'dashboard_page.dart';
 import 'file_locks_page.dart';
 import 'live_panel.dart';
+import 'mini_overview.dart';
 import 'process_details_sheet.dart';
 import 'processes_page.dart';
 import 'settings_dialog.dart';
@@ -64,6 +66,7 @@ class HomeShell extends StatefulWidget {
     this.systemLogSource,
     this.packageInfo = PackageInfo.fromPlatform,
     this.updateChecker,
+    this.windowMode,
   });
 
   final MonitorController controller;
@@ -97,6 +100,10 @@ class HomeShell extends StatefulWidget {
   /// Looks for new releases, where the app doesn't update itself; `null`
   /// shows neither a notice nor the setting.
   final UpdateChecker? updateChecker;
+
+  /// Switches the window to the mini view and back; `null` where the app
+  /// can't change its own window (phones, tests).
+  final WindowMode? windowMode;
 
   /// Name and version of this build, for the About dialog.
   final Future<PackageInfo> Function() packageInfo;
@@ -133,6 +140,41 @@ class _HomeShellState extends State<HomeShell> {
       _settings.comparedApps.take(MonitorController.maxComparedApps),
     );
     compared.addListener(_storeCompared);
+  }
+
+  /// Whether the window shows the mini view.
+  bool _mini = false;
+
+  /// The size of the full view, kept for its pages while the window is
+  /// small, so that they keep their layout and state.
+  Size? _fullSize;
+
+  Future<void> _enterMini(WindowMode mode) async {
+    setState(() => _mini = true);
+    var changed = false;
+    try {
+      changed = await mode.enterMini(
+        miniWindowSize,
+        position: _settings.miniWindowPosition,
+      );
+    } catch (e) {
+      debugPrint('The mini view could not be opened: $e');
+    }
+    if (!changed && mounted) setState(() => _mini = false);
+  }
+
+  Future<void> _exitMini() async {
+    if (!_mini) return;
+    final mode = widget.windowMode;
+    try {
+      final at = await mode?.exitMini();
+      if (at != null) _settings.miniWindowPosition = at;
+    } catch (e) {
+      debugPrint('The full view could not be restored: $e');
+    }
+    if (!mounted) return;
+    setState(() => _mini = false);
+    _rootFocus.requestFocus();
   }
 
   void _storeCompared() =>
@@ -382,6 +424,15 @@ class _HomeShellState extends State<HomeShell> {
       current: widget.sampleInterval,
       onSelected: widget.onSampleIntervalChanged,
     );
+    final miniView = switch (widget.windowMode) {
+      final mode? => IconButton(
+        key: const Key('mini-view-enter'),
+        tooltip: l10n.miniViewEnter,
+        icon: const Icon(Icons.picture_in_picture_alt_outlined),
+        onPressed: () => _enterMini(mode),
+      ),
+      null => null,
+    };
     final capabilities = IconButton(
       key: const Key('capabilities'),
       tooltip: l10n.capTitle,
@@ -433,7 +484,7 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
 
-    return ProcessIconScope(
+    final shell = ProcessIconScope(
       cache: _icons,
       child: Breadcrumbs(
         trail: _trail,
@@ -490,6 +541,7 @@ class _HomeShellState extends State<HomeShell> {
                       ),
                       actions: [
                         ?updateNotice(compact: true),
+                        ?miniView,
                         ?themeToggle,
                         interval,
                         capabilities,
@@ -558,6 +610,7 @@ class _HomeShellState extends State<HomeShell> {
                                     : _focusSearch,
                                 actions: [
                                   ?updateNotice(),
+                                  ?miniView,
                                   ?panelToggle,
                                   ?themeToggle,
                                   interval,
@@ -624,6 +677,44 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
       ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!_mini) _fullSize = constraints.biggest;
+        final full = _mini ? (_fullSize ?? constraints.biggest) : null;
+        return Stack(
+          children: [
+            // The full view stays built behind the mini view, at its own
+            // size, so that its pages keep their state (a scrolled list, a
+            // running analysis); it is neither drawn nor animated meanwhile.
+            Offstage(
+              offstage: _mini,
+              child: TickerMode(
+                enabled: !_mini,
+                child: ExcludeFocus(
+                  excluding: _mini,
+                  child: OverflowBox(
+                    alignment: AlignmentDirectional.topStart,
+                    minWidth: full?.width,
+                    maxWidth: full?.width,
+                    minHeight: full?.height,
+                    maxHeight: full?.height,
+                    child: shell,
+                  ),
+                ),
+              ),
+            ),
+            if (_mini)
+              Positioned.fill(
+                child: MiniOverview(
+                  controller: widget.controller,
+                  onExit: _exitMini,
+                  onDrag: () => widget.windowMode?.startDrag(),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

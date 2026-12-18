@@ -3849,4 +3849,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get columnNetSent => 'Sent';
+
+  @override
+  String get miniViewEnter =>
+      'Mini view: a small window that stays on top of other apps';
+
+  @override
+  String get miniViewExit => 'Back to the full view';
+
+  @override
+  String get miniViewHint => 'Drag to move it. Double-click for the full view.';
+
+  @override
+  String get miniMemory => 'RAM';
 }

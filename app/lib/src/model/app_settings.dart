@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart' show ThemeMode;
+import 'package:material_ui/material_ui.dart' show Offset, ThemeMode;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -107,6 +107,7 @@ class AppSettings extends ChangeNotifier {
   static const _historyFullKey = 'historyFullMinutes';
   static const _historyDownsampledKey = 'historyDownsampledMinutes';
   static const _livePanelKey = 'livePanel';
+  static const _miniPositionKey = 'miniWindowPosition';
   static const _themeModeKey = 'themeMode';
   static const _lineStyleKey = 'chartLineStyle';
   static const _eventsShownKey = 'eventsShown';
@@ -303,6 +304,22 @@ class AppSettings extends ChangeNotifier {
   /// Whether the live panel with small charts is shown beside the pages.
   bool get livePanel => _store.read(_livePanelKey) != 'false';
   set livePanel(bool value) => _set(_livePanelKey, '$value');
+
+  /// Where the mini view's window was last (screen pixels), or `null` for
+  /// the top right corner of the screen.
+  Offset? get miniWindowPosition {
+    final parts = (_store.read(_miniPositionKey) ?? '').split(',');
+    if (parts.length != 2) return null;
+    final x = double.tryParse(parts[0]), y = double.tryParse(parts[1]);
+    return x == null || y == null || !x.isFinite || !y.isFinite
+        ? null
+        : Offset(x, y);
+  }
+
+  set miniWindowPosition(Offset? value) => _set(
+    _miniPositionKey,
+    value == null ? '' : '${value.dx.round()},${value.dy.round()}',
+  );
 
   /// How long history is kept on disk; values that are not offered fall
   /// back to the recommendation.

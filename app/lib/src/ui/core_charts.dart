@@ -1,19 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart'
-    show
-        DragStartBehavior,
-        GestureBinding,
-        PointerDeviceKind,
-        PointerScrollEvent;
-import 'package:flutter/services.dart' show HardwareKeyboard;
+    show DragStartBehavior, PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../rust/api/monitor.dart' show SystemSample;
 import '../util/format.dart';
 import 'chart_colors.dart';
-import 'live_area_chart.dart' show ChartHeight, minZoomDrag;
+import 'live_area_chart.dart' show ChartHeight, chartWheel, minZoomDrag;
 
 /// One chart per logical processor over the same span, in a grid about as
 /// many columns as rows, so the charts stay large: name and value above,
@@ -23,7 +18,8 @@ import 'live_area_chart.dart' show ChartHeight, minZoomDrag;
 ///
 /// As in the other charts, dragging across a chart selects a time span to
 /// zoom into ([onZoom]), shown in all of them while dragging, and
-/// Ctrl + mouse wheel zooms around the pointer ([onZoomAt]).
+/// Ctrl + mouse wheel zooms around the pointer ([onZoomAt]); the mouse wheel
+/// alone moves the time axis ([onPan]).
 class CoreCharts extends StatefulWidget {
   const CoreCharts({
     super.key,
@@ -35,6 +31,7 @@ class CoreCharts extends StatefulWidget {
     this.onMouseInside,
     this.onZoom,
     this.onZoomAt,
+    this.onPan,
   });
 
   /// Called with the time span dragged across, oldest first.
@@ -43,6 +40,10 @@ class CoreCharts extends StatefulWidget {
   /// Called on Ctrl + mouse wheel with the moment under the pointer and the
   /// factor to scale the span by (below 1 zooms in).
   final void Function(int anchorMs, double factor)? onZoomAt;
+
+  /// Called on the mouse wheel (without Ctrl) with how far to move the time
+  /// axis; returns whether the charts moved (see [chartWheel]).
+  final bool Function(int deltaMs)? onPan;
 
   /// Called with `true` when a mouse enters a chart and `false` when it
   /// leaves (not for touch), so the caller holds the view still while the
@@ -215,31 +216,18 @@ class _CoreChartsState extends State<CoreCharts> {
                           ),
                           const SizedBox(height: 2),
                           Listener(
-                            onPointerSignal: zoomAt == null
+                            onPointerSignal:
+                                zoomAt == null && widget.onPan == null
                                 ? null
-                                : (event) {
-                                    if (event is! PointerScrollEvent ||
-                                        !HardwareKeyboard
-                                            .instance
-                                            .isControlPressed ||
-                                        event.scrollDelta.dy == 0) {
-                                      return;
-                                    }
-                                    // Claim the wheel, so the page doesn't
-                                    // scroll as well.
-                                    GestureBinding
-                                        .instance
-                                        .pointerSignalResolver
-                                        .register(
-                                          event,
-                                          (_) => zoomAt(
-                                            msAt(event.localPosition.dx),
-                                            event.scrollDelta.dy > 0
-                                                ? 1.25
-                                                : 0.8,
-                                          ),
-                                        );
-                                  },
+                                : (event) => chartWheel(
+                                    event,
+                                    anchorMs: () =>
+                                        msAt(event.localPosition.dx),
+                                    width: width,
+                                    spanMs: widget.window.inMilliseconds,
+                                    zoomAt: zoomAt,
+                                    pan: widget.onPan,
+                                  ),
                             child: MouseRegion(
                               onHover: (e) => hover(e.localPosition),
                               onExit: (_) => setState(() => _hoverMs = null),

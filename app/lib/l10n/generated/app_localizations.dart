@@ -5805,6 +5805,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent'**
   String get columnNetSent;
+
+  /// No description provided for @clockShow.
+  ///
+  /// In en, this message translates to:
+  /// **'click to show its chart'**
+  String get clockShow;
+
+  /// No description provided for @clockHide.
+  ///
+  /// In en, this message translates to:
+  /// **'click to hide its chart'**
+  String get clockHide;
 }
 
 class _AppLocalizationsDelegate

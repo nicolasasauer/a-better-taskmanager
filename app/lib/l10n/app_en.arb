@@ -3592,5 +3592,7 @@
   "columnNetwork": "Network",
   "columnNetworkHint": "What the process received and sent over the network, per second (download + upload). Empty where it isn't known: on Windows without administrator rights or the background service; on Linux for other users' processes.",
   "columnNetReceived": "Received",
-  "columnNetSent": "Sent"
+  "columnNetSent": "Sent",
+  "clockShow": "click to show its chart",
+  "clockHide": "click to hide its chart"
 }

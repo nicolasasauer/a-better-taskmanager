@@ -212,6 +212,31 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the CPU clock: a number in the CPU section, its chart on '
+        'a click', (tester) async {
+      final settings = AppSettings.inMemory()
+        ..overviewSection = OverviewSection.cpu;
+      await pump(tester, laptopSensors(), settings: settings);
+      final button = find.byKey(const Key('cpu-clock'));
+      expect(button, findsOne);
+      expect(
+        find.descendant(of: button, matching: find.textContaining('GHz')),
+        findsOne,
+      );
+      // Rarely needed: CPU usage keeps the height until it's asked for.
+      expect(find.byKey(const Key('chart-clock')), findsNothing);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('chart-clock'), skipOffstage: false),
+        findsOne,
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chart-clock')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a desktop says calmly what it doesn\'t report', (
       tester,
     ) async {

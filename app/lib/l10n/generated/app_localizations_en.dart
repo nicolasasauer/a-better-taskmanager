@@ -3861,4 +3861,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get columnNetSent => 'Sent';
+
+  @override
+  String get clockShow => 'click to show its chart';
+
+  @override
+  String get clockHide => 'click to hide its chart';
 }

@@ -180,6 +180,16 @@ class DashboardPageState extends State<DashboardPage> {
   /// already shown.
   void _toggleSection(OverviewSection section) =>
       _setSection(_section == section ? OverviewSection.summary : section);
+
+  /// The CPU clock's chart is shown under the CPU's. It's rarely needed,
+  /// so by default the CPU chart only names the clock, and a click on it
+  /// shows the chart.
+  bool _clockShown = false;
+
+  void _toggleClock() => setState(() {
+    _clockShown = !_clockShown;
+    if (!_clockShown && _selectedChart == OverviewChart.clock) _clearMoment();
+  });
   late Duration _range = _ranges.contains(_settings.chartRange)
       ? _settings.chartRange!
       : chartRanges.first;
@@ -2220,6 +2230,9 @@ class DashboardPageState extends State<DashboardPage> {
 
     // The charts in the order they're shown; paging last, as the memory
     // pressure tile already sums it up.
+    final clockNow = hasClock
+        ? current(controller.clockChart, storedClock, mhz)
+        : null;
     final allCharts = <(OverviewChart, Widget)>[
       (
         OverviewChart.cpu,
@@ -2639,7 +2652,7 @@ class DashboardPageState extends State<DashboardPage> {
             ),
           ),
         ),
-      if (hasClock)
+      if (hasClock && _clockShown)
         (
           OverviewChart.clock,
           chartCard(
@@ -2962,6 +2975,15 @@ class DashboardPageState extends State<DashboardPage> {
               onBack: summary
                   ? null
                   : () => _setSection(OverviewSection.summary),
+              // The CPU's clock, small beside the section's title; its
+              // chart only on demand, so CPU usage keeps the height.
+              action: _section == OverviewSection.cpu && clockNow != null
+                  ? _ClockButton(
+                      value: clockNow,
+                      shown: _clockShown,
+                      onPressed: _toggleClock,
+                    )
+                  : null,
             ),
             ...rows,
             // What happened: in the summary, where the question starts.
@@ -5672,6 +5694,63 @@ class _AveragePeakLegend extends StatelessWidget {
   }
 }
 
+/// The CPU clock right now, small in the CPU chart's header; a click
+/// shows or hides the clock's chart under the CPU's.
+class _ClockButton extends StatelessWidget {
+  const _ClockButton({
+    required this.value,
+    required this.shown,
+    required this.onPressed,
+  });
+
+  final String value;
+  final bool shown;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final color = shown ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
+    return Tooltip(
+      message: '${l10n.clockTitle}: ${shown ? l10n.clockHide : l10n.clockShow}',
+      waitDuration: const Duration(milliseconds: 800),
+      child: Material(
+        color: shown ? scheme.secondaryContainer : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        child: InkWell(
+          key: const Key('cpu-clock'),
+          borderRadius: BorderRadius.circular(6),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.speed, size: 16, color: color),
+                ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    value,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: color,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Per-core usage as small meters, all in the CPU hue.
 /// Switches the CPU chart between the total and one chart per core.
 class _PerCoreSwitch extends StatelessWidget {
@@ -6226,11 +6305,19 @@ class _EventsCardState extends State<_EventsCard> {
 /// Names what is shown below the key figures, with a way back to the
 /// summary.
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.hint, this.onBack});
+  const _SectionHeader({
+    required this.title,
+    required this.hint,
+    this.onBack,
+    this.action,
+  });
 
   final String title;
   final String hint;
   final VoidCallback? onBack;
+
+  /// Beside the back button, such as the CPU clock's.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -6255,6 +6342,11 @@ class _SectionHeader extends StatelessWidget {
               style: text.bodySmall?.copyWith(color: tokens.muted),
             ),
           ),
+          if (action case final action?) ...[
+            const SizedBox(width: Space.sm),
+            action,
+            const SizedBox(width: Space.sm),
+          ],
           if (onBack != null)
             // Narrow windows keep the room for the hint: just the arrow.
             MediaQuery.sizeOf(context).width < 640

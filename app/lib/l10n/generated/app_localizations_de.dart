@@ -3882,4 +3882,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get columnNetSent => 'Gesendet';
+
+  @override
+  String get clockShow => 'Klicken für den Verlauf';
+
+  @override
+  String get clockHide => 'Klicken, um den Verlauf auszublenden';
 }

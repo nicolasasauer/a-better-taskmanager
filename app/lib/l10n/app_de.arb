@@ -950,5 +950,7 @@
   "columnNetwork": "Netzwerk",
   "columnNetworkHint": "Was der Prozess pro Sekunde über das Netzwerk empfangen und gesendet hat (Download + Upload). Leer, wo es nicht bekannt ist: unter Windows ohne Administratorrechte oder Hintergrunddienst, unter Linux bei Prozessen anderer Benutzer.",
   "columnNetReceived": "Empfangen",
-  "columnNetSent": "Gesendet"
+  "columnNetSent": "Gesendet",
+  "clockShow": "Klicken für den Verlauf",
+  "clockHide": "Klicken, um den Verlauf auszublenden"
 }

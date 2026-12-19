@@ -6,7 +6,7 @@ Everything the Store listing needs, kept in the repository so it is reviewed lik
 |---|---|
 | `listing.md` | Name, descriptions, features, search terms, captions – English and German |
 | `screenshots/en/`, `screenshots/de/` | 1920 × 1080 screenshots, rendered from the scripted demo |
-| `images/en/`, `images/de/` | Store display images: 1:1 box art (2160 × 2160) and 2:3 poster (1440 × 2160) |
+| `images/en/`, `images/de/` | Store display images: 1:1 box art (2160 × 2160), 2:3 poster (1440 × 2160) and 16:9 hero art (3840 × 2160, shown behind the title) |
 
 The screenshots come from `app/tool/readme_screenshots_test.dart` (group "store"), like the README pictures:
 `cd app && flutter test tool/readme_screenshots_test.dart --update-goldens`. The display images are drawn
@@ -26,7 +26,8 @@ The first submission has to be made in Partner Center; later versions are upload
    `screenshots/` in one folder and import it (*Import listings*). Without CSV: copy the texts from
    `listing.md` into both languages (English, German) and upload the screenshots of each language.
    Under *Store display images*, upload `images/<lang>/box-art-1x1.png` (1:1 box art) and
-   `images/<lang>/poster-2x3.png` (2:3 poster art); the Store uses them on Windows and Xbox tiles and in
+   `images/<lang>/poster-2x3.png` (2:3 poster art); under *Trailers and additional assets*, upload
+   `images/<lang>/hero-16x9.png` as the 16:9 hero art. The Store uses them on Windows and Xbox tiles and in
    search results. App icon / Store logo: `docs/icon.png` (1024 × 1024).
 3. **Properties:**
    - Category: *Utilities & tools*, subcategory none.

@@ -246,6 +246,10 @@ class Demo {
   /// administrator rights or the background service).
   bool networkPerProcess = true;
 
+  /// The disk figures per process count all I/O (Windows without
+  /// administrator rights or the background service).
+  bool diskAllIo = false;
+
   SystemSample sampleAt(int t, int timestampMs) {
     final processes = <ProcessSample>[];
     // Each process's network traffic, filled in once the totals are known.
@@ -396,7 +400,7 @@ class Demo {
           sharedTotalBytes: 16 * _gib,
         ),
       ],
-      processDiskAllIo: false,
+      processDiskAllIo: diskAllIo,
     );
   }
 }
@@ -516,6 +520,7 @@ Future<StreamController<SystemSample>> pumpDemo(
   DemoSources? sources,
   List<String> comparedApps = const [],
   bool networkPerProcess = true,
+  bool diskAllIo = false,
   UpdateChecker Function(AppSettings settings)? updates,
   WindowMode? windowMode,
 }) async {
@@ -523,7 +528,9 @@ Future<StreamController<SystemSample>> pumpDemo(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = pixelRatio;
   addTearDown(tester.view.reset);
-  final demo = Demo()..networkPerProcess = networkPerProcess;
+  final demo = Demo()
+    ..networkPerProcess = networkPerProcess
+    ..diskAllIo = diskAllIo;
   final stream = StreamController<SystemSample>();
   final controller = MonitorController(stream.stream);
   addTearDown(controller.dispose);

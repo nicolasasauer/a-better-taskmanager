@@ -888,7 +888,12 @@ class DashboardPageState extends State<DashboardPage> {
     final zoom = _zoom;
     final end = _endMs;
     final newest = controller.latest?.timestampMs;
-    if (zoom == null || end == null || newest == null) return;
+    if (zoom == null || newest == null) return;
+    if (end == null) {
+      // Live and zoomed: the whole span, still live.
+      setState(() => _zoom = null);
+      return;
+    }
     setState(() {
       _zoom = null;
       _endMs = math.min(
@@ -917,7 +922,9 @@ class DashboardPageState extends State<DashboardPage> {
     if (to == end) return false;
     setState(() {
       _pausedByMoment = false;
-      if (to == newest && _zoom == null) {
+      // At now: live again, zoomed in or not (a zoomed view then follows
+      // now at its zoom).
+      if (to == newest) {
         _endMs = null;
         // Still on the chart: held at now.
         if (_heldMs != null) _heldMs = newest;

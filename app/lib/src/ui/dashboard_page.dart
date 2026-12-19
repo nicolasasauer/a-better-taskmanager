@@ -3819,18 +3819,30 @@ class _AppLegend extends StatelessWidget {
                           ),
                         ),
                       ),
-                    Tooltip(
-                      message: stored
-                          ? '${l10n.stackOtherHint}\n\n${l10n.stackStoredHint}'
-                          : l10n.stackOtherHint,
-                      constraints: const BoxConstraints(maxWidth: 320),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          swatch(colors.textSecondary),
-                          const SizedBox(width: Space.xs),
-                          Text(l10n.stackOther, style: style),
-                        ],
+                    MouseRegion(
+                      onEnter: (_) => onHover(otherAppsKey),
+                      onExit: (_) => onHover(null),
+                      child: Tooltip(
+                        message: stored
+                            ? '${l10n.stackOtherHint}\n\n${l10n.stackStoredHint}'
+                            : l10n.stackOtherHint,
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            swatch(colors.textSecondary),
+                            const SizedBox(width: Space.xs),
+                            Text(
+                              l10n.stackOther,
+                              style: highlighted == otherAppsKey
+                                  ? style?.copyWith(
+                                      color: colors.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    )
+                                  : style,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     // Room for the fade, so the last entry stays readable

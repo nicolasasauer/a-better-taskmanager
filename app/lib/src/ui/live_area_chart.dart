@@ -1853,6 +1853,10 @@ class ChartLine {
       Object.hash(points.length, color, dash?.length, fill, background);
 }
 
+/// Stands for "Other" (all apps not shown on their own) where an app is
+/// highlighted: pointing at its area or its legend entry highlights it.
+const otherAppsKey = '\u0000other';
+
 /// Areas stacked on each other: the apps of an [AppStack] (bottom first)
 /// with "Other" on top, in chart units (e.g. memory in percent of the RAM).
 @immutable
@@ -1943,10 +1947,15 @@ class ChartStack {
 
   bool get isEmpty => timestampsMs.isEmpty;
 
-  /// The layer of the [highlighted] app, if it has one.
+  /// The layer of "Other": below the unattributed load, if any.
+  int get otherLayer => apps.length - (hasUnattributed ? 2 : 1);
+
+  /// The layer of the [highlighted] app (or "Other", [otherAppsKey]), if
+  /// it has one.
   int? get highlightedLayer {
     final h = highlighted;
     if (h == null) return null;
+    if (h == otherAppsKey) return otherLayer;
     for (var i = 0; i < apps.length; i++) {
       if (apps[i]?.toLowerCase() == h) return i;
     }
@@ -1990,8 +1999,8 @@ class ChartStack {
 
   /// The app whose area holds [value] at [atMs], as the areas are drawn
   /// in [style] (between two moments too, so the area under the pointer is
-  /// the one named), or `null` over "Other", above the stack or without a
-  /// moment near.
+  /// the one named): [otherAppsKey] over "Other", `null` over the
+  /// unattributed load, above the stack or without a moment near.
   String? appAt(
     int atMs,
     double value, [
@@ -2000,7 +2009,9 @@ class ChartStack {
     final i = source.indexAt(atMs, tolerance: tolerance);
     if (i == null || value == 0 || (value < 0) != below) return null;
     for (var layer = 0; layer < tops.length; layer++) {
-      if (value.abs() <= edgeAt(layer, atMs, style).abs()) return apps[layer];
+      if (value.abs() <= edgeAt(layer, atMs, style).abs()) {
+        return layer == otherLayer ? otherAppsKey : apps[layer];
+      }
     }
     return null;
   }

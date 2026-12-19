@@ -158,9 +158,11 @@ void main() {
           closeTo(drawn, 0.05),
           reason: '$style at $ms',
         );
-        // Just below the drawn edge: the app; just above: "Other".
+        // Just below the drawn edge: the app; just above: "Other"; above
+        // the stack: nothing.
         expect(stack.appAt(ms, drawn - 0.5, style), 'a');
-        expect(stack.appAt(ms, drawn + 0.5, style), isNull);
+        expect(stack.appAt(ms, drawn + 0.5, style), otherAppsKey);
+        expect(stack.appAt(ms, 60, style), isNull);
       }
     }
   });

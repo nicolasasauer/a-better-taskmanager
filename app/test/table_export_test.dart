@@ -344,8 +344,16 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const Key('stored-export-save')));
-      await Future<void>.delayed(const Duration(milliseconds: 200));
     });
+    // Real file writes: let them run until the dialog says it is done (a
+    // fixed pause was too short on a busy CI runner).
+    final done = find.textContaining('4 files with 242 rows');
+    for (var i = 0; i < 200 && done.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
     // The core writes the two histories, the app the devices and events.
     expect(exporter.calls, hasLength(2));

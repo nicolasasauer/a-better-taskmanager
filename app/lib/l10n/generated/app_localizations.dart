@@ -632,7 +632,7 @@ abstract class AppLocalizations {
   /// No description provided for @selectMomentHint.
   ///
   /// In en, this message translates to:
-  /// **'Click a chart to see which processes were busy at that moment; drag across it or use Ctrl + mouse wheel to zoom in.'**
+  /// **'Click a chart to see which processes were busy at that moment; the mouse wheel moves back in time, Ctrl + wheel or dragging across it zooms in.'**
   String get selectMomentHint;
 
   /// The hint on how to use the charts, on a touch screen (no mouse wheel).
@@ -4757,11 +4757,41 @@ abstract class AppLocalizations {
   /// **'Total'**
   String get perCoreTotal;
 
+  /// No description provided for @cpuByApp.
+  ///
+  /// In en, this message translates to:
+  /// **'By app'**
+  String get cpuByApp;
+
   /// No description provided for @perCoreSwitchHint.
   ///
   /// In en, this message translates to:
   /// **'Switch between the total and one chart per logical processor'**
   String get perCoreSwitchHint;
+
+  /// No description provided for @cpuAppsEstimatedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The total is read more often than the processes (reading every process costs much more). In between, each app keeps its share of the last list, scaled to the total: the total is exact, the split between the apps an estimate.'**
+  String get cpuAppsEstimatedHint;
+
+  /// No description provided for @cpuTotalEvery.
+  ///
+  /// In en, this message translates to:
+  /// **'Total every {ms} ms'**
+  String cpuTotalEvery(String ms);
+
+  /// No description provided for @cpuAppsEvery.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps every {ms} ms'**
+  String cpuAppsEvery(String ms);
+
+  /// No description provided for @cpuByAppHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack each app\'s share under the total line; off: the total line alone'**
+  String get cpuByAppHint;
 
   /// No description provided for @perCoreLiveOnly.
   ///
@@ -4832,7 +4862,7 @@ abstract class AppLocalizations {
   /// Tooltip of an app in a stacked chart's legend.
   ///
   /// In en, this message translates to:
-  /// **'Point at an app here or at its area in a chart to highlight it in all charts.'**
+  /// **'Point at an app here or at its area in a chart to highlight it in all charts. Click to keep it highlighted (several at once); click again to let go.'**
   String get stackLegendHint;
 
   /// Legend of a stacked chart while no app used the resource in the visible span (e.g. an idle disk).
@@ -5787,6 +5817,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent'**
   String get columnNetSent;
+
+  /// No description provided for @clockShow.
+  ///
+  /// In en, this message translates to:
+  /// **'click to show its chart'**
+  String get clockShow;
+
+  /// No description provided for @clockHide.
+  ///
+  /// In en, this message translates to:
+  /// **'click to hide its chart'**
+  String get clockHide;
+
+  /// No description provided for @unattributedMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in a listed process'**
+  String get unattributedMemory;
+
+  /// No description provided for @unattributedMemoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory in use that the processes listed here don\'t account for: {os, select, windows{the kernel and drivers, compressed memory, protected system processes this app may not look into, changed file data not yet written back, and memory that several processes share (each is shown with its private memory only)} macos{the kernel, compressed and wired memory, and system processes this app may not look into. Memory that several processes share is counted for each of them, so the processes can also add up to more than the total} other{the kernel, its buffers and slabs, and processes of other users this app may not look into. Memory that several processes share is counted for each of them, so the processes can also add up to more than the total}}.'**
+  String unattributedMemoryHint(String os);
 
   /// Tooltip of the header button that shrinks the app to a small, frameless window above all other windows.
   ///

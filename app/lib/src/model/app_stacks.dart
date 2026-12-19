@@ -63,6 +63,7 @@ class AppStack {
     required this.names,
     required this.values,
     required this.other,
+    this.unattributed,
   });
 
   static final empty = AppStack(
@@ -87,7 +88,100 @@ class AppStack {
   /// All other apps added up, one value per moment.
   final Float64List other;
 
+  /// The load no process accounts for (the total above the apps and
+  /// "Other"), one value per moment; drawn on top of "Other" where set.
+  final Float64List? unattributed;
+
+  /// This stack with [unattributed] on top: per moment, what [totalOver]
+  /// leaves over the apps and "Other". [totalOver] gives the chart's total
+  /// averaged over the span a moment's values cover (from the moment
+  /// before, exclusive, to its own), if known: the total may be read far
+  /// more often than the process lists, which are averages over their
+  /// span, so only the same span compares.
+  AppStack withUnattributed(
+    double? Function(int fromMs, int toMs) totalOver, {
+    int firstSpanMs = 1000,
+  }) {
+    final n = timestampsMs.length;
+    final rest = Float64List(n);
+    for (var i = 0; i < n; i++) {
+      final to = timestampsMs[i];
+      final total = totalOver(
+        i > 0 ? timestampsMs[i - 1] : to - firstSpanMs,
+        to,
+      );
+      if (total == null) continue;
+      var sum = other[i];
+      for (final v in values) {
+        sum += v[i];
+      }
+      rest[i] = math.max(0, total - sum);
+    }
+    return AppStack(
+      timestampsMs: timestampsMs,
+      keys: keys,
+      names: names,
+      values: values,
+      other: other,
+      unattributed: rest,
+    );
+  }
+
   bool get isEmpty => timestampsMs.isEmpty;
+
+  /// This stack at the moments of a finer total ([timestampsMs] with
+  /// [totals]): at each, the layers keep their shares of the process list
+  /// that covers it (the first at or after it) and are scaled to add up
+  /// to the total, so the stack ends exactly at the total line. Moments
+  /// after the newest list keep its shares, so the areas run on with the
+  /// line instead of leaving a gap until the next list; moments before
+  /// the first list are left out. Load no list explains goes to
+  /// [unattributed] (all of it where a list is empty).
+  AppStack scaledTo(Int64List timestampsMs, List<double> totals) {
+    final n = this.timestampsMs.length;
+    if (n == 0) return this;
+    final firstMs = this.timestampsMs.first - 1000;
+    final ts = <int>[];
+    final picked = <int>[];
+    final scale = <double>[];
+    var frame = 0;
+    for (var j = 0; j < timestampsMs.length; j++) {
+      final t = timestampsMs[j];
+      if (t < firstMs || totals[j].isNaN) continue;
+      while (frame < n - 1 && this.timestampsMs[frame] < t) {
+        frame++;
+      }
+      var sum = other[frame] + (unattributed?[frame] ?? 0);
+      for (final v in values) {
+        sum += v[frame];
+      }
+      ts.add(t);
+      picked.add(frame);
+      scale.add(sum > 0 ? math.max(0, totals[j]) / sum : double.nan);
+    }
+    final shown = [
+      for (var j = 0; j < timestampsMs.length; j++)
+        if (!(timestampsMs[j] < firstMs || totals[j].isNaN))
+          math.max(0.0, totals[j]),
+    ];
+    Float64List layer(Float64List source) => Float64List.fromList([
+      for (var k = 0; k < ts.length; k++)
+        scale[k].isNaN ? 0 : source[picked[k]] * scale[k],
+    ]);
+    // Nothing listed at a moment: all of its total is unexplained.
+    final rest = Float64List.fromList([
+      for (var k = 0; k < ts.length; k++)
+        scale[k].isNaN ? shown[k] : (unattributed?[picked[k]] ?? 0) * scale[k],
+    ]);
+    return AppStack(
+      timestampsMs: Int64List.fromList(ts),
+      keys: keys,
+      names: names,
+      values: [for (final v in values) layer(v)],
+      other: layer(other),
+      unattributed: rest,
+    );
+  }
 
   /// The index of the moment closest to [timestampMs], or `null` if there
   /// is none within [tolerance] milliseconds.

@@ -104,6 +104,25 @@ class MonitorController extends ChangeNotifier {
   /// across restarts.
   final ValueNotifier<String?> focusedApp = ValueNotifier(null);
 
+  /// The apps marked in the stacked charts by a click on their legend
+  /// entry (lower case; "Other" as its key): their areas stay highlighted
+  /// in every chart that stacks them until clicked again.
+  final ValueNotifier<List<String>> markedApps = ValueNotifier(const []);
+
+  /// Marks the app [key] in the stacked charts, or unmarks it.
+  void toggleMarked(String key) {
+    final k = key.toLowerCase();
+    final current = markedApps.value;
+    markedApps.value = List.unmodifiable(
+      current.contains(k)
+          ? [
+              for (final m in current)
+                if (m != k) m,
+            ]
+          : [...current, k],
+    );
+  }
+
   /// The app whose area in a stacked chart is under the pointer, or `null`:
   /// highlighted in all charts while pointed at, ahead of [focusedApp].
   final ValueNotifier<String?> hoveredApp = ValueNotifier(null);
@@ -708,6 +727,7 @@ class MonitorController extends ChangeNotifier {
     _subscription.cancel();
     processes.dispose();
     focusedApp.dispose();
+    markedApps.dispose();
     hoveredApp.dispose();
     comparedApps.dispose();
     super.dispose();

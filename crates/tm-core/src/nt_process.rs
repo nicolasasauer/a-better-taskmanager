@@ -39,6 +39,18 @@ pub(crate) fn unix_seconds(file_time: i64) -> u64 {
     u64::try_from(file_time / 10_000_000 - EPOCH_DIFF_S).unwrap_or(0)
 }
 
+/// Sets each process's memory to its private working set, where the
+/// counters `now` have one: unlike the working set, it doesn't count pages
+/// shared with other processes, so the processes add up to no more than
+/// the memory in use.
+pub(crate) fn use_private_working_set(list: &mut [ProcessSnapshot], now: &HashMap<u32, NtProcess>) {
+    for p in list.iter_mut() {
+        if let Some(n) = now.get(&p.pid).filter(|n| n.private_working_set > 0) {
+            p.memory_bytes = n.private_working_set;
+        }
+    }
+}
+
 /// Fills in what the regular process reading could not get – because the
 /// process is protected – from the counters `now`, using those of the
 /// previous reading (`before`, `elapsed` ago) for rates. A process counts as
@@ -297,6 +309,24 @@ mod tests {
         assert_eq!(list[1].memory_bytes, 50 << 20);
         assert_eq!(list[1].cpu_percent, 3.0);
         assert_eq!(list[1].start_time_s, 1_700_000_000);
+    }
+
+    #[test]
+    fn memory_is_the_private_working_set() {
+        let counters = |ws: u64, private_ws: u64| NtProcess {
+            working_set: ws,
+            private_working_set: private_ws,
+            ..Default::default()
+        };
+        let mut list = vec![snap(7, 300 << 20), snap(8, 50 << 20)];
+        // 8: no private figure (not reported): keeps what it had.
+        let now = HashMap::from([
+            (7, counters(300 << 20, 120 << 20)),
+            (8, counters(50 << 20, 0)),
+        ]);
+        use_private_working_set(&mut list, &now);
+        assert_eq!(list[0].memory_bytes, 120 << 20);
+        assert_eq!(list[1].memory_bytes, 50 << 20);
     }
 
     #[test]

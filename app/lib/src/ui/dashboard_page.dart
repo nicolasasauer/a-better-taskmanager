@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -67,8 +68,9 @@ const storedChartRanges = [
   Duration(days: 7),
 ];
 
-/// The shortest span one can zoom into.
-const minZoomSpan = Duration(seconds: 10);
+/// The shortest span one can zoom into: 20 readings at the fastest
+/// interval (100 ms), so single readings can be told apart.
+const minZoomSpan = Duration(seconds: 2);
 
 /// Points per chart read from the history: about one per pixel column.
 const maxStoredPoints = 720;
@@ -178,6 +180,16 @@ class DashboardPageState extends State<DashboardPage> {
   /// already shown.
   void _toggleSection(OverviewSection section) =>
       _setSection(_section == section ? OverviewSection.summary : section);
+
+  /// The CPU clock's chart is shown under the CPU's. It's rarely needed,
+  /// so by default the CPU chart only names the clock, and a click on it
+  /// shows the chart.
+  bool _clockShown = false;
+
+  void _toggleClock() => setState(() {
+    _clockShown = !_clockShown;
+    if (!_clockShown && _selectedChart == OverviewChart.clock) _clearMoment();
+  });
   late Duration _range = _ranges.contains(_settings.chartRange)
       ? _settings.chartRange!
       : chartRanges.first;
@@ -241,6 +253,37 @@ class DashboardPageState extends State<DashboardPage> {
   /// CPU load at [ms] that the visible processes don't explain – protected
   /// system processes (Windows Update, the virus scanner) and short-lived
   /// ones – if it is worth showing: at least 5 points and a fifth of it.
+  /// The mean of [points] (sorted by time) after [fromMs] up to [toMs],
+  /// divided by [scale]; the point nearest [toMs] where none lies between.
+  static double? _averageOver(
+    List<ChartPoint> points,
+    int fromMs,
+    int toMs,
+    double scale,
+  ) {
+    if (points.isEmpty) return null;
+    var lo = 0, hi = points.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (points[mid].timestampMs <= fromMs) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    var sum = 0.0;
+    var count = 0;
+    for (var i = lo; i < points.length && points[i].timestampMs <= toMs; i++) {
+      if (points[i].value.isNaN) continue;
+      sum += points[i].value;
+      count++;
+    }
+    if (count > 0) return sum / count / scale;
+    final p = nearest(points, toMs, (p) => p.timestampMs);
+    if (p == null || (p.timestampMs - toMs).abs() > toMs - fromMs) return null;
+    return p.value / scale;
+  }
+
   double? _unattributedCpu(
     int ms,
     List<ProcessContribution>? top, {
@@ -366,7 +409,10 @@ class DashboardPageState extends State<DashboardPage> {
 
   /// The last stack drawn per chart, with what it was made from.
   final _chartStacks =
-      <ProcessMetric, (AppStack, String?, bool, double, ChartStack)>{};
+      <
+        ProcessMetric,
+        (AppStack, String?, bool, double, ChartStack, List<String>, int?)
+      >{};
 
   /// The moment pointed at in a disk chart: the disk flow shows it.
   int? _flowHoverMs;
@@ -556,6 +602,7 @@ class DashboardPageState extends State<DashboardPage> {
         _settings,
         controller.focusedApp,
         controller.hoveredApp,
+        controller.markedApps,
       ]),
       builder: (context, _) => _buildBody(context),
     );
@@ -612,8 +659,8 @@ class DashboardPageState extends State<DashboardPage> {
       ].join('\n'),
       tooltip: hasCommit ? '$hint\n\n${l10n.commitHint}' : hint,
       at: _tileAt(context, data),
-      selected: _section == OverviewSection.memory,
-      onTap: () => _toggleSection(OverviewSection.memory),
+      selected: _section == OverviewSection.pressure,
+      onTap: () => _toggleSection(OverviewSection.pressure),
     );
   }
 
@@ -838,14 +885,13 @@ class DashboardPageState extends State<DashboardPage> {
     final newFrom = anchorMs - ((anchorMs - from) * factor).round();
     final newTo = anchorMs + ((end - anchorMs) * factor).round();
     if (newTo - newFrom >= _range.inMilliseconds) {
-      // Zoomed out fully: the whole range, ending where it would.
+      // Zoomed out fully: the whole span chosen above, live again, as
+      // zooming out means "show me the overview" (Nicolas, Dec 2026).
       if (_zoom != null) {
         setState(() {
           _zoom = null;
-          _endMs = math.min(
-            newest,
-            newFrom + (newTo - newFrom) ~/ 2 + _range.inMilliseconds ~/ 2,
-          );
+          _endMs = null;
+          _pausedByMoment = false;
         });
       }
       return;
@@ -858,7 +904,12 @@ class DashboardPageState extends State<DashboardPage> {
     final zoom = _zoom;
     final end = _endMs;
     final newest = controller.latest?.timestampMs;
-    if (zoom == null || end == null || newest == null) return;
+    if (zoom == null || newest == null) return;
+    if (end == null) {
+      // Live and zoomed: the whole span, still live.
+      setState(() => _zoom = null);
+      return;
+    }
     setState(() {
       _zoom = null;
       _endMs = math.min(
@@ -866,6 +917,38 @@ class DashboardPageState extends State<DashboardPage> {
         end - zoom.inMilliseconds ~/ 2 + _range.inMilliseconds ~/ 2,
       );
     });
+  }
+
+  /// Moves the charts along time by [deltaMs] (negative goes back), within
+  /// the history kept; they stand still there. Moved up to now again, they
+  /// go back to live (unless zoomed in, which only stands still). Returns
+  /// whether they moved.
+  bool _panBy(int deltaMs) {
+    final newest = controller.latest?.timestampMs;
+    if (newest == null || deltaMs == 0 || controller.samples.isEmpty) {
+      return false;
+    }
+    final span = _span.inMilliseconds;
+    final oldest = _stored
+        ? (_window?.oldestMs ?? newest - span)
+        : controller.samples.first.timestampMs;
+    final first = math.min(oldest + span, newest);
+    final end = (_endMs ?? _heldMs ?? newest).clamp(first, newest);
+    final to = (end + deltaMs).clamp(first, newest);
+    if (to == end) return false;
+    setState(() {
+      _pausedByMoment = false;
+      // At now: live again, zoomed in or not (a zoomed view then follows
+      // now at its zoom).
+      if (to == newest) {
+        _endMs = null;
+        // Still on the chart: held at now.
+        if (_heldMs != null) _heldMs = newest;
+      } else {
+        _endMs = to;
+      }
+    });
+    return true;
   }
 
   /// The disk flow at [atMs] from the process lists and drive readings in
@@ -1051,6 +1134,7 @@ class DashboardPageState extends State<DashboardPage> {
 
     // The app pointed at in a stacked chart, else the one chosen.
     final highlightedApp = controller.highlightedApp;
+    final markedApps = controller.markedApps.value;
     final dark = Theme.of(context).brightness == Brightness.dark;
     // How far a stack's moment may lie from the pointed-at one: live
     // process lists come about once a second; stored spans are at least a
@@ -1061,7 +1145,15 @@ class DashboardPageState extends State<DashboardPage> {
 
     // [metric] per app for the span in view, in chart units ([scale]);
     // `null` where no app used any.
-    ChartStack? stackOf(ProcessMetric metric, {double scale = 1}) {
+    //
+    // With [total] (the chart's total line), the load no process accounts
+    // for is stacked on top, so the areas reach the line.
+    ChartStack? stackOf(
+      ProcessMetric metric, {
+      double scale = 1,
+      List<ChartPoint>? total,
+      bool scaleApps = true,
+    }) {
       final previous = _stackTop[metric] ?? const <String>[];
       final apps = stored
           ? window?.appStack(metric, previous: previous) ?? AppStack.empty
@@ -1077,19 +1169,45 @@ class DashboardPageState extends State<DashboardPage> {
       if (cached != null &&
           identical(cached.$1, apps) &&
           cached.$2 == highlightedApp &&
+          identical(cached.$6, markedApps) &&
+          cached.$7 == total?.lastOrNull?.timestampMs &&
           cached.$3 == dark &&
           cached.$4 == scale) {
         return cached.$5;
       }
       final stack = ChartStack.of(
-        apps,
+        total == null
+            ? apps
+            // Scaled to the total read on every tick, so the stack ends
+            // at the line instead of being cut through by its spikes.
+            : switch (apps.withUnattributed(
+                (fromMs, toMs) => _averageOver(total, fromMs, toMs, scale),
+              )) {
+                // Memory is read at the moment of each list: its rest stays
+                // as it is, between two lists the areas hold.
+                final rest when !scaleApps => rest,
+                final rest => rest.scaledTo(
+                  Int64List.fromList([for (final p in total) p.timestampMs]),
+                  [for (final p in total) p.value / scale],
+                ),
+              },
         colorOf: (name) => ProcessColors.forName(name, dark: dark),
         otherColor: colors.textSecondary,
+        unattributedColor: colors.textSecondary,
         scale: scale,
         highlighted: highlightedApp,
+        marked: markedApps,
         tolerance: stackTolerance,
       );
-      _chartStacks[metric] = (apps, highlightedApp, dark, scale, stack);
+      _chartStacks[metric] = (
+        apps,
+        highlightedApp,
+        dark,
+        scale,
+        stack,
+        markedApps,
+        total?.lastOrNull?.timestampMs,
+      );
       return stack;
     }
 
@@ -1108,6 +1226,18 @@ class DashboardPageState extends State<DashboardPage> {
 
     // The busiest processes by [metric] at [ms], as a chart's tooltip lists
     // them; `null` where no process list is kept for that moment.
+    // What no listed process explains, per metric.
+    String unattributedLabel(ProcessMetric metric) => switch (metric) {
+      ProcessMetric.cpu => l10n.unattributedCpu,
+      ProcessMetric.memory => l10n.unattributedMemory,
+      _ => l10n.unattributedDisk,
+    };
+    String unattributedHint(ProcessMetric metric) => switch (metric) {
+      ProcessMetric.cpu => l10n.unattributedCpuHint(platformOs),
+      ProcessMetric.memory => l10n.unattributedMemoryHint(platformOs),
+      _ => l10n.unattributedDiskHint,
+    };
+
     Widget? processesAt(
       int ms,
       ProcessMetric metric, {
@@ -1156,12 +1286,8 @@ class DashboardPageState extends State<DashboardPage> {
           ),
           _ => null,
         },
-        unattributedLabel: metric == ProcessMetric.cpu
-            ? l10n.unattributedCpu
-            : l10n.unattributedDisk,
-        unattributedHint: metric == ProcessMetric.cpu
-            ? l10n.unattributedCpuHint(platformOs)
-            : l10n.unattributedDiskHint,
+        unattributedLabel: unattributedLabel(metric),
+        unattributedHint: unattributedHint(metric),
         pinned: pinned,
         hint: hint,
       );
@@ -1236,27 +1362,34 @@ class DashboardPageState extends State<DashboardPage> {
           if (i == null) return null;
           // What the stored or listed processes don't explain: the
           // total line above the areas.
-          final sum = stack.tops.last[i];
+          final sum = stack.processTops[i];
           final total = nearest(
             stackTotal ?? const <ChartPoint>[],
             ms,
             (p) => p.timestampMs,
           )?.value;
-          final rest = total == null ? 0.0 : total - sum;
-          final notable = switch (metric) {
-            ProcessMetric.cpu => rest >= 5 && rest >= total! / 5,
-            ProcessMetric.disk => rest >= 1 << 20 && rest >= total! / 5,
-            _ => false,
-          };
+          // Never below zero: where the processes add up to more than
+          // the total (they are read a moment apart), nothing is left.
+          final rest =
+              stack.source.unattributed?[i] ??
+              math.max(0.0, total == null ? 0.0 : total - sum);
+          // Where the chart draws it as an area of its own, the tooltip
+          // names it whenever it shows; else only where it is notable.
+          final notable = stack.hasUnattributed
+              ? rest > 0 &&
+                    processValue(metric, rest) != processValue(metric, 0)
+              : switch (metric) {
+                  ProcessMetric.cpu => rest >= 5 && rest >= total! / 5,
+                  ProcessMetric.disk => rest >= 1 << 20 && rest >= total! / 5,
+                  _ => false,
+                };
           return _StackDetail(
             layers: stack.source.layersAt(i),
             format: (v) => processValue(metric, v),
             formatFor: (values) => processFormat(metric, values),
             highlighted: highlightedApp,
             unattributed: notable ? rest : null,
-            unattributedLabel: metric == ProcessMetric.cpu
-                ? l10n.unattributedCpu
-                : l10n.unattributedDisk,
+            unattributedLabel: unattributedLabel(metric),
             pinned: pinned,
             hint: hint,
           );
@@ -1297,6 +1430,7 @@ class DashboardPageState extends State<DashboardPage> {
         hoverDetail: hasDetail ? detailAt : null,
         onZoom: _zoomTo,
         onZoomAt: _zoomAt,
+        onPan: _panBy,
         onMouseInside: hold,
         onHoverMoment: (ms) {
           _chartPointMs.value = ms;
@@ -1354,29 +1488,48 @@ class DashboardPageState extends State<DashboardPage> {
 
     // A process in the pinned details: opens its details while it runs,
     // and highlights it in all charts.
-    final pinnedRows = _PinnedRows((name, pids, build, {dot}) {
-      final process =
-          [
-            for (final pid in pids)
-              if (running[pid] case final p? when sameApp(p.name, name)) p,
-          ].firstOrNull ??
-          // A stacked chart names apps only.
-          (pids.isEmpty
-              ? running.values.where((p) => sameApp(p.name, name)).firstOrNull
-              : null);
-      final open = widget.onOpenProcess;
-      final focusedApp = controller.focusedApp.value;
-      return _PinnedRow(
-        key: ValueKey('pinned-row-$name'),
-        name: name,
-        pid: process?.pid,
-        focused: focusedApp != null && sameApp(name, focusedApp),
-        onFocus: () => controller.toggleFocus(name),
-        onOpen: open == null || process == null ? null : () => open(process),
-        build: build,
-        dot: dot,
-      );
-    }, hint: l10n.pinnedHint);
+    final pinnedRows = _PinnedRows(
+      (name, pids, build, {dot}) {
+        final process =
+            [
+              for (final pid in pids)
+                if (running[pid] case final p? when sameApp(p.name, name)) p,
+            ].firstOrNull ??
+            // A stacked chart names apps only.
+            (pids.isEmpty
+                ? running.values.where((p) => sameApp(p.name, name)).firstOrNull
+                : null);
+        final open = widget.onOpenProcess;
+        final focusedApp = controller.focusedApp.value;
+        return _PinnedRow(
+          key: ValueKey('pinned-row-$name'),
+          name: name,
+          pid: process?.pid,
+          focused: focusedApp != null && sameApp(name, focusedApp),
+          onFocus: () => controller.toggleFocus(name),
+          // Pointing at a row highlights its area in the charts, as the
+          // legend does; a click still opens the process.
+          onHover: (inside) {
+            if (inside) {
+              hoverApp(name);
+            } else if (controller.hoveredApp.value == name) {
+              hoverApp(null);
+            }
+          },
+          onOpen: open == null || process == null ? null : () => open(process),
+          build: build,
+          dot: dot,
+        );
+      },
+      hint: l10n.pinnedHint,
+      hover: (key, inside) {
+        if (inside) {
+          hoverApp(key);
+        } else if (controller.hoveredApp.value == key) {
+          hoverApp(null);
+        }
+      },
+    );
 
     Widget? details(OverviewChart which, {bool floating = false}) {
       final selected = _selectedMs;
@@ -1391,9 +1544,6 @@ class DashboardPageState extends State<DashboardPage> {
           _ => null,
         };
         final windows = Theme.of(context).platform == TargetPlatform.windows;
-        // The chart's own processes, as its tooltip listed them, take
-        // their resource's place in the grid.
-        final own = _pinnedDetail[which]?.call(selected, pinnedRows, false);
         _PinnedSection section(
           ProcessMetric m,
           String title,
@@ -1405,7 +1555,6 @@ class DashboardPageState extends State<DashboardPage> {
           color: color,
           info: info,
           body:
-              (m == metric ? own : null) ??
               processesAt(selected, m, pinned: pinnedRows, hint: false) ??
               Text(
                 l10n.noBusyProcesses,
@@ -1426,17 +1575,14 @@ class DashboardPageState extends State<DashboardPage> {
               info: windows ? l10n.notInRamHint : l10n.swapColumnHint,
             ),
         ];
-        final inGrid = sections.any((s) => s.metric == metric);
         return _PinnedMoment(
           pin: pin,
           left: _anchor?.left ?? false,
           up: _anchor?.up ?? false,
-          // A chart without a place in the grid (network, GPU) keeps its
-          // list in the tooltip.
-          detail: inGrid
-              ? null
-              : _pinnedDetail[which]?.call(selected, pinnedRows, true),
-          hint: inGrid ? l10n.pinnedHint : null,
+          clicked: metric,
+          // The tooltip keeps what it listed, at the same place, now
+          // clickable.
+          detail: _pinnedDetail[which]?.call(selected, pinnedRows, true),
           sections: sections,
           onClose: () => setState(_clearMoment),
         );
@@ -1573,7 +1719,12 @@ class DashboardPageState extends State<DashboardPage> {
           key: const Key('stat-cpu'),
           label: l10n.cpu,
           value: formatPercent(latest.cpuTotal, locale),
-          detail: l10n.logicalCoresCount(latest.cpuPerCore.length),
+          detail: switch (sensors?.cpuClock) {
+            final clock? when averageMhz(clock) != null =>
+              '${l10n.logicalCoresCount(latest.cpuPerCore.length)} · '
+                  '${formatMhz(averageMhz(clock)!, locale)}',
+            _ => l10n.logicalCoresCount(latest.cpuPerCore.length),
+          },
           color: colors.cpu,
           spark: controller.cpu,
           sparkMax: 100,
@@ -1581,6 +1732,7 @@ class DashboardPageState extends State<DashboardPage> {
           selected: _section == OverviewSection.cpu,
           onTap: () => _toggleSection(OverviewSection.cpu),
         ),
+        if (gpus?.isNotEmpty ?? true) _gpuTile(context, data),
         _StatTile(
           key: const Key('stat-memory'),
           label: l10n.memory,
@@ -1596,7 +1748,7 @@ class DashboardPageState extends State<DashboardPage> {
           selected: _section == OverviewSection.memory,
           onTap: () => _toggleSection(OverviewSection.memory),
         ),
-        _pressureTile(context, data),
+        _networkTile(context, data),
         if (drives?.isNotEmpty ?? true)
           _StatTile(
             key: const Key('stat-disk'),
@@ -1616,9 +1768,13 @@ class DashboardPageState extends State<DashboardPage> {
             selected: _section == OverviewSection.disk,
             onTap: () => _toggleSection(OverviewSection.disk),
           ),
-        _networkTile(context, data),
-        if (gpus?.isNotEmpty ?? true) _gpuTile(context, data),
-        if (sensors != null && hasAnySensor(sensors))
+        _pressureTile(context, data),
+        // The clock is in the CPU's tile; this one only for temperatures,
+        // fans or a battery.
+        if (sensors != null &&
+            (sensors.temperatures.isNotEmpty ||
+                sensors.fans.isNotEmpty ||
+                sensors.batteries.isNotEmpty))
           _sensorTile(context, data),
         _StatTile(
           key: const Key('stat-processes'),
@@ -1930,10 +2086,21 @@ class DashboardPageState extends State<DashboardPage> {
     // The apps behind CPU, memory, disk and GPU, stacked (section 2.6 of
     // the concept). Memory is drawn in percent of the RAM.
     final memoryTotal = latest.memoryTotalBytes;
-    final cpuStack = stackOf(ProcessMetric.cpu);
+    final cpuStack = stackOf(
+      ProcessMetric.cpu,
+      total: window?.cpu.average ?? controller.cpu,
+    );
     final memoryStack = memoryTotal <= 0
         ? null
-        : stackOf(ProcessMetric.memory, scale: 100 / memoryTotal);
+        : stackOf(
+            ProcessMetric.memory,
+            scale: 100 / memoryTotal,
+            // What the processes' memory doesn't explain (the kernel,
+            // drivers, compressed memory) as an area of its own, so the
+            // areas reach the line.
+            total: window?.memory.average ?? controller.memory,
+            scaleApps: false,
+          );
     final diskStack = stackOf(ProcessMetric.disk);
     final gpuStack = stackOf(ProcessMetric.gpu);
 
@@ -1962,6 +2129,7 @@ class DashboardPageState extends State<DashboardPage> {
       if (cached != null &&
           identical(cached.$1, apps) &&
           cached.$2 == highlightedApp &&
+          identical(cached.$6, markedApps) &&
           cached.$3 == dark &&
           cached.$4 == scale) {
         return cached.$5;
@@ -1972,9 +2140,18 @@ class DashboardPageState extends State<DashboardPage> {
         otherColor: colors.textSecondary,
         scale: scale,
         highlighted: highlightedApp,
+        marked: markedApps,
         tolerance: stackTolerance,
       );
-      _chartStacks[metric] = (apps, highlightedApp, dark, scale, stack);
+      _chartStacks[metric] = (
+        apps,
+        highlightedApp,
+        dark,
+        scale,
+        stack,
+        markedApps,
+        null,
+      );
       return stack;
     }
 
@@ -2009,6 +2186,8 @@ class DashboardPageState extends State<DashboardPage> {
       bool fit = false,
       bool byApp = false,
       ChartStack? apps,
+      bool appsShown = true,
+      ValueChanged<bool>? onAppsShown,
       Widget? footer,
     }) => KeyedSubtree(
       key: _chartKeys[which],
@@ -2050,8 +2229,12 @@ class DashboardPageState extends State<DashboardPage> {
                 ? _AppLegend(
                     stack: apps,
                     highlighted: highlightedApp,
+                    marked: markedApps,
                     stored: stored,
                     onHover: hoverApp,
+                    onMark: controller.toggleMarked,
+                    shown: appsShown,
+                    onShown: onAppsShown,
                   )
                 : null,
             footer: footer,
@@ -2062,9 +2245,34 @@ class DashboardPageState extends State<DashboardPage> {
     );
 
     final perCore = _settings.cpuPerCore;
+    final cpuByApp = _settings.cpuByApp;
+    // Where the total is read more often than the process lists, the
+    // apps' shares between two lists are estimated: the chart says so.
+    String? cpuAppsEstimated() {
+      final samples = controller.samples;
+      if (stored || !cpuByApp || samples.length < 2) return null;
+      final sampleMs =
+          samples.last.timestampMs - samples[samples.length - 2].timestampMs;
+      final span = controller.processHistory.diskTotalAt(
+        samples.last.timestampMs,
+      );
+      final listMs = span == null ? 1000 : span.toMs - span.fromMs;
+      if (sampleMs <= 0 || listMs <= sampleMs * 3 / 2) return null;
+      // The intervals as measured, on lines of their own below the
+      // explanation, so its line breaks never depend on them; padded with
+      // figure spaces (tooltips use digits of one width), so the numbers
+      // stay in place whether a reading took 95 or 105 ms.
+      String fixed(int ms) => '$ms'.padLeft(4, '\u2007');
+      return '${l10n.cpuAppsEstimatedHint}\n\n'
+          '${l10n.cpuTotalEvery(fixed(sampleMs))}\n'
+          '${l10n.cpuAppsEvery(fixed(listMs))}';
+    }
 
     // The charts in the order they're shown; paging last, as the memory
     // pressure tile already sums it up.
+    final clockNow = hasClock
+        ? current(controller.clockChart, storedClock, mhz)
+        : null;
     final allCharts = <(OverviewChart, Widget)>[
       (
         OverviewChart.cpu,
@@ -2072,10 +2280,15 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.cpu,
           value: reading(controller.cpu, window?.cpu, percent),
           title: l10n.cpuUsageTitle,
+          tooltip: perCore && !stored ? null : cpuAppsEstimated(),
           color: colors.cpu,
           fit: perCore && !stored,
           byApp: !(perCore && !stored),
           apps: cpuStack,
+          // The apps can be put away for the total line alone; the switch
+          // sits in the legend's row, so the chart keeps its size.
+          appsShown: cpuByApp,
+          onAppsShown: (v) => setState(() => _settings.cpuByApp = v),
           action: _PerCoreSwitch(
             perCore: perCore,
             // Per core is kept for the live span only.
@@ -2091,13 +2304,14 @@ class DashboardPageState extends State<DashboardPage> {
                   onMouseInside: hold,
                   onZoom: _zoomTo,
                   onZoomAt: _zoomAt,
+                  onPan: _panBy,
                 )
               : chart(
                   OverviewChart.cpu,
                   controller.cpu,
                   colors.cpu,
                   history: window?.cpu ?? (stored ? StoredSeries.empty : null),
-                  stack: cpuStack,
+                  stack: cpuByApp ? cpuStack : null,
                   stackTotal: window?.cpu.average ?? controller.cpu,
                 ),
         ),
@@ -2121,6 +2335,7 @@ class DashboardPageState extends State<DashboardPage> {
             colors.memory,
             history: window?.memory ?? (stored ? StoredSeries.empty : null),
             stack: memoryStack,
+            stackTotal: window?.memory.average ?? controller.memory,
             tooltipValue: (p) => formatBytes(
               (p.value / 100 * latest.memoryTotalBytes).round(),
               locale,
@@ -2326,34 +2541,55 @@ class DashboardPageState extends State<DashboardPage> {
                           ? null
                           : l10n.networkAppsUnavailable(platformOs),
                     ),
+              // One chart per adapter in the room of the one with all, as
+              // the CPU's charts per core: a grid that keeps the card's
+              // height, so nothing below moves when switching.
               chart: split
-                  ? Column(
+                  ? LayoutBuilder(
                       key: const Key('network-split'),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: Space.sm,
-                      children: [
-                        for (var i = 0; i < directions.received.length; i++)
-                          if (mirroredAdapters(only: i) case (
-                            final lines,
-                            final entries,
-                            final rows,
-                          ))
-                            Column(
-                              key: Key('network-adapter-$i'),
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _DeviceLegend(entries: entries),
-                                const SizedBox(height: Space.xxs),
+                      builder: (context, box) {
+                        final n = directions.received.length;
+                        const gap = Space.md;
+                        const runGap = Space.sm;
+                        final columns = networkColumnsFor(n, box.maxWidth);
+                        final rows = (n / columns).ceil();
+                        final width =
+                            (box.maxWidth - gap * (columns - 1)) / columns;
+                        final chartHeight =
+                            ((ChartHeight.of(context) -
+                                        rows * (_DeviceLegend.height + 2) -
+                                        (rows - 1) * runGap) /
+                                    rows)
+                                .clamp(56.0, 560.0);
+                        return Wrap(
+                          spacing: gap,
+                          runSpacing: runGap,
+                          children: [
+                            for (var i = 0; i < n; i++)
+                              if (mirroredAdapters(only: i) case (
+                                final lines,
+                                final entries,
+                                final rows,
+                              ))
                                 SizedBox(
-                                  height: math.max(
-                                    110,
-                                    ChartHeight.of(context) * 0.65,
+                                  key: Key('network-adapter-$i'),
+                                  width: width,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _DeviceLegend(entries: entries),
+                                      const SizedBox(height: 2),
+                                      SizedBox(
+                                        height: chartHeight,
+                                        child: networkChart(lines, rows),
+                                      ),
+                                    ],
                                   ),
-                                  child: networkChart(lines, rows),
                                 ),
-                              ],
-                            ),
-                      ],
+                          ],
+                        );
+                      },
                     )
                   : networkChart(networkLines, networkTooltip, apps: byApp),
             );
@@ -2478,7 +2714,7 @@ class DashboardPageState extends State<DashboardPage> {
             ),
           ),
         ),
-      if (hasClock)
+      if (hasClock && _clockShown)
         (
           OverviewChart.clock,
           chartCard(
@@ -2626,6 +2862,7 @@ class DashboardPageState extends State<DashboardPage> {
         final grow = switch (_section) {
           OverviewSection.cpu ||
           OverviewSection.memory ||
+          OverviewSection.pressure ||
           OverviewSection.network => constraints.maxHeight.isFinite,
           _ => false,
         };
@@ -2788,6 +3025,7 @@ class DashboardPageState extends State<DashboardPage> {
                 OverviewSection.summary => l10n.overviewSummary,
                 OverviewSection.cpu => l10n.cpu,
                 OverviewSection.memory => l10n.memory,
+                OverviewSection.pressure => l10n.memoryPressure,
                 OverviewSection.disk => l10n.disk,
                 OverviewSection.network => l10n.network,
                 OverviewSection.gpu => l10n.gpu,
@@ -2799,6 +3037,15 @@ class DashboardPageState extends State<DashboardPage> {
               onBack: summary
                   ? null
                   : () => _setSection(OverviewSection.summary),
+              // The CPU's clock, small beside the section's title; its
+              // chart only on demand, so CPU usage keeps the height.
+              action: _section == OverviewSection.cpu && clockNow != null
+                  ? _ClockButton(
+                      value: clockNow,
+                      shown: _clockShown,
+                      onPressed: _toggleClock,
+                    )
+                  : null,
             ),
             ...rows,
             // What happened: in the summary, where the question starts.
@@ -2950,17 +3197,24 @@ String chartExportName(OverviewChart chart) => chart.name.replaceAllMapped(
   (m) => '_${m[0]!.toLowerCase()}',
 );
 
+/// Columns for [adapters] network charts side by side in [width]: one
+/// for two, then about as many as rows, each at least 260 wide.
+int networkColumnsFor(int adapters, double width, {double gap = Space.md}) {
+  if (adapters <= 2) return 1;
+  final fit = math.max(1, ((width + gap) / (260 + gap)).floor());
+  return math.max(1, math.min(fit, math.sqrt(adapters).ceil()));
+}
+
 /// The resource [chart] belongs to.
 OverviewSection sectionOf(OverviewChart chart) => switch (chart) {
-  OverviewChart.cpu => OverviewSection.cpu,
-  OverviewChart.memory ||
-  OverviewChart.paging ||
-  OverviewChart.swap => OverviewSection.memory,
+  // The clock is the CPU's: its chart shows under the CPU's.
+  OverviewChart.cpu || OverviewChart.clock => OverviewSection.cpu,
+  OverviewChart.memory => OverviewSection.memory,
+  OverviewChart.paging || OverviewChart.swap => OverviewSection.pressure,
   OverviewChart.diskActive || OverviewChart.disk => OverviewSection.disk,
   OverviewChart.network => OverviewSection.network,
   OverviewChart.gpu => OverviewSection.gpu,
   OverviewChart.temperature ||
-  OverviewChart.clock ||
   OverviewChart.fans ||
   OverviewChart.battery => OverviewSection.sensors,
 };
@@ -3671,11 +3925,26 @@ class _AppLegend extends StatelessWidget {
     required this.highlighted,
     required this.stored,
     required this.onHover,
+    this.marked = const [],
+    this.onMark,
+    this.shown = true,
+    this.onShown,
   });
+
+  /// Whether the chart stacks the apps; with [onShown], a switch at the
+  /// row's start puts them away (the total line alone) or back.
+  final bool shown;
+  final ValueChanged<bool>? onShown;
 
   /// `null` while no app used the resource in view.
   final ChartStack? stack;
   final String? highlighted;
+
+  /// The apps marked by a click (lower case; "Other" as [otherAppsKey]).
+  final List<String> marked;
+
+  /// Marks an app (or "Other") in all charts, or unmarks it.
+  final ValueChanged<String>? onMark;
 
   /// The chart shows the history: "Other" explains what it holds there.
   final bool stored;
@@ -3693,6 +3962,39 @@ class _AppLegend extends StatelessWidget {
     final colors = ChartColors.of(context);
     final stack = this.stack;
     final style = text.bodySmall?.copyWith(color: muted);
+    final strong = style?.copyWith(
+      color: colors.textPrimary,
+      fontWeight: FontWeight.w700,
+    );
+    // An entry: pointing at it highlights its area, a click marks it in
+    // every chart until clicked again; marked entries sit on a light
+    // chip, so the mark is seen without pointing.
+    Widget entry({
+      required String key,
+      required String hover,
+      required Widget child,
+    }) {
+      final isMarked = marked.contains(key);
+      return MouseRegion(
+        cursor: onMark == null ? MouseCursor.defer : SystemMouseCursors.click,
+        onEnter: (_) => onHover(hover),
+        onExit: (_) => onHover(null),
+        child: GestureDetector(
+          key: Key('legend-entry-$key'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onMark == null ? null : () => onMark!(key),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            decoration: BoxDecoration(
+              color: isMarked ? colors.grid.withValues(alpha: 0.6) : null,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: child,
+          ),
+        ),
+      );
+    }
+
     Widget swatch(Color color) => ExcludeSemantics(
       child: Container(
         width: 10,
@@ -3704,75 +4006,75 @@ class _AppLegend extends StatelessWidget {
         ),
       ),
     );
-    return SizedBox(
-      height: height,
-      child: stack == null
-          ? Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                l10n.stackNoApps,
-                key: const Key('app-legend-empty'),
-                style: style,
+    final onShown = this.onShown;
+    final Widget entries = !shown
+        ? const SizedBox.shrink()
+        : stack == null
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              l10n.stackNoApps,
+              key: const Key('app-legend-empty'),
+              style: style,
+            ),
+          )
+        // The trailing edge fades out, so a legend wider than the chart
+        // reads as "more to the side" instead of a word cut in half
+        // (design review O13).
+        : ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => LinearGradient(
+              begin: AlignmentDirectional.centerStart.resolve(
+                Directionality.of(context),
               ),
-            )
-          // The trailing edge fades out, so a legend wider than the chart
-          // reads as "more to the side" instead of a word cut in half
-          // (design review O13).
-          : ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (bounds) => LinearGradient(
-                begin: AlignmentDirectional.centerStart.resolve(
-                  Directionality.of(context),
-                ),
-                end: AlignmentDirectional.centerEnd.resolve(
-                  Directionality.of(context),
-                ),
-                colors: const [Colors.white, Colors.white, Colors.transparent],
-                stops: [0, 1 - 24 / bounds.width.clamp(48, double.infinity), 1],
-              ).createShader(bounds),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  key: const Key('app-legend'),
-                  spacing: Space.md,
-                  children: [
-                    // Bottom of the stack first, as the busiest started out.
-                    for (final (i, name) in stack.source.names.indexed)
-                      MouseRegion(
-                        onEnter: (_) => onHover(name),
-                        onExit: (_) => onHover(null),
-                        child: Tooltip(
-                          message: l10n.stackLegendHint,
-                          waitDuration: const Duration(milliseconds: 800),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              swatch(stack.colors[i]),
-                              const SizedBox(width: Space.xs),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 160,
-                                ),
-                                child: Text(
-                                  isOwnProcess(name)
-                                      ? l10n.ownProcessName(name)
-                                      : name,
-                                  overflow: TextOverflow.ellipsis,
-                                  style:
-                                      highlighted != null &&
-                                          sameApp(name, highlighted!)
-                                      ? style?.copyWith(
-                                          color: colors.textPrimary,
-                                          fontWeight: FontWeight.w700,
-                                        )
-                                      : style,
-                                ),
+              end: AlignmentDirectional.centerEnd.resolve(
+                Directionality.of(context),
+              ),
+              colors: const [Colors.white, Colors.white, Colors.transparent],
+              stops: [0, 1 - 24 / bounds.width.clamp(48, double.infinity), 1],
+            ).createShader(bounds),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                key: const Key('app-legend'),
+                spacing: Space.md,
+                children: [
+                  // Bottom of the stack first, as the busiest started out.
+                  for (final (i, name) in stack.source.names.indexed)
+                    entry(
+                      key: name.toLowerCase(),
+                      hover: name,
+                      child: Tooltip(
+                        message: l10n.stackLegendHint,
+                        waitDuration: const Duration(milliseconds: 800),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            swatch(stack.colors[i]),
+                            const SizedBox(width: Space.xs),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 160),
+                              child: Text(
+                                isOwnProcess(name)
+                                    ? l10n.ownProcessName(name)
+                                    : name,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    (highlighted != null &&
+                                            sameApp(name, highlighted!)) ||
+                                        marked.contains(name.toLowerCase())
+                                    ? strong
+                                    : style,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
-                    Tooltip(
+                    ),
+                  entry(
+                    key: otherAppsKey,
+                    hover: otherAppsKey,
+                    child: Tooltip(
                       message: stored
                           ? '${l10n.stackOtherHint}\n\n${l10n.stackStoredHint}'
                           : l10n.stackOtherHint,
@@ -3782,16 +4084,62 @@ class _AppLegend extends StatelessWidget {
                         children: [
                           swatch(colors.textSecondary),
                           const SizedBox(width: Space.xs),
-                          Text(l10n.stackOther, style: style),
+                          Text(
+                            l10n.stackOther,
+                            style:
+                                highlighted == otherAppsKey ||
+                                    marked.contains(otherAppsKey)
+                                ? strong
+                                : style,
+                          ),
                         ],
                       ),
                     ),
-                    // Room for the fade, so the last entry stays readable
-                    // when everything fits.
-                    const SizedBox(width: Space.lg),
-                  ],
-                ),
+                  ),
+                  // Room for the fade, so the last entry stays readable
+                  // when everything fits.
+                  const SizedBox(width: Space.lg),
+                ],
               ),
+            ),
+          );
+    return SizedBox(
+      height: height,
+      child: onShown == null
+          ? entries
+          : Row(
+              children: [
+                // Puts the apps away (the total line alone) or back; in the
+                // legend's row, so the chart keeps its size.
+                Tooltip(
+                  message: l10n.cpuByAppHint,
+                  waitDuration: const Duration(milliseconds: 800),
+                  child: InkWell(
+                    key: const Key('apps-shown'),
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: () => onShown(!shown),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            shown
+                                ? Icons.check_box_outlined
+                                : Icons.check_box_outline_blank,
+                            size: 16,
+                            color: shown ? colors.textPrimary : muted,
+                          ),
+                          const SizedBox(width: Space.xs),
+                          Text(l10n.cpuByApp, style: shown ? strong : style),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(child: entries),
+              ],
             ),
     );
   }
@@ -3882,20 +4230,30 @@ class _StackDetail extends StatelessWidget {
         const SizedBox(height: Space.xxs),
         for (final (name, value) in shown)
           if (name == null)
-            row(
-              ExcludeSemantics(
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: colors.textSecondary,
-                    shape: BoxShape.circle,
+            MouseRegion(
+              key: const Key('chart-tooltip-other'),
+              // The arrow, as over the processes' rows, not the card's
+              // move cursor: the row is pointed at, not the card.
+              cursor: pinned == null
+                  ? MouseCursor.defer
+                  : SystemMouseCursors.basic,
+              onEnter: (_) => pinned?.hover?.call(otherAppsKey, true),
+              onExit: (_) => pinned?.hover?.call(otherAppsKey, false),
+              child: row(
+                ExcludeSemantics(
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: colors.textSecondary,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
+                l10n.stackOther,
+                muted,
+                value,
               ),
-              l10n.stackOther,
-              muted,
-              value,
             )
           else if (pinned case final pinned?)
             pinned.row(
@@ -3967,7 +4325,11 @@ class _StackDetail extends StatelessWidget {
 /// process's name, its pids (busiest first; none in a stacked chart) and
 /// the row to build around the swatch it is given.
 class _PinnedRows {
-  const _PinnedRows(this.row, {required this.hint});
+  const _PinnedRows(this.row, {required this.hint, this.hover});
+
+  /// The pointer came onto (`true`) or left a row that isn't a process's,
+  /// such as "Other" ([otherAppsKey]): its area is highlighted meanwhile.
+  final void Function(String key, bool inside)? hover;
 
   final Widget Function(
     String name,
@@ -3993,10 +4355,14 @@ class _PinnedRow extends StatefulWidget {
     required this.onFocus,
     required this.onOpen,
     required this.build,
+    this.onHover,
     this.dot,
   });
 
   final String name;
+
+  /// The pointer came onto the row (`true`) or left it.
+  final ValueChanged<bool>? onHover;
 
   /// The dot before the name; the app's colour by default.
   final Widget? dot;
@@ -4016,6 +4382,17 @@ class _PinnedRowState extends State<_PinnedRow> {
   bool _hovered = false;
 
   @override
+  void dispose() {
+    // Closed under the pointer: no exit comes, so let go of the highlight,
+    // after this frame (it changes what the charts draw).
+    if (_hovered) {
+      final onHover = widget.onHover;
+      WidgetsBinding.instance.addPostFrameCallback((_) => onHover?.call(false));
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final showFocus = _hovered || widget.focused;
@@ -4028,8 +4405,14 @@ class _PinnedRowState extends State<_PinnedRow> {
     final open = widget.onOpen;
     final row = widget.build(swatch, ended);
     return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+      onEnter: (_) {
+        setState(() => _hovered = true);
+        widget.onHover?.call(true);
+      },
+      onExit: (_) {
+        setState(() => _hovered = false);
+        widget.onHover?.call(false);
+      },
       child: Stack(
         children: [
           if (open == null)
@@ -4092,23 +4475,22 @@ class _PinnedMoment extends StatelessWidget {
     required this.detail,
     required this.sections,
     required this.onClose,
-    this.hint,
+    this.clicked,
   });
 
   final ChartTooltipPin pin;
   final bool left;
   final bool up;
 
-  /// What the tooltip listed under its text, now clickable; `null` where
-  /// its list moved to its resource's place in the grid.
+  /// What the tooltip listed under its text, now clickable, at the same
+  /// place: a click doesn't move what the eye is on.
   final Widget? detail;
 
-  /// What a click on a process does, under the tooltip's text where its
-  /// list moved to the grid.
-  final String? hint;
+  /// The clicked chart's resource: its cell is the tooltip's.
+  final ProcessMetric? clicked;
 
   /// CPU, memory, disk and what is not in the RAM: a grid of two columns,
-  /// always in this order.
+  /// in this order where the tooltip leaves them their place.
   final List<_PinnedSection> sections;
   final VoidCallback onClose;
 
@@ -4198,84 +4580,82 @@ class _PinnedMoment extends StatelessWidget {
     );
 
     // The tooltip as it was, at the corner it stays at.
-    final hint = this.hint;
     final tooltip = SizedBox(
       key: const Key('pinned-tooltip'),
       width: pin.rect.width,
       child: Padding(
         padding: chartTooltipPadding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ChartTooltipContent(text: pin.text, rows: pin.rows, detail: detail),
-            if (hint != null) ...[
-              const SizedBox(height: Space.xs),
-              Text(
-                hint,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: small?.copyWith(color: muted),
-              ),
-            ],
-          ],
+        child: ChartTooltipContent(
+          text: pin.text,
+          rows: pin.rows,
+          detail: detail,
         ),
       ),
     );
-    // The close button sits at the top, on the side away from the
-    // tooltip: beside it where the tooltip is on top, else in the grid's
-    // first line.
-    final band = SizedBox(
-      width: 2 * width,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (left) ...[
-            if (!up) Padding(padding: chartTooltipPadding, child: close),
-            const Spacer(),
-            tooltip,
-          ] else ...[
-            tooltip,
-            const Spacer(),
-            if (!up) Padding(padding: chartTooltipPadding, child: close),
-          ],
-        ],
-      ),
-    );
-
-    // The resources in a fixed grid, each cell framed by thin lines, so
-    // no heading seems to belong to the list above it.
-    final line = BorderSide(color: colors.grid);
+    // One grid of two columns, the tooltip one of its cells, at the corner
+    // it is anchored at, so no corner stays empty beside it. The resources
+    // keep their fixed places (CPU | memory over disk | not in RAM); the
+    // clicked chart's resource is listed in the tooltip, and the one whose
+    // place the tooltip takes moves into the place that frees. A chart
+    // without a place of its own (network, GPU) adds a row for the
+    // tooltip, the resources filled in around it in their order.
+    final inGrid = sections.any((s) => s.metric == clicked);
+    final count = inGrid ? sections.length : sections.length + 1;
+    final rows = (count + 1) ~/ 2;
+    final corner = (up ? rows - 1 : 0) * 2 + (left ? 1 : 0);
+    final slots = List<_PinnedSection?>.filled(rows * 2, null);
+    if (inGrid) {
+      for (final (i, section) in sections.indexed) {
+        if (section.metric != clicked) slots[i] = section;
+      }
+      final displaced = slots[corner];
+      slots[corner] = null;
+      if (displaced != null) {
+        // The clicked resource's place, which is free.
+        slots[sections.indexWhere((s) => s.metric == clicked)] = displaced;
+      }
+    } else {
+      var next = 0;
+      for (var i = 0; i < slots.length && next < sections.length; i++) {
+        if (i != corner) slots[i] = sections[next++];
+      }
+    }
+    // The close button: in the top row, on the side away from the tooltip
+    // where that cell is a resource, else on the other side.
     final farColumn = left ? 0 : 1;
-    final grid = Table(
-      key: const Key('pinned-grid'),
-      columnWidths: {0: FixedColumnWidth(width), 1: FixedColumnWidth(width)},
-      border: TableBorder(verticalInside: line, horizontalInside: line),
-      children: [
-        for (var i = 0; i < sections.length; i += 2)
-          TableRow(
-            children: [
-              for (var c = 0; c < 2; c++)
-                if (i + c < sections.length)
-                  sectionCell(
-                    sections[i + c],
-                    withClose: up && i == 0 && c == farColumn,
-                  )
-                else
-                  const SizedBox.shrink(),
-            ],
-          ),
-      ],
-    );
-    final divider = Container(width: 2 * width, height: 1, color: colors.grid);
+    final closeAt = slots[farColumn] != null ? farColumn : 1 - farColumn;
+
+    final line = BorderSide(color: colors.grid);
     return KeyedSubtree(
       key: const Key('top-processes'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: left
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
-        children: up ? [grid, divider, band] : [band, divider, grid],
+      child: Table(
+        key: const Key('pinned-grid'),
+        columnWidths: {0: FixedColumnWidth(width), 1: FixedColumnWidth(width)},
+        border: TableBorder(verticalInside: line, horizontalInside: line),
+        children: [
+          for (var r = 0; r < rows; r++)
+            TableRow(
+              children: [
+                for (var c = 0; c < 2; c++)
+                  if (r * 2 + c == corner)
+                    TableCell(
+                      verticalAlignment: up
+                          ? TableCellVerticalAlignment.bottom
+                          : TableCellVerticalAlignment.top,
+                      child: Align(
+                        alignment: left
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: tooltip,
+                      ),
+                    )
+                  else if (slots[r * 2 + c] case final section?)
+                    sectionCell(section, withClose: r == 0 && c == closeAt)
+                  else
+                    const SizedBox.shrink(),
+              ],
+            ),
+        ],
       ),
     );
   }
@@ -4507,9 +4887,13 @@ class _TopProcessesCard extends StatelessWidget {
             for (final c in top) row(c, format),
             if (unattributed != null && !loading)
               Tooltip(
-                message: metric == ProcessMetric.cpu
-                    ? l10n.unattributedCpuHint(platformOs)
-                    : l10n.unattributedDiskHint,
+                message: switch (metric) {
+                  ProcessMetric.cpu => l10n.unattributedCpuHint(platformOs),
+                  ProcessMetric.memory => l10n.unattributedMemoryHint(
+                    platformOs,
+                  ),
+                  _ => l10n.unattributedDiskHint,
+                },
                 child: Padding(
                   key: Key('top-unattributed-${metric.name}'),
                   padding: const EdgeInsets.symmetric(vertical: Space.xxs),
@@ -5419,6 +5803,63 @@ class _AveragePeakLegend extends StatelessWidget {
   }
 }
 
+/// The CPU clock right now, small in the CPU chart's header; a click
+/// shows or hides the clock's chart under the CPU's.
+class _ClockButton extends StatelessWidget {
+  const _ClockButton({
+    required this.value,
+    required this.shown,
+    required this.onPressed,
+  });
+
+  final String value;
+  final bool shown;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final color = shown ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
+    return Tooltip(
+      message: '${l10n.clockTitle}: ${shown ? l10n.clockHide : l10n.clockShow}',
+      waitDuration: const Duration(milliseconds: 800),
+      child: Material(
+        color: shown ? scheme.secondaryContainer : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        child: InkWell(
+          key: const Key('cpu-clock'),
+          borderRadius: BorderRadius.circular(6),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.speed, size: 16, color: color),
+                ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    value,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: color,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Per-core usage as small meters, all in the CPU hue.
 /// Switches the CPU chart between the total and one chart per core.
 class _PerCoreSwitch extends StatelessWidget {
@@ -5973,11 +6414,19 @@ class _EventsCardState extends State<_EventsCard> {
 /// Names what is shown below the key figures, with a way back to the
 /// summary.
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.hint, this.onBack});
+  const _SectionHeader({
+    required this.title,
+    required this.hint,
+    this.onBack,
+    this.action,
+  });
 
   final String title;
   final String hint;
   final VoidCallback? onBack;
+
+  /// Beside the back button, such as the CPU clock's.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -6002,6 +6451,11 @@ class _SectionHeader extends StatelessWidget {
               style: text.bodySmall?.copyWith(color: tokens.muted),
             ),
           ),
+          if (action case final action?) ...[
+            const SizedBox(width: Space.sm),
+            action,
+            const SizedBox(width: Space.sm),
+          ],
           if (onBack != null)
             // Narrow windows keep the room for the hint: just the arrow.
             MediaQuery.sizeOf(context).width < 640

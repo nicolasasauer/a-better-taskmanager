@@ -27,7 +27,8 @@ import 'design.dart';
 /// so short spikes stay visible in long time spans.
 ///
 /// Dragging across the chart selects a time span to zoom into ([onZoom]);
-/// Ctrl + mouse wheel zooms in and out around the pointer ([onZoomAt]).
+/// Ctrl + mouse wheel zooms in and out around the pointer ([onZoomAt]); the
+/// mouse wheel alone moves the time axis back and forth ([onPan]).
 /// Hovering near an event marker adds the event ([markerLabel]) to the
 /// tooltip.
 ///
@@ -59,6 +60,7 @@ class LiveAreaChart extends StatefulWidget {
     this.peaks = const [],
     this.onZoom,
     this.onZoomAt,
+    this.onPan,
     this.onMouseInside,
     this.onHoverMoment,
     this.onPin,
@@ -159,6 +161,12 @@ class LiveAreaChart extends StatefulWidget {
   /// factor to scale the visible span by (below 1 zooms in).
   final void Function(int anchorMs, double factor)? onZoomAt;
 
+  /// Called on the mouse wheel (without Ctrl) with how far to move the time
+  /// axis, in milliseconds: negative goes back in time. Returns whether the
+  /// charts moved; at either end of the history they don't, and the wheel
+  /// is left to the page (see [chartWheel]).
+  final bool Function(int deltaMs)? onPan;
+
   /// Called with `true` when a mouse enters the chart and `false` when it
   /// leaves (not for touch), so the caller can hold the view still while
   /// the user looks at it.
@@ -216,6 +224,94 @@ const chartHoverInterval = Duration(milliseconds: 33);
 
 /// A drag shorter than this (in pixels) is no time span.
 const minZoomDrag = 8.0;
+
+/// Wheel events closer together than this belong to one turn of the wheel.
+const chartWheelGap = Duration(milliseconds: 500);
+
+/// What the mouse wheel does over a chart (here and in the per-core charts).
+///
+/// With Ctrl it zooms in or out around the pointer ([zoomAt], at the moment
+/// [anchorMs]). Without it, it moves the time axis ([pan]): turning the
+/// wheel up goes back in time, down towards now; a sideways scroll (a tilt
+/// wheel, or Shift + wheel) moves the same way. A wheel that moves the
+/// chart is taken from the page, so the page doesn't scroll along.
+///
+/// As in a browser, one turn of the wheel stays with what it started on: a
+/// turn that scrolls the page keeps scrolling it when a chart slides under
+/// the pointer, and one that moves a chart doesn't scroll the page once
+/// the chart reaches now or its oldest data. A turn that starts on a chart
+/// that can't move that way scrolls the page, so the page stays usable
+/// with the pointer over a chart.
+void chartWheel(
+  PointerSignalEvent event, {
+  required int Function() anchorMs,
+  required double width,
+  required int spanMs,
+  void Function(int anchorMs, double factor)? zoomAt,
+  bool Function(int deltaMs)? pan,
+}) {
+  if (event is! PointerScrollEvent) return;
+  final delta = event.scrollDelta;
+  if (HardwareKeyboard.instance.isControlPressed) {
+    if (zoomAt == null || delta.dy == 0) return;
+    final at = anchorMs();
+    _ChartWheel.claim(event, () => zoomAt(at, delta.dy > 0 ? 1.25 : 0.8));
+    return;
+  }
+  final along = delta.dx != 0 ? delta.dx : delta.dy;
+  if (pan == null || along == 0 || width <= 0 || spanMs <= 0) return;
+  final turn = _ChartWheel.turnOf(event);
+  // The page is scrolling: let it go on.
+  if (turn == false) return;
+  // As far as the wheel would scroll a page, as a share of the chart.
+  final moved = pan((along / width * spanMs).round());
+  if (moved || turn == true) _ChartWheel.claim(event, () {});
+}
+
+/// Remembers which way the last wheel event went: to a chart or the page.
+abstract final class _ChartWheel {
+  static bool _listening = false;
+  static Duration? _lastAt;
+  static bool _lastToChart = false;
+  static PointerEvent? _claimed;
+
+  /// Takes [event] from the page and runs [action] for it.
+  static void claim(PointerSignalEvent event, VoidCallback action) {
+    _listen();
+    // Each widget gets its own copy of the event; compare the original.
+    _claimed = event.original ?? event;
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      (_) => action(),
+    );
+  }
+
+  /// `true` while a turn of the wheel moves a chart, `false` while it
+  /// scrolls something else, `null` when [event] starts a new turn.
+  static bool? turnOf(PointerScrollEvent event) {
+    _listen();
+    final last = _lastAt;
+    if (last == null ||
+        event.timeStamp < last ||
+        event.timeStamp - last > chartWheelGap) {
+      return null;
+    }
+    return _lastToChart;
+  }
+
+  /// Every wheel event passes here after the widgets under the pointer had
+  /// it, so the page's scrolling is seen too.
+  static void _listen() {
+    if (_listening) return;
+    _listening = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute((event) {
+      if (event is! PointerScrollEvent) return;
+      _lastAt = event.timeStamp;
+      _lastToChart = identical(event.original ?? event, _claimed);
+      _claimed = null;
+    });
+  }
+}
 
 class _LiveAreaChartState extends State<LiveAreaChart> {
   double? _hoverX;
@@ -294,7 +390,8 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
     final below = widget.mirrorStack;
     String? appAt(double x, double y) {
       final ms = geometry.msFor(x), value = geometry.valueFor(y);
-      return stack?.appAt(ms, value) ?? below?.appAt(ms, value);
+      final style = widget.lineStyle;
+      return stack?.appAt(ms, value, style) ?? below?.appAt(ms, value, style);
     }
 
     _reportApp(x == null || y == null ? null : appAt(x, y));
@@ -454,23 +551,17 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
         double clampX(double x) =>
             x.clamp(geometry.plot.left, geometry.plot.right).toDouble();
         return Listener(
-          onPointerSignal: zoomAt == null
+          onPointerSignal: zoomAt == null && widget.onPan == null
               ? null
-              : (event) {
-                  if (event is! PointerScrollEvent ||
-                      !HardwareKeyboard.instance.isControlPressed ||
-                      event.scrollDelta.dy == 0) {
-                    return;
-                  }
-                  // Claim the wheel, so the page doesn't scroll as well.
-                  GestureBinding.instance.pointerSignalResolver.register(
-                    event,
-                    (_) => zoomAt(
+              : (event) => chartWheel(
+                  event,
+                  anchorMs: () =>
                       geometry.msFor(clampX(event.localPosition.dx)),
-                      event.scrollDelta.dy > 0 ? 1.25 : 0.8,
-                    ),
-                  );
-                },
+                  width: geometry.plot.width,
+                  spanMs: widget.window.inMilliseconds,
+                  zoomAt: zoomAt,
+                  pan: widget.onPan,
+                ),
           child: MouseRegion(
             onEnter: (e) {
               if (e.kind == PointerDeviceKind.mouse) {
@@ -597,7 +688,8 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                           geometry: geometry,
                           drawnTo: _lastDrawn(points, geometry),
                           color:
-                              widget.focus == null && stack?.highlighted == null
+                              widget.focus == null &&
+                                  !(stack?.hasHighlight ?? false)
                               ? widget.color
                               : Color.lerp(
                                   widget.color,
@@ -1032,7 +1124,7 @@ class _AreaChartPainter extends CustomPainter {
   }
 
   /// [c] as it shows behind a highlighted app: towards grey and lighter.
-  Color _muted(Color c) => focus == null && stack?.highlighted == null
+  Color _muted(Color c) => focus == null && !(stack?.hasHighlight ?? false)
       ? c
       : Color.lerp(c, colors.textSecondary, 0.65)!.withValues(alpha: 0.7);
 
@@ -1050,7 +1142,7 @@ class _AreaChartPainter extends CustomPainter {
     final xs = [
       for (var j = start; j < end; j++) geometry.xFor(stack.timestampsMs[j]),
     ];
-    final highlighted = stack.highlightedLayer;
+    final highlighted = stack.highlightedLayers;
     canvas.save();
     canvas.clipRect(plot);
     // Each edge in the chart's line style, like the total drawn over the
@@ -1069,9 +1161,25 @@ class _AreaChartPainter extends CustomPainter {
       path.close();
       below = top;
       final base = stack.colors[i];
-      final strong = highlighted == null || highlighted == i;
+      if (stack.hasUnattributed && i == stack.tops.length - 1) {
+        // No app's load: faint, with a dashed edge.
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = base.withValues(alpha: highlighted.isEmpty ? 0.15 : 0.08),
+        );
+        canvas.drawPath(
+          dashed(edge, const [3, 3]),
+          Paint()
+            ..color = base.withValues(alpha: 0.6)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1,
+        );
+        continue;
+      }
+      final strong = highlighted.isEmpty || highlighted.contains(i);
       final fill = strong
-          ? base.withValues(alpha: highlighted == i ? 0.8 : 0.5)
+          ? base.withValues(alpha: highlighted.contains(i) ? 0.8 : 0.5)
           : Color.lerp(base, colors.textSecondary, 0.7)!.withValues(alpha: 0.3);
       canvas.drawPath(path, Paint()..color = fill);
       canvas.drawPath(
@@ -1079,7 +1187,7 @@ class _AreaChartPainter extends CustomPainter {
         Paint()
           ..color = strong ? base : fill
           ..style = PaintingStyle.stroke
-          ..strokeWidth = highlighted == i ? 2 : 1
+          ..strokeWidth = highlighted.contains(i) ? 2 : 1
           ..strokeJoin = StrokeJoin.round,
       );
     }
@@ -1391,11 +1499,7 @@ class ChartTooltipContent extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          text,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: colors.textPrimary),
-        ),
+        _headline(context, text),
         if (rows.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -1408,6 +1512,36 @@ class ChartTooltipContent extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A tooltip's [text]: where its first line is "time · value · …", the
+/// value stands out large under the time, so the total is read at a
+/// glance; the rest of the text as it is.
+Widget _headline(BuildContext context, String text) {
+  final theme = Theme.of(context).textTheme;
+  final colors = ChartColors.of(context);
+  final small = theme.bodySmall?.copyWith(color: colors.textPrimary);
+  final lines = text.split('\n');
+  final parts = lines.first.split(' · ');
+  if (parts.length < 2) return Text(text, style: small);
+  final big = theme.titleMedium?.copyWith(
+    color: colors.textPrimary,
+    fontWeight: FontWeight.w700,
+    fontFeatures: const [FontFeature.tabularFigures()],
+    height: 1.2,
+  );
+  return Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(text: '${parts.first}\n', style: small),
+        TextSpan(text: parts[1], style: big),
+        if (parts.length > 2)
+          TextSpan(text: ' · ${parts.skip(2).join(' · ')}', style: small),
+        for (final line in lines.skip(1))
+          TextSpan(text: '\n$line', style: small),
+      ],
+    ),
+  );
 }
 
 /// The rows as a table: a sample of each line, its name, and its values in
@@ -1499,9 +1633,13 @@ class _TooltipLayout extends SingleChildLayoutDelegate {
     var left = anchor.dx - child.width - 12;
     if (left < 0) left = anchor.dx + 12;
     left = left.clamp(0.0, math.max(0.0, size.width - child.width)).toDouble();
-    final top = (anchor.dy - 20)
-        .clamp(0.0, math.max(0.0, size.height - child.height))
-        .toDouble();
+    // Inside the chart where it fits; a tooltip taller than the chart ends
+    // at its bottom and reaches up over the card's head instead, as what
+    // follows below the chart would cover its end.
+    final lowest = size.height - child.height;
+    final top = lowest < 0
+        ? lowest
+        : (anchor.dy - 20).clamp(0.0, lowest).toDouble();
     onPlaced?.call(
       Offset(left, top) & child,
       left + child.width / 2 < anchor.dx,
@@ -1836,6 +1974,10 @@ class ChartLine {
       Object.hash(points.length, color, dash?.length, fill, background);
 }
 
+/// Stands for "Other" (all apps not shown on their own) where an app is
+/// highlighted: pointing at its area or its legend entry highlights it.
+const otherAppsKey = '\u0000other';
+
 /// Areas stacked on each other: the apps of an [AppStack] (bottom first)
 /// with "Other" on top, in chart units (e.g. memory in percent of the RAM).
 @immutable
@@ -1847,8 +1989,10 @@ class ChartStack {
     this.colors,
     this.tops,
     this.highlighted,
+    this.marked,
     this.tolerance,
     this.below,
+    this.hasUnattributed,
   );
 
   /// [stack] scaled by [scale] into chart units, each app in its fixed
@@ -1858,14 +2002,17 @@ class ChartStack {
     AppStack stack, {
     required Color Function(String app) colorOf,
     required Color otherColor,
+    Color? unattributedColor,
     double scale = 1,
     String? highlighted,
+    Iterable<String> marked = const [],
     int tolerance = 5000,
   }) {
     final n = stack.timestampsMs.length;
     final tops = <Float64List>[];
     var sum = Float64List(n);
-    for (final layer in [...stack.values, stack.other]) {
+    final unattributed = stack.unattributed;
+    for (final layer in [...stack.values, stack.other, ?unattributed]) {
       final top = Float64List(n);
       for (var j = 0; j < n; j++) {
         top[j] = sum[j] + layer[j] * scale;
@@ -1876,12 +2023,18 @@ class ChartStack {
     return ChartStack._(
       stack,
       stack.timestampsMs,
-      [...stack.names, null],
-      [for (final name in stack.names) colorOf(name), otherColor],
+      [...stack.names, null, if (unattributed != null) null],
+      [
+        for (final name in stack.names) colorOf(name),
+        otherColor,
+        if (unattributed != null) unattributedColor ?? otherColor,
+      ],
       tops,
       highlighted?.toLowerCase(),
+      {for (final m in marked) m.toLowerCase()},
       tolerance,
       scale < 0,
+      unattributed != null,
     );
   }
 
@@ -1900,6 +2053,27 @@ class ChartStack {
   /// The highlighted app (lower case), if any.
   final String? highlighted;
 
+  /// The apps marked to stay highlighted (lower case; "Other" as
+  /// [otherAppsKey]).
+  final Set<String> marked;
+
+  /// Whether any area stands out: one pointed at or marked.
+  bool get hasHighlight => highlighted != null || marked.isNotEmpty;
+
+  /// The layers that stand out: the [highlighted] one and the [marked].
+  Set<int> get highlightedLayers => {
+    ?highlightedLayer,
+    for (var i = 0; i < apps.length; i++)
+      if (_isMarked(i)) i,
+  };
+
+  bool _isMarked(int layer) {
+    if (marked.isEmpty) return false;
+    if (layer == otherLayer) return marked.contains(otherAppsKey);
+    final app = apps[layer];
+    return app != null && marked.contains(app.toLowerCase());
+  }
+
   /// How far (in milliseconds) a moment of the stack may lie from a
   /// pointed-at time to count for it.
   final int tolerance;
@@ -1907,14 +2081,29 @@ class ChartStack {
   /// The stack grows down from the zero line (a negative scale).
   final bool below;
 
+  /// The top layer is the load no process accounts for: drawn faint, with
+  /// a dashed edge, as it is no app.
+  final bool hasUnattributed;
+
+  /// The upper edge of the apps and "Other", without the unattributed
+  /// load on top.
+  Float64List get processTops =>
+      tops[hasUnattributed ? tops.length - 2 : tops.length - 1];
+
   bool get isEmpty => timestampsMs.isEmpty;
 
-  /// The layer of the [highlighted] app, if it has one.
+  /// The layer of "Other": below the unattributed load, if any.
+  int get otherLayer => apps.length - (hasUnattributed ? 2 : 1);
+
+  /// The layer of the [highlighted] app (or "Other", [otherAppsKey]), if
+  /// it has one.
   int? get highlightedLayer {
     final h = highlighted;
     if (h == null) return null;
+    if (h == otherAppsKey) return otherLayer;
+    final key = h.toLowerCase();
     for (var i = 0; i < apps.length; i++) {
-      if (apps[i]?.toLowerCase() == h) return i;
+      if (apps[i]?.toLowerCase() == key) return i;
     }
     return null;
   }
@@ -1954,15 +2143,68 @@ class ChartStack {
     return max;
   }
 
-  /// The app whose area holds [value] at the moment closest to [atMs], or
-  /// `null` over "Other", above the stack or without a moment near.
-  String? appAt(int atMs, double value) {
+  /// The app whose area holds [value] at [atMs], as the areas are drawn
+  /// in [style] (between two moments too, so the area under the pointer is
+  /// the one named): [otherAppsKey] over "Other", `null` over the
+  /// unattributed load, above the stack or without a moment near.
+  String? appAt(
+    int atMs,
+    double value, [
+    ChartLineStyle style = ChartLineStyle.straight,
+  ]) {
     final i = source.indexAt(atMs, tolerance: tolerance);
     if (i == null || value == 0 || (value < 0) != below) return null;
     for (var layer = 0; layer < tops.length; layer++) {
-      if (value.abs() <= tops[layer][i].abs()) return apps[layer];
+      if (value.abs() <= edgeAt(layer, atMs, style).abs()) {
+        return layer == otherLayer ? otherAppsKey : apps[layer];
+      }
     }
     return null;
+  }
+
+  /// The upper edge of [layer] at [atMs], as drawn in [style].
+  double edgeAt(int layer, int atMs, ChartLineStyle style) {
+    final top = tops[layer];
+    final n = timestampsMs.length;
+    // The moments around [atMs]: [j] at or before it, [j] + 1 after.
+    var lo = 0, hi = n;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (timestampsMs[mid] <= atMs) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    final j = lo - 1;
+    if (j < 0) return top[0];
+    if (j >= n - 1) return top[n - 1];
+    final t0 = timestampsMs[j], t1 = timestampsMs[j + 1];
+    final t = t1 <= t0 ? 0.0 : (atMs - t0) / (t1 - t0);
+    final a = top[j], b = top[j + 1];
+    switch (style) {
+      case ChartLineStyle.step:
+        // Held until the next moment.
+        return a;
+      case ChartLineStyle.straight:
+        return a + (b - a) * t;
+      case ChartLineStyle.smooth:
+        // The same curve the painter draws: monotone tangents from the
+        // neighbours, as a cubic between the two moments.
+        final from = math.max(0, j - 1), to = math.min(n - 1, j + 2);
+        final tangents = monotoneTangents([
+          for (var k = from; k <= to; k++)
+            Offset(timestampsMs[k].toDouble(), top[k]),
+        ]);
+        final third = (t1 - t0) / 3;
+        final c1 = a + third * tangents[j - from];
+        final c2 = b - third * tangents[j + 1 - from];
+        final u = 1 - t;
+        return u * u * u * a +
+            3 * u * u * t * c1 +
+            3 * u * t * t * c2 +
+            t * t * t * b;
+    }
   }
 
   @override
@@ -1970,10 +2212,12 @@ class ChartStack {
       other is ChartStack &&
       identical(other.source, source) &&
       other.highlighted == highlighted &&
+      setEquals(other.marked, marked) &&
       listEquals(other.colors, colors);
 
   @override
-  int get hashCode => Object.hash(identityHashCode(source), highlighted);
+  int get hashCode =>
+      Object.hash(identityHashCode(source), highlighted, marked.length);
 }
 
 /// [path] cut into dashes and gaps of [pattern] lengths.

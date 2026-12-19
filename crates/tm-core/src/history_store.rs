@@ -40,8 +40,8 @@ pub const BUCKET: Duration = Duration::from_secs(60);
 
 /// Processes kept per process list: the busiest by CPU, memory, disk and
 /// GPU (a process can be in several of these lists; it is stored once).
-const TOP_PER_LIST: usize = 10;
-const TOP_GPU_PER_LIST: usize = 5;
+const TOP_PER_LIST: usize = 20;
+const TOP_GPU_PER_LIST: usize = 10;
 
 /// What is stored of one sample: system totals always, devices and the
 /// busiest processes on samples with a process list.
@@ -56,6 +56,12 @@ pub struct Record {
     /// Each drive, adapter and GPU engine on its own (see [`DeviceKind`]).
     pub device_values: Vec<DeviceValue>,
     pub processes: Vec<ProcessRecord>,
+    /// All processes of the list added up (`pid` 0, no name); `None` on
+    /// samples without a process list. What [`Record::processes`] leaves
+    /// out of it is stored as one sum, so a stacked chart can show it as
+    /// "Other" and the apps add up to what all processes used, as in the
+    /// live view.
+    pub process_totals: Option<ProcessRecord>,
 }
 
 /// What a per-device value measures.
@@ -222,8 +228,43 @@ impl Record {
             },
             devices,
             processes: s.processes.as_deref().map(busiest).unwrap_or_default(),
+            process_totals: s.processes.as_deref().map(totals),
         }
     }
+}
+
+/// All processes of `list` added up.
+fn totals(list: &[ProcessSnapshot]) -> ProcessRecord {
+    let mut sum = ProcessRecord {
+        pid: 0,
+        name: String::new(),
+        cpu: 0.0,
+        memory: 0,
+        disk: 0,
+        gpu: None,
+        swap: None,
+        net_rx: None,
+        net_tx: None,
+    };
+    let add = |total: &mut Option<u64>, v: Option<u64>| {
+        if let Some(v) = v {
+            *total = Some(total.unwrap_or(0).saturating_add(v));
+        }
+    };
+    for p in list {
+        sum.cpu += p.cpu_percent;
+        sum.memory = sum.memory.saturating_add(p.memory_bytes);
+        sum.disk = sum
+            .disk
+            .saturating_add(p.disk_read_bytes_per_sec + p.disk_write_bytes_per_sec);
+        if let Some(g) = p.gpu_percent {
+            sum.gpu = Some(sum.gpu.unwrap_or(0.0) + g);
+        }
+        add(&mut sum.swap, p.swap_bytes);
+        add(&mut sum.net_rx, p.net_received_bytes_per_sec);
+        add(&mut sum.net_tx, p.net_sent_bytes_per_sec);
+    }
+    sum
 }
 
 /// Each drive, adapter and GPU engine type of `s`.
@@ -324,6 +365,30 @@ fn sensor_values(s: &crate::SensorsSnapshot, out: &mut Vec<DeviceValue>) {
                 value: w,
             });
         }
+    }
+}
+
+/// What `kept` leaves out of `all` (see [`Record::process_totals`]), never
+/// below zero: after [`thin_processes`] both are the highest values of a
+/// few seconds, which need not fall on the same moment.
+fn left_out(all: &ProcessRecord, kept: &[ProcessRecord]) -> ProcessRecord {
+    let sub = |total: Option<u64>, part: fn(&ProcessRecord) -> Option<u64>| {
+        total.map(|t| t.saturating_sub(kept.iter().filter_map(part).sum()))
+    };
+    ProcessRecord {
+        pid: 0,
+        name: String::new(),
+        cpu: (all.cpu - kept.iter().map(|p| p.cpu).sum::<f32>()).max(0.0),
+        memory: all
+            .memory
+            .saturating_sub(kept.iter().map(|p| p.memory).sum()),
+        disk: all.disk.saturating_sub(kept.iter().map(|p| p.disk).sum()),
+        gpu: all
+            .gpu
+            .map(|t| (t - kept.iter().filter_map(|p| p.gpu).sum::<f32>()).max(0.0)),
+        swap: sub(all.swap, |p| p.swap),
+        net_rx: sub(all.net_rx, |p| p.net_rx),
+        net_tx: sub(all.net_tx, |p| p.net_tx),
     }
 }
 
@@ -641,6 +706,16 @@ CREATE TABLE IF NOT EXISTS processes_min (
     swap INTEGER
 );
 CREATE INDEX IF NOT EXISTS processes_min_ts ON processes_min (ts);
+CREATE TABLE IF NOT EXISTS process_rest (
+    ts INTEGER PRIMARY KEY,
+    cpu REAL NOT NULL, mem INTEGER NOT NULL, disk INTEGER NOT NULL, gpu REAL,
+    swap INTEGER, net_rx INTEGER, net_tx INTEGER
+);
+CREATE TABLE IF NOT EXISTS process_rest_min (
+    ts INTEGER PRIMARY KEY,
+    cpu REAL NOT NULL, mem INTEGER NOT NULL, disk INTEGER NOT NULL, gpu REAL,
+    swap INTEGER, net_rx INTEGER, net_tx INTEGER
+);
 CREATE TABLE IF NOT EXISTS events (
     ts INTEGER NOT NULL, kind TEXT NOT NULL, process TEXT, pid INTEGER,
     percent REAL, detail TEXT
@@ -708,6 +783,9 @@ pub struct HistoryStore {
     /// The per-device tables exist (an older read-only database may lack
     /// them).
     has_devices: bool,
+    /// The tables of what the stored processes leave out exist (see
+    /// [`Record::process_totals`]).
+    has_rest: bool,
 }
 
 fn i64_of(v: u64) -> i64 {
@@ -789,11 +867,15 @@ impl HistoryStore {
         };
         let has_swap = has_column(&conn, "processes", "swap")?;
         let has_net = has_column(&conn, "processes", "net_rx")?;
-        let has_devices = conn.query_row(
-            "SELECT COUNT(*) FROM sqlite_master WHERE name = 'device_samples'",
-            [],
-            |r| r.get::<_, i64>(0),
-        )? > 0;
+        let has_table = |name: &str| -> Result<bool> {
+            Ok(conn.query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = ?1",
+                [name],
+                |r| r.get::<_, i64>(0),
+            )? > 0)
+        };
+        let has_devices = has_table("device_samples")?;
+        let has_rest = has_table("process_rest")?;
         Ok(Self {
             conn,
             path: Some(path),
@@ -801,6 +883,7 @@ impl HistoryStore {
             has_swap,
             has_net,
             has_devices,
+            has_rest,
         })
     }
 
@@ -837,6 +920,7 @@ impl HistoryStore {
             has_swap: true,
             has_net: true,
             has_devices: true,
+            has_rest: true,
         })
     }
 
@@ -859,6 +943,10 @@ impl HistoryStore {
             let mut process = tx.prepare_cached(
                 "INSERT INTO processes (ts, pid, name, cpu, mem, disk, gpu, swap, net_rx, net_tx)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            )?;
+            let mut rest = tx.prepare_cached(
+                "INSERT OR REPLACE INTO process_rest (ts, cpu, mem, disk, gpu, swap, net_rx, net_tx)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             )?;
             let mut device =
                 tx.prepare_cached("INSERT INTO device_samples VALUES (?1, ?2, ?3, ?4)")?;
@@ -906,6 +994,19 @@ impl HistoryStore {
                         p.swap.map(i64_of),
                         p.net_rx.map(i64_of),
                         p.net_tx.map(i64_of),
+                    ])?;
+                }
+                if let Some(all) = &r.process_totals {
+                    let o = left_out(all, &r.processes);
+                    rest.execute(params![
+                        i64_of(r.timestamp_ms),
+                        o.cpu,
+                        i64_of(o.memory),
+                        i64_of(o.disk),
+                        o.gpu,
+                        o.swap.map(i64_of),
+                        o.net_rx.map(i64_of),
+                        o.net_tx.map(i64_of),
                     ])?;
                 }
             }
@@ -980,6 +1081,8 @@ impl HistoryStore {
         tx.execute("DELETE FROM processes WHERE ts < ?1", [full_cutoff])?;
         tx.execute("DELETE FROM samples_min WHERE ts < ?1", [down_cutoff])?;
         tx.execute("DELETE FROM processes_min WHERE ts < ?1", [down_cutoff])?;
+        tx.execute("DELETE FROM process_rest WHERE ts < ?1", [full_cutoff])?;
+        tx.execute("DELETE FROM process_rest_min WHERE ts < ?1", [down_cutoff])?;
         tx.execute("DELETE FROM device_samples WHERE ts < ?1", [full_cutoff])?;
         tx.execute("DELETE FROM device_min WHERE ts < ?1", [down_cutoff])?;
         // Events are kept as long as the longer of the two.
@@ -999,6 +1102,7 @@ impl HistoryStore {
         self.conn.execute_batch(
             "DELETE FROM samples; DELETE FROM processes; DELETE FROM samples_min;
              DELETE FROM processes_min; DELETE FROM events; DELETE FROM meta;
+             DELETE FROM process_rest; DELETE FROM process_rest_min;
              DELETE FROM device_samples; DELETE FROM device_min; DELETE FROM device_labels;",
         )?;
         self.conn
@@ -1181,8 +1285,9 @@ impl HistoryStore {
     /// What each app used between `from_ms` and `to_ms`, in the spans of
     /// [`HistoryStore::points`]: per span, the app's processes added up in
     /// each stored process list (or minute), averaged over the lists of the
-    /// span. Only the busiest processes of each list are stored, so the apps
-    /// together can stay below the system total.
+    /// span. Only the busiest processes of each list are stored on their
+    /// own; the others, added up, are in [`AppPoints::rest`] (zero in
+    /// history written before they were stored).
     pub fn app_points(
         &self,
         from_ms: u64,
@@ -1220,11 +1325,47 @@ impl HistoryStore {
             })
             .collect::<Vec<_>>()
             .join(", ");
+        // The same metrics from the rest tables, which have every column.
+        let rest_columns = metrics
+            .iter()
+            .map(|m| match m {
+                AppMetric::Cpu => "cpu",
+                AppMetric::Memory => "mem",
+                AppMetric::Disk => "disk",
+                AppMetric::Gpu => "gpu",
+                AppMetric::Swap => "swap",
+                AppMetric::NetReceived => "net_rx",
+                AppMetric::NetSent => "net_tx",
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
         let n = metrics.len();
         // Span index → (start, process lists in it, the last list's time,
         // app key → (name, sum per metric)).
         type Span = (i64, i64, i64, HashMap<String, (String, Vec<f64>)>);
         let mut spans: std::collections::BTreeMap<i64, Span> = Default::default();
+        // Span index → what the stored processes leave out, summed per
+        // metric over the span's lists (see `Record::process_totals`).
+        let mut rests: HashMap<i64, Vec<f64>> = HashMap::new();
+        let mut add_rest = |table: &str, lower: i64, upper: i64| -> Result<()> {
+            if !self.has_rest {
+                return Ok(());
+            }
+            let mut stmt = self.conn.prepare_cached(&format!(
+                "SELECT ts, {rest_columns} FROM {table} WHERE ts >= ?1 AND ts < ?2"
+            ))?;
+            let mut rows = stmt.query(params![lower, upper])?;
+            while let Some(r) = rows.next()? {
+                let ts: i64 = r.get(0)?;
+                let sums = rests
+                    .entry((ts - from) / span)
+                    .or_insert_with(|| vec![0.0; n]);
+                for (k, sum) in sums.iter_mut().enumerate() {
+                    *sum += r.get::<_, Option<f64>>(1 + k)?.unwrap_or(0.0);
+                }
+            }
+            Ok(())
+        };
         let mut add = |table: &str, lower: i64, upper: i64| -> Result<()> {
             let mut stmt = self.conn.prepare_cached(&format!(
                 "SELECT ts, name, {columns} FROM {table}
@@ -1265,14 +1406,22 @@ impl HistoryStore {
         };
         if split > from {
             add("processes_min", from, split.min(to + 1))?;
+            add_rest("process_rest_min", from, split.min(to + 1))?;
         }
         if split <= to {
             add("processes", split, to + 1)?;
+            add_rest("process_rest", split, to + 1)?;
         }
         let timestamps_ms: Vec<u64> = spans.values().map(|s| u64_of(s.0)).collect();
         let mut apps: Vec<HashMap<String, AppSeries>> = vec![HashMap::new(); n];
-        for (i, (_, lists, _, sums)) in spans.into_values().enumerate() {
+        let mut rest = vec![vec![0.0f32; timestamps_ms.len()]; n];
+        for (i, (index, (_, lists, _, sums))) in spans.into_iter().enumerate() {
             let lists = lists.max(1) as f64;
+            if let Some(sums) = rests.get(&index) {
+                for (k, &sum) in sums.iter().enumerate() {
+                    rest[k][i] = (sum / lists) as f32;
+                }
+            }
             for (key, (name, values)) in sums {
                 for (k, sum) in values.into_iter().enumerate() {
                     if sum <= 0.0 {
@@ -1290,11 +1439,12 @@ impl HistoryStore {
         }
         Ok(apps
             .into_iter()
-            .map(|apps| {
+            .zip(rest)
+            .map(|(apps, rest)| {
                 let mut apps: Vec<AppSeries> = apps.into_values().collect();
                 sort_busiest_first(&mut apps);
                 AppPoints {
-                    rest: vec![0.0; timestamps_ms.len()],
+                    rest,
                     timestamps_ms: timestamps_ms.clone(),
                     apps,
                 }
@@ -1450,7 +1600,12 @@ impl HistoryStore {
 /// Aggregates `[from, to)` into one-minute buckets, replacing buckets done
 /// before (after the clock went back, a minute is downsampled again).
 fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -> Result<()> {
-    for table in ["samples_min", "device_min", "processes_min"] {
+    for table in [
+        "samples_min",
+        "device_min",
+        "processes_min",
+        "process_rest_min",
+    ] {
         tx.execute(
             &format!("DELETE FROM {table} WHERE ts >= ?1 AND ts < ?2"),
             [from, to],
@@ -1532,9 +1687,57 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
             }
         }
     }
+    // What the stored processes left out, per bucket: averaged over the
+    // minute's lists like CPU and disk (memory too: it is one sum of many
+    // processes, not one process's highest).
+    struct Rest {
+        cpu: f64,
+        mem: f64,
+        disk: f64,
+        gpu: Option<f64>,
+        swap: Option<f64>,
+        net_rx: Option<f64>,
+        net_tx: Option<f64>,
+    }
+    fn add(total: &mut Option<f64>, v: Option<f64>) {
+        if let Some(v) = v {
+            *total = Some(total.unwrap_or(0.0) + v);
+        }
+    }
+    let mut rests: HashMap<i64, Rest> = HashMap::new();
+    {
+        let mut stmt = tx.prepare(
+            "SELECT ts, cpu, mem, disk, gpu, swap, net_rx, net_tx FROM process_rest
+             WHERE ts >= ?1 AND ts < ?2",
+        )?;
+        let mut rows = stmt.query([from, to])?;
+        while let Some(r) = rows.next()? {
+            let ts: i64 = r.get(0)?;
+            let rest = rests.entry(ts / bucket * bucket).or_insert(Rest {
+                cpu: 0.0,
+                mem: 0.0,
+                disk: 0.0,
+                gpu: None,
+                swap: None,
+                net_rx: None,
+                net_tx: None,
+            });
+            rest.cpu += r.get::<_, f64>(1)?;
+            rest.mem += r.get::<_, f64>(2)?;
+            rest.disk += r.get::<_, f64>(3)?;
+            add(&mut rest.gpu, r.get(4)?);
+            add(&mut rest.swap, r.get(5)?);
+            add(&mut rest.net_rx, r.get(6)?);
+            add(&mut rest.net_tx, r.get(7)?);
+        }
+    }
     let mut insert = tx.prepare(
         "INSERT INTO processes_min (ts, pid, name, cpu, mem, disk, gpu, swap, net_rx, net_tx)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+    )?;
+    let mut insert_rest = tx.prepare(
+        "INSERT OR REPLACE INTO process_rest_min (ts, cpu, mem, disk, gpu, swap, net_rx, net_tx)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
     )?;
     for (b, procs) in by_bucket {
         let n = lists.get(&b).map_or(1, |l| l.len().max(1)) as f64;
@@ -1553,20 +1756,69 @@ fn downsample(tx: &rusqlite::Transaction<'_>, from: i64, to: i64, bucket: i64) -
         top(&|a| a.disk);
         top(&|a| a.swap.unwrap_or(0) as f64);
         top(&|a| a.net_rx.unwrap_or(0.0) + a.net_tx.unwrap_or(0.0));
-        for (pid, a) in all.iter().filter(|(pid, _)| keep.contains(pid)) {
-            insert.execute(params![
-                b,
-                pid,
-                a.name,
-                a.cpu / n,
-                a.mem,
-                (a.disk / n).round() as i64,
-                a.gpu,
-                a.swap,
-                a.net_rx.map(|v| (v / n).round() as i64),
-                a.net_tx.map(|v| (v / n).round() as i64),
-            ])?;
+        let mut rest = rests.remove(&b);
+        for (pid, a) in &all {
+            if keep.contains(pid) {
+                insert.execute(params![
+                    b,
+                    pid,
+                    a.name,
+                    a.cpu / n,
+                    a.mem,
+                    (a.disk / n).round() as i64,
+                    a.gpu,
+                    a.swap,
+                    a.net_rx.map(|v| (v / n).round() as i64),
+                    a.net_tx.map(|v| (v / n).round() as i64),
+                ])?;
+                continue;
+            }
+            // Left out of the minute: it goes to the rest, as the minute's
+            // lists would have had it (sums, so it comes out right below).
+            let r = rest.get_or_insert(Rest {
+                cpu: 0.0,
+                mem: 0.0,
+                disk: 0.0,
+                gpu: None,
+                swap: None,
+                net_rx: None,
+                net_tx: None,
+            });
+            r.cpu += a.cpu;
+            r.mem += a.mem as f64 * n;
+            r.disk += a.disk;
+            add(&mut r.gpu, a.gpu.map(|g| g * n));
+            add(&mut r.swap, a.swap.map(|v| v as f64 * n));
+            add(&mut r.net_rx, a.net_rx);
+            add(&mut r.net_tx, a.net_tx);
         }
+        if let Some(r) = rest {
+            write_rest(&mut insert_rest, b, n, &r)?;
+        }
+    }
+    // Minutes with a rest but no stored process (not expected).
+    for (b, r) in rests {
+        let n = lists.get(&b).map_or(1, |l| l.len().max(1)) as f64;
+        write_rest(&mut insert_rest, b, n, &r)?;
+    }
+    fn write_rest(
+        insert: &mut rusqlite::Statement<'_>,
+        bucket: i64,
+        n: f64,
+        r: &Rest,
+    ) -> Result<()> {
+        let avg = |v: f64| (v / n).round() as i64;
+        insert.execute(params![
+            bucket,
+            r.cpu / n,
+            avg(r.mem),
+            avg(r.disk),
+            r.gpu.map(|v| v / n),
+            r.swap.map(avg),
+            r.net_rx.map(avg),
+            r.net_tx.map(avg),
+        ])?;
+        Ok(())
     }
     Ok(())
 }
@@ -1604,10 +1856,10 @@ const BYTES_EMPTY: f64 = 64.0 * 1024.0;
 const BYTES_PER_SAMPLE: f64 = 40.0;
 const BYTES_PER_DEVICE_SAMPLE: f64 = 40.0;
 const BYTES_PER_PROCESS: f64 = 48.0;
-const PROCESSES_PER_LIST: f64 = 25.0;
+const PROCESSES_PER_LIST: f64 = 45.0;
 const BYTES_PER_BUCKET: f64 = 110.0;
-const PROCESSES_PER_BUCKET: f64 = 22.0;
-const BYTES_PER_BUCKET_PROCESS: f64 = 56.0;
+const PROCESSES_PER_BUCKET: f64 = 45.0;
+const BYTES_PER_BUCKET_PROCESS: f64 = 60.0;
 /// Drives, adapters, GPU engine types and sensors stored one by one: a
 /// typical PC has a drive or two, an adapter or two, a few engine types,
 /// a few temperature chips, a fan or two and the CPU clock's two lines
@@ -1790,6 +2042,22 @@ fn thin_processes(records: &mut [Record], step: Duration) {
             end += 1;
         }
         let (head, rest) = records[i..end].split_at_mut(1);
+        for r in rest.iter_mut() {
+            let Some(t) = r.process_totals.take() else {
+                continue;
+            };
+            let k = head[0].process_totals.get_or_insert_with(|| t.clone());
+            k.cpu = k.cpu.max(t.cpu);
+            k.memory = k.memory.max(t.memory);
+            k.disk = k.disk.max(t.disk);
+            k.gpu = match (k.gpu, t.gpu) {
+                (Some(a), Some(b)) => Some(a.max(b)),
+                (a, b) => a.or(b),
+            };
+            k.swap = k.swap.max(t.swap);
+            k.net_rx = k.net_rx.max(t.net_rx);
+            k.net_tx = k.net_tx.max(t.net_tx);
+        }
         let kept = &mut head[0].processes;
         for r in rest {
             for p in std::mem::take(&mut r.processes) {
@@ -1857,6 +2125,7 @@ mod tests {
                 ]
             },
             processes,
+            process_totals: None,
         }
     }
 
@@ -2372,6 +2641,83 @@ mod tests {
         assert!((code.values[1] - 15.0).abs() < 0.01, "{:?}", code.values);
     }
 
+    /// Only the busiest processes are stored one by one; the others must
+    /// still count, as "Other", or the stacked apps stay well below the
+    /// total that the live view (which has every process) shows.
+    #[test]
+    fn app_points_count_the_processes_left_out_as_rest() {
+        const MB: u64 = 1 << 20;
+        let snapshot = |ts: u64| SystemSnapshot {
+            timestamp_ms: ts,
+            cpu: crate::CpuSnapshot {
+                total: 50.0,
+                per_core: vec![50.0],
+            },
+            memory: crate::MemorySnapshot {
+                used: 8 << 30,
+                total: 16 << 30,
+                swap_used: 0,
+                swap_total: 0,
+            },
+            process_count: 80,
+            // 80 processes, far more than are stored one by one.
+            processes: Some(
+                (1..=80u32)
+                    .map(|pid| ProcessSnapshot {
+                        pid,
+                        parent_pid: None,
+                        name: format!("app{}", pid % 20),
+                        exe_path: None,
+                        cpu_percent: 0.5,
+                        memory_bytes: u64::from(pid) * MB,
+                        disk_read_bytes_per_sec: 100,
+                        disk_write_bytes_per_sec: 0,
+                        gpu_percent: None,
+                        start_time_s: 0,
+                        swap_bytes: None,
+                        net_received_bytes_per_sec: None,
+                        net_sent_bytes_per_sec: None,
+                    })
+                    .collect(),
+            ),
+            paging: None,
+            drives: None,
+            networks: None,
+            gpus: None,
+            sensors: None,
+        };
+        let all_memory = (1..=80u64).sum::<u64>() * MB;
+        let mut records: Vec<Record> = (0..40u64)
+            .map(|i| Record::of(&snapshot(10 * MIN + i * 1000)))
+            .collect();
+        assert!(records[0].processes.len() < 80);
+        thin_processes(&mut records, PROCESS_STEP);
+        let mut store = HistoryStore::open_in_memory(Retention::default()).unwrap();
+        store.record(&records).unwrap();
+
+        let check = |store: &HistoryStore| {
+            let [memory, cpu]: [AppPoints; 2] = store
+                .app_points(10 * MIN, 11 * MIN, 1, &[AppMetric::Memory, AppMetric::Cpu])
+                .unwrap()
+                .try_into()
+                .unwrap();
+            let sum = |p: &AppPoints| p.rest[0] + p.apps.iter().map(|a| a.values[0]).sum::<f32>();
+            assert!(memory.rest[0] > 0.0);
+            let off = (sum(&memory) - all_memory as f32).abs() / all_memory as f32;
+            assert!(off < 0.001, "{} of {all_memory}", sum(&memory));
+            assert!((sum(&cpu) - 40.0).abs() < 0.01, "{}", sum(&cpu));
+        };
+        check(&store);
+
+        // The same from the minute kept after downsampling.
+        store.maintain(11 * MIN + 1).unwrap();
+        store
+            .conn
+            .execute_batch("DELETE FROM processes; DELETE FROM process_rest;")
+            .unwrap();
+        check(&store);
+    }
+
     #[test]
     fn app_points_keep_the_busiest_and_merge_by_span() {
         let series = |name: &str, values: &[f32]| AppSeries {
@@ -2673,13 +3019,13 @@ mod tests {
             downsampled: Duration::from_secs(600),
         };
         let mut store = HistoryStore::open(&dir, retention).unwrap();
-        // 10 minutes at 100 ms, process lists every second with ~25 kept.
+        // 10 minutes at 100 ms, process lists every second with ~45 kept.
         for chunk in 0..60u64 {
             let records: Vec<Record> = (0..100u64)
                 .map(|i| {
                     let n = chunk * 100 + i;
                     let procs = if n % 10 == 0 {
-                        (0..25u32)
+                        (0..45u32)
                             .map(|p| proc(p, &format!("process-{p}.exe"), (n % 7) as f32))
                             .collect()
                     } else {
@@ -2727,13 +3073,13 @@ mod tests {
                 .map(|i| {
                     let n = hour * 3600 + i;
                     let procs = if n % 10 == 0 {
-                        (0..40u32)
+                        (0..80u32)
                             .map(|p| ProcessRecord {
                                 pid: p,
                                 name: format!("process-{p}.exe"),
-                                cpu: ((n / 10 + u64::from(p)) % 40) as f32,
+                                cpu: ((n / 10 + u64::from(p)) % 80) as f32,
                                 memory: u64::from(p) << 24,
-                                disk: (u64::from(p * 7) + n) % 40 * 1000,
+                                disk: (u64::from(p * 7) + n) % 80 * 1000,
                                 gpu: None,
                                 swap: Some(u64::from(p) << 20),
                                 net_rx: None,

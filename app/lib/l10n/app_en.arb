@@ -303,7 +303,7 @@
   "timeRangeMinutes": "{minutes} min",
   "pause": "Pause",
   "backToLive": "Back to live",
-  "selectMomentHint": "Click a chart to see which processes were busy at that moment; drag across it or use Ctrl + mouse wheel to zoom in.",
+  "selectMomentHint": "Click a chart to see which processes were busy at that moment; the mouse wheel moves back in time, Ctrl + wheel or dragging across it zooms in.",
   "selectMomentHintTouch": "Tap a chart to see which processes were busy at that moment; drag across it to zoom in.",
   "timelineSliderLabel": "Position in the history",
   "appGroupCount": " ({count})",
@@ -3080,7 +3080,18 @@
   },
   "perCoreShow": "Per core",
   "perCoreTotal": "Total",
+  "cpuByApp": "By app",
   "perCoreSwitchHint": "Switch between the total and one chart per logical processor",
+  "cpuAppsEstimatedHint": "The total is read more often than the processes (reading every process costs much more). In between, each app keeps its share of the last list, scaled to the total: the total is exact, the split between the apps an estimate.",
+  "cpuTotalEvery": "Total every {ms} ms",
+  "@cpuTotalEvery": {
+    "placeholders": {"ms": {"type": "String"}}
+  },
+  "cpuAppsEvery": "Apps every {ms} ms",
+  "@cpuAppsEvery": {
+    "placeholders": {"ms": {"type": "String"}}
+  },
+  "cpuByAppHint": "Stack each app's share under the total line; off: the total line alone",
   "perCoreLiveOnly": "Per core is shown for the live span only, not for the stored history",
   "perCoreChartsLabel": "CPU usage of each of the {count} logical processors",
   "@perCoreChartsLabel": {
@@ -3131,7 +3142,7 @@
   "@stackStoredHint": {
     "description": "Added to the tooltip of 'Other' in stored (longer) spans."
   },
-  "stackLegendHint": "Point at an app here or at its area in a chart to highlight it in all charts.",
+  "stackLegendHint": "Point at an app here or at its area in a chart to highlight it in all charts. Click to keep it highlighted (several at once); click again to let go.",
   "@stackLegendHint": {
     "description": "Tooltip of an app in a stacked chart's legend."
   },
@@ -3587,6 +3598,13 @@
   "columnNetworkHint": "What the process received and sent over the network, per second (download + upload). Empty where it isn't known: on Windows without administrator rights or the background service; on Linux for other users' processes.",
   "columnNetReceived": "Received",
   "columnNetSent": "Sent",
+  "clockShow": "click to show its chart",
+  "clockHide": "click to hide its chart",
+  "unattributedMemory": "Not in a listed process",
+  "unattributedMemoryHint": "Memory in use that the processes listed here don't account for: {os, select, windows{the kernel and drivers, compressed memory, protected system processes this app may not look into, changed file data not yet written back, and memory that several processes share (each is shown with its private memory only)} macos{the kernel, compressed and wired memory, and system processes this app may not look into. Memory that several processes share is counted for each of them, so the processes can also add up to more than the total} other{the kernel, its buffers and slabs, and processes of other users this app may not look into. Memory that several processes share is counted for each of them, so the processes can also add up to more than the total}}.",
+  "@unattributedMemoryHint": {
+    "placeholders": {"os": {"type": "String"}}
+  },
   "miniViewEnter": "Mini view: a small window that stays on top of other apps",
   "@miniViewEnter": {
     "description": "Tooltip of the header button that shrinks the app to a small, frameless window above all other windows."

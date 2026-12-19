@@ -515,6 +515,7 @@ Future<StreamController<SystemSample>> pumpDemo(
   List<String> comparedApps = const [],
   bool networkPerProcess = true,
   UpdateChecker Function(AppSettings settings)? updates,
+  ProcessIconSource? icons,
 }) async {
   await tester.runAsync(loadFonts);
   tester.view.physicalSize = size;
@@ -547,7 +548,7 @@ Future<StreamController<SystemSample>> pumpDemo(
         sampleInterval: const Duration(seconds: 1),
         onSampleIntervalChanged: (_) {},
         processActions: DemoActions(),
-        processIconSource: DemoIcons(),
+        processIconSource: icons ?? DemoIcons(),
         onToggleTheme: (_) {},
         connectionSource: sources?.connections ?? const RustConnectionSource(),
         startupSource: sources?.startup ?? const RustStartupSource(),

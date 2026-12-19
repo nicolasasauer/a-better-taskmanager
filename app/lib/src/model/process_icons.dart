@@ -26,9 +26,12 @@ class RustProcessIconSource implements ProcessIconSource {
 
 /// Program icons, loaded once per program and kept as decoded-once images.
 class ProcessIconCache extends ChangeNotifier {
-  ProcessIconCache(this.source);
+  ProcessIconCache(this.source, {this.onIcon});
 
   final ProcessIconSource source;
+
+  /// Called with each icon found, by the process name it was asked for.
+  final void Function(String name, Uint8List png)? onIcon;
   final _images = <String, ImageProvider?>{};
   final _loading = <String>{};
 
@@ -49,7 +52,9 @@ class ProcessIconCache extends ChangeNotifier {
     if (_images.containsKey(key) || !_loading.add(key)) return;
     source.icon(name, exePath).then((bytes) {
       _loading.remove(key);
-      _images[key] = bytes == null || bytes.isEmpty ? null : MemoryImage(bytes);
+      final found = bytes != null && bytes.isNotEmpty;
+      _images[key] = found ? MemoryImage(bytes) : null;
+      if (found) onIcon?.call(name, bytes);
       notifyListeners();
     });
   }

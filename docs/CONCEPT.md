@@ -263,7 +263,10 @@ Instead of many single switches there are **presets** ("Gaming", "Find a memory 
 
 **Look and feel** – the feeling that "something is missing" mostly comes from missing explanations and
 hard transitions:
-- **Fixed app colours:** every app has the same colour everywhere, in every chart and list.
+- **Fixed app colours:** every app has the same colour everywhere, in every chart and list. The colour is taken
+  from the app's icon (its accent, picked as Android picks theme colours from a wallpaper), drawn at a lightness that
+  reads on light and dark surfaces; an app whose icon is too close to an app already on screen gets a lighter, darker
+  or slightly turned shade of it, and apps with a grey or no icon keep a palette colour.
 - **Contrast through focus:** the chosen app stands out, everything else steps back.
 - **Smooth transitions** on hover, zoom and view changes, without jumps (respecting "reduce motion").
 - **Details float in place:** a click on a chart opens the busiest processes of that moment as a popover

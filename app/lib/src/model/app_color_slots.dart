@@ -1,11 +1,53 @@
 import 'dart:collection';
 import 'dart:convert';
 
-/// Which palette slot each app (by program name, case-insensitive) has.
+import 'package:flutter/foundation.dart';
+
+/// A colour taken from an app's icon: its hue and chroma (HCT), and
+/// which [variant] of it, so that it stands apart from the colours of other
+/// apps of a similar hue. How it is drawn is up to the UI.
+@immutable
+class IconColor {
+  const IconColor(this.hue, this.chroma, [this.variant = 0]);
+
+  final double hue;
+  final double chroma;
+  final int variant;
+
+  Map<String, Object> toJson() => {
+    'h': double.parse(hue.toStringAsFixed(1)),
+    'c': double.parse(chroma.toStringAsFixed(1)),
+    'v': variant,
+  };
+
+  static IconColor? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final (h, c, v) = (json['h'], json['c'], json['v']);
+    if (h is! num || c is! num || v is! int || v < 0) return null;
+    return IconColor(h.toDouble(), c.toDouble(), v);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is IconColor &&
+      other.hue == hue &&
+      other.chroma == chroma &&
+      other.variant == variant;
+
+  @override
+  int get hashCode => Object.hash(hue, chroma, variant);
+
+  @override
+  String toString() => 'IconColor($hue, $chroma, $variant)';
+}
+
+/// Which colour each app (by program name, case-insensitive) has: one taken
+/// from its icon (see [setIconColor]), or until then and for apps without a
+/// colourful icon a palette slot.
 ///
 /// A new app gets its preferred slot (a fixed hash of its name) if no
 /// other app uses it, otherwise the least used slot after it, so the apps
-/// on screen at the same time rarely share a colour. Once given, a slot
+/// on screen at the same time rarely share a colour. Once given, a colour
 /// stays: it is stored (see [encode]) and comes back on the next start.
 class AppColorSlots {
   AppColorSlots({
@@ -28,34 +70,65 @@ class AppColorSlots {
   final void Function(String encoded)? onChanged;
 
   final LinkedHashMap<String, int> _slots = LinkedHashMap();
+  final LinkedHashMap<String, IconColor> _icons = LinkedHashMap();
 
-  /// The slot of the app [name], giving it one if it has none yet.
-  int slotOf(String name) {
+  /// Whether the app [name] has a palette slot already.
+  bool hasSlot(String name) => _slots.containsKey(name.toLowerCase());
+
+  /// The colour taken from the icon of the app [name], if it has one.
+  IconColor? iconColorOf(String name) => _icons[name.toLowerCase()];
+
+  /// Gives the app [name] the colour [color] from its icon, in place of its
+  /// palette slot.
+  void setIconColor(String name, IconColor color) {
+    final key = name.toLowerCase();
+    if (_icons[key] == color) return;
+    _slots.remove(key);
+    _icons.remove(key);
+    _icons[key] = color;
+    if (_icons.length > capacity) _icons.remove(_icons.keys.first);
+    onChanged?.call(encode());
+  }
+
+  /// The slot of the app [name], giving it one if it has none yet: of the
+  /// least used slots, the first from its preferred one that [fits] (the
+  /// UI passes whether the slot's colour stands apart from the apps on
+  /// screen), else the first. Apps with a colour from their icon still have
+  /// a slot: their palette colour where only the palette will do.
+  int slotOf(String name, {bool Function(int slot)? fits}) {
     final key = name.toLowerCase();
     final known = _slots[key];
     if (known != null) return known;
+    if (_icons.containsKey(key)) return preferredSlot(key, slotCount);
     final used = List.filled(slotCount, 0);
     for (final s in _slots.values) {
       used[s]++;
     }
     final fewest = used.reduce((a, b) => a < b ? a : b);
     final preferred = preferredSlot(key, slotCount);
-    var slot = preferred;
+    int? slot;
+    int? firstFewest;
     for (var i = 0; i < slotCount; i++) {
       final candidate = (preferred + i) % slotCount;
-      if (used[candidate] == fewest) {
+      if (used[candidate] != fewest) continue;
+      firstFewest ??= candidate;
+      if (fits == null || fits(candidate)) {
         slot = candidate;
         break;
       }
     }
+    slot ??= firstFewest ?? preferred;
     _slots[key] = slot;
     if (_slots.length > capacity) _slots.remove(_slots.keys.first);
     onChanged?.call(encode());
     return slot;
   }
 
-  /// The slots as text to store.
-  String encode() => jsonEncode(_slots);
+  /// The colours as text to store: a slot number, or the icon colour.
+  String encode() => jsonEncode({
+    ..._slots,
+    for (final MapEntry(:key, :value) in _icons.entries) key: value.toJson(),
+  });
 
   void _restore(String? stored) {
     if (stored == null) return;
@@ -63,8 +136,11 @@ class AppColorSlots {
       final map = jsonDecode(stored);
       if (map is! Map) return;
       for (final MapEntry(:key, :value) in map.entries) {
-        if (key is String && value is int && value >= 0 && value < slotCount) {
+        if (key is! String) continue;
+        if (value is int && value >= 0 && value < slotCount) {
           _slots[key] = value;
+        } else if (IconColor.fromJson(value) case final icon?) {
+          _icons[key] = icon;
         }
       }
     } on FormatException {

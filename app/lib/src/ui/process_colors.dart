@@ -76,6 +76,7 @@ abstract final class ProcessColors {
     final icon = _keptThisSession.contains(key) ? null : slots.iconColorOf(key);
     if (icon != null) return iconColor(icon, dark: dark);
     final palette = dark ? ProcessColors.dark : light;
+    if (!slots.hasSlot(key)) _slotsGivenNow.add(key);
     return palette[slots.slotOf(
       key,
       fits: (slot) =>
@@ -89,11 +90,12 @@ abstract final class ProcessColors {
     String key,
     Color color, {
     required bool dark,
+    Set<String> yielding = const {},
   }) {
     final cam = Cam16.fromInt(color.toARGB32());
     var min = double.infinity;
     for (final other in _recent) {
-      if (other == key) continue;
+      if (other == key || yielding.contains(other)) continue;
       // Only apps that have a colour already: asking would give them one.
       if (slots.iconColorOf(other) == null && !slots.hasSlot(other)) continue;
       final d = cam.distance(
@@ -111,6 +113,9 @@ abstract final class ProcessColors {
 
   /// When each app was first shown in this session.
   static final _shownSince = <String, DateTime>{};
+
+  /// Apps given a palette slot in this session.
+  static final _slotsGivenNow = <String>{};
 
   /// Apps that were shown in their palette colour for a while before their
   /// icon was read: they keep it until the next start, so no app changes
@@ -188,11 +193,27 @@ abstract final class ProcessColors {
   /// colours of the other apps on screen, in light and dark. Only when
   /// none is, a lighter, darker or turned shade of them, in that order;
   /// if none of those is either, the farthest.
-  static IconColor pickIconColor(String name, List<IconColor> colours) {
+  ///
+  /// The apps in [yielding] don't count: they will make way.
+  static IconColor pickIconColor(
+    String name,
+    List<IconColor> colours, {
+    Set<String> yielding = const {},
+  }) {
     final key = name.toLowerCase();
     double nearest(IconColor candidate) => math.min(
-      _distanceToOthers(key, iconColor(candidate, dark: false), dark: false),
-      _distanceToOthers(key, iconColor(candidate, dark: true), dark: true),
+      _distanceToOthers(
+        key,
+        iconColor(candidate, dark: false),
+        dark: false,
+        yielding: yielding,
+      ),
+      _distanceToOthers(
+        key,
+        iconColor(candidate, dark: true),
+        dark: true,
+        yielding: yielding,
+      ),
     );
 
     IconColor? best;
@@ -243,11 +264,32 @@ abstract final class ProcessColors {
     // In the first seconds after the start the icons of all running apps
     // are being read: colours may settle once, then they hold.
     final since = shown == null || shown.isAfter(_settled) ? shown : _settled;
-    if (since != null &&
-        (now ?? DateTime.now()).difference(since) > iconGrace) {
+    final at = now ?? DateTime.now();
+    if (since != null && at.difference(since) > iconGrace) {
       _keptThisSession.add(key);
     }
-    slots.setIconColor(name, pickIconColor(name, colours));
+    // While colours settle after the start, apps that just got a palette
+    // colour (no icon colour of their own) make way for the icon's.
+    final yielding = at.isBefore(_settled)
+        ? {
+            for (final other in _slotsGivenNow)
+              if (other != key && slots.iconColorOf(other) == null) other,
+          }
+        : const <String>{};
+    final chosen = pickIconColor(name, colours, yielding: yielding);
+    slots.setIconColor(name, chosen);
+    for (final other in yielding) {
+      final close = [false, true].any(
+        (dark) =>
+            Cam16.fromInt(
+              iconColor(chosen, dark: dark).toARGB32(),
+            ).distance(Cam16.fromInt(_colorOf(other, dark: dark).toARGB32())) <
+            minDistance,
+      );
+      // Chosen afresh, apart from the apps on screen, the next time it is
+      // drawn.
+      if (close) slots.forgetSlot(other);
+    }
   }
 
   /// Forgets which apps were on screen and when, as on a new start whose
@@ -256,6 +298,7 @@ abstract final class ProcessColors {
     _settled = settled ?? DateTime.now();
     _recent.clear();
     _shownSince.clear();
+    _slotsGivenNow.clear();
     _keptThisSession.clear();
   }
 

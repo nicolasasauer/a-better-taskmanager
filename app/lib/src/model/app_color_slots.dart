@@ -72,6 +72,12 @@ class AppColorSlots {
   final LinkedHashMap<String, int> _slots = LinkedHashMap();
   final LinkedHashMap<String, IconColor> _icons = LinkedHashMap();
 
+  /// Takes the palette slot from the app [name]: it gets one afresh when
+  /// next asked.
+  void forgetSlot(String name) {
+    if (_slots.remove(name.toLowerCase()) != null) onChanged?.call(encode());
+  }
+
   /// Whether the app [name] has a palette slot already.
   bool hasSlot(String name) => _slots.containsKey(name.toLowerCase());
 
@@ -126,7 +132,7 @@ class AppColorSlots {
 
   /// Marks stored colours as chosen apart from the colours on screen.
   static const _formatKey = '_format';
-  static const _format = 5;
+  static const _format = 6;
 
   /// The colours as text to store: a slot number, or the icon colour.
   String encode() => jsonEncode({

@@ -251,6 +251,24 @@ void main() {
       );
     });
 
+    test('while colours settle, a palette colour makes way for an icon', () {
+      ProcessColors.forgetRecent(
+        settled: DateTime.now().add(const Duration(seconds: 15)),
+      );
+      // qemu has no icon colour: it gets a palette colour first.
+      final before = ProcessColors.forName('qemu.exe', dark: false);
+      final icon = IconColor(before.toARGB32());
+      ProcessColors.forName('glasstask.exe', dark: false);
+      ProcessColors.takeIconColours('glasstask.exe', [icon]);
+      // The icon keeps its own colour; qemu takes another.
+      expect(ProcessColors.slots.iconColorOf('glasstask.exe'), icon);
+      final after = ProcessColors.forName('qemu.exe', dark: false);
+      expect(
+        distance(after, Color(icon.argb)),
+        greaterThanOrEqualTo(ProcessColors.minDistance),
+      );
+    });
+
     test('an app never changes colour while it is shown', () {
       // Shown in its palette colour, icon read at once: takes the icon's.
       final paletteA = ProcessColors.forName('a.exe', dark: false);
@@ -293,7 +311,7 @@ void main() {
       expect(
         AppColorSlots(
           slotCount: 10,
-          stored: '{"x": {"rgb": "blue", "v": 0}, "_format": 5}',
+          stored: '{"x": {"rgb": "blue", "v": 0}, "_format": 6}',
         ).iconColorOf('x'),
         isNull,
       );

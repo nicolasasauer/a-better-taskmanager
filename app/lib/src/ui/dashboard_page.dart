@@ -178,16 +178,8 @@ class DashboardPageState extends State<DashboardPage> {
 
   /// A tile's tap: its resource, or back to the summary when that is
   /// already shown.
-  void _toggleSection(OverviewSection section, {bool pressure = false}) {
-    // Memory and its pressure open the same section; only the tile
-    // clicked shows as selected, and a click on the other switches over.
-    final same = _section == section && _fromPressure == pressure;
-    _fromPressure = pressure;
-    _setSection(same ? OverviewSection.summary : section);
-  }
-
-  /// The memory section was opened from the pressure tile.
-  bool _fromPressure = false;
+  void _toggleSection(OverviewSection section) =>
+      _setSection(_section == section ? OverviewSection.summary : section);
   late Duration _range = _ranges.contains(_settings.chartRange)
       ? _settings.chartRange!
       : chartRanges.first;
@@ -657,8 +649,8 @@ class DashboardPageState extends State<DashboardPage> {
       ].join('\n'),
       tooltip: hasCommit ? '$hint\n\n${l10n.commitHint}' : hint,
       at: _tileAt(context, data),
-      selected: _section == OverviewSection.memory && _fromPressure,
-      onTap: () => _toggleSection(OverviewSection.memory, pressure: true),
+      selected: _section == OverviewSection.pressure,
+      onTap: () => _toggleSection(OverviewSection.pressure),
     );
   }
 
@@ -1714,7 +1706,7 @@ class DashboardPageState extends State<DashboardPage> {
           spark: controller.memory,
           sparkMax: 100,
           at: at,
-          selected: _section == OverviewSection.memory && !_fromPressure,
+          selected: _section == OverviewSection.memory,
           onTap: () => _toggleSection(OverviewSection.memory),
         ),
         _networkTile(context, data),
@@ -2795,6 +2787,7 @@ class DashboardPageState extends State<DashboardPage> {
         final grow = switch (_section) {
           OverviewSection.cpu ||
           OverviewSection.memory ||
+          OverviewSection.pressure ||
           OverviewSection.network => constraints.maxHeight.isFinite,
           _ => false,
         };
@@ -2957,6 +2950,7 @@ class DashboardPageState extends State<DashboardPage> {
                 OverviewSection.summary => l10n.overviewSummary,
                 OverviewSection.cpu => l10n.cpu,
                 OverviewSection.memory => l10n.memory,
+                OverviewSection.pressure => l10n.memoryPressure,
                 OverviewSection.disk => l10n.disk,
                 OverviewSection.network => l10n.network,
                 OverviewSection.gpu => l10n.gpu,
@@ -3123,9 +3117,8 @@ String chartExportName(OverviewChart chart) => chart.name.replaceAllMapped(
 OverviewSection sectionOf(OverviewChart chart) => switch (chart) {
   // The clock is the CPU's: its chart shows under the CPU's.
   OverviewChart.cpu || OverviewChart.clock => OverviewSection.cpu,
-  OverviewChart.memory ||
-  OverviewChart.paging ||
-  OverviewChart.swap => OverviewSection.memory,
+  OverviewChart.memory => OverviewSection.memory,
+  OverviewChart.paging || OverviewChart.swap => OverviewSection.pressure,
   OverviewChart.diskActive || OverviewChart.disk => OverviewSection.disk,
   OverviewChart.network => OverviewSection.network,
   OverviewChart.gpu => OverviewSection.gpu,

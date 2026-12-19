@@ -384,6 +384,10 @@ enum OverviewSection {
   /// Each resource with all its charts and devices.
   cpu,
   memory,
+
+  /// Memory pressure: paging and the page file or swap, what does not fit
+  /// in RAM.
+  pressure,
   disk,
   network,
   gpu,

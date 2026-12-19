@@ -344,7 +344,13 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const Key('stored-export-save')));
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+      // Real file writes: wait until they are done (a fixed pause was too
+      // short on a slow CI runner, and the progress kept animating).
+      for (var i = 0; i < 100; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        if (exporter.calls.length == 2 && dir.listSync().length == 2) break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
     // The core writes the two histories, the app the devices and events.

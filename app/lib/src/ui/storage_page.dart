@@ -124,14 +124,27 @@ class _StoragePageState extends State<StoragePage> {
   /// What grew on each drive since the start of the shown span.
   Map<String, StorageChangesInfo?> _changes = const {};
 
-  void _readVolumes() {
-    final volumes = _volumes = widget.source.volumes();
-    _lastAnalysis = {
+  /// Counts reads of the drives, so an older, slower read can't overwrite
+  /// a newer one.
+  int _volumeRead = 0;
+
+  /// Reads the drives again, off the UI thread: a sleeping disk, a network
+  /// drive or a busy history can take seconds to answer. The page keeps
+  /// showing what it knew meanwhile.
+  Future<void> _readVolumes() async {
+    final read = ++_volumeRead;
+    final volumes = await widget.source.volumes();
+    final last = {
       for (final v in volumes)
-        v.mountPoint: widget.source.lastAnalysis(v.mountPoint),
+        v.mountPoint: await widget.source.lastAnalysis(v.mountPoint),
     };
-    _dailyRunning = widget.source.dailyScanRunning();
-    unawaited(_loadSpace());
+    if (!mounted || read != _volumeRead) return;
+    setState(() {
+      _volumes = volumes;
+      _lastAnalysis = last;
+      _dailyRunning = widget.source.dailyScanRunning();
+    });
+    await _loadSpace();
   }
 
   Future<void> _loadSpace() async {
@@ -169,7 +182,7 @@ class _StoragePageState extends State<StoragePage> {
   /// Free space changes: read the drives again whenever the page is shown.
   void _onVisibility() {
     if ((_visible?.value.enabled ?? false) && _phase == _Phase.choose) {
-      setState(_readVolumes);
+      unawaited(_readVolumes());
     }
   }
 
@@ -340,7 +353,7 @@ class _StoragePageState extends State<StoragePage> {
         OwnDataCard(
           history: history,
           onReveal: (path) => unawaited(_reveal(path)),
-          onCleared: _readVolumes,
+          onCleared: () => unawaited(_readVolumes()),
         ),
         const SizedBox(height: Space.md),
       ],
@@ -390,10 +403,10 @@ class _StoragePageState extends State<StoragePage> {
         alignment: AlignmentDirectional.centerStart,
         child: TextButton.icon(
           key: const Key('storage-history-back'),
-          onPressed: () => setState(() {
-            _phase = _Phase.choose;
-            _readVolumes();
-          }),
+          onPressed: () {
+            setState(() => _phase = _Phase.choose);
+            unawaited(_readVolumes());
+          },
           icon: const Icon(Icons.arrow_back),
           label: Text(l10n.storageHistoryBack),
         ),
@@ -574,10 +587,10 @@ class _StoragePageState extends State<StoragePage> {
     alignment: AlignmentDirectional.centerStart,
     child: TextButton.icon(
       key: const Key('storage-new'),
-      onPressed: () => setState(() {
-        _phase = _Phase.choose;
-        _readVolumes();
-      }),
+      onPressed: () {
+        setState(() => _phase = _Phase.choose);
+        unawaited(_readVolumes());
+      },
       icon: const Icon(Icons.arrow_back),
       label: Text(AppLocalizations.of(context).storageNewScan),
     ),

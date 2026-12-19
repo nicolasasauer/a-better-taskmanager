@@ -63,7 +63,8 @@ pub struct VolumeInfo {
 }
 
 /// The drives (Windows) or mounted file systems (Linux) worth analysing.
-#[flutter_rust_bridge::frb(sync)]
+/// Not sync: a sleeping disk or a network drive can take seconds to answer,
+/// which must not stall the UI thread.
 pub fn list_volumes() -> Vec<VolumeInfo> {
     tm_core::storage::volumes()
         .into_iter()
@@ -163,7 +164,8 @@ pub fn daily_scan_running() -> Option<String> {
 }
 
 /// When `root` was last analysed completely (by hand or daily), if it was.
-#[flutter_rust_bridge::frb(sync)]
+/// Not sync: it waits for the history, which a just-finished analysis or a
+/// comparison may hold for seconds.
 pub fn last_analysis_ms(root: String) -> Option<i64> {
     let guard = HISTORY.lock().unwrap();
     let scans = guard.as_ref()?.scans(&root).ok()?;

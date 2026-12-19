@@ -6,6 +6,7 @@ import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -159,6 +160,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<LiveAreaChart>(cpu).endMs, 60000);
     await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(tester.widget<LiveAreaChart>(cpu).endMs, 64000);
+
+    // As in the overview: Ctrl + wheel zooms, the wheel moves back in
+    // time, and down to now it follows now again.
+    final wheel = TestPointer(2, PointerDeviceKind.mouse);
+    final at = tester.getCenter(cpu);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendEventToBinding(wheel.hover(at));
+    await tester.sendEventToBinding(wheel.scroll(const Offset(0, -50)));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<LiveAreaChart>(cpu).window,
+      lessThan(const Duration(minutes: 1)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.sendEventToBinding(wheel.scroll(const Offset(0, -50)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<LiveAreaChart>(cpu).endMs, lessThan(64000));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      await tester.sendEventToBinding(wheel.scroll(const Offset(0, 500)));
+    }
+    await tester.sendEventToBinding(wheel.removePointer());
     await tester.pumpAndSettle();
     expect(tester.widget<LiveAreaChart>(cpu).endMs, 64000);
 

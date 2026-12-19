@@ -1257,11 +1257,16 @@ class DashboardPageState extends State<DashboardPage> {
             ms,
             (p) => p.timestampMs,
           )?.value;
-          final rest = total == null ? 0.0 : total - sum;
+          // Never below zero: where the processes add up to more than
+          // the total (they are read a moment apart), nothing is left.
+          final rest =
+              stack.source.unattributed?[i] ??
+              math.max(0.0, total == null ? 0.0 : total - sum);
           // Where the chart draws it as an area of its own, the tooltip
           // names it whenever it shows; else only where it is notable.
           final notable = stack.hasUnattributed
-              ? processValue(metric, rest) != processValue(metric, 0)
+              ? rest > 0 &&
+                    processValue(metric, rest) != processValue(metric, 0)
               : switch (metric) {
                   ProcessMetric.cpu => rest >= 5 && rest >= total! / 5,
                   ProcessMetric.disk => rest >= 1 << 20 && rest >= total! / 5,

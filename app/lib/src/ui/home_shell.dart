@@ -856,8 +856,6 @@ class _Rail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    final text = Theme.of(context).textTheme;
     return SizedBox(
       width: width,
       child: Padding(
@@ -878,69 +876,12 @@ class _Rail extends StatelessWidget {
                   child: Tooltip(
                     message: label,
                     preferBelow: false,
-                    child: Material(
+                    child: _RailTile(
                       key: Key('nav-$i'),
-                      color: i == selected ? tokens.subtle : Colors.transparent,
-                      shape: RoundedRectangleBorder(borderRadius: Radii.medium),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => onSelected(i),
-                        child: SizedBox(
-                          width: 68,
-                          height: 52,
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      i == selected ? selectedIcon : icon,
-                                      size: 20,
-                                      color: i == selected
-                                          ? tokens.text
-                                          : tokens.muted,
-                                    ),
-                                    const SizedBox(height: Space.xs),
-                                    // The short name, so the icons don't
-                                    // have to be guessed.
-                                    Text(
-                                      short,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: text.labelSmall?.copyWith(
-                                        fontSize: 11,
-                                        color: i == selected
-                                            ? tokens.text
-                                            : tokens.muted,
-                                        fontWeight: i == selected
-                                            ? FontWeight.w600
-                                            : FontWeight.w400,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              // The accent bar marks where you are, not
-                              // the fill alone.
-                              if (i == selected)
-                                Positioned(
-                                  left: 0,
-                                  top: 14,
-                                  bottom: 14,
-                                  child: Container(
-                                    width: 3,
-                                    decoration: BoxDecoration(
-                                      color: tokens.accent,
-                                      borderRadius: BorderRadius.circular(2),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      icon: i == selected ? selectedIcon : icon,
+                      label: short,
+                      selected: i == selected,
+                      onTap: () => onSelected(i),
                     ),
                   ),
                 ),
@@ -948,6 +889,67 @@ class _Rail extends StatelessWidget {
             const Spacer(),
             ...bottom,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One page in [_Rail]: its icon with the short name below. The page you
+/// are on gets an accent-tinted tile and an accent icon, so it stands out
+/// without an extra mark at the tile's edge.
+class _RailTile extends StatelessWidget {
+  const _RailTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    return Material(
+      color: selected ? tint(tokens.accent) : Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: Radii.medium),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 68,
+          height: 52,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 20,
+                color: selected ? tokens.accent : tokens.muted,
+              ),
+              const SizedBox(height: Space.xs),
+              // The short name, so the icons don't have to be guessed. It
+              // stays in the text colour on the tint: the accent there would
+              // fall below 4.5:1 in the light theme.
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: text.labelSmall?.copyWith(
+                  fontSize: 11,
+                  color: selected ? tokens.text : tokens.muted,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

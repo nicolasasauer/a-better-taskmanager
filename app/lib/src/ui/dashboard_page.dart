@@ -68,8 +68,9 @@ const storedChartRanges = [
   Duration(days: 7),
 ];
 
-/// The shortest span one can zoom into.
-const minZoomSpan = Duration(seconds: 10);
+/// The shortest span one can zoom into: 20 readings at the fastest
+/// interval (100 ms), so single readings can be told apart.
+const minZoomSpan = Duration(seconds: 2);
 
 /// Points per chart read from the history: about one per pixel column.
 const maxStoredPoints = 720;
@@ -2196,6 +2197,20 @@ class DashboardPageState extends State<DashboardPage> {
 
     final perCore = _settings.cpuPerCore;
     final cpuByApp = _settings.cpuByApp;
+    // Where the total is read more often than the process lists, the
+    // apps' shares between two lists are estimated: the chart says so.
+    String? cpuAppsEstimated() {
+      final samples = controller.samples;
+      if (stored || !cpuByApp || samples.length < 2) return null;
+      final sampleMs =
+          samples.last.timestampMs - samples[samples.length - 2].timestampMs;
+      final span = controller.processHistory.diskTotalAt(
+        samples.last.timestampMs,
+      );
+      final listMs = span == null ? 1000 : span.toMs - span.fromMs;
+      if (sampleMs <= 0 || listMs <= sampleMs * 3 / 2) return null;
+      return l10n.cpuAppsEstimatedHint(sampleMs, listMs);
+    }
 
     // The charts in the order they're shown; paging last, as the memory
     // pressure tile already sums it up.
@@ -2206,6 +2221,7 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.cpu,
           value: reading(controller.cpu, window?.cpu, percent),
           title: l10n.cpuUsageTitle,
+          tooltip: perCore && !stored ? null : cpuAppsEstimated(),
           color: colors.cpu,
           fit: perCore && !stored,
           byApp: !(perCore && !stored),

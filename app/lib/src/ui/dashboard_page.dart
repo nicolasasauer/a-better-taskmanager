@@ -1391,9 +1391,9 @@ class DashboardPageState extends State<DashboardPage> {
           _ => null,
         };
         final windows = Theme.of(context).platform == TargetPlatform.windows;
-        // The chart's own processes, as its tooltip listed them, take
-        // their resource's place in the grid.
-        final own = _pinnedDetail[which]?.call(selected, pinnedRows, false);
+        final up = _anchor?.up ?? false;
+        final muted = Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: AppTokens.of(context).muted);
         _PinnedSection section(
           ProcessMetric m,
           String title,
@@ -1404,13 +1404,20 @@ class DashboardPageState extends State<DashboardPage> {
           title: title,
           color: color,
           info: info,
-          body:
-              (m == metric ? own : null) ??
-              processesAt(selected, m, pinned: pinnedRows, hint: false) ??
-              Text(
-                l10n.noBusyProcesses,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+          // The clicked chart's processes stay in the tooltip, where the
+          // eye already is; its cell keeps the grid's order and points
+          // there.
+          body: m == metric
+              ? Text(
+                  up ? l10n.pinnedListedBelow : l10n.pinnedListedAbove,
+                  key: const Key('pinned-section-in-tooltip'),
+                  style: muted,
+                )
+              : processesAt(selected, m, pinned: pinnedRows, hint: false) ??
+                    Text(
+                      l10n.noBusyProcesses,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
         );
         // A fixed grid: CPU and memory above, disk and what is not in the
         // RAM below, so memory and swap stand one above the other.
@@ -1426,17 +1433,13 @@ class DashboardPageState extends State<DashboardPage> {
               info: windows ? l10n.notInRamHint : l10n.swapColumnHint,
             ),
         ];
-        final inGrid = sections.any((s) => s.metric == metric);
         return _PinnedMoment(
           pin: pin,
           left: _anchor?.left ?? false,
-          up: _anchor?.up ?? false,
-          // A chart without a place in the grid (network, GPU) keeps its
-          // list in the tooltip.
-          detail: inGrid
-              ? null
-              : _pinnedDetail[which]?.call(selected, pinnedRows, true),
-          hint: inGrid ? l10n.pinnedHint : null,
+          up: up,
+          // The tooltip keeps what it listed, at the same place, now
+          // clickable.
+          detail: _pinnedDetail[which]?.call(selected, pinnedRows, true),
           sections: sections,
           onClose: () => setState(_clearMoment),
         );
@@ -4092,23 +4095,18 @@ class _PinnedMoment extends StatelessWidget {
     required this.detail,
     required this.sections,
     required this.onClose,
-    this.hint,
   });
 
   final ChartTooltipPin pin;
   final bool left;
   final bool up;
 
-  /// What the tooltip listed under its text, now clickable; `null` where
-  /// its list moved to its resource's place in the grid.
+  /// What the tooltip listed under its text, now clickable, at the same
+  /// place: a click doesn't move what the eye is on.
   final Widget? detail;
 
-  /// What a click on a process does, under the tooltip's text where its
-  /// list moved to the grid.
-  final String? hint;
-
   /// CPU, memory, disk and what is not in the RAM: a grid of two columns,
-  /// always in this order.
+  /// always in this order; the clicked chart's cell points to the tooltip.
   final List<_PinnedSection> sections;
   final VoidCallback onClose;
 
@@ -4198,27 +4196,15 @@ class _PinnedMoment extends StatelessWidget {
     );
 
     // The tooltip as it was, at the corner it stays at.
-    final hint = this.hint;
     final tooltip = SizedBox(
       key: const Key('pinned-tooltip'),
       width: pin.rect.width,
       child: Padding(
         padding: chartTooltipPadding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ChartTooltipContent(text: pin.text, rows: pin.rows, detail: detail),
-            if (hint != null) ...[
-              const SizedBox(height: Space.xs),
-              Text(
-                hint,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: small?.copyWith(color: muted),
-              ),
-            ],
-          ],
+        child: ChartTooltipContent(
+          text: pin.text,
+          rows: pin.rows,
+          detail: detail,
         ),
       ),
     );

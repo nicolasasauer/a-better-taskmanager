@@ -502,8 +502,8 @@ void main() {
     // It opens from the tooltip's corner on the same side.
     expect(popover.right, closeTo(tooltip.right, 1));
     expect(popover.top, closeTo(tooltip.top, 1));
-    // The tooltip stays exactly where it was; what it listed takes its
-    // resource's place in the grid below, with the click hint above it.
+    // The tooltip stays exactly where it was, with what it listed at the
+    // same place; its resource's cell in the grid points to it.
     final pinned = tester.getRect(find.byKey(const Key('pinned-tooltip')));
     expect(pinned.topLeft, offsetMoreOrLessEquals(tooltip.topLeft));
     expect(pinned.width, tooltip.width);
@@ -514,17 +514,20 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(busyIn(const Key('pinned-tooltip')), findsNothing);
+    expect(
+      tester.getRect(busyIn(const Key('pinned-tooltip'))).topLeft,
+      offsetMoreOrLessEquals(busy.topLeft),
+    );
     final memory = tester.getRect(
       find.byKey(const Key('pinned-section-memory')),
     );
-    expect(busyIn(const Key('pinned-section-memory')), findsOneWidget);
-    // Not far from where it was.
+    expect(busyIn(const Key('pinned-section-memory')), findsNothing);
     expect(
-      (tester.getRect(busyIn(const Key('pinned-section-memory'))).top -
-              busy.top)
-          .abs(),
-      lessThan(80),
+      find.descendant(
+        of: find.byKey(const Key('pinned-section-memory')),
+        matching: find.text('Listed above, where you clicked'),
+      ),
+      findsOneWidget,
     );
     // A fixed grid: CPU beside memory, disk beneath CPU, whichever chart
     // was clicked; the tooltip above the grid.
@@ -537,9 +540,7 @@ void main() {
     expect(cpu.top, greaterThanOrEqualTo(pinned.bottom - 1));
 
     // Pointing at a row offers to highlight it; a click opens its details.
-    await mouse.moveTo(
-      tester.getCenter(busyIn(const Key('pinned-section-memory'))),
-    );
+    await mouse.moveTo(tester.getCenter(busyIn(const Key('pinned-tooltip'))));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pinned-focus-busy')), findsWidgets);
     Future<void> click(Finder finder) async {
@@ -552,7 +553,7 @@ void main() {
 
     await click(find.byKey(const Key('pinned-focus-busy')).first);
     expect(controller.focusedApp.value, 'busy');
-    await click(busyIn(const Key('pinned-section-memory')));
+    await click(busyIn(const Key('pinned-tooltip')));
     final sheet = find.byType(ProcessDetailsSheet);
     expect(sheet, findsOneWidget);
     Navigator.of(tester.element(sheet)).pop();
@@ -1101,11 +1102,10 @@ void main() {
     await mouse.down(Offset(rect.right - 40, rect.center.dy));
     await mouse.up();
     await tester.pumpAndSettle();
-    // The tooltip's list, now in the disk's place in the grid, with that
-    // row.
+    // The tooltip keeps its list, with that row.
     expect(
       find.descendant(
-        of: find.byKey(const Key('pinned-section-disk')),
+        of: find.byKey(const Key('pinned-tooltip')),
         matching: find.byKey(const Key('chart-tooltip-unattributed')),
       ),
       findsOneWidget,

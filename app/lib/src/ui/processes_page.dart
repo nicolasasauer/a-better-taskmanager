@@ -542,6 +542,7 @@ class _ProcessesPageState extends State<ProcessesPage> {
                     sortKey: _sortKey,
                     descending: _descending,
                     onSort: _sortBy,
+                    diskAllIo: widget.controller.processDiskAllIo.value,
                   ),
                 ),
                 const Divider(height: 1),
@@ -931,6 +932,7 @@ class _HeaderRow extends StatelessWidget {
     required this.sortKey,
     required this.descending,
     required this.onSort,
+    this.diskAllIo = false,
   });
 
   final _RowLayout layout;
@@ -938,6 +940,10 @@ class _HeaderRow extends StatelessWidget {
   final ProcessSortKey sortKey;
   final bool descending;
   final ValueChanged<ProcessSortKey> onSort;
+
+  /// The disk columns count all I/O, not only the drives (see
+  /// [MonitorController.processDiskAllIo]): their tooltip says so.
+  final bool diskAllIo;
 
   @override
   Widget build(BuildContext context) {
@@ -1004,6 +1010,10 @@ class _HeaderRow extends StatelessWidget {
                 ProcessColumn.network ||
                 ProcessColumn.netReceived ||
                 ProcessColumn.netSent => l10n.columnNetworkHint,
+                ProcessColumn.disk ||
+                ProcessColumn.diskRead ||
+                ProcessColumn.diskWrite =>
+                  diskAllIo ? l10n.columnDiskAllIoHint : l10n.columnDiskHint,
                 _ => null,
               },
             ),
@@ -1083,6 +1093,15 @@ class _ProcessRow extends StatelessWidget {
         fraction: memoryTotal == 0 ? 0 : r.memoryBytes / memoryTotal,
         color: colors.memory,
         label: formatBytes(r.memoryBytes, locale),
+      ),
+      // How it splits into reading and writing, without switching on two
+      // more columns.
+      ProcessColumn.disk when r.diskBytesPerSec > 0 => Tooltip(
+        message: l10n.diskReadWrite(
+          rate(r.diskReadBytesPerSec),
+          rate(r.diskWriteBytesPerSec),
+        ),
+        child: right(rate(r.diskBytesPerSec)),
       ),
       ProcessColumn.disk => right(rate(r.diskBytesPerSec)),
       ProcessColumn.diskRead => right(rate(r.diskReadBytesPerSec)),

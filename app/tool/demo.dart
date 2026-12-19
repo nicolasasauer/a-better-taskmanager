@@ -396,6 +396,7 @@ class Demo {
           sharedTotalBytes: 16 * _gib,
         ),
       ],
+      processDiskAllIo: false,
     );
   }
 }

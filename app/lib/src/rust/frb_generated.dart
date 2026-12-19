@@ -4146,8 +4146,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SystemSample dco_decode_system_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 14)
-      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
+    if (arr.length != 15)
+      throw Exception('unexpected arr length: expect 15 but see ${arr.length}');
     return SystemSample(
       timestampMs: dco_decode_i_64(arr[0]),
       cpuTotal: dco_decode_f_32(arr[1]),
@@ -4163,6 +4163,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       networks: dco_decode_opt_list_network_sample(arr[11]),
       gpus: dco_decode_opt_list_gpu_sample(arr[12]),
       sensors: dco_decode_opt_box_autoadd_sensors_sample(arr[13]),
+      processDiskAllIo: dco_decode_bool(arr[14]),
     );
   }
 
@@ -6516,6 +6517,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_networks = sse_decode_opt_list_network_sample(deserializer);
     var var_gpus = sse_decode_opt_list_gpu_sample(deserializer);
     var var_sensors = sse_decode_opt_box_autoadd_sensors_sample(deserializer);
+    var var_processDiskAllIo = sse_decode_bool(deserializer);
     return SystemSample(
       timestampMs: var_timestampMs,
       cpuTotal: var_cpuTotal,
@@ -6531,6 +6533,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       networks: var_networks,
       gpus: var_gpus,
       sensors: var_sensors,
+      processDiskAllIo: var_processDiskAllIo,
     );
   }
 
@@ -8605,6 +8608,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_list_network_sample(self.networks, serializer);
     sse_encode_opt_list_gpu_sample(self.gpus, serializer);
     sse_encode_opt_box_autoadd_sensors_sample(self.sensors, serializer);
+    sse_encode_bool(self.processDiskAllIo, serializer);
   }
 
   @protected

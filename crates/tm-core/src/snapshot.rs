@@ -51,6 +51,12 @@ pub struct SystemSnapshot {
     /// Temperatures, fans, CPU clock and battery, present on the same
     /// samples as the process list.
     pub sensors: Option<crate::SensorsSnapshot>,
+    /// The disk reads and writes per process in [`SystemSnapshot::processes`]
+    /// count all I/O – network, pipes and devices too – not only the disk:
+    /// Windows' own counters, where neither this program (without
+    /// administrator rights) nor the background service count the real
+    /// disk traffic (see [`crate::process_disk`]).
+    pub process_disk_all_io: bool,
 }
 
 #[cfg(test)]

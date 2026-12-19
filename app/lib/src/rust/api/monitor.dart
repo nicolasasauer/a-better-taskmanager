@@ -480,6 +480,11 @@ class SystemSample {
   /// samples as the process list.
   final SensorsSample? sensors;
 
+  /// The disk reads and writes per process count all I/O (network,
+  /// pipes and devices too), not only the disk: Windows without
+  /// administrator rights or the background service.
+  final bool processDiskAllIo;
+
   const SystemSample({
     required this.timestampMs,
     required this.cpuTotal,
@@ -495,6 +500,7 @@ class SystemSample {
     this.networks,
     this.gpus,
     this.sensors,
+    required this.processDiskAllIo,
   });
 
   @override
@@ -512,7 +518,8 @@ class SystemSample {
       drives.hashCode ^
       networks.hashCode ^
       gpus.hashCode ^
-      sensors.hashCode;
+      sensors.hashCode ^
+      processDiskAllIo.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -532,7 +539,8 @@ class SystemSample {
           drives == other.drives &&
           networks == other.networks &&
           gpus == other.gpus &&
-          sensors == other.sensors;
+          sensors == other.sensors &&
+          processDiskAllIo == other.processDiskAllIo;
 }
 
 /// One temperature sensor, as sent to Dart.

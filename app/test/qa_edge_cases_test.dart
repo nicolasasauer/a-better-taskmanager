@@ -66,6 +66,7 @@ SystemSample _extreme({
     processCount: processes,
     processes: s.processes,
     // No paging, drive, network or GPU information.
+    processDiskAllIo: false,
   );
 }
 

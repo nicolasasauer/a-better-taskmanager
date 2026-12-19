@@ -161,6 +161,8 @@ void main() {
   testWidgets('a stored span mirrors each adapter: download up, upload down', (
     tester,
   ) async {
+    // Download above the zero line: the other way round than by default.
+    settings.networkUploadAbove = false;
     HistoryDeviceSeries adapter(int kind, double avg, double max) =>
         HistoryDeviceSeries(
           kind: kind,

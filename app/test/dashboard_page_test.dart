@@ -1519,6 +1519,8 @@ void main() {
 
   testWidgets('shows network and drive activity', (tester) async {
     final settings = AppSettings.inMemory();
+    // Download above the zero line, then flipped to the default.
+    settings.networkUploadAbove = false;
     await tester.pumpWidget(shell(settings: settings));
     stream.add(
       sample(
@@ -1752,6 +1754,8 @@ void main() {
   testWidgets('the network chart stacks each app\'s download and upload '
       'and adds up the span', (tester) async {
     final settings = AppSettings.inMemory();
+    // Download above the zero line: the other way round than by default.
+    settings.networkUploadAbove = false;
     await tester.pumpWidget(shell(settings: settings));
     for (var t = 1000; t <= 5000; t += 1000) {
       stream.add(

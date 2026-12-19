@@ -196,8 +196,8 @@ class AppSettings extends ChangeNotifier {
   set cpuPerCore(bool value) => _set(_cpuPerCoreKey, '$value');
 
   /// Whether the network chart draws the upload above the zero line and
-  /// the download below it (by default the other way round).
-  bool get networkUploadAbove => _store.read(_networkUploadAboveKey) == 'true';
+  /// the download below it (the default; off: the other way round).
+  bool get networkUploadAbove => _store.read(_networkUploadAboveKey) != 'false';
   set networkUploadAbove(bool value) => _set(_networkUploadAboveKey, '$value');
 
   /// Whether the network chart shows one chart per adapter.

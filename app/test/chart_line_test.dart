@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
+import 'package:a_better_taskmanager/src/model/app_stacks.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/ui/live_area_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,5 +128,40 @@ void main() {
       ChartPoint(4, 5),
     ]);
     expect([for (final r in runs) r.length], [2, 1]);
+  });
+
+  test('hovering a stack names the area drawn under the pointer, between '
+      'moments too, in every line style', () {
+    final stack = ChartStack.of(
+      AppStack(
+        timestampsMs: Int64List.fromList([0, 1000, 2000, 3000]),
+        keys: const ['a'],
+        names: const ['a'],
+        values: [
+          Float64List.fromList([10, 40, 20, 30]),
+        ],
+        other: Float64List.fromList([5, 5, 5, 5]),
+      ),
+      colorOf: (_) => const Color(0xFF000000),
+      otherColor: const Color(0xFF888888),
+    );
+    for (final style in ChartLineStyle.values) {
+      // The drawn edge, in chart units (x: ms, y: value).
+      final edge = chartLine([
+        for (var j = 0; j < 4; j++)
+          Offset(stack.timestampsMs[j].toDouble(), stack.tops[0][j]),
+      ], style);
+      for (final ms in [250, 500, 1400, 2600]) {
+        final drawn = _yAt(edge, ms.toDouble());
+        expect(
+          stack.edgeAt(0, ms, style),
+          closeTo(drawn, 0.05),
+          reason: '$style at $ms',
+        );
+        // Just below the drawn edge: the app; just above: "Other".
+        expect(stack.appAt(ms, drawn - 0.5, style), 'a');
+        expect(stack.appAt(ms, drawn + 0.5, style), isNull);
+      }
+    }
   });
 }

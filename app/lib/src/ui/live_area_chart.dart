@@ -294,7 +294,8 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
     final below = widget.mirrorStack;
     String? appAt(double x, double y) {
       final ms = geometry.msFor(x), value = geometry.valueFor(y);
-      return stack?.appAt(ms, value) ?? below?.appAt(ms, value);
+      final style = widget.lineStyle;
+      return stack?.appAt(ms, value, style) ?? below?.appAt(ms, value, style);
     }
 
     _reportApp(x == null || y == null ? null : appAt(x, y));
@@ -1987,15 +1988,66 @@ class ChartStack {
     return max;
   }
 
-  /// The app whose area holds [value] at the moment closest to [atMs], or
-  /// `null` over "Other", above the stack or without a moment near.
-  String? appAt(int atMs, double value) {
+  /// The app whose area holds [value] at [atMs], as the areas are drawn
+  /// in [style] (between two moments too, so the area under the pointer is
+  /// the one named), or `null` over "Other", above the stack or without a
+  /// moment near.
+  String? appAt(
+    int atMs,
+    double value, [
+    ChartLineStyle style = ChartLineStyle.straight,
+  ]) {
     final i = source.indexAt(atMs, tolerance: tolerance);
     if (i == null || value == 0 || (value < 0) != below) return null;
     for (var layer = 0; layer < tops.length; layer++) {
-      if (value.abs() <= tops[layer][i].abs()) return apps[layer];
+      if (value.abs() <= edgeAt(layer, atMs, style).abs()) return apps[layer];
     }
     return null;
+  }
+
+  /// The upper edge of [layer] at [atMs], as drawn in [style].
+  double edgeAt(int layer, int atMs, ChartLineStyle style) {
+    final top = tops[layer];
+    final n = timestampsMs.length;
+    // The moments around [atMs]: [j] at or before it, [j] + 1 after.
+    var lo = 0, hi = n;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (timestampsMs[mid] <= atMs) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    final j = lo - 1;
+    if (j < 0) return top[0];
+    if (j >= n - 1) return top[n - 1];
+    final t0 = timestampsMs[j], t1 = timestampsMs[j + 1];
+    final t = t1 <= t0 ? 0.0 : (atMs - t0) / (t1 - t0);
+    final a = top[j], b = top[j + 1];
+    switch (style) {
+      case ChartLineStyle.step:
+        // Held until the next moment.
+        return a;
+      case ChartLineStyle.straight:
+        return a + (b - a) * t;
+      case ChartLineStyle.smooth:
+        // The same curve the painter draws: monotone tangents from the
+        // neighbours, as a cubic between the two moments.
+        final from = math.max(0, j - 1), to = math.min(n - 1, j + 2);
+        final tangents = monotoneTangents([
+          for (var k = from; k <= to; k++)
+            Offset(timestampsMs[k].toDouble(), top[k]),
+        ]);
+        final third = (t1 - t0) / 3;
+        final c1 = a + third * tangents[j - from];
+        final c2 = b - third * tangents[j + 1 - from];
+        final u = 1 - t;
+        return u * u * u * a +
+            3 * u * u * t * c1 +
+            3 * u * t * t * c2 +
+            t * t * t * b;
+    }
   }
 
   @override

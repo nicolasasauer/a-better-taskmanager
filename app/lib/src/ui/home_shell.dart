@@ -710,6 +710,12 @@ class _HomeShellState extends State<HomeShell> {
                   controller: widget.controller,
                   onExit: _exitMini,
                   onDrag: () => widget.windowMode?.startDrag(),
+                  onOpen: (chart) async {
+                    await _exitMini();
+                    if (!mounted) return;
+                    _go(0);
+                    _dashboard.currentState?.showChart(chart);
+                  },
                 ),
               ),
           ],

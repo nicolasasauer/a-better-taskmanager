@@ -3902,7 +3902,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get miniViewExit => 'Back to the full view';
 
   @override
-  String get miniViewHint => 'Drag to move it. Double-click for the full view.';
+  String get miniViewHint =>
+      'Drag to move it. Click a resource for its chart in the full view; double-click the title for the full view.';
 
   @override
   String get miniMemory => 'RAM';

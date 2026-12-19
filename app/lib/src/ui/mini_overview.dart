@@ -10,6 +10,7 @@ import '../model/window_mode.dart' show miniWindowSize;
 import '../util/format.dart';
 import 'app_theme.dart';
 import 'chart_colors.dart';
+import 'dashboard_page.dart' show OverviewChart;
 import 'design.dart';
 import 'live_area_chart.dart' show niceBytesCeiling, visibleRange;
 
@@ -30,11 +31,15 @@ class MiniOverview extends StatefulWidget {
     required this.controller,
     required this.onExit,
     required this.onDrag,
+    required this.onOpen,
   });
 
   final MonitorController controller;
   final VoidCallback onExit;
   final VoidCallback onDrag;
+
+  /// Brings the full view back, showing [chart] on the overview.
+  final ValueChanged<OverviewChart> onOpen;
 
   @override
   State<MiniOverview> createState() => _MiniOverviewState();
@@ -108,43 +113,51 @@ class _MiniOverviewState extends State<MiniOverview> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onPanStart: (_) => widget.onDrag(),
-                  onDoubleTap: widget.onExit,
                   child: Tooltip(
                     message: l10n.miniViewHint,
                     waitDuration: const Duration(seconds: 1),
                     child: Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(
-                        Space.md,
+                        Space.sm,
                         Space.xxs,
-                        Space.md + Space.xxs,
+                        Space.sm + Space.xxs,
                         Space.sm,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          SizedBox(
-                            height: _buttonSize,
-                            child: Row(
-                              children: [
-                                Image.asset(
-                                  'assets/icon/app_icon.png',
-                                  width: 14,
-                                  height: 14,
-                                  filterQuality: FilterQuality.medium,
-                                  excludeFromSemantics: true,
-                                ),
-                                const SizedBox(width: Space.iconGap),
-                                Expanded(
-                                  child: Text(
-                                    'GlassTask',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: tokens.muted,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
+                          // A double-click on the title row: rows below
+                          // take single clicks, which a double-click there
+                          // would hold back.
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onDoubleTap: widget.onExit,
+                            child: Container(
+                              height: _buttonSize,
+                              padding: const EdgeInsetsDirectional.only(
+                                start: Space.xs,
+                              ),
+                              child: Row(
+                                children: [
+                                  Image.asset(
+                                    'assets/icon/app_icon.png',
+                                    width: 14,
+                                    height: 14,
+                                    filterQuality: FilterQuality.medium,
+                                    excludeFromSemantics: true,
                                   ),
-                                ),
-                                const SizedBox(width: _buttonSize),
-                              ],
+                                  const SizedBox(width: Space.iconGap),
+                                  Expanded(
+                                    child: Text(
+                                      'GlassTask',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(color: tokens.muted),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  const SizedBox(width: _buttonSize),
+                                ],
+                              ),
                             ),
                           ),
                           Expanded(
@@ -212,6 +225,7 @@ class _MiniOverviewState extends State<MiniOverview> {
       children: [
         _MiniBar(
           key: const Key('mini-cpu'),
+          onTap: () => widget.onOpen(OverviewChart.cpu),
           label: l10n.cpu,
           fraction: latest == null ? null : latest.cpuTotal / 100,
           value: latest == null ? '–' : formatPercent(latest.cpuTotal, locale),
@@ -219,6 +233,7 @@ class _MiniOverviewState extends State<MiniOverview> {
         ),
         _MiniBar(
           key: const Key('mini-memory'),
+          onTap: () => widget.onOpen(OverviewChart.memory),
           label: l10n.miniMemory,
           semanticLabel: l10n.memory,
           fraction: memory == null ? null : memory / 100,
@@ -229,6 +244,7 @@ class _MiniOverviewState extends State<MiniOverview> {
         if ((gpus?.isNotEmpty ?? true) && (gpus == null || gpu != null))
           _MiniBar(
             key: const Key('mini-gpu'),
+            onTap: () => widget.onOpen(OverviewChart.gpu),
             label: l10n.gpu,
             fraction: gpu == null ? null : gpu.percent / 100,
             value: gpu == null ? '–' : formatPercent(gpu.percent, locale),
@@ -237,6 +253,7 @@ class _MiniOverviewState extends State<MiniOverview> {
         if (networks?.isNotEmpty ?? true)
           _MiniBar(
             key: const Key('mini-network'),
+            onTap: () => widget.onOpen(OverviewChart.network),
             label: l10n.network,
             fraction: net == null || netScale <= 0
                 ? null
@@ -260,8 +277,12 @@ class _MiniBar extends StatelessWidget {
     required this.fraction,
     required this.value,
     required this.color,
+    required this.onTap,
     this.semanticLabel,
   });
+
+  /// Opens the resource's chart in the full view.
+  final VoidCallback onTap;
 
   final String label;
 
@@ -282,45 +303,57 @@ class _MiniBar extends StatelessWidget {
       value: value,
       container: true,
       excludeSemantics: true,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 64,
-            child: Text(
-              label,
-              style: theme.textTheme.labelMedium,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+      button: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Radii.sm),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.xs,
+            vertical: Space.xxs,
           ),
-          Expanded(
-            child: Container(
-              height: 6,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: colors.grid,
-                borderRadius: BorderRadius.circular(3),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 64,
+                child: Text(
+                  label,
+                  style: theme.textTheme.labelMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              alignment: AlignmentDirectional.centerStart,
-              child: FractionallySizedBox(
-                widthFactor: (fraction ?? 0).clamp(0.0, 1.0),
-                heightFactor: 1,
-                child: ColoredBox(color: color),
+              Expanded(
+                child: Container(
+                  height: 6,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: colors.grid,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FractionallySizedBox(
+                    widthFactor: (fraction ?? 0).clamp(0.0, 1.0),
+                    heightFactor: 1,
+                    child: ColoredBox(color: color),
+                  ),
+                ),
               ),
-            ),
+              SizedBox(
+                width: 72,
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
           ),
-          SizedBox(
-            width: 72,
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              maxLines: 1,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

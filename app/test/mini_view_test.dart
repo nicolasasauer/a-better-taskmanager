@@ -146,8 +146,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(mode.calls.last, 'drag');
 
-    // A double-click brings the full view back.
-    final body = find.byKey(const Key('mini-memory'));
+    // A double-click on the title brings the full view back.
+    final body = find.text('GlassTask');
     await tester.tap(body);
     await tester.pump(const Duration(milliseconds: 50));
     await tester.tap(body);
@@ -179,6 +179,38 @@ void main() {
     await tester.tap(find.byKey(const Key('mini-view-exit')));
     await tester.pumpAndSettle();
     expect(mode.calls, ['enter', 'exit', 'enter', 'exit']);
+  });
+
+  testWidgets('a click on a resource opens its chart in the full view', (
+    tester,
+  ) async {
+    final mode = await show(tester);
+    // Start on another page: the click goes to the overview.
+    await tester.tap(find.byKey(const Key('nav-1')));
+    await tester.pump(const Duration(seconds: 1));
+    int page() => tester
+        .widget<IndexedStack>(
+          find
+              .ancestor(
+                of: find.byKey(const Key('chart-memory'), skipOffstage: false),
+                matching: find.byType(IndexedStack, skipOffstage: false),
+              )
+              .last,
+        )
+        .index!;
+    expect(page(), 1);
+    await tester.tap(find.byKey(const Key('mini-view-enter')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const Key('mini-memory')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(mode.calls, ['enter', 'exit']);
+    expect(find.byKey(const Key('mini-view')), findsNothing);
+    expect(find.byKey(const Key('chart-memory')), findsOneWidget);
+    final chart = tester.getRect(find.byKey(const Key('chart-memory')));
+    expect(chart.top, lessThan(800), reason: '$chart');
+    // The overview is shown, not the process list it started on.
+    expect(page(), 0);
   });
 
   testWidgets('a window that cannot change keeps the full view', (

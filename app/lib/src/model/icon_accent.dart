@@ -58,12 +58,17 @@ List<IconColor> iconAccents(Uint8List rgba, {int desired = 4}) {
     }
     if (!joined) areas.add((argb, cam, count));
   }
-  // Near-black and near-white areas are mostly a tile or frame behind the
-  // logo (an app icon on a dark navy square): the logo's own colours come
+  // Very dark and very light areas (tone below 25 or above 90) are mostly
+  // a tile or frame behind the logo (GlassTask's bars on a dark navy
+  // square): the logo's own colours come
   // first, by share; those after them.
-  bool backdrop(Cam16 cam) => cam.j < 12 || cam.j > 90;
+  bool backdrop(int argb) {
+    final tone = Hct.fromInt(argb).tone;
+    return tone < 25 || tone > 90;
+  }
+
   areas.sort((a, b) {
-    final byBackdrop = (backdrop(a.$2) ? 1 : 0) - (backdrop(b.$2) ? 1 : 0);
+    final byBackdrop = (backdrop(a.$1) ? 1 : 0) - (backdrop(b.$1) ? 1 : 0);
     return byBackdrop != 0 ? byBackdrop : b.$3.compareTo(a.$3);
   });
   return [

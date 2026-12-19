@@ -265,7 +265,7 @@ Instead of many single switches there are **presets** ("Gaming", "Find a memory 
 hard transitions:
 - **Fixed app colours:** every app has the same colour everywhere, in every chart and list. The colour is taken
   from the app's icon: the colour covering most of it, exactly as it is (grey and transparent pixels don't count,
-  shades of one area count together, a near-black or near-white tile behind the logo comes last). Only where it lacks 3:1 contrast against the chart surface is it made just
+  shades of one area count together, a very dark or very light tile behind the logo comes last). Only where it lacks 3:1 contrast against the chart surface is it made just
   darker or lighter. If it is too close to an app already on screen, the app takes the icon's next colour by share,
   then a darker/lighter or turned shade. The choice is stored, so it stays across charts and restarts; an app never
   changes colour while shown (an icon read late takes effect on the next start). Apps with a grey or no icon keep

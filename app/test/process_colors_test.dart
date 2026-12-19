@@ -280,7 +280,7 @@ void main() {
       expect(
         AppColorSlots(
           slotCount: 10,
-          stored: '{"x": {"rgb": "blue", "v": 0}, "_format": 3}',
+          stored: '{"x": {"rgb": "blue", "v": 0}, "_format": 4}',
         ).iconColorOf('x'),
         isNull,
       );

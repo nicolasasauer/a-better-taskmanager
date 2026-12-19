@@ -723,11 +723,10 @@ class _HomeShellState extends State<HomeShell> {
       onExit: _exitMini,
       onDrag: () => widget.windowMode?.startDrag(),
       onOpen: (chart) async {
-        // The overview unfolds, then shows the chart.
+        // The overview unfolds already showing the chart.
         _go(0);
+        _dashboard.currentState?.showChart(chart, least: true);
         await _exitMini();
-        if (!mounted) return;
-        _dashboard.currentState?.showChart(chart);
       },
     );
     return LayoutBuilder(

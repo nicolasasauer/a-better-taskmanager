@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -460,19 +461,41 @@ class DashboardPageState extends State<DashboardPage> {
 
   final _chartKeys = {for (final c in OverviewChart.values) c: GlobalKey()};
 
-  /// Scrolls [chart] into view (for the tiles and the live panel).
-  void showChart(OverviewChart chart) {
+  /// Scrolls [chart] into view (for the tiles and the live panel). With
+  /// [least], at once and only as far as needed to show it whole, so that
+  /// what is around it stays: for the mini view, before the page shows.
+  void showChart(OverviewChart chart, {bool least = false}) {
     if (!_shows(_section, chart)) _setSection(sectionOf(chart));
     // The page may only just have become visible: wait for its layout.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _chartKeys[chart]?.currentContext;
       if (target == null || !target.mounted) return;
-      Scrollable.ensureVisible(
-        target,
-        duration: Motion.of(context, Motion.slow),
-        curve: Curves.easeInOut,
-        alignment: 0.05,
+      final box = target.findRenderObject();
+      if (!least || box == null) {
+        Scrollable.ensureVisible(
+          target,
+          duration: Motion.of(context, Motion.slow),
+          curve: Curves.easeInOut,
+          alignment: 0.05,
+        );
+        return;
+      }
+      final position = Scrollable.of(target).position;
+      final viewport = RenderAbstractViewport.of(box);
+      // At these offsets the chart's top or bottom edge meets the
+      // viewport's.
+      final top = viewport.getOffsetToReveal(box, 0).offset;
+      final bottom = viewport.getOffsetToReveal(box, 1).offset;
+      final to = bottom > top
+          // Taller than the view: its top.
+          ? top
+          : position.pixels.clamp(bottom, top);
+      final clamped = to.clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
       );
+      // At once: this happens while the page isn't seen yet.
+      position.jumpTo(clamped);
     });
   }
 

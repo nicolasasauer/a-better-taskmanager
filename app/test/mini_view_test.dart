@@ -241,7 +241,8 @@ void main() {
     expect(find.byKey(const Key('mini-view')), findsNothing);
     expect(find.byKey(const Key('chart-memory')), findsOneWidget);
     final chart = tester.getRect(find.byKey(const Key('chart-memory')));
-    expect(chart.top, lessThan(800), reason: '$chart');
+    expect(chart.top, greaterThanOrEqualTo(0), reason: '$chart');
+    expect(chart.bottom, lessThanOrEqualTo(800), reason: '$chart');
     // The overview is shown, not the process list it started on.
     expect(page(), 0);
   });
@@ -312,6 +313,22 @@ void main() {
     expect(tester.getTopLeft(button), atFull);
     expect(button.hitTestable(), findsOne);
     expect(settings.miniWindowPosition, mini.topLeft);
+  });
+
+  testWidgets('the overview scrolls only as far as the chart needs', (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.tap(find.byKey(const Key('mini-view-enter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mini-network')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    final chart = tester.getRect(find.byKey(const Key('chart-network')));
+    // Whole, at the bottom of the window, not scrolled up to the top with
+    // empty space below.
+    expect(chart.top, greaterThan(100), reason: '$chart');
+    expect(chart.bottom, lessThanOrEqualTo(800), reason: '$chart');
   });
 
   testWidgets('a window that cannot change keeps the full view', (

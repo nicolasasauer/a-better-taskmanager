@@ -3121,7 +3121,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stackLegendHint =>
-      'Point at an app here or at its area in a chart to highlight it in all charts.';
+      'Point at an app here or at its area in a chart to highlight it in all charts. Click to keep it highlighted (several at once); click again to let go.';
 
   @override
   String get stackNoApps => 'No app used it in this span';

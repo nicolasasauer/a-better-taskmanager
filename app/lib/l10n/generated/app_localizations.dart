@@ -4832,7 +4832,7 @@ abstract class AppLocalizations {
   /// Tooltip of an app in a stacked chart's legend.
   ///
   /// In en, this message translates to:
-  /// **'Point at an app here or at its area in a chart to highlight it in all charts.'**
+  /// **'Point at an app here or at its area in a chart to highlight it in all charts. Click to keep it highlighted (several at once); click again to let go.'**
   String get stackLegendHint;
 
   /// Legend of a stacked chart while no app used the resource in the visible span (e.g. an idle disk).

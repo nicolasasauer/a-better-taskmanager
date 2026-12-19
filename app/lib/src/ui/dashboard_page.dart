@@ -397,7 +397,10 @@ class DashboardPageState extends State<DashboardPage> {
 
   /// The last stack drawn per chart, with what it was made from.
   final _chartStacks =
-      <ProcessMetric, (AppStack, String?, bool, double, ChartStack)>{};
+      <
+        ProcessMetric,
+        (AppStack, String?, bool, double, ChartStack, List<String>)
+      >{};
 
   /// The moment pointed at in a disk chart: the disk flow shows it.
   int? _flowHoverMs;
@@ -587,6 +590,7 @@ class DashboardPageState extends State<DashboardPage> {
         _settings,
         controller.focusedApp,
         controller.hoveredApp,
+        controller.markedApps,
       ]),
       builder: (context, _) => _buildBody(context),
     );
@@ -1118,6 +1122,7 @@ class DashboardPageState extends State<DashboardPage> {
 
     // The app pointed at in a stacked chart, else the one chosen.
     final highlightedApp = controller.highlightedApp;
+    final markedApps = controller.markedApps.value;
     final dark = Theme.of(context).brightness == Brightness.dark;
     // How far a stack's moment may lie from the pointed-at one: live
     // process lists come about once a second; stored spans are at least a
@@ -1151,6 +1156,7 @@ class DashboardPageState extends State<DashboardPage> {
       if (cached != null &&
           identical(cached.$1, apps) &&
           cached.$2 == highlightedApp &&
+          identical(cached.$6, markedApps) &&
           cached.$3 == dark &&
           cached.$4 == scale) {
         return cached.$5;
@@ -1166,9 +1172,17 @@ class DashboardPageState extends State<DashboardPage> {
         unattributedColor: colors.textSecondary,
         scale: scale,
         highlighted: highlightedApp,
+        marked: markedApps,
         tolerance: stackTolerance,
       );
-      _chartStacks[metric] = (apps, highlightedApp, dark, scale, stack);
+      _chartStacks[metric] = (
+        apps,
+        highlightedApp,
+        dark,
+        scale,
+        stack,
+        markedApps,
+      );
       return stack;
     }
 
@@ -2047,6 +2061,7 @@ class DashboardPageState extends State<DashboardPage> {
       if (cached != null &&
           identical(cached.$1, apps) &&
           cached.$2 == highlightedApp &&
+          identical(cached.$6, markedApps) &&
           cached.$3 == dark &&
           cached.$4 == scale) {
         return cached.$5;
@@ -2057,9 +2072,17 @@ class DashboardPageState extends State<DashboardPage> {
         otherColor: colors.textSecondary,
         scale: scale,
         highlighted: highlightedApp,
+        marked: markedApps,
         tolerance: stackTolerance,
       );
-      _chartStacks[metric] = (apps, highlightedApp, dark, scale, stack);
+      _chartStacks[metric] = (
+        apps,
+        highlightedApp,
+        dark,
+        scale,
+        stack,
+        markedApps,
+      );
       return stack;
     }
 
@@ -2135,8 +2158,10 @@ class DashboardPageState extends State<DashboardPage> {
                 ? _AppLegend(
                     stack: apps,
                     highlighted: highlightedApp,
+                    marked: markedApps,
                     stored: stored,
                     onHover: hoverApp,
+                    onMark: controller.toggleMarked,
                   )
                 : null,
             footer: footer,
@@ -3757,11 +3782,19 @@ class _AppLegend extends StatelessWidget {
     required this.highlighted,
     required this.stored,
     required this.onHover,
+    this.marked = const [],
+    this.onMark,
   });
 
   /// `null` while no app used the resource in view.
   final ChartStack? stack;
   final String? highlighted;
+
+  /// The apps marked by a click (lower case; "Other" as [otherAppsKey]).
+  final List<String> marked;
+
+  /// Marks an app (or "Other") in all charts, or unmarks it.
+  final ValueChanged<String>? onMark;
 
   /// The chart shows the history: "Other" explains what it holds there.
   final bool stored;
@@ -3779,6 +3812,39 @@ class _AppLegend extends StatelessWidget {
     final colors = ChartColors.of(context);
     final stack = this.stack;
     final style = text.bodySmall?.copyWith(color: muted);
+    final strong = style?.copyWith(
+      color: colors.textPrimary,
+      fontWeight: FontWeight.w700,
+    );
+    // An entry: pointing at it highlights its area, a click marks it in
+    // every chart until clicked again; marked entries sit on a light
+    // chip, so the mark is seen without pointing.
+    Widget entry({
+      required String key,
+      required String hover,
+      required Widget child,
+    }) {
+      final isMarked = marked.contains(key);
+      return MouseRegion(
+        cursor: onMark == null ? MouseCursor.defer : SystemMouseCursors.click,
+        onEnter: (_) => onHover(hover),
+        onExit: (_) => onHover(null),
+        child: GestureDetector(
+          key: Key('legend-entry-$key'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onMark == null ? null : () => onMark!(key),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            decoration: BoxDecoration(
+              color: isMarked ? colors.grid.withValues(alpha: 0.6) : null,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: child,
+          ),
+        ),
+      );
+    }
+
     Widget swatch(Color color) => ExcludeSemantics(
       child: Container(
         width: 10,
@@ -3824,9 +3890,9 @@ class _AppLegend extends StatelessWidget {
                   children: [
                     // Bottom of the stack first, as the busiest started out.
                     for (final (i, name) in stack.source.names.indexed)
-                      MouseRegion(
-                        onEnter: (_) => onHover(name),
-                        onExit: (_) => onHover(null),
+                      entry(
+                        key: name.toLowerCase(),
+                        hover: name,
                         child: Tooltip(
                           message: l10n.stackLegendHint,
                           waitDuration: const Duration(milliseconds: 800),
@@ -3845,12 +3911,10 @@ class _AppLegend extends StatelessWidget {
                                       : name,
                                   overflow: TextOverflow.ellipsis,
                                   style:
-                                      highlighted != null &&
-                                          sameApp(name, highlighted!)
-                                      ? style?.copyWith(
-                                          color: colors.textPrimary,
-                                          fontWeight: FontWeight.w700,
-                                        )
+                                      (highlighted != null &&
+                                              sameApp(name, highlighted!)) ||
+                                          marked.contains(name.toLowerCase())
+                                      ? strong
                                       : style,
                                 ),
                               ),
@@ -3858,9 +3922,9 @@ class _AppLegend extends StatelessWidget {
                           ),
                         ),
                       ),
-                    MouseRegion(
-                      onEnter: (_) => onHover(otherAppsKey),
-                      onExit: (_) => onHover(null),
+                    entry(
+                      key: otherAppsKey,
+                      hover: otherAppsKey,
                       child: Tooltip(
                         message: stored
                             ? '${l10n.stackOtherHint}\n\n${l10n.stackStoredHint}'
@@ -3873,11 +3937,10 @@ class _AppLegend extends StatelessWidget {
                             const SizedBox(width: Space.xs),
                             Text(
                               l10n.stackOther,
-                              style: highlighted == otherAppsKey
-                                  ? style?.copyWith(
-                                      color: colors.textPrimary,
-                                      fontWeight: FontWeight.w700,
-                                    )
+                              style:
+                                  highlighted == otherAppsKey ||
+                                      marked.contains(otherAppsKey)
+                                  ? strong
                                   : style,
                             ),
                           ],

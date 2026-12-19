@@ -1004,6 +1004,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.hoveredApp.value, 'tool3');
     expect(chartOf('chart-cpu').stack!.highlightedLayer, 3);
+
+    // A click keeps it marked, in every chart, after the mouse left;
+    // several can be marked, "Other" too; a second click lets go.
+    Future<void> clickLegend(String key) async {
+      final entry = find.descendant(
+        of: find.byKey(const Key('chart-cpu')),
+        matching: find.byKey(Key('legend-entry-$key')),
+      );
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      final at = tester.getCenter(entry);
+      await mouse.moveTo(at);
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pumpAndSettle();
+    }
+
+    await clickLegend('tool3');
+    await clickLegend('compiler');
+    await clickLegend(otherAppsKey);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(controller.hoveredApp.value, isNull);
+    expect(controller.markedApps.value, ['tool3', 'compiler', otherAppsKey]);
+    final cpuStack = chartOf('chart-cpu').stack!;
+    expect(cpuStack.highlightedLayers, {0, 3, cpuStack.otherLayer});
+    expect(chartOf('chart-memory').stack!.highlightedLayers, contains(0));
+    await clickLegend('tool3');
+    expect(controller.markedApps.value, ['compiler', otherAppsKey]);
   });
 
   testWidgets('a stacked chart keeps its apps in place as time goes on', (

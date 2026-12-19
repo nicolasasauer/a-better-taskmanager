@@ -789,7 +789,7 @@
   "stackOther": "Andere",
   "stackOtherHint": "Alle übrigen Apps zusammengezählt. Das Diagramm zeigt die fünf Apps einzeln, die im sichtbaren Zeitraum am meisten genutzt haben; sie behalten Platz und Farbe, wenn Sie ein wenig scrollen oder zoomen.",
   "stackStoredHint": "Der Verlauf speichert je Zeitpunkt nur die aktivsten Prozesse, daher können die Apps in längeren Zeiträumen zusammen unter der Linie der Gesamtlast bleiben.",
-  "stackLegendHint": "Zeigen Sie hier auf eine App oder im Diagramm auf ihre Fläche, um sie in allen Diagrammen hervorzuheben.",
+  "stackLegendHint": "Zeig hier auf eine App oder im Diagramm auf ihre Fläche, um sie in allen Diagrammen hervorzuheben. Ein Klick hält die Markierung fest (auch mehrere), ein zweiter löst sie.",
   "stackNoApps": "Im Zeitraum von keiner App genutzt",
   "overviewSummary": "Überblick",
   "overviewSummaryHint": "Verlauf von CPU und Arbeitsspeicher – eine Kachel oben zeigt alle Diagramme dazu.",

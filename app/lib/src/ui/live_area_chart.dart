@@ -688,7 +688,8 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                           geometry: geometry,
                           drawnTo: _lastDrawn(points, geometry),
                           color:
-                              widget.focus == null && stack?.highlighted == null
+                              widget.focus == null &&
+                                  !(stack?.hasHighlight ?? false)
                               ? widget.color
                               : Color.lerp(
                                   widget.color,
@@ -1123,7 +1124,7 @@ class _AreaChartPainter extends CustomPainter {
   }
 
   /// [c] as it shows behind a highlighted app: towards grey and lighter.
-  Color _muted(Color c) => focus == null && stack?.highlighted == null
+  Color _muted(Color c) => focus == null && !(stack?.hasHighlight ?? false)
       ? c
       : Color.lerp(c, colors.textSecondary, 0.65)!.withValues(alpha: 0.7);
 
@@ -1141,7 +1142,7 @@ class _AreaChartPainter extends CustomPainter {
     final xs = [
       for (var j = start; j < end; j++) geometry.xFor(stack.timestampsMs[j]),
     ];
-    final highlighted = stack.highlightedLayer;
+    final highlighted = stack.highlightedLayers;
     canvas.save();
     canvas.clipRect(plot);
     // Each edge in the chart's line style, like the total drawn over the
@@ -1165,7 +1166,7 @@ class _AreaChartPainter extends CustomPainter {
         canvas.drawPath(
           path,
           Paint()
-            ..color = base.withValues(alpha: highlighted == null ? 0.15 : 0.08),
+            ..color = base.withValues(alpha: highlighted.isEmpty ? 0.15 : 0.08),
         );
         canvas.drawPath(
           dashed(edge, const [3, 3]),
@@ -1176,9 +1177,9 @@ class _AreaChartPainter extends CustomPainter {
         );
         continue;
       }
-      final strong = highlighted == null || highlighted == i;
+      final strong = highlighted.isEmpty || highlighted.contains(i);
       final fill = strong
-          ? base.withValues(alpha: highlighted == i ? 0.8 : 0.5)
+          ? base.withValues(alpha: highlighted.contains(i) ? 0.8 : 0.5)
           : Color.lerp(base, colors.textSecondary, 0.7)!.withValues(alpha: 0.3);
       canvas.drawPath(path, Paint()..color = fill);
       canvas.drawPath(
@@ -1186,7 +1187,7 @@ class _AreaChartPainter extends CustomPainter {
         Paint()
           ..color = strong ? base : fill
           ..style = PaintingStyle.stroke
-          ..strokeWidth = highlighted == i ? 2 : 1
+          ..strokeWidth = highlighted.contains(i) ? 2 : 1
           ..strokeJoin = StrokeJoin.round,
       );
     }
@@ -1962,6 +1963,7 @@ class ChartStack {
     this.colors,
     this.tops,
     this.highlighted,
+    this.marked,
     this.tolerance,
     this.below,
     this.hasUnattributed,
@@ -1977,6 +1979,7 @@ class ChartStack {
     Color? unattributedColor,
     double scale = 1,
     String? highlighted,
+    Iterable<String> marked = const [],
     int tolerance = 5000,
   }) {
     final n = stack.timestampsMs.length;
@@ -2002,6 +2005,7 @@ class ChartStack {
       ],
       tops,
       highlighted?.toLowerCase(),
+      {for (final m in marked) m.toLowerCase()},
       tolerance,
       scale < 0,
       unattributed != null,
@@ -2022,6 +2026,27 @@ class ChartStack {
 
   /// The highlighted app (lower case), if any.
   final String? highlighted;
+
+  /// The apps marked to stay highlighted (lower case; "Other" as
+  /// [otherAppsKey]).
+  final Set<String> marked;
+
+  /// Whether any area stands out: one pointed at or marked.
+  bool get hasHighlight => highlighted != null || marked.isNotEmpty;
+
+  /// The layers that stand out: the [highlighted] one and the [marked].
+  Set<int> get highlightedLayers => {
+    ?highlightedLayer,
+    for (var i = 0; i < apps.length; i++)
+      if (_isMarked(i)) i,
+  };
+
+  bool _isMarked(int layer) {
+    if (marked.isEmpty) return false;
+    if (layer == otherLayer) return marked.contains(otherAppsKey);
+    final app = apps[layer];
+    return app != null && marked.contains(app.toLowerCase());
+  }
 
   /// How far (in milliseconds) a moment of the stack may lie from a
   /// pointed-at time to count for it.
@@ -2160,10 +2185,12 @@ class ChartStack {
       other is ChartStack &&
       identical(other.source, source) &&
       other.highlighted == highlighted &&
+      setEquals(other.marked, marked) &&
       listEquals(other.colors, colors);
 
   @override
-  int get hashCode => Object.hash(identityHashCode(source), highlighted);
+  int get hashCode =>
+      Object.hash(identityHashCode(source), highlighted, marked.length);
 }
 
 /// [path] cut into dashes and gaps of [pattern] lengths.

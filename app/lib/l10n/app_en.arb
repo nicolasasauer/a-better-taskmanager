@@ -3131,7 +3131,7 @@
   "@stackStoredHint": {
     "description": "Added to the tooltip of 'Other' in stored (longer) spans."
   },
-  "stackLegendHint": "Point at an app here or at its area in a chart to highlight it in all charts.",
+  "stackLegendHint": "Point at an app here or at its area in a chart to highlight it in all charts. Click to keep it highlighted (several at once); click again to let go.",
   "@stackLegendHint": {
     "description": "Tooltip of an app in a stacked chart's legend."
   },

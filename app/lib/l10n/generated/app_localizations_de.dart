@@ -3140,7 +3140,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get stackLegendHint =>
-      'Zeigen Sie hier auf eine App oder im Diagramm auf ihre Fläche, um sie in allen Diagrammen hervorzuheben.';
+      'Zeig hier auf eine App oder im Diagramm auf ihre Fläche, um sie in allen Diagrammen hervorzuheben. Ein Klick hält die Markierung fest (auch mehrere), ein zweiter löst sie.';
 
   @override
   String get stackNoApps => 'Im Zeitraum von keiner App genutzt';

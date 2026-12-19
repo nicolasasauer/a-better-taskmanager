@@ -98,9 +98,11 @@ bool WindowMode::EnterMini(double width, double height,
   if (mini_) return true;
   placement_.length = sizeof(WINDOWPLACEMENT);
   if (!GetWindowPlacement(window_, &placement_)) return false;
-  style_ = GetWindowLongPtr(window_, GWL_STYLE);
-  // A maximised window would keep its maximised state under the new size.
+  // A maximised window would keep its maximised state under the new size:
+  // Windows would then "restore" it to its full size as soon as it is
+  // dragged. The placement above remembers that it was maximised.
   if (IsZoomed(window_)) ShowWindow(window_, SW_RESTORE);
+  style_ = GetWindowLongPtr(window_, GWL_STYLE);
 
   HMONITOR monitor = MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST);
   const double scale = FlutterDesktopGetDpiForMonitor(monitor) / 96.0;
@@ -124,7 +126,8 @@ bool WindowMode::EnterMini(double width, double height,
   }
 
   SetWindowLongPtr(window_, GWL_STYLE,
-                   (style_ & ~(WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX)) |
+                   (style_ & ~(WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX |
+                               WS_MAXIMIZE | WS_MINIMIZE)) |
                        WS_POPUP);
   SetCorners(window_, kCornersRoundSmall);
   SetWindowPos(window_, HWND_TOPMOST, position.x, position.y, w, h,
@@ -156,8 +159,11 @@ void WindowMode::StartDrag() {
   if (!mini_) return;
   // Windows moves the window with the pointer, as if its title bar were
   // dragged, until the button is released.
+  POINT start = {0, 0};
+  GetCursorPos(&start);
   ReleaseCapture();
-  SendMessage(window_, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+  SendMessage(window_, WM_NCLBUTTONDOWN, HTCAPTION,
+              MAKELPARAM(start.x, start.y));
   // The view never saw the button go up: tell it, so that Flutter doesn't
   // take the next click for a continued drag.
   POINT cursor;

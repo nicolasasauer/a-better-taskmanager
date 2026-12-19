@@ -1499,11 +1499,7 @@ class ChartTooltipContent extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          text,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: colors.textPrimary),
-        ),
+        _headline(context, text),
         if (rows.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -1516,6 +1512,36 @@ class ChartTooltipContent extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A tooltip's [text]: where its first line is "time · value · …", the
+/// value stands out large under the time, so the total is read at a
+/// glance; the rest of the text as it is.
+Widget _headline(BuildContext context, String text) {
+  final theme = Theme.of(context).textTheme;
+  final colors = ChartColors.of(context);
+  final small = theme.bodySmall?.copyWith(color: colors.textPrimary);
+  final lines = text.split('\n');
+  final parts = lines.first.split(' · ');
+  if (parts.length < 2) return Text(text, style: small);
+  final big = theme.titleMedium?.copyWith(
+    color: colors.textPrimary,
+    fontWeight: FontWeight.w700,
+    fontFeatures: const [FontFeature.tabularFigures()],
+    height: 1.2,
+  );
+  return Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(text: '${parts.first}\n', style: small),
+        TextSpan(text: parts[1], style: big),
+        if (parts.length > 2)
+          TextSpan(text: ' · ${parts.skip(2).join(' · ')}', style: small),
+        for (final line in lines.skip(1))
+          TextSpan(text: '\n$line', style: small),
+      ],
+    ),
+  );
 }
 
 /// The rows as a table: a sample of each line, its name, and its values in

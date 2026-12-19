@@ -4232,6 +4232,11 @@ class _StackDetail extends StatelessWidget {
           if (name == null)
             MouseRegion(
               key: const Key('chart-tooltip-other'),
+              // The arrow, as over the processes' rows, not the card's
+              // move cursor: the row is pointed at, not the card.
+              cursor: pinned == null
+                  ? MouseCursor.defer
+                  : SystemMouseCursors.basic,
               onEnter: (_) => pinned?.hover?.call(otherAppsKey, true),
               onExit: (_) => pinned?.hover?.call(otherAppsKey, false),
               child: row(

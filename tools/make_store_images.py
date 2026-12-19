@@ -145,8 +145,8 @@ def drop_shadow(img: Image.Image, box: list, radius: int, blur: float, alpha: in
 
 def render_hero(w: int, h: int, lang: str) -> Image.Image:
     """16:9 hero art: the Store puts icon, name and text over the left half, so
-    it stays empty (and the title must not appear); two app windows on the
-    right, the usage lines below. Lines are sized by the height here."""
+    it stays empty (and the title must not appear); two app windows in the
+    right third, the usage lines below. Lines are sized by the height here."""
     img = background(w, h)
     lane = h * 0.34 / len(LANES)
     for i, ((colour, _), points) in enumerate(zip(METERS, LANES)):
@@ -161,9 +161,9 @@ def render_hero(w: int, h: int, lang: str) -> Image.Image:
             d = ImageDraw.Draw(layer)
         d.line(pts, fill=colour + (170,), width=round(h * 0.008), joint="curve")
         img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(h * 0.005)))
-    width, radius = round(w * 0.40), round(w * 0.008)
-    for name, x, y, blur, alpha in (("1-moment-dark", 0.50, 0.10, 0.012, 140),
-                                    ("4-overview-light", 0.58, 0.30, 0.015, 170)):
+    width, radius = round(w * 0.33), round(w * 0.007)
+    for name, x, y, blur, alpha in (("1-moment-dark", 0.60, 0.12, 0.012, 140),
+                                    ("4-overview-light", 0.655, 0.31, 0.015, 170)):
         shot = window(SHOTS / lang / f"{name}.png", width, radius)
         x, y = round(w * x), round(h * y)
         drop_shadow(img, [x, y + h * 0.012, x + width, y + shot.height + h * 0.012],

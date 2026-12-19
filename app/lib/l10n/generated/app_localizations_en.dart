@@ -328,8 +328,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sortingPausedTooltip =>
-      'The order is kept while the pointer is over the list, so rows don\'t jump. Values keep updating.';
+  String get processesLiveStatus =>
+      'Live – while the mouse is on the list, the order stays put so rows don\'t jump';
 
   @override
   String get viewList => 'List';
@@ -1106,7 +1106,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chartRangeTooltip => 'Time span';
 
   @override
-  String get navFileLocks => 'File locks';
+  String get navFileLocks => 'Locked files';
 
   @override
   String get fileLocksTitle => 'Who is using this file?';
@@ -1298,7 +1298,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navConnectionsShort => 'Network';
 
   @override
-  String get navFileLocksShort => 'Locks';
+  String get navFileLocksShort => 'Locked?';
 
   @override
   String get startupTabPrograms => 'Programs';
@@ -2723,7 +2723,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageAutoScanHint =>
-      'Only while the computer is idle and plugged in, at the lowest priority. Each analysis is kept, so you see which folders grew and when.';
+      'Only while the computer is idle and not running on battery, at the lowest priority. Each analysis is kept, so you see which folders grew and when.';
+
+  @override
+  String get storageAutoScanHintNoBattery =>
+      'Only while the computer is idle, at the lowest priority. Each analysis is kept, so you see which folders grew and when.';
 
   @override
   String storageGrowthSince(String from, String to, String change) {
@@ -3819,7 +3823,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sortingHeldAt(String time) {
-    return 'Order held at $time while the mouse is on the list or its menu – the values keep updating';
+    return 'Order held since $time while the mouse is on the list or its menu – the values still update';
   }
 
   @override

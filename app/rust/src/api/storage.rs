@@ -156,6 +156,13 @@ pub fn set_auto_scan(every_hours: u32) {
     }
 }
 
+/// Whether the computer has a battery of its own (`None`: can't tell).
+/// Without one the background analysis needn't say "not on battery".
+#[flutter_rust_bridge::frb(sync)]
+pub fn has_battery() -> Option<bool> {
+    tm_core::daily_scan::has_battery()
+}
+
 /// The drive the daily analysis is reading right now, if any.
 #[flutter_rust_bridge::frb(sync)]
 pub fn daily_scan_running() -> Option<String> {

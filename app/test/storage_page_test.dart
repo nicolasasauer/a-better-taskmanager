@@ -192,6 +192,11 @@ class FakeStorage implements StorageSource {
   @override
   int? lastAnalysis(String root) => analysed[root];
 
+  bool? battery;
+
+  @override
+  bool? hasBattery() => battery;
+
   @override
   Stream<ScanUpdate> scan(String path) {
     scans.add(path);
@@ -437,6 +442,20 @@ void main() {
     // Within the day only the value before it and the last one: +12 GB.
     expect(find.textContaining('+12.0 GB since'), findsOneWidget);
   });
+
+  for (final (battery, says) in [(true, true), (null, true), (false, false)]) {
+    testWidgets('the background analysis mentions the battery only on a '
+        'computer that may have one (battery: $battery)', (tester) async {
+      source.battery = battery;
+      await pumpPage(tester);
+      final hint = find.textContaining('at the lowest priority');
+      await tester.scrollUntilVisible(hint, 100);
+      expect(
+        find.textContaining('not running on battery'),
+        says ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets(
     'the daily analysis is off until turned on, and says when it ran',
@@ -1201,7 +1220,7 @@ void main() {
     expect(find.text('Speicher'), findsNothing);
     await tester.tap(find.byKey(const Key('nav-more')));
     await tester.pumpAndSettle();
-    expect(find.text('Dateisperren'), findsOneWidget);
+    expect(find.text('Gesperrte Dateien'), findsOneWidget);
     await tester.tap(find.text('Speicher'));
     await tester.pumpAndSettle();
     expect(source.volumeReads, 1);

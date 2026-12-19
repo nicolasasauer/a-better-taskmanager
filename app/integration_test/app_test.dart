@@ -478,6 +478,11 @@ void main() {
           .hitTestable()
           .evaluate()
           .isNotEmpty;
+      // Settled in the mini view, or the mini view gone (it fades out
+      // while the window grows).
+      bool settled(bool inMini) => inMini
+          ? mini()
+          : find.byKey(const Key('mini-view')).evaluate().isEmpty;
       // Waits for the window to take a size and the view to follow
       // (both are asynchronous; on Windows the window moves in steps).
       Future<void> until(
@@ -486,7 +491,7 @@ void main() {
       }) async {
         for (
           var i = 0;
-          i < 40 && !(done(windowSize()) && mini() == inMini);
+          i < 40 && !(done(windowSize()) && settled(inMini));
           i++
         ) {
           await tester.pump(const Duration(milliseconds: 100));

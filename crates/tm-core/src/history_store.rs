@@ -40,8 +40,8 @@ pub const BUCKET: Duration = Duration::from_secs(60);
 
 /// Processes kept per process list: the busiest by CPU, memory, disk and
 /// GPU (a process can be in several of these lists; it is stored once).
-const TOP_PER_LIST: usize = 10;
-const TOP_GPU_PER_LIST: usize = 5;
+const TOP_PER_LIST: usize = 20;
+const TOP_GPU_PER_LIST: usize = 10;
 
 /// What is stored of one sample: system totals always, devices and the
 /// busiest processes on samples with a process list.
@@ -1604,10 +1604,10 @@ const BYTES_EMPTY: f64 = 64.0 * 1024.0;
 const BYTES_PER_SAMPLE: f64 = 40.0;
 const BYTES_PER_DEVICE_SAMPLE: f64 = 40.0;
 const BYTES_PER_PROCESS: f64 = 48.0;
-const PROCESSES_PER_LIST: f64 = 25.0;
+const PROCESSES_PER_LIST: f64 = 45.0;
 const BYTES_PER_BUCKET: f64 = 110.0;
-const PROCESSES_PER_BUCKET: f64 = 22.0;
-const BYTES_PER_BUCKET_PROCESS: f64 = 56.0;
+const PROCESSES_PER_BUCKET: f64 = 45.0;
+const BYTES_PER_BUCKET_PROCESS: f64 = 60.0;
 /// Drives, adapters, GPU engine types and sensors stored one by one: a
 /// typical PC has a drive or two, an adapter or two, a few engine types,
 /// a few temperature chips, a fan or two and the CPU clock's two lines
@@ -2673,13 +2673,13 @@ mod tests {
             downsampled: Duration::from_secs(600),
         };
         let mut store = HistoryStore::open(&dir, retention).unwrap();
-        // 10 minutes at 100 ms, process lists every second with ~25 kept.
+        // 10 minutes at 100 ms, process lists every second with ~45 kept.
         for chunk in 0..60u64 {
             let records: Vec<Record> = (0..100u64)
                 .map(|i| {
                     let n = chunk * 100 + i;
                     let procs = if n % 10 == 0 {
-                        (0..25u32)
+                        (0..45u32)
                             .map(|p| proc(p, &format!("process-{p}.exe"), (n % 7) as f32))
                             .collect()
                     } else {
@@ -2727,13 +2727,13 @@ mod tests {
                 .map(|i| {
                     let n = hour * 3600 + i;
                     let procs = if n % 10 == 0 {
-                        (0..40u32)
+                        (0..80u32)
                             .map(|p| ProcessRecord {
                                 pid: p,
                                 name: format!("process-{p}.exe"),
-                                cpu: ((n / 10 + u64::from(p)) % 40) as f32,
+                                cpu: ((n / 10 + u64::from(p)) % 80) as f32,
                                 memory: u64::from(p) << 24,
-                                disk: (u64::from(p * 7) + n) % 40 * 1000,
+                                disk: (u64::from(p * 7) + n) % 80 * 1000,
                                 gpu: None,
                                 swap: Some(u64::from(p) << 20),
                                 net_rx: None,

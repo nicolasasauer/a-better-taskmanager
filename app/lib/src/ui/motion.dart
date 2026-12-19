@@ -271,45 +271,53 @@ class _MomentPopoverState extends State<MomentPopover>
         followerAnchor: anchor.corner,
         targetAnchor: Alignment.topLeft,
         showWhenUnlinked: false,
-        child: TapRegion(
-          onTapOutside: (_) => widget.onDismiss(),
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape):
-                  widget.onDismiss,
-            },
-            child: Focus(
-              autofocus: true,
-              // While it goes away, nothing in it reacts to the mouse (a
-              // tooltip would open in a card that is gone).
-              child: IgnorePointer(
-                ignoring: _closing,
-                child: TooltipVisibility(
-                  visible: !_closing,
-                  child: FadeTransition(
-                    opacity: Tween(
-                      // Closing fades it out completely.
-                      begin: _closing ? 0.0 : anchor.startOpacity,
-                      end: 1.0,
-                    ).animate(curve),
-                    child: anchor.startSize != null
-                        ? _unfolding(
-                            shown,
-                            anchor.startSize!,
-                            anchor,
-                            screen,
-                            curve,
-                          )
-                        : reduceMotion
-                        ? _card(shown, width, screen, anchor.room)
-                        : ScaleTransition(
-                            alignment: anchor.corner,
-                            scale: Tween(
-                              begin: anchor.startScale,
-                              end: 1.0,
-                            ).animate(curve),
-                            child: _card(shown, width, screen, anchor.room),
-                          ),
+        // Tooltips in the card open in an overlay of its own: one in the
+        // page's overlay would sit outside the follower, whose place is
+        // only known once painted, and fails its layout (a red frame in
+        // debug builds while pointing at a row).
+        child: Overlay.wrap(
+          clipBehavior: Clip.none,
+          alwaysSizeToContent: true,
+          child: TapRegion(
+            onTapOutside: (_) => widget.onDismiss(),
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape):
+                    widget.onDismiss,
+              },
+              child: Focus(
+                autofocus: true,
+                // While it goes away, nothing in it reacts to the mouse (a
+                // tooltip would open in a card that is gone).
+                child: IgnorePointer(
+                  ignoring: _closing,
+                  child: TooltipVisibility(
+                    visible: !_closing,
+                    child: FadeTransition(
+                      opacity: Tween(
+                        // Closing fades it out completely.
+                        begin: _closing ? 0.0 : anchor.startOpacity,
+                        end: 1.0,
+                      ).animate(curve),
+                      child: anchor.startSize != null
+                          ? _unfolding(
+                              shown,
+                              anchor.startSize!,
+                              anchor,
+                              screen,
+                              curve,
+                            )
+                          : reduceMotion
+                          ? _card(shown, width, screen, anchor.room)
+                          : ScaleTransition(
+                              alignment: anchor.corner,
+                              scale: Tween(
+                                begin: anchor.startScale,
+                                end: 1.0,
+                              ).animate(curve),
+                              child: _card(shown, width, screen, anchor.room),
+                            ),
+                    ),
                   ),
                 ),
               ),

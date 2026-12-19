@@ -265,4 +265,54 @@ void main() {
       expect(perRedraw, lessThan(200));
     });
   });
+
+  test('what no process accounts for compares the total over the same '
+      'span as the process lists', () {
+    final stack = AppStack(
+      timestampsMs: Int64List.fromList([1000, 2000]),
+      keys: const ['a'],
+      names: const ['a'],
+      values: [
+        Float64List.fromList([10, 20]),
+      ],
+      other: Float64List.fromList([0, 2]),
+    );
+    final spans = <(int, int)>[];
+    final withRest = stack.withUnattributed((from, to) {
+      spans.add((from, to));
+      // The total averaged over the span: more than the processes in the
+      // first, less in the second (never below zero).
+      return to == 1000 ? 25 : 15;
+    });
+    expect(spans, [(0, 1000), (1000, 2000)]);
+    expect(withRest.unattributed, [15, 0]);
+  });
+
+  test('scaled to a finer total, the stack meets it at every moment and '
+      'runs on past the newest list with its shares', () {
+    final stack = AppStack(
+      timestampsMs: Int64List.fromList([1000, 2000]),
+      keys: const ['a'],
+      names: const ['a'],
+      values: [
+        Float64List.fromList([30, 10]),
+      ],
+      other: Float64List.fromList([10, 30]),
+    ).withUnattributed((_, _) => null);
+    final scaled = stack.scaledTo(
+      Int64List.fromList([500, 1500, 2000, 2300, 2600]),
+      [20, 80, 40, 60, 100],
+    );
+    expect(scaled.timestampsMs, [500, 1500, 2000, 2300, 2600]);
+    for (var k = 0; k < 5; k++) {
+      final sum =
+          scaled.values[0][k] + scaled.other[k] + scaled.unattributed![k];
+      expect(sum, closeTo([20, 80, 40, 60, 100][k], 1e-9));
+    }
+    // 500: the first list's shares (3 : 1); 1500: the second's (1 : 3).
+    expect(scaled.values[0][0], closeTo(15, 1e-9));
+    expect(scaled.values[0][1], closeTo(20, 1e-9));
+    // Past the newest list: its shares, scaled to the line.
+    expect(scaled.values[0][4], closeTo(25, 1e-9));
+  });
 }

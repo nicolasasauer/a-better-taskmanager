@@ -13,7 +13,7 @@ import 'chart_colors.dart';
 import 'design.dart';
 import 'hold_status.dart';
 import 'live_area_chart.dart';
-import 'dashboard_page.dart' show chartRangeLabel;
+import 'dashboard_page.dart' show chartRangeLabel, minZoomSpan;
 import 'live_panel.dart' show livePanelSpan;
 import 'process_colors.dart';
 import 'shown_listenable_builder.dart';
@@ -163,6 +163,8 @@ List<(String, ChartLine)> compareLines(
         controller.processHistory.seriesOfApp(app, metric, gaps: true),
         ProcessColors.of(context, app),
         dash: _dashes[i % _dashes.length],
+        // Filled lightly, as the overview's charts.
+        fill: true,
       ),
     ),
 ];
@@ -629,6 +631,72 @@ class _CompareViewState extends State<_CompareView> {
   /// The right edge held while the mouse is on a chart; `null` is live.
   int? _heldMs;
 
+  /// The span zoomed into with Ctrl + wheel or a drag; `null` is [_span].
+  Duration? _zoom;
+
+  /// The right edge moved to with the wheel; `null` follows now.
+  int? _endMs;
+
+  Duration get _shown => _zoom ?? _span;
+
+  /// As in the overview's charts: zooms to [fromMs]..[toMs], at least
+  /// [minZoomSpan], at most the span chosen.
+  void _zoomTo(int fromMs, int toMs) {
+    final newest = controller.latest?.timestampMs;
+    if (newest == null) return;
+    final full = _span.inMilliseconds;
+    final mid = fromMs + (toMs - fromMs) ~/ 2;
+    final span = (toMs - fromMs).clamp(minZoomSpan.inMilliseconds, full);
+    setState(() {
+      _zoom = span >= full ? null : Duration(milliseconds: span);
+      final end = math.min(newest, mid + span ~/ 2);
+      _endMs = end >= newest ? null : end;
+    });
+  }
+
+  /// Ctrl + wheel: zooms by [factor] around [anchorMs]; zoomed fully out is
+  /// the span chosen, live again.
+  void _zoomAt(int anchorMs, double factor) {
+    final newest = controller.latest?.timestampMs;
+    if (newest == null) return;
+    final end = _endMs ?? _heldMs ?? newest;
+    final from = end - _shown.inMilliseconds;
+    final newFrom = anchorMs - ((anchorMs - from) * factor).round();
+    final newTo = anchorMs + ((end - anchorMs) * factor).round();
+    if (newTo - newFrom >= _span.inMilliseconds) {
+      if (_zoom != null || _endMs != null) {
+        setState(() {
+          _zoom = null;
+          _endMs = null;
+        });
+      }
+      return;
+    }
+    _zoomTo(newFrom, newTo);
+  }
+
+  /// The wheel: moves the time axis by [deltaMs]; at now it follows now
+  /// again. Returns whether it moved.
+  bool _panBy(int deltaMs) {
+    final newest = controller.latest?.timestampMs;
+    final samples = controller.samples;
+    if (newest == null || deltaMs == 0 || samples.isEmpty) return false;
+    final span = _shown.inMilliseconds;
+    final first = math.min(samples.first.timestampMs + span, newest);
+    final end = (_endMs ?? _heldMs ?? newest).clamp(first, newest);
+    final to = (end + deltaMs).clamp(first, newest);
+    if (to == end) return false;
+    setState(() {
+      if (to == newest) {
+        _endMs = null;
+        if (_heldMs != null) _heldMs = newest;
+      } else {
+        _endMs = to;
+      }
+    });
+    return true;
+  }
+
   final _keys = {for (final m in ProcessMetric.values) m: GlobalKey()};
 
   MonitorController get controller => widget.controller;
@@ -697,7 +765,8 @@ class _CompareViewState extends State<_CompareView> {
     final clock = DateFormat.Hms(locale);
     String time(int ms) =>
         clock.format(DateTime.fromMillisecondsSinceEpoch(ms));
-    final held = _heldMs != null;
+    final heldAt = _endMs ?? _heldMs;
+    final held = heldAt != null;
     // The apps, the span and the status stay in view; the charts scroll.
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.md),
@@ -729,7 +798,11 @@ class _CompareViewState extends State<_CompareView> {
                     ToggleOption(s, chartRangeLabel(l10n, s)),
                 ],
                 selected: _span,
-                onChanged: (s) => setState(() => _span = s),
+                onChanged: (s) => setState(() {
+                  _span = s;
+                  _zoom = null;
+                  _endMs = null;
+                }),
               ),
               const SizedBox(width: Space.md),
               // One status line whose text changes: nothing moves.
@@ -737,7 +810,7 @@ class _CompareViewState extends State<_CompareView> {
                 child: HoldStatus(
                   key: const Key('compare-status'),
                   held: held,
-                  heldText: held ? l10n.compareHeldAt(time(_heldMs!)) : '',
+                  heldText: held ? l10n.compareHeldAt(time(heldAt)) : '',
                   liveText: l10n.liveStatus,
                 ),
               ),
@@ -751,12 +824,9 @@ class _CompareViewState extends State<_CompareView> {
       children: [
         header,
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
-            children: [
-              if (apps.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Space.xl),
+          child: apps.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(Space.xl),
                   child: Text(
                     l10n.compareDialogEmpty,
                     key: const Key('compare-dialog-empty'),
@@ -766,15 +836,57 @@ class _CompareViewState extends State<_CompareView> {
                     ),
                   ),
                 )
-              else
-                for (final metric in compareMetrics(controller))
-                  _largeChart(context, metric, apps, newest, time),
-            ],
-          ),
+              // All charts on one screen: they share the dialog's height,
+              // two side by side where it is wide. Only where they would
+              // get too small does the list scroll.
+              : LayoutBuilder(
+                  builder: (context, box) {
+                    final metrics = compareMetrics(controller);
+                    const gap = Space.lg;
+                    final width = box.maxWidth - 2 * Space.lg;
+                    final columns = width >= 820 && metrics.length > 2 ? 2 : 1;
+                    final rows = (metrics.length / columns).ceil();
+                    final cellWidth = (width - gap * (columns - 1)) / columns;
+                    final chartHeight =
+                        ((box.maxHeight - Space.lg) / rows - _titleHeight - gap)
+                            .clamp(_minChartHeight, 320.0);
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.lg,
+                        0,
+                        Space.lg,
+                        Space.lg,
+                      ),
+                      child: Wrap(
+                        spacing: gap,
+                        children: [
+                          for (final metric in metrics)
+                            SizedBox(
+                              width: cellWidth,
+                              child: _largeChart(
+                                context,
+                                metric,
+                                apps,
+                                newest,
+                                time,
+                                chartHeight,
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
         ),
       ],
     );
   }
+
+  /// A chart's title above it, with its gap.
+  static const _titleHeight = 26.0;
+
+  /// Below this the charts are too flat to read: the list scrolls instead.
+  static const _minChartHeight = 110.0;
 
   Widget _largeChart(
     BuildContext context,
@@ -782,6 +894,7 @@ class _CompareViewState extends State<_CompareView> {
     List<String> apps,
     int newest,
     String Function(int) time,
+    double height,
   ) {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
@@ -804,15 +917,23 @@ class _CompareViewState extends State<_CompareView> {
           ),
           const SizedBox(height: Space.xs),
           SizedBox(
-            height: 200,
+            height: height,
             child: LiveAreaChart(
               key: Key('compare-large-${metric.name}'),
               points: base,
               lines: [for (final (_, l) in lines) l],
-              window: _span,
-              endMs: _heldMs ?? newest,
+              window: _shown,
+              endMs: _endMs ?? _heldMs ?? newest,
               // While held, the right edge is no longer "now".
-              endLabel: _heldMs == null ? null : time(_heldMs!),
+              endLabel: switch (_endMs ?? _heldMs) {
+                final end? => time(end),
+                null => null,
+              },
+              // As the overview's charts: Ctrl + wheel or a drag zooms,
+              // the wheel moves the time axis.
+              onZoom: _zoomTo,
+              onZoomAt: _zoomAt,
+              onPan: _panBy,
               color: lines.first.$2.color,
               autoScale: true,
               ceiling: compareCeiling(metric),

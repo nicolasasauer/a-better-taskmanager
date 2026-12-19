@@ -161,6 +161,8 @@ void main() {
   testWidgets('a stored span mirrors each adapter: download up, upload down', (
     tester,
   ) async {
+    // Download above the zero line: the other way round than by default.
+    settings.networkUploadAbove = false;
     HistoryDeviceSeries adapter(int kind, double avg, double max) =>
         HistoryDeviceSeries(
           kind: kind,
@@ -262,8 +264,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final stack = cpuChart(tester).stack!;
-    expect(stack.apps, ['cl.exe', 'explorer.exe', 'a', null]);
-    expect(stack.tops.last.first, 7.75);
+    // "Other", then what no process accounts for, on top.
+    expect(stack.apps, ['cl.exe', 'explorer.exe', 'a', null, null]);
+    expect(stack.processTops.first, 7.75);
+    // Up to the total line: the minute's average CPU.
+    expect(stack.tops.last.first, 10.0);
     expect(stack.timestampsMs, hasLength(60));
     // The history keeps the busiest processes only: "Other" says so.
     final other = find.descendant(

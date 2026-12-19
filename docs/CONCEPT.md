@@ -176,8 +176,10 @@ drill-down of section 2.2.1.
   the view paused. Touch is not affected.
 - Dark/light theme with a sun/moon toggle in the app bar (circular reveal from the button; follows the
   system until switched; Settings → Appearance goes back to following the system), consistent colours: every app keeps its colour across all charts.
-- **Charts you can explore:** drag across a chart (or Ctrl + mouse wheel) to zoom in; hovering an event
-  marker explains it; every stat tile leads to its chart.
+- **Charts you can explore:** drag across a chart (or Ctrl + mouse wheel) to zoom in; the mouse wheel alone
+  moves the time axis back and forth (pausing the charts; back at now they are live again). One turn of the
+  wheel stays with what it started on, as in a browser: a page scroll that slides a chart under the pointer
+  keeps scrolling the page. Hovering an event marker explains it; every stat tile leads to its chart.
 - **Live panel:** small sparklines of CPU, memory, disk, network and GPU stay pinned beside every page.
 - **Program icons** in the process list (Windows: from the executable; Linux: from the desktop entry).
 - Export (CSV/JSON) and sharing a snapshot.
@@ -548,7 +550,7 @@ Done:
   (CPU, memory, disk, GPU) over the last minute. A click opens them large (1, 5 or 15 minutes, values of all
   apps in the tooltip); every chart holds still while the mouse is on it. Up to six apps, remembered.
 - **Per-core charts zoom** like the others: drag across a core's chart (the span shows in all of them) or
-  Ctrl + mouse wheel.
+  Ctrl + mouse wheel; the mouse wheel alone moves them along time.
 - **OS-specific notes** name the system they run on (Windows, macOS, Linux) instead of always Windows.
 - **Comfort:** dark/light toggle (or follow the system), explorable charts (zoom, event hover), live panel, program icons, settings
   that survive a restart, layouts from phone to wide screen.

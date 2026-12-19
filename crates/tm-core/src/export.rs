@@ -215,7 +215,7 @@ pub const PROCESS_HISTORY_COLUMNS: &[Column] = &[
     col("pid", "Process ID"),
     col("name", "Process name"),
     col("cpu_percent", "Share of the whole machine's CPU capacity, 0-100"),
-    col("memory_bytes", "Memory in RAM, in bytes"),
+    col("memory_bytes", "Memory in RAM, in bytes (Windows: private working set)"),
     col("disk_bytes_per_sec", "Bytes read + written per second"),
     col("gpu_percent", "GPU usage, 0-100; empty where not reported"),
     col("not_in_ram_bytes", "Memory not in RAM, in bytes; empty if unknown"),

@@ -502,8 +502,8 @@ void main() {
     // It opens from the tooltip's corner on the same side.
     expect(popover.right, closeTo(tooltip.right, 1));
     expect(popover.top, closeTo(tooltip.top, 1));
-    // The tooltip stays exactly where it was; what it listed takes its
-    // resource's place in the grid below, with the click hint above it.
+    // The tooltip stays exactly where it was, with what it listed at the
+    // same place: one cell of the grid, at its corner.
     final pinned = tester.getRect(find.byKey(const Key('pinned-tooltip')));
     expect(pinned.topLeft, offsetMoreOrLessEquals(tooltip.topLeft));
     expect(pinned.width, tooltip.width);
@@ -514,34 +514,37 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(busyIn(const Key('pinned-tooltip')), findsNothing);
-    final memory = tester.getRect(
-      find.byKey(const Key('pinned-section-memory')),
-    );
-    expect(busyIn(const Key('pinned-section-memory')), findsOneWidget);
-    // Not far from where it was.
     expect(
-      (tester.getRect(busyIn(const Key('pinned-section-memory'))).top -
-              busy.top)
-          .abs(),
-      lessThan(80),
+      tester.getRect(busyIn(const Key('pinned-tooltip'))).topLeft,
+      offsetMoreOrLessEquals(busy.topLeft),
     );
-    // A fixed grid: CPU beside memory, disk beneath CPU, whichever chart
-    // was clicked; the tooltip above the grid.
+    // Memory, the clicked resource, is the tooltip's cell: top right, in
+    // its own place. CPU stays beside it, disk beneath CPU.
+    expect(find.byKey(const Key('pinned-section-memory')), findsNothing);
     final cpu = tester.getRect(find.byKey(const Key('pinned-section-cpu')));
     final disk = tester.getRect(find.byKey(const Key('pinned-section-disk')));
-    expect(cpu.right, lessThanOrEqualTo(memory.left + 1));
-    expect(cpu.top, closeTo(memory.top, 1));
+    expect(cpu.right, lessThanOrEqualTo(pinned.left + 1));
+    expect(cpu.top, closeTo(pinned.top, 1));
     expect(disk.left, closeTo(cpu.left, 1));
     expect(disk.top, greaterThanOrEqualTo(cpu.bottom - 1));
-    expect(cpu.top, greaterThanOrEqualTo(pinned.bottom - 1));
+    expect(disk.top, greaterThanOrEqualTo(pinned.bottom - 1));
 
     // Pointing at a row offers to highlight it; a click opens its details.
-    await mouse.moveTo(
-      tester.getCenter(busyIn(const Key('pinned-section-memory'))),
-    );
+    await mouse.moveTo(tester.getCenter(busyIn(const Key('pinned-tooltip'))));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pinned-focus-busy')), findsWidgets);
+    // ... and highlights its area in the charts.
+    expect(controller.hoveredApp.value, 'busy');
+    expect(tester.takeException(), isNull);
+    // Its button's tooltip opens inside the floating card without
+    // failing the card's layout.
+    await mouse.moveTo(
+      tester.getCenter(find.byKey(const Key('pinned-focus-busy')).first),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Highlight in all charts'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     Future<void> click(Finder finder) async {
       final at = tester.getCenter(finder);
       await mouse.moveTo(at);
@@ -552,7 +555,7 @@ void main() {
 
     await click(find.byKey(const Key('pinned-focus-busy')).first);
     expect(controller.focusedApp.value, 'busy');
-    await click(busyIn(const Key('pinned-section-memory')));
+    await click(busyIn(const Key('pinned-tooltip')));
     final sheet = find.byType(ProcessDetailsSheet);
     expect(sheet, findsOneWidget);
     Navigator.of(tester.element(sheet)).pop();
@@ -944,10 +947,21 @@ void main() {
     );
     final cpu = chartOf('chart-cpu').stack!;
     // The five busiest at their own, the busiest at the bottom, the rest as
-    // "Other" on top.
-    expect(cpu.apps, ['compiler', 'tool5', 'tool4', 'tool3', 'tool2', null]);
-    expect(cpu.tops.first.last, 45);
-    expect(cpu.tops.last.last, closeTo(45 + 6 + 5 + 4 + 3 + 2 + 1, 1e-9));
+    // "Other" on top, and above it what no process accounts for.
+    expect(cpu.apps, [
+      'compiler',
+      'tool5',
+      'tool4',
+      'tool3',
+      'tool2',
+      null,
+      null,
+    ]);
+    expect(cpu.hasUnattributed, isTrue);
+    // Scaled to the total line (60 %), each app keeping its share of the
+    // processes (66 % in all, read a moment apart).
+    expect(cpu.tops.last.last, closeTo(60, 1e-9));
+    expect(cpu.tops.first.last, closeTo(45 / 66 * 60, 1e-9));
     // Memory in percent of the RAM: 5 of 16 GiB.
     final memory = chartOf('chart-memory').stack!;
     expect(memory.apps.first, 'compiler');
@@ -1004,6 +1018,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.hoveredApp.value, 'tool3');
     expect(chartOf('chart-cpu').stack!.highlightedLayer, 3);
+
+    // A click keeps it marked, in every chart, after the mouse left;
+    // several can be marked, "Other" too; a second click lets go.
+    Future<void> clickLegend(String key) async {
+      final entry = find.descendant(
+        of: find.byKey(const Key('chart-cpu')),
+        matching: find.byKey(Key('legend-entry-$key')),
+      );
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      final at = tester.getCenter(entry);
+      await mouse.moveTo(at);
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pumpAndSettle();
+    }
+
+    await clickLegend('tool3');
+    await clickLegend('compiler');
+    await clickLegend(otherAppsKey);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(controller.hoveredApp.value, isNull);
+    expect(controller.markedApps.value, ['tool3', 'compiler', otherAppsKey]);
+    final cpuStack = chartOf('chart-cpu').stack!;
+    expect(cpuStack.highlightedLayers, {0, 3, cpuStack.otherLayer});
+    expect(chartOf('chart-memory').stack!.highlightedLayers, contains(0));
+    await clickLegend('tool3');
+    expect(controller.markedApps.value, ['compiler', otherAppsKey]);
   });
 
   testWidgets('a stacked chart keeps its apps in place as time goes on', (
@@ -1101,11 +1144,10 @@ void main() {
     await mouse.down(Offset(rect.right - 40, rect.center.dy));
     await mouse.up();
     await tester.pumpAndSettle();
-    // The tooltip's list, now in the disk's place in the grid, with that
-    // row.
+    // The tooltip keeps its list, with that row.
     expect(
       find.descendant(
-        of: find.byKey(const Key('pinned-section-disk')),
+        of: find.byKey(const Key('pinned-tooltip')),
         matching: find.byKey(const Key('chart-tooltip-unattributed')),
       ),
       findsOneWidget,
@@ -1491,6 +1533,8 @@ void main() {
 
   testWidgets('shows network and drive activity', (tester) async {
     final settings = AppSettings.inMemory();
+    // Download above the zero line, then flipped to the default.
+    settings.networkUploadAbove = false;
     await tester.pumpWidget(shell(settings: settings));
     stream.add(
       sample(
@@ -1724,6 +1768,8 @@ void main() {
   testWidgets('the network chart stacks each app\'s download and upload '
       'and adds up the span', (tester) async {
     final settings = AppSettings.inMemory();
+    // Download above the zero line: the other way round than by default.
+    settings.networkUploadAbove = false;
     await tester.pumpWidget(shell(settings: settings));
     for (var t = 1000; t <= 5000; t += 1000) {
       stream.add(
@@ -1912,7 +1958,7 @@ void main() {
         reason: 'the page did not scroll',
       );
 
-      // Zooming out past the whole range leaves the zoom, still paused.
+      // Zooming out past the whole range shows the span chosen, live.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       for (var i = 0; i < 3; i++) {
         await tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
@@ -1921,12 +1967,125 @@ void main() {
       await tester.pumpAndSettle();
       chart = cpuChart(tester);
       expect(chart.window, const Duration(minutes: 1));
-      expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+      expect(find.byKey(const Key('paused-banner')), findsNothing);
+      expect(find.byKey(const Key('zoom-banner')), findsNothing);
 
       // A wheel without Ctrl doesn't zoom.
       await tester.sendEventToBinding(mouse.scroll(const Offset(0, -50)));
       await tester.pumpAndSettle();
       expect(cpuChart(tester).window, const Duration(minutes: 1));
+    });
+
+    testWidgets('the mouse wheel moves the time axis, without scrolling '
+        'the page; back at now the charts are live again', (tester) async {
+      await tester.pumpWidget(shell());
+      for (var t = 0; t <= 180000; t += 500) {
+        stream.add(sample(t: t));
+      }
+      await tester.pumpAndSettle();
+      double page() => tester.state<ScrollableState>(_page).position.pixels;
+      final scrolled = page();
+      final at = tester.getCenter(find.byType(LiveAreaChart).first);
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(mouse.hover(at));
+      await tester.pump();
+      expect(find.byKey(const Key('held-banner')), findsOneWidget);
+
+      // Wheel up: back in time, by as much as a page would scroll.
+      for (var i = 0; i < 4; i++) {
+        await tester.sendEventToBinding(
+          mouse.scroll(
+            const Offset(0, -100),
+            timeStamp: Duration(milliseconds: 100 * i),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      var chart = cpuChart(tester);
+      final plot = tester.getRect(find.byType(LiveAreaChart).first).width - 80;
+      expect(
+        180000 - chart.endMs!,
+        closeTo(400 / plot * 60000, 50),
+        reason: '400 px of wheel over a ${plot.round()} px wide minute',
+      );
+      expect(chart.window, const Duration(minutes: 1), reason: 'no zoom');
+      expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+      expect(page(), scrolled, reason: 'the page did not scroll');
+
+      // Not before the oldest sample in memory.
+      for (var i = 0; i < 40; i++) {
+        await tester.sendEventToBinding(
+          mouse.scroll(
+            const Offset(0, -400),
+            timeStamp: Duration(milliseconds: 1000 + 50 * i),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(cpuChart(tester).endMs, 60000);
+      expect(page(), scrolled, reason: 'the turn stays with the chart');
+
+      // A sideways scroll (tilt wheel, Shift + wheel) moves the same way:
+      // forward, up to now, where the charts are live again.
+      for (var i = 0; i < 40; i++) {
+        await tester.sendEventToBinding(
+          mouse.scroll(
+            const Offset(400, 0),
+            timeStamp: Duration(milliseconds: 5000 + 50 * i),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      chart = cpuChart(tester);
+      expect(chart.endMs, 180000);
+      expect(find.byKey(const Key('paused-banner')), findsNothing);
+      expect(find.byKey(const Key('held-banner')), findsOneWidget);
+      expect(page(), scrolled);
+    });
+
+    testWidgets('a turn of the wheel that scrolls the page keeps scrolling '
+        'it over a chart; one on a live chart going forward scrolls the '
+        'page', (tester) async {
+      // Short, so the page has something to scroll.
+      tester.view.physicalSize = const Size(1200, 700);
+      await tester.pumpWidget(shell());
+      for (var t = 0; t <= 180000; t += 500) {
+        stream.add(sample(t: t));
+      }
+      await tester.pumpAndSettle();
+      double page() => tester.state<ScrollableState>(_page).position.pixels;
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      final chart = tester.getCenter(find.byType(LiveAreaChart).first);
+
+      // Down on a live chart: nothing later than now, so the page scrolls.
+      await tester.sendEventToBinding(mouse.hover(chart));
+      await tester.sendEventToBinding(
+        mouse.scroll(const Offset(0, 60), timeStamp: Duration.zero),
+      );
+      await tester.pumpAndSettle();
+      expect(page(), greaterThan(0));
+      // Up again within the same turn: still the page.
+      final before = page();
+      await tester.sendEventToBinding(
+        mouse.scroll(
+          const Offset(0, -30),
+          timeStamp: const Duration(milliseconds: 100),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(page(), before - 30);
+      expect(find.byKey(const Key('paused-banner')), findsNothing);
+
+      // A new turn up, after a pause: the chart goes back in time.
+      await tester.sendEventToBinding(
+        mouse.scroll(
+          const Offset(0, -30),
+          timeStamp: const Duration(seconds: 2),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(page(), before - 30);
+      expect(find.byKey(const Key('paused-banner')), findsOneWidget);
     });
 
     testWidgets('dragging across a per-core chart zooms in, and '
@@ -1961,6 +2120,18 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
       expect(cores().window.inSeconds, 25, reason: '1.25 × 20 s');
+
+      // The wheel alone moves it back in time.
+      final end = cores().endMs;
+      await tester.sendEventToBinding(
+        mouse.scroll(
+          const Offset(0, -50),
+          timeStamp: const Duration(seconds: 5),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(cores().endMs, lessThan(end));
+      expect(cores().window.inSeconds, 25);
     });
 
     testWidgets('hovering an event marker explains the event', (tester) async {
@@ -2162,7 +2333,8 @@ void main() {
         greaterThan(tester.getRect(cpu).bottom),
       );
       final a = tester.getRect(find.byKey(const Key('stat-cpu')));
-      final b = tester.getRect(find.byKey(const Key('stat-memory')));
+      // CPU and GPU first, side by side.
+      final b = tester.getRect(find.byKey(const Key('stat-gpu')));
       expect(a.top, b.top, reason: 'two tiles per row');
       expect(a.width, b.width);
     });

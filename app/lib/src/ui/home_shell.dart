@@ -145,6 +145,10 @@ class _HomeShellState extends State<HomeShell> {
   /// Whether the window shows the mini view.
   bool _mini = false;
 
+  /// Whether the mini window is unfolding into the full one: the full view
+  /// shows already, at its full size, cut off by the growing window.
+  bool _unfolding = false;
+
   /// The size of the full view, kept for its pages while the window is
   /// small, so that they keep their layout and state.
   Size? _fullSize;
@@ -164,8 +168,9 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _exitMini() async {
-    if (!_mini) return;
+    if (!_mini || _unfolding) return;
     final mode = widget.windowMode;
+    setState(() => _unfolding = true);
     try {
       final at = await mode?.exitMini();
       if (at != null) _settings.miniWindowPosition = at;
@@ -173,7 +178,10 @@ class _HomeShellState extends State<HomeShell> {
       debugPrint('The full view could not be restored: $e');
     }
     if (!mounted) return;
-    setState(() => _mini = false);
+    setState(() {
+      _mini = false;
+      _unfolding = false;
+    });
     _rootFocus.requestFocus();
   }
 
@@ -688,7 +696,7 @@ class _HomeShellState extends State<HomeShell> {
             // size, so that its pages keep their state (a scrolled list, a
             // running analysis); it is neither drawn nor animated meanwhile.
             Offstage(
-              offstage: _mini,
+              offstage: _mini && !_unfolding,
               child: TickerMode(
                 enabled: !_mini,
                 child: ExcludeFocus(
@@ -704,16 +712,17 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
             ),
-            if (_mini)
+            if (_mini && !_unfolding)
               Positioned.fill(
                 child: MiniOverview(
                   controller: widget.controller,
                   onExit: _exitMini,
                   onDrag: () => widget.windowMode?.startDrag(),
                   onOpen: (chart) async {
+                    // The overview unfolds, then shows the chart.
+                    _go(0);
                     await _exitMini();
                     if (!mounted) return;
-                    _go(0);
                     _dashboard.currentState?.showChart(chart);
                   },
                 ),

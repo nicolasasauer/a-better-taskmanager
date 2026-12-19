@@ -23,6 +23,9 @@ class FakeWindowMode implements WindowMode {
   Offset? openedAt;
   Size? _full;
 
+  /// Holds back the end of [exitMini], like the window unfolding.
+  Completer<void>? unfolding;
+
   @override
   Future<bool> enterMini(Size size, {Offset? position}) async {
     calls.add('enter');
@@ -36,6 +39,7 @@ class FakeWindowMode implements WindowMode {
   @override
   Future<Offset?> exitMini() async {
     calls.add('exit');
+    await unfolding?.future;
     if (_full case final full?) view.physicalSize = full;
     return const Offset(1500, 30);
   }
@@ -220,6 +224,23 @@ void main() {
     expect(chart.top, lessThan(800), reason: '$chart');
     // The overview is shown, not the process list it started on.
     expect(page(), 0);
+  });
+
+  testWidgets('the full view shows while the window unfolds', (tester) async {
+    final mode = await show(tester);
+    await tester.tap(find.byKey(const Key('mini-view-enter')));
+    await tester.pumpAndSettle();
+    mode.unfolding = Completer();
+    await tester.tap(find.byKey(const Key('mini-view-exit')));
+    await tester.pump();
+    // The growing window shows the full view at its full size, not the
+    // mini view stretched.
+    expect(find.byKey(const Key('mini-view')), findsNothing);
+    expect(find.byKey(const Key('mini-view-enter')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    mode.unfolding!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mini-view-enter')).hitTestable(), findsOne);
   });
 
   testWidgets('a window that cannot change keeps the full view', (

@@ -20,13 +20,19 @@ class WindowMode {
   WindowMode(const WindowMode&) = delete;
   WindowMode& operator=(const WindowMode&) = delete;
 
+  // Handles the top-level window's messages that belong to the mini view
+  // (the unfolding animation); returns whether it did.
+  bool HandleMessage(UINT message, WPARAM wparam);
+
  private:
   void Handle(const flutter::MethodCall<flutter::EncodableValue>& call,
               std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                   result);
 
   bool EnterMini(double width, double height, std::optional<POINT> at);
-  std::optional<POINT> ExitMini();
+  void ExitMini(
+      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+  void FinishExit();
   void StartDrag();
 
   HWND window_;
@@ -37,6 +43,13 @@ class WindowMode {
   // The full window's style and placement, to restore them.
   LONG_PTR style_ = 0;
   WINDOWPLACEMENT placement_ = {sizeof(WINDOWPLACEMENT)};
+
+  // While the mini window unfolds: from and to where, since when, and the
+  // answer to give once it is done.
+  RECT exit_from_ = {};
+  RECT exit_to_ = {};
+  ULONGLONG exit_started_ = 0;
+  std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> exit_result_;
 };
 
 #endif  // RUNNER_WINDOW_MODE_H_

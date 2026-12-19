@@ -4,6 +4,7 @@
 #include <flutter/standard_method_codec.h>
 #include <flutter_windows.h>
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -17,6 +18,10 @@ constexpr DWORD kCornersRoundSmall = 3;  // DWMWCP_ROUNDSMALL
 
 // Gap between the mini window and the screen's edges, in logical pixels.
 constexpr double kMargin = 16;
+
+// The timer and length of the mini window unfolding into the full one.
+constexpr UINT_PTR kUnfoldTimer = 0x6754;
+constexpr double kUnfoldMs = 220;
 
 std::optional<double> NumberArg(const flutter::EncodableMap& args,
                                 const char* key) {
@@ -73,17 +78,8 @@ void WindowMode::Handle(
     }
     result->Success(flutter::EncodableValue(EnterMini(*width, *height, at)));
   } else if (method == "exitMini") {
-    auto at = ExitMini();
-    if (!at) {
-      result->Success();
-      return;
-    }
-    result->Success(flutter::EncodableValue(flutter::EncodableMap{
-        {flutter::EncodableValue("x"),
-         flutter::EncodableValue(static_cast<double>(at->x))},
-        {flutter::EncodableValue("y"),
-         flutter::EncodableValue(static_cast<double>(at->y))},
-    }));
+    // Answered once the window has unfolded (FinishExit).
+    ExitMini(std::move(result));
   } else if (method == "startDrag") {
     // Answered first: the move below runs until the button is released.
     result->Success();
@@ -136,23 +132,81 @@ bool WindowMode::EnterMini(double width, double height,
   return true;
 }
 
-std::optional<POINT> WindowMode::ExitMini() {
-  if (!mini_) return std::nullopt;
-  RECT rect;
-  std::optional<POINT> at;
-  if (GetWindowRect(window_, &rect)) at = POINT{rect.left, rect.top};
+void WindowMode::ExitMini(
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  if (!mini_ || exit_result_) {
+    result->Success();
+    return;
+  }
+  exit_result_ = std::move(result);
+  RECT from;
+  GetWindowRect(window_, &from);
+  exit_from_ = from;
+
+  // Where the full window goes: its normal place, or the whole work area
+  // of its screen if it was maximised. The placement's normal position is
+  // in work-area coordinates, which differ from the screen's where the
+  // taskbar is at the top or on the left.
+  RECT to = placement_.rcNormalPosition;
+  HMONITOR monitor = MonitorFromRect(&to, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO info = {sizeof(MONITORINFO)};
+  if (GetMonitorInfo(monitor, &info)) {
+    if (placement_.showCmd == SW_SHOWMAXIMIZED) {
+      to = info.rcWork;
+    } else {
+      OffsetRect(&to, info.rcWork.left - info.rcMonitor.left,
+                 info.rcWork.top - info.rcMonitor.top);
+    }
+  }
+  exit_to_ = to;
 
   SetWindowLongPtr(window_, GWL_STYLE, style_);
   SetCorners(window_, kCornersDefault);
   SetWindowPos(window_, HWND_NOTOPMOST, 0, 0, 0, 0,
                SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED);
-  // Back where it was, maximised again if it was.
+  // The window unfolds out of the mini window into the full one.
+  exit_started_ = GetTickCount64();
+  SetTimer(window_, kUnfoldTimer, 10, nullptr);
+}
+
+bool WindowMode::HandleMessage(UINT message, WPARAM wparam) {
+  if (message != WM_TIMER || wparam != kUnfoldTimer) return false;
+  const double t = std::min(
+      1.0, static_cast<double>(GetTickCount64() - exit_started_) /
+               kUnfoldMs);
+  if (t >= 1.0) {
+    FinishExit();
+    return true;
+  }
+  // Eases out: fast at first, settling into place.
+  const double e = 1.0 - std::pow(1.0 - t, 3.0);
+  auto mix = [e](LONG a, LONG b) {
+    return static_cast<int>(std::lround(a + (b - a) * e));
+  };
+  const int left = mix(exit_from_.left, exit_to_.left);
+  const int top = mix(exit_from_.top, exit_to_.top);
+  const int right = mix(exit_from_.right, exit_to_.right);
+  const int bottom = mix(exit_from_.bottom, exit_to_.bottom);
+  SetWindowPos(window_, nullptr, left, top, right - left, bottom - top,
+               SWP_NOZORDER | SWP_NOACTIVATE);
+  return true;
+}
+
+void WindowMode::FinishExit() {
+  KillTimer(window_, kUnfoldTimer);
+  // Exactly where it was, maximised again if it was.
   if (placement_.showCmd == SW_SHOWMINIMIZED) {
     placement_.showCmd = SW_SHOWNORMAL;
   }
   SetWindowPlacement(window_, &placement_);
   mini_ = false;
-  return at;
+  auto result = std::move(exit_result_);
+  result->Success(flutter::EncodableValue(flutter::EncodableMap{
+      {flutter::EncodableValue("x"),
+       flutter::EncodableValue(static_cast<double>(exit_from_.left))},
+      {flutter::EncodableValue("y"),
+       flutter::EncodableValue(static_cast<double>(exit_from_.top))},
+  }));
 }
 
 void WindowMode::StartDrag() {

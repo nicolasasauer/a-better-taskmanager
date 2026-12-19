@@ -27,6 +27,8 @@ const _minShare = 0.04;
 /// don't count, so a small coloured logo on a grey tile gives the logo's
 /// colour. Shades of one area (anti-aliasing, a gradient) are counted
 /// together, so a four-colour logo gives its four colours, largest first.
+/// Very dark and very light colours (a tile behind the logo) come after
+/// the others.
 List<IconColor> iconAccents(Uint8List rgba, {int desired = 4}) {
   final counts = <int, int>{};
   for (var i = 0; i + 3 < rgba.length; i += 4) {
@@ -56,7 +58,14 @@ List<IconColor> iconAccents(Uint8List rgba, {int desired = 4}) {
     }
     if (!joined) areas.add((argb, cam, count));
   }
-  areas.sort((a, b) => b.$3.compareTo(a.$3));
+  // Near-black and near-white areas are mostly a tile or frame behind the
+  // logo (an app icon on a dark navy square): the logo's own colours come
+  // first, by share; those after them.
+  bool backdrop(Cam16 cam) => cam.j < 12 || cam.j > 90;
+  areas.sort((a, b) {
+    final byBackdrop = (backdrop(a.$2) ? 1 : 0) - (backdrop(b.$2) ? 1 : 0);
+    return byBackdrop != 0 ? byBackdrop : b.$3.compareTo(a.$3);
+  });
   return [
     for (final (argb, _, count) in areas.take(desired))
       if (count / total >= _minShare) IconColor(argb),

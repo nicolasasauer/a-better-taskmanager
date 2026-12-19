@@ -131,6 +131,13 @@ void main() {
       );
     });
 
+    test('a dark tile behind the logo comes after the logo', () {
+      final colours = iconAccents(
+        _icon((x, y) => x > 22 && y > 22 ? 0xFFE8502A : 0xFF121629),
+      );
+      expect(colours.map((c) => c.argb), [0xFFE8502A, 0xFF121629]);
+    });
+
     test('shades of one area count as one colour, the most frequent', () {
       final colours = iconAccents(
         _icon((x, y) => x == 0 ? 0xFF1F78D3 : 0xFF1E6FD9),
@@ -273,7 +280,7 @@ void main() {
       expect(
         AppColorSlots(
           slotCount: 10,
-          stored: '{"x": {"rgb": "blue", "v": 0}}',
+          stored: '{"x": {"rgb": "blue", "v": 0}, "_format": 3}',
         ).iconColorOf('x'),
         isNull,
       );

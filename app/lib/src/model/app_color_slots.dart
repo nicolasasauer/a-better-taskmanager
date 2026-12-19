@@ -126,7 +126,7 @@ class AppColorSlots {
 
   /// Marks stored colours as chosen apart from the colours on screen.
   static const _formatKey = '_format';
-  static const _format = 4;
+  static const _format = 5;
 
   /// The colours as text to store: a slot number, or the icon colour.
   String encode() => jsonEncode({

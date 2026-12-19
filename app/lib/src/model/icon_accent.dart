@@ -58,13 +58,16 @@ List<IconColor> iconAccents(Uint8List rgba, {int desired = 4}) {
     }
     if (!joined) areas.add((argb, cam, count));
   }
-  // Very dark and very light areas (tone below 25 or above 90) are mostly
+  // Very dark and very light areas (tone below 25 or above 90, or muted
+  // and below 40 or above 80) are mostly
   // a tile or frame behind the logo (GlassTask's bars on a dark navy
   // square): the logo's own colours come
   // first, by share; those after them.
   bool backdrop(int argb) {
-    final tone = Hct.fromInt(argb).tone;
-    return tone < 25 || tone > 90;
+    final hct = Hct.fromInt(argb);
+    if (hct.tone < 25 || hct.tone > 90) return true;
+    // A muted dark or light shade: the tile's gradient or glass edge.
+    return hct.chroma < 30 && (hct.tone < 40 || hct.tone > 80);
   }
 
   areas.sort((a, b) {

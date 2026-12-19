@@ -138,6 +138,19 @@ void main() {
       expect(colours.map((c) => c.argb), [0xFFE8502A, 0xFF121629]);
     });
 
+    test("a muted tile's lighter edge still comes after the logo", () {
+      final colours = iconAccents(
+        _icon(
+          (x, y) => x > 24 && y > 24
+              ? 0xFFE7A20B
+              : y < 12
+              ? 0xFF3C435F
+              : 0xFF121629,
+        ),
+      );
+      expect(colours.first, const IconColor(0xFFE7A20B));
+    });
+
     test('shades of one area count as one colour, the most frequent', () {
       final colours = iconAccents(
         _icon((x, y) => x == 0 ? 0xFF1F78D3 : 0xFF1E6FD9),
@@ -280,7 +293,7 @@ void main() {
       expect(
         AppColorSlots(
           slotCount: 10,
-          stored: '{"x": {"rgb": "blue", "v": 0}, "_format": 4}',
+          stored: '{"x": {"rgb": "blue", "v": 0}, "_format": 5}',
         ).iconColorOf('x'),
         isNull,
       );

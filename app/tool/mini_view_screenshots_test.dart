@@ -10,6 +10,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,6 +45,18 @@ void main() {
               await tester.tap(find.byKey(const Key('mini-view-enter')));
               await tester.pumpAndSettle();
               await _snap('$prefix-mini');
+              // The pointer over a resource: the row lights up.
+              final mouse = await tester.createGesture(
+                kind: PointerDeviceKind.mouse,
+              );
+              await mouse.addPointer(
+                location: tester.getCenter(
+                  find.byKey(const Key('mini-memory')),
+                ),
+              );
+              await tester.pumpAndSettle();
+              await _snap('$prefix-mini-hover');
+              await mouse.removePointer();
             }
             await stream.close();
             await tester.pumpWidget(const SizedBox());

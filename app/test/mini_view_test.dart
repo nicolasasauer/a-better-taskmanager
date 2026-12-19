@@ -175,7 +175,16 @@ void main() {
 
     await tester.tap(find.byKey(const Key('mini-view-enter')));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Zurück zur vollen Ansicht'), findsOneWidget);
+    // No hint text pops up over the mini view; screen readers still get
+    // the button's name.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('mini-view')),
+        matching: find.byType(Tooltip),
+      ),
+      findsNothing,
+    );
+    expect(find.bySemanticsLabel('Zurück zur vollen Ansicht'), findsOneWidget);
     await tester.tap(find.byKey(const Key('mini-view-exit')));
     await tester.pumpAndSettle();
     expect(mode.calls, ['enter', 'exit', 'enter', 'exit']);

@@ -3923,9 +3923,5 @@ class AppLocalizationsDe extends AppLocalizations {
   String get miniViewExit => 'Zurück zur vollen Ansicht';
 
   @override
-  String get miniViewHint =>
-      'Ziehen zum Verschieben. Ein Klick auf einen Wert öffnet sein Diagramm in der vollen Ansicht, ein Doppelklick auf den Titel die volle Ansicht.';
-
-  @override
   String get miniMemory => 'RAM';
 }

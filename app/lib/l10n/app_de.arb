@@ -960,6 +960,5 @@
   "unattributedMemoryHint": "Belegter Speicher, den die hier gelisteten Prozesse nicht erklären: {os, select, windows{der Kernel und Treiber, komprimierter Speicher, geschützte Systemprozesse, in die diese App nicht hineinsehen darf, geänderte Dateidaten, die noch nicht zurückgeschrieben sind, und Speicher, den sich mehrere Prozesse teilen (jeder Prozess zeigt nur seinen privaten Speicher)} macos{der Kernel, komprimierter und fest belegter Speicher und Systemprozesse, in die diese App nicht hineinsehen darf. Speicher, den sich mehrere Prozesse teilen, zählt bei jedem von ihnen, deshalb können die Prozesse zusammen auch mehr ergeben als die Gesamtbelegung} other{der Kernel, seine Puffer und Slabs und Prozesse anderer Benutzer, in die diese App nicht hineinsehen darf. Speicher, den sich mehrere Prozesse teilen, zählt bei jedem von ihnen, deshalb können die Prozesse zusammen auch mehr ergeben als die Gesamtbelegung}}.",
   "miniViewEnter": "Mini-Ansicht: ein kleines Fenster, das über anderen Apps bleibt",
   "miniViewExit": "Zurück zur vollen Ansicht",
-  "miniViewHint": "Ziehen zum Verschieben. Ein Klick auf einen Wert öffnet sein Diagramm in der vollen Ansicht, ein Doppelklick auf den Titel die volle Ansicht.",
   "miniMemory": "RAM"
 }

@@ -5860,12 +5860,6 @@ abstract class AppLocalizations {
   /// **'Back to the full view'**
   String get miniViewExit;
 
-  /// Tooltip of the mini view's body: how to move it and how to leave it.
-  ///
-  /// In en, this message translates to:
-  /// **'Drag to move it. Click a resource for its chart in the full view; double-click the title for the full view.'**
-  String get miniViewHint;
-
   /// Short label for memory in the small mini view window; screen readers read the full word.
   ///
   /// In en, this message translates to:

@@ -113,61 +113,58 @@ class _MiniOverviewState extends State<MiniOverview> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onPanStart: (_) => widget.onDrag(),
-                  child: Tooltip(
-                    message: l10n.miniViewHint,
-                    waitDuration: const Duration(seconds: 1),
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        Space.sm,
-                        Space.xxs,
-                        Space.sm + Space.xxs,
-                        Space.sm,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // A double-click on the title row: rows below
-                          // take single clicks, which a double-click there
-                          // would hold back.
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onDoubleTap: widget.onExit,
-                            child: Container(
-                              height: _buttonSize,
-                              padding: const EdgeInsetsDirectional.only(
-                                start: Space.xs,
-                              ),
-                              child: Row(
-                                children: [
-                                  Image.asset(
-                                    'assets/icon/app_icon.png',
-                                    width: 14,
-                                    height: 14,
-                                    filterQuality: FilterQuality.medium,
-                                    excludeFromSemantics: true,
-                                  ),
-                                  const SizedBox(width: Space.iconGap),
-                                  Expanded(
-                                    child: Text(
-                                      'GlassTask',
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(color: tokens.muted),
-                                      overflow: TextOverflow.ellipsis,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      Space.sm,
+                      Space.xxs,
+                      Space.sm + Space.xxs,
+                      Space.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // A double-click on the title row: rows below
+                        // take single clicks, which a double-click there
+                        // would hold back.
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onDoubleTap: widget.onExit,
+                          child: Container(
+                            height: _buttonSize,
+                            padding: const EdgeInsetsDirectional.only(
+                              start: Space.xs,
+                            ),
+                            child: Row(
+                              children: [
+                                Image.asset(
+                                  'assets/icon/app_icon.png',
+                                  width: 14,
+                                  height: 14,
+                                  filterQuality: FilterQuality.medium,
+                                  excludeFromSemantics: true,
+                                ),
+                                const SizedBox(width: Space.iconGap),
+                                Expanded(
+                                  child: Text(
+                                    'GlassTask',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: tokens.muted,
                                     ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  const SizedBox(width: _buttonSize),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: _buttonSize),
+                              ],
                             ),
                           ),
-                          Expanded(
-                            child: ListenableBuilder(
-                              listenable: widget.controller,
-                              builder: _rows,
-                            ),
+                        ),
+                        Expanded(
+                          child: ListenableBuilder(
+                            listenable: widget.controller,
+                            builder: _rows,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -178,9 +175,12 @@ class _MiniOverviewState extends State<MiniOverview> {
               end: Space.xxs,
               child: IconButton(
                 key: const Key('mini-view-exit'),
-                tooltip: l10n.miniViewExit,
                 onPressed: widget.onExit,
-                icon: const Icon(Icons.open_in_full, size: 15),
+                icon: Icon(
+                  Icons.open_in_full,
+                  size: 15,
+                  semanticLabel: l10n.miniViewExit,
+                ),
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints.tightFor(
                   width: _buttonSize,
@@ -305,8 +305,12 @@ class _MiniBar extends StatelessWidget {
       excludeSemantics: true,
       button: true,
       onTap: onTap,
+      // No hint text on hover (it got in the way): the row lights up in
+      // its resource's colour and the pointer becomes a hand.
       child: InkWell(
         onTap: onTap,
+        mouseCursor: SystemMouseCursors.click,
+        hoverColor: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(Radii.sm),
         child: Padding(
           padding: const EdgeInsets.symmetric(

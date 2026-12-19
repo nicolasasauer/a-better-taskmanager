@@ -3611,10 +3611,6 @@
     "description": "Tooltip of the header button that shrinks the app to a small, frameless window above all other windows."
   },
   "miniViewExit": "Back to the full view",
-  "miniViewHint": "Drag to move it. Click a resource for its chart in the full view; double-click the title for the full view.",
-  "@miniViewHint": {
-    "description": "Tooltip of the mini view's body: how to move it and how to leave it."
-  },
   "miniMemory": "RAM",
   "@miniMemory": {
     "description": "Short label for memory in the small mini view window; screen readers read the full word."

@@ -2101,8 +2101,9 @@ class ChartStack {
     final h = highlighted;
     if (h == null) return null;
     if (h == otherAppsKey) return otherLayer;
+    final key = h.toLowerCase();
     for (var i = 0; i < apps.length; i++) {
-      if (apps[i]?.toLowerCase() == h) return i;
+      if (apps[i]?.toLowerCase() == key) return i;
     }
     return null;
   }

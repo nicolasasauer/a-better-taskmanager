@@ -1488,38 +1488,48 @@ class DashboardPageState extends State<DashboardPage> {
 
     // A process in the pinned details: opens its details while it runs,
     // and highlights it in all charts.
-    final pinnedRows = _PinnedRows((name, pids, build, {dot}) {
-      final process =
-          [
-            for (final pid in pids)
-              if (running[pid] case final p? when sameApp(p.name, name)) p,
-          ].firstOrNull ??
-          // A stacked chart names apps only.
-          (pids.isEmpty
-              ? running.values.where((p) => sameApp(p.name, name)).firstOrNull
-              : null);
-      final open = widget.onOpenProcess;
-      final focusedApp = controller.focusedApp.value;
-      return _PinnedRow(
-        key: ValueKey('pinned-row-$name'),
-        name: name,
-        pid: process?.pid,
-        focused: focusedApp != null && sameApp(name, focusedApp),
-        onFocus: () => controller.toggleFocus(name),
-        // Pointing at a row highlights its area in the charts, as the
-        // legend does; a click still opens the process.
-        onHover: (inside) {
-          if (inside) {
-            hoverApp(name);
-          } else if (controller.hoveredApp.value == name) {
-            hoverApp(null);
-          }
-        },
-        onOpen: open == null || process == null ? null : () => open(process),
-        build: build,
-        dot: dot,
-      );
-    }, hint: l10n.pinnedHint);
+    final pinnedRows = _PinnedRows(
+      (name, pids, build, {dot}) {
+        final process =
+            [
+              for (final pid in pids)
+                if (running[pid] case final p? when sameApp(p.name, name)) p,
+            ].firstOrNull ??
+            // A stacked chart names apps only.
+            (pids.isEmpty
+                ? running.values.where((p) => sameApp(p.name, name)).firstOrNull
+                : null);
+        final open = widget.onOpenProcess;
+        final focusedApp = controller.focusedApp.value;
+        return _PinnedRow(
+          key: ValueKey('pinned-row-$name'),
+          name: name,
+          pid: process?.pid,
+          focused: focusedApp != null && sameApp(name, focusedApp),
+          onFocus: () => controller.toggleFocus(name),
+          // Pointing at a row highlights its area in the charts, as the
+          // legend does; a click still opens the process.
+          onHover: (inside) {
+            if (inside) {
+              hoverApp(name);
+            } else if (controller.hoveredApp.value == name) {
+              hoverApp(null);
+            }
+          },
+          onOpen: open == null || process == null ? null : () => open(process),
+          build: build,
+          dot: dot,
+        );
+      },
+      hint: l10n.pinnedHint,
+      hover: (key, inside) {
+        if (inside) {
+          hoverApp(key);
+        } else if (controller.hoveredApp.value == key) {
+          hoverApp(null);
+        }
+      },
+    );
 
     Widget? details(OverviewChart which, {bool floating = false}) {
       final selected = _selectedMs;
@@ -4220,20 +4230,25 @@ class _StackDetail extends StatelessWidget {
         const SizedBox(height: Space.xxs),
         for (final (name, value) in shown)
           if (name == null)
-            row(
-              ExcludeSemantics(
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: colors.textSecondary,
-                    shape: BoxShape.circle,
+            MouseRegion(
+              key: const Key('chart-tooltip-other'),
+              onEnter: (_) => pinned?.hover?.call(otherAppsKey, true),
+              onExit: (_) => pinned?.hover?.call(otherAppsKey, false),
+              child: row(
+                ExcludeSemantics(
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: colors.textSecondary,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
+                l10n.stackOther,
+                muted,
+                value,
               ),
-              l10n.stackOther,
-              muted,
-              value,
             )
           else if (pinned case final pinned?)
             pinned.row(
@@ -4305,7 +4320,11 @@ class _StackDetail extends StatelessWidget {
 /// process's name, its pids (busiest first; none in a stacked chart) and
 /// the row to build around the swatch it is given.
 class _PinnedRows {
-  const _PinnedRows(this.row, {required this.hint});
+  const _PinnedRows(this.row, {required this.hint, this.hover});
+
+  /// The pointer came onto (`true`) or left a row that isn't a process's,
+  /// such as "Other" ([otherAppsKey]): its area is highlighted meanwhile.
+  final void Function(String key, bool inside)? hover;
 
   final Widget Function(
     String name,

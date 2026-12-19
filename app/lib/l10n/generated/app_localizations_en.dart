@@ -3883,10 +3883,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String unattributedMemoryHint(String os) {
     String _temp0 = intl.Intl.selectLogic(os, {
-      'windows': 'the kernel and drivers, compressed memory, protected system processes this app may not look into, and changed file data not yet written back',
-      'macos': 'the kernel, compressed and wired memory, and system processes this app may not look into',
-      'other': 'the kernel, its buffers and slabs, shared memory, and processes of other users this app may not look into',
+      'windows': 'the kernel and drivers, compressed memory, protected system processes this app may not look into, changed file data not yet written back, and memory that several processes share (each is shown with its private memory only)',
+      'macos': 'the kernel, compressed and wired memory, and system processes this app may not look into. Memory that several processes share is counted for each of them, so the processes can also add up to more than the total',
+      'other': 'the kernel, its buffers and slabs, and processes of other users this app may not look into. Memory that several processes share is counted for each of them, so the processes can also add up to more than the total',
     });
-    return 'Memory in use that the processes listed here don\'t account for: $_temp0. Memory that several processes share is counted for each of them, so the processes can also add up to more than the total.';
+    return 'Memory in use that the processes listed here don\'t account for: $_temp0.';
   }
 }

@@ -260,6 +260,11 @@ impl Collector {
             .collect();
         // Protected processes (Windows) read as 0 through the regular calls.
         crate::nt_process::fill_unreadable(&mut list, &nt, &self.nt_before, elapsed, cpu_count);
+        // Windows: memory as the private working set, as Task Manager shows
+        // it. The working set counts shared pages (DLLs, mapped files) for
+        // every process that uses them, so the processes added up to more
+        // than the memory in use.
+        crate::nt_process::use_private_working_set(&mut list, &nt);
         self.nt_before = nt;
         list
     }

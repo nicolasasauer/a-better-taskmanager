@@ -52,7 +52,7 @@ Fractions (percentages) have at most two decimals; byte counts and rates are who
 | `parent_pid` | Process ID of the parent process; empty if none |
 | `name` | Process name |
 | `cpu_percent` | Share of the **whole machine's** CPU capacity, 0–100 (not percent of one core, unlike `top`) |
-| `memory_bytes` | Memory in RAM: the working set on Windows, the resident memory on Linux |
+| `memory_bytes` | Memory in RAM: the private working set on Windows (as Task Manager shows it; shared pages are not counted), the resident memory on Linux |
 | `disk_read_bytes_per_sec` | Bytes read per second (on Windows all I/O of the process: files, network, devices) |
 | `disk_write_bytes_per_sec` | Bytes written per second (same caveat) |
 | `gpu_percent` | GPU usage, 0–100; empty where the system doesn't report it per process |

@@ -13,7 +13,8 @@ pub struct ProcessSnapshot {
     /// Share of the **whole machine's** CPU capacity, 0–100 (like the
     /// Windows Task Manager), not percent of one core.
     pub cpu_percent: f32,
-    /// Resident memory (working set on Windows), in bytes.
+    /// Resident memory, in bytes: on Windows the private working set (as
+    /// Task Manager shows it), elsewhere the resident set.
     pub memory_bytes: u64,
     pub disk_read_bytes_per_sec: u64,
     pub disk_write_bytes_per_sec: u64,

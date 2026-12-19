@@ -453,6 +453,75 @@ void main() {
     await clearHistory();
     await subscription.cancel();
   });
+
+  testWidgets(
+    'the mini view makes the real window small and gives it back',
+    (tester) async {
+      final interval = Duration(
+        milliseconds: setSampleInterval(intervalMs: 100),
+      );
+      await tester.pumpWidget(
+        TaskManagerApp(
+          samples: watchSystem(),
+          initialSampleInterval: interval,
+          setSampleInterval: (d) => Duration(
+            milliseconds: setSampleInterval(intervalMs: d.inMilliseconds),
+          ),
+        ),
+      );
+      Size windowSize() =>
+          tester.view.physicalSize / tester.view.devicePixelRatio;
+      // In the mini view once it has settled: while the window still moves,
+      // the mini view shows but takes no clicks.
+      bool mini() => find
+          .byKey(const Key('mini-view-exit'))
+          .hitTestable()
+          .evaluate()
+          .isNotEmpty;
+      // Settled in the mini view, or the mini view gone (it fades out
+      // while the window grows).
+      bool settled(bool inMini) => inMini
+          ? mini()
+          : find.byKey(const Key('mini-view')).evaluate().isEmpty;
+      // Waits for the window to take a size and the view to follow
+      // (both are asynchronous; on Windows the window moves in steps).
+      Future<void> until(
+        bool Function(Size) done, {
+        required bool inMini,
+      }) async {
+        for (
+          var i = 0;
+          i < 40 && !(done(windowSize()) && settled(inMini));
+          i++
+        ) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      for (
+        var i = 0;
+        i < 40 && find.byKey(const Key('stat-cpu')).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      final full = windowSize();
+      await tester.tap(find.byKey(const Key('mini-view-enter')));
+      await until((s) => s.width < 400, inMini: true);
+      expect(find.byKey(const Key('mini-view')), findsOneWidget);
+      expect(windowSize().width, closeTo(244, 2));
+      expect(windowSize().height, closeTo(134, 2));
+      expect(find.byKey(const Key('mini-cpu')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('mini-view-exit')));
+      await until((s) => s.width > 400, inMini: false);
+      expect(find.byKey(const Key('mini-view')), findsNothing);
+      expect(windowSize().width, closeTo(full.width, 2));
+      expect(windowSize().height, closeTo(full.height, 2));
+    },
+    // Only the runners of Windows and Linux can change their window.
+    skip: !_fullSupport,
+  );
 }
 
 /// Linux and Windows have every collector; macOS only the portable ones.

@@ -3914,4 +3914,14 @@ class AppLocalizationsDe extends AppLocalizations {
     });
     return 'Belegter Speicher, den die hier gelisteten Prozesse nicht erklären: $_temp0.';
   }
+
+  @override
+  String get miniViewEnter =>
+      'Mini-Ansicht: ein kleines Fenster, das über anderen Apps bleibt';
+
+  @override
+  String get miniViewExit => 'Zurück zur vollen Ansicht';
+
+  @override
+  String get miniMemory => 'RAM';
 }

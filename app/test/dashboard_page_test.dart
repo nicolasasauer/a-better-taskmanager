@@ -1911,7 +1911,7 @@ void main() {
         reason: 'the page did not scroll',
       );
 
-      // Zooming out past the whole range leaves the zoom, still paused.
+      // Zooming out past the whole range shows the span chosen, live.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       for (var i = 0; i < 3; i++) {
         await tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
@@ -1920,7 +1920,8 @@ void main() {
       await tester.pumpAndSettle();
       chart = cpuChart(tester);
       expect(chart.window, const Duration(minutes: 1));
-      expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+      expect(find.byKey(const Key('paused-banner')), findsNothing);
+      expect(find.byKey(const Key('zoom-banner')), findsNothing);
 
       // A wheel without Ctrl doesn't zoom.
       await tester.sendEventToBinding(mouse.scroll(const Offset(0, -50)));

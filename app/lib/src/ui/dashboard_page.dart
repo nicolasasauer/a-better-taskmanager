@@ -869,14 +869,13 @@ class DashboardPageState extends State<DashboardPage> {
     final newFrom = anchorMs - ((anchorMs - from) * factor).round();
     final newTo = anchorMs + ((end - anchorMs) * factor).round();
     if (newTo - newFrom >= _range.inMilliseconds) {
-      // Zoomed out fully: the whole range, ending where it would.
+      // Zoomed out fully: the whole span chosen above, live again, as
+      // zooming out means "show me the overview" (Nicolas, Dec 2026).
       if (_zoom != null) {
         setState(() {
           _zoom = null;
-          _endMs = math.min(
-            newest,
-            newFrom + (newTo - newFrom) ~/ 2 + _range.inMilliseconds ~/ 2,
-          );
+          _endMs = null;
+          _pausedByMoment = false;
         });
       }
       return;

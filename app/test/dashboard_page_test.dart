@@ -533,6 +533,18 @@ void main() {
     await mouse.moveTo(tester.getCenter(busyIn(const Key('pinned-tooltip'))));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pinned-focus-busy')), findsWidgets);
+    // ... and highlights its area in the charts.
+    expect(controller.hoveredApp.value, 'busy');
+    expect(tester.takeException(), isNull);
+    // Its button's tooltip opens inside the floating card without
+    // failing the card's layout.
+    await mouse.moveTo(
+      tester.getCenter(find.byKey(const Key('pinned-focus-busy')).first),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Highlight in all charts'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     Future<void> click(Finder finder) async {
       final at = tester.getCenter(finder);
       await mouse.moveTo(at);

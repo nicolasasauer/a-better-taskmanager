@@ -1506,6 +1506,15 @@ class DashboardPageState extends State<DashboardPage> {
         pid: process?.pid,
         focused: focusedApp != null && sameApp(name, focusedApp),
         onFocus: () => controller.toggleFocus(name),
+        // Pointing at a row highlights its area in the charts, as the
+        // legend does; a click still opens the process.
+        onHover: (inside) {
+          if (inside) {
+            hoverApp(name);
+          } else if (controller.hoveredApp.value == name) {
+            hoverApp(null);
+          }
+        },
         onOpen: open == null || process == null ? null : () => open(process),
         build: build,
         dot: dot,
@@ -4322,10 +4331,14 @@ class _PinnedRow extends StatefulWidget {
     required this.onFocus,
     required this.onOpen,
     required this.build,
+    this.onHover,
     this.dot,
   });
 
   final String name;
+
+  /// The pointer came onto the row (`true`) or left it.
+  final ValueChanged<bool>? onHover;
 
   /// The dot before the name; the app's colour by default.
   final Widget? dot;
@@ -4345,6 +4358,17 @@ class _PinnedRowState extends State<_PinnedRow> {
   bool _hovered = false;
 
   @override
+  void dispose() {
+    // Closed under the pointer: no exit comes, so let go of the highlight,
+    // after this frame (it changes what the charts draw).
+    if (_hovered) {
+      final onHover = widget.onHover;
+      WidgetsBinding.instance.addPostFrameCallback((_) => onHover?.call(false));
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final showFocus = _hovered || widget.focused;
@@ -4357,8 +4381,14 @@ class _PinnedRowState extends State<_PinnedRow> {
     final open = widget.onOpen;
     final row = widget.build(swatch, ended);
     return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+      onEnter: (_) {
+        setState(() => _hovered = true);
+        widget.onHover?.call(true);
+      },
+      onExit: (_) {
+        setState(() => _hovered = false);
+        widget.onHover?.call(false);
+      },
       child: Stack(
         children: [
           if (open == null)

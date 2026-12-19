@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -399,7 +400,7 @@ class DashboardPageState extends State<DashboardPage> {
   final _chartStacks =
       <
         ProcessMetric,
-        (AppStack, String?, bool, double, ChartStack, List<String>)
+        (AppStack, String?, bool, double, ChartStack, List<String>, int?)
       >{};
 
   /// The moment pointed at in a disk chart: the disk flow shows it.
@@ -1157,6 +1158,7 @@ class DashboardPageState extends State<DashboardPage> {
           identical(cached.$1, apps) &&
           cached.$2 == highlightedApp &&
           identical(cached.$6, markedApps) &&
+          cached.$7 == total?.lastOrNull?.timestampMs &&
           cached.$3 == dark &&
           cached.$4 == scale) {
         return cached.$5;
@@ -1164,9 +1166,16 @@ class DashboardPageState extends State<DashboardPage> {
       final stack = ChartStack.of(
         total == null
             ? apps
-            : apps.withUnattributed(
-                (fromMs, toMs) => _averageOver(total, fromMs, toMs, scale),
-              ),
+            // Scaled to the total read on every tick, so the stack ends
+            // at the line instead of being cut through by its spikes.
+            : apps
+                  .withUnattributed(
+                    (fromMs, toMs) => _averageOver(total, fromMs, toMs, scale),
+                  )
+                  .scaledTo(
+                    Int64List.fromList([for (final p in total) p.timestampMs]),
+                    [for (final p in total) p.value / scale],
+                  ),
         colorOf: (name) => ProcessColors.forName(name, dark: dark),
         otherColor: colors.textSecondary,
         unattributedColor: colors.textSecondary,
@@ -1182,6 +1191,7 @@ class DashboardPageState extends State<DashboardPage> {
         scale,
         stack,
         markedApps,
+        total?.lastOrNull?.timestampMs,
       );
       return stack;
     }
@@ -2082,6 +2092,7 @@ class DashboardPageState extends State<DashboardPage> {
         scale,
         stack,
         markedApps,
+        null,
       );
       return stack;
     }

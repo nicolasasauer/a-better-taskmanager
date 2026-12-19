@@ -129,6 +129,61 @@ class AppStack {
 
   bool get isEmpty => timestampsMs.isEmpty;
 
+  /// This stack at the moments of a finer total ([timestampsMs] with
+  /// [totals]): at each, the layers keep their shares of the process list
+  /// that covers it (the first at or after it) and are scaled to add up
+  /// to the total, so the stack ends exactly at the total line. Moments
+  /// before the first list or after the last are left out. Load no list
+  /// explains goes to [unattributed] (all of it where a list is empty).
+  AppStack scaledTo(Int64List timestampsMs, List<double> totals) {
+    final n = this.timestampsMs.length;
+    if (n == 0) return this;
+    final firstMs = this.timestampsMs.first - 1000;
+    final lastMs = this.timestampsMs.last;
+    final ts = <int>[];
+    final picked = <int>[];
+    final scale = <double>[];
+    var frame = 0;
+    for (var j = 0; j < timestampsMs.length; j++) {
+      final t = timestampsMs[j];
+      if (t < firstMs || t > lastMs || totals[j].isNaN) continue;
+      while (frame < n - 1 && this.timestampsMs[frame] < t) {
+        frame++;
+      }
+      var sum = other[frame] + (unattributed?[frame] ?? 0);
+      for (final v in values) {
+        sum += v[frame];
+      }
+      ts.add(t);
+      picked.add(frame);
+      scale.add(sum > 0 ? math.max(0, totals[j]) / sum : double.nan);
+    }
+    final shown = [
+      for (var j = 0; j < timestampsMs.length; j++)
+        if (!(timestampsMs[j] < firstMs ||
+            timestampsMs[j] > lastMs ||
+            totals[j].isNaN))
+          math.max(0.0, totals[j]),
+    ];
+    Float64List layer(Float64List source) => Float64List.fromList([
+      for (var k = 0; k < ts.length; k++)
+        scale[k].isNaN ? 0 : source[picked[k]] * scale[k],
+    ]);
+    // Nothing listed at a moment: all of its total is unexplained.
+    final rest = Float64List.fromList([
+      for (var k = 0; k < ts.length; k++)
+        scale[k].isNaN ? shown[k] : (unattributed?[picked[k]] ?? 0) * scale[k],
+    ]);
+    return AppStack(
+      timestampsMs: Int64List.fromList(ts),
+      keys: keys,
+      names: names,
+      values: [for (final v in values) layer(v)],
+      other: layer(other),
+      unattributed: rest,
+    );
+  }
+
   /// The index of the moment closest to [timestampMs], or `null` if there
   /// is none within [tolerance] milliseconds.
   int? indexAt(int timestampMs, {int tolerance = 5000}) {

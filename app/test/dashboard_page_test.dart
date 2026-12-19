@@ -946,8 +946,10 @@ void main() {
       null,
     ]);
     expect(cpu.hasUnattributed, isTrue);
-    expect(cpu.tops.first.last, 45);
-    expect(cpu.tops.last.last, closeTo(45 + 6 + 5 + 4 + 3 + 2 + 1, 1e-9));
+    // Scaled to the total line (60 %), each app keeping its share of the
+    // processes (66 % in all, read a moment apart).
+    expect(cpu.tops.last.last, closeTo(60, 1e-9));
+    expect(cpu.tops.first.last, closeTo(45 / 66 * 60, 1e-9));
     // Memory in percent of the RAM: 5 of 16 GiB.
     final memory = chartOf('chart-memory').stack!;
     expect(memory.apps.first, 'compiler');

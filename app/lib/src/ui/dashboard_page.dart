@@ -1400,6 +1400,17 @@ class DashboardPageState extends State<DashboardPage> {
       final hasDetail = metric != null || detail != null;
       if (hasDetail) _pinnedDetail[which] = detailAt;
       return LiveAreaChart(
+        // The resource named above the time, as each cell beside the
+        // tooltip names its own once pinned.
+        tooltipTitle: switch (which) {
+          OverviewChart.cpu => (l10n.cpu, colors.cpu),
+          OverviewChart.memory => (l10n.memory, colors.memory),
+          OverviewChart.diskActive ||
+          OverviewChart.disk => (l10n.columnDisk, colors.disk),
+          OverviewChart.network => (l10n.network, colors.network),
+          OverviewChart.gpu => (l10n.gpu, colors.gpu),
+          _ => null,
+        },
         newest: newestOf(which),
         newestTick: controller,
         lines: lines,
@@ -1544,6 +1555,38 @@ class DashboardPageState extends State<DashboardPage> {
           _ => null,
         };
         final windows = Theme.of(context).platform == TargetPlatform.windows;
+        // Each resource's total at the moment, as its chart's tooltip
+        // shows it.
+        String? at(List<ChartPoint> points, String Function(double) format) {
+          final p = nearest(points, selected, (p) => p.timestampMs);
+          if (p == null || (p.timestampMs - selected).abs() > 5000) {
+            return null;
+          }
+          return format(p.value);
+        }
+
+        final memoryBytes = latest.memoryTotalBytes;
+        String? valueOf(ProcessMetric m) => switch (m) {
+          ProcessMetric.cpu => at(
+            window?.cpu.average ?? controller.cpu,
+            (v) => formatPercent(v, locale),
+          ),
+          ProcessMetric.memory => at(
+            window?.memory.average ?? controller.memory,
+            (v) =>
+                '${formatPercent(v, locale)} · '
+                '${formatBytes((v / 100 * memoryBytes).round(), locale)}',
+          ),
+          ProcessMetric.disk => at(
+            window?.diskActive.average ?? controller.driveChart,
+            (v) => formatPercent(v, locale),
+          ),
+          ProcessMetric.swap => at(
+            window?.swap.average ?? controller.swap,
+            (v) => formatBytes(v.round(), locale),
+          ),
+          _ => null,
+        };
         _PinnedSection section(
           ProcessMetric m,
           String title,
@@ -1553,6 +1596,7 @@ class DashboardPageState extends State<DashboardPage> {
           metric: m,
           title: title,
           color: color,
+          value: valueOf(m),
           info: info,
           body:
               processesAt(selected, m, pinned: pinnedRows, hint: false) ??
@@ -4230,15 +4274,11 @@ class _StackDetail extends StatelessWidget {
         const SizedBox(height: Space.xxs),
         for (final (name, value) in shown)
           if (name == null)
-            MouseRegion(
+            _OtherRow(
               key: const Key('chart-tooltip-other'),
-              // The arrow, as over the processes' rows, not the card's
-              // move cursor: the row is pointed at, not the card.
-              cursor: pinned == null
-                  ? MouseCursor.defer
-                  : SystemMouseCursors.basic,
-              onEnter: (_) => pinned?.hover?.call(otherAppsKey, true),
-              onExit: (_) => pinned?.hover?.call(otherAppsKey, false),
+              onHover: pinned?.hover == null
+                  ? null
+                  : (inside) => pinned!.hover!(otherAppsKey, inside),
               child: row(
                 ExcludeSemantics(
                   child: Container(
@@ -4341,6 +4381,49 @@ class _PinnedRows {
 
   /// Takes the place of the tooltip's "click for details".
   final String hint;
+}
+
+/// "Other" in a pinned tooltip: pointed at, it is marked as the processes'
+/// rows are (a light background, the arrow rather than the card's move
+/// cursor) and its area is highlighted in the charts; it opens nothing.
+class _OtherRow extends StatefulWidget {
+  const _OtherRow({super.key, required this.onHover, required this.child});
+
+  /// `null` in a tooltip that is not pinned: nothing to point at.
+  final ValueChanged<bool>? onHover;
+  final Widget child;
+
+  @override
+  State<_OtherRow> createState() => _OtherRowState();
+}
+
+class _OtherRowState extends State<_OtherRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final onHover = widget.onHover;
+    if (onHover == null) return widget.child;
+    return MouseRegion(
+      cursor: SystemMouseCursors.basic,
+      onEnter: (_) {
+        setState(() => _hovered = true);
+        onHover(true);
+      },
+      onExit: (_) {
+        setState(() => _hovered = false);
+        onHover(false);
+      },
+      child: DecoratedBox(
+        key: const Key('chart-tooltip-other-hovered'),
+        decoration: BoxDecoration(
+          color: _hovered ? Theme.of(context).hoverColor : null,
+          borderRadius: Radii.small,
+        ),
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 /// A process's row in the pinned details, laid out as in the tooltip: a
@@ -4459,6 +4542,9 @@ typedef _PinnedSection = ({
   ProcessMetric metric,
   String title,
   Color color,
+
+  /// The resource's total at the moment, large as in the tooltip.
+  String? value,
   String? info,
   Widget body,
 });
@@ -4505,7 +4591,6 @@ class _PinnedMoment extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = ChartColors.of(context);
-    final small = Theme.of(context).textTheme.bodySmall;
     final muted = AppTokens.of(context).muted;
     final width = math.max(pin.rect.width, columnWidth);
 
@@ -4532,43 +4617,29 @@ class _PinnedMoment extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: 20,
-              child: Row(
+            // Headed as the tooltip is: name small, the total large.
+            ChartHeadline(
+              title: s.title,
+              color: s.color,
+              value: s.value ?? '–',
+              leading: withClose && left
+                  ? Padding(
+                      padding: const EdgeInsets.only(right: Space.xs),
+                      child: close,
+                    )
+                  : null,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (withClose && left) ...[
-                    close,
-                    const SizedBox(width: Space.xs),
-                  ],
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: s.color,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(width: Space.iconGap),
-                  Flexible(
-                    child: Text(
-                      s.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: small?.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  if (s.info case final info?) ...[
-                    const SizedBox(width: Space.xs),
+                  if (s.info case final info?)
                     Tooltip(
                       message: info,
                       child: Icon(Icons.info_outline, size: 12, color: muted),
                     ),
+                  if (withClose && !left) ...[
+                    const SizedBox(width: Space.xs),
+                    close,
                   ],
-                  const Spacer(),
-                  if (withClose && !left) close,
                 ],
               ),
             ),
@@ -4586,6 +4657,7 @@ class _PinnedMoment extends StatelessWidget {
       child: Padding(
         padding: chartTooltipPadding,
         child: ChartTooltipContent(
+          title: pin.title,
           text: pin.text,
           rows: pin.rows,
           detail: detail,

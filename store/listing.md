@@ -93,7 +93,8 @@ task manager, process explorer, system monitor, resource monitor, cpu usage, why
 
 ### Store display images
 
-`store/images/en/box-art-1x1.png` (1:1 box art) and `store/images/en/poster-2x3.png` (2:3 poster art).
+`store/images/en/box-art-1x1.png` (1:1 box art), `store/images/en/poster-2x3.png` (2:3 poster art) and
+`store/images/en/hero-16x9.png` (16:9 hero art, behind the title; it must not contain the name).
 
 ### What's new (1.0.5)
 
@@ -180,7 +181,8 @@ Task-Manager, Taskmanager, Prozess-Explorer, Systemmonitor, Ressourcenmonitor, C
 
 ### Store-Bilder
 
-`store/images/de/box-art-1x1.png` (1:1 Box Art) und `store/images/de/poster-2x3.png` (2:3 Poster).
+`store/images/de/box-art-1x1.png` (1:1 Box Art), `store/images/de/poster-2x3.png` (2:3 Poster) und
+`store/images/de/hero-16x9.png` (16:9 Hero-Grafik hinter dem Titel; ohne den Namen).
 
 ### Neuigkeiten (1.0.5)
 

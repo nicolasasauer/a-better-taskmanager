@@ -3,42 +3,42 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-/// A colour taken from an app's icon: its hue and chroma (HCT), and
-/// which [variant] of it, so that it stands apart from the colours of other
-/// apps of a similar hue. How it is drawn is up to the UI.
+/// A colour taken from an app's icon: the icon's own colour [argb], and
+/// which [variant] of it (0: as it is), so that it stands apart from the
+/// colours of other apps on screen. How it is drawn is up to the UI.
 @immutable
 class IconColor {
-  const IconColor(this.hue, this.chroma, [this.variant = 0]);
+  const IconColor(this.argb, [this.variant = 0]);
 
-  final double hue;
-  final double chroma;
+  final int argb;
   final int variant;
 
   Map<String, Object> toJson() => {
-    'h': double.parse(hue.toStringAsFixed(1)),
-    'c': double.parse(chroma.toStringAsFixed(1)),
+    'rgb': '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
     'v': variant,
   };
 
   static IconColor? fromJson(Object? json) {
     if (json is! Map) return null;
-    final (h, c, v) = (json['h'], json['c'], json['v']);
-    if (h is! num || c is! num || v is! int || v < 0) return null;
-    return IconColor(h.toDouble(), c.toDouble(), v);
+    final (rgb, v) = (json['rgb'], json['v']);
+    if (rgb is! String || v is! int || v < 0) return null;
+    final value = rgb.length == 7 && rgb.startsWith('#')
+        ? int.tryParse(rgb.substring(1), radix: 16)
+        : null;
+    return value == null ? null : IconColor(0xFF000000 | value, v);
   }
 
   @override
   bool operator ==(Object other) =>
-      other is IconColor &&
-      other.hue == hue &&
-      other.chroma == chroma &&
-      other.variant == variant;
+      other is IconColor && other.argb == argb && other.variant == variant;
 
   @override
-  int get hashCode => Object.hash(hue, chroma, variant);
+  int get hashCode => Object.hash(argb, variant);
 
   @override
-  String toString() => 'IconColor($hue, $chroma, $variant)';
+  String toString() =>
+      'IconColor(#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}, '
+      '$variant)';
 }
 
 /// Which colour each app (by program name, case-insensitive) has: one taken

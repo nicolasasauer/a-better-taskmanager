@@ -156,7 +156,7 @@ class _HomeShellState extends State<HomeShell> {
             ProcessColors.slots.iconColorOf(p.name) == null)
           p,
     ]..sort((a, b) => b.memoryBytes.compareTo(a.memoryBytes));
-    for (final p in waiting.take(8)) {
+    for (final p in waiting.take(32)) {
       if (_iconsAsked.add(p.name.toLowerCase())) _icons.load(p.name, p.exePath);
     }
   }

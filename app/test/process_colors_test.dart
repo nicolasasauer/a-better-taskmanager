@@ -8,6 +8,7 @@ import 'package:a_better_taskmanager/src/model/process_icons.dart';
 import 'dart:async';
 
 import 'package:a_better_taskmanager/src/ui/process_colors.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
 
@@ -103,33 +104,37 @@ void main() {
       ProcessColors.forgetRecent();
     });
 
-    double hueOf(int argb) => Hct.fromInt(argb).hue;
-    double hueGap(double a, double b) {
-      final d = (a - b).abs() % 360;
-      return d > 180 ? 360 - d : d;
-    }
+    double distance(Color a, Color b) =>
+        Cam16.fromInt(a.toARGB32()).distance(Cam16.fromInt(b.toARGB32()));
 
-    test('a one-colour icon gives its hue; a grey one none', () async {
-      final blue = await iconAccents(_icon((x, y) => 0xFF1E6FD9));
-      expect(blue, isNotEmpty);
-      expect(hueGap(blue.first.hue, hueOf(0xFF1E6FD9)), lessThan(5));
-
-      final grey = await iconAccents(_icon((x, y) => 0xFF404040));
-      expect(grey, isEmpty);
+    test('a one-colour icon gives exactly its colour; a grey one none', () {
+      expect(iconAccents(_icon((x, y) => 0xFF1E6FD9)), [
+        const IconColor(0xFF1E6FD9),
+      ]);
+      expect(iconAccents(_icon((x, y) => 0xFF404040)), isEmpty);
       // Transparent pixels don't count.
-      expect(await iconAccents(_icon((x, y) => 0x00FF0000)), isEmpty);
+      expect(iconAccents(_icon((x, y) => 0x00FF0000)), isEmpty);
     });
 
-    test('a small vivid accent beats a large grey area', () async {
-      final accents = await iconAccents(
-        _icon((x, y) => x > 20 && y > 20 ? 0xFFE8502A : 0xFF2B2B2B),
+    test('a small coloured area beats a large grey one', () {
+      expect(
+        iconAccents(
+          _icon((x, y) => x > 20 && y > 20 ? 0xFFE8502A : 0xFF2B2B2B),
+        ),
+        [const IconColor(0xFFE8502A)],
       );
-      expect(hueGap(accents.first.hue, hueOf(0xFFE8502A)), lessThan(5));
     });
 
-    test('a four-colour logo gives several hues, the largest first', () async {
+    test('shades of one area count as one colour, the most frequent', () {
+      final colours = iconAccents(
+        _icon((x, y) => x == 0 ? 0xFF1F78D3 : 0xFF1E6FD9),
+      );
+      expect(colours, [const IconColor(0xFF1E6FD9)]);
+    });
+
+    test('a four-colour logo gives its colours, largest first', () {
       // Red top, green bottom left, yellow bottom right, blue centre.
-      final accents = await iconAccents(
+      final colours = iconAccents(
         _icon((x, y) {
           final dx = x - 15.5, dy = y - 15.5;
           final r = math.sqrt(dx * dx + dy * dy);
@@ -139,73 +144,116 @@ void main() {
           return dx < 0 ? 0xFF0F9D58 : 0xFFF4B400;
         }),
       );
-      expect(accents.length, greaterThanOrEqualTo(3));
-      expect(hueGap(accents.first.hue, hueOf(0xFFDB4437)), lessThan(8));
+      expect(colours.first, const IconColor(0xFFDB4437));
+      expect(colours.map((c) => c.argb).toSet(), {
+        0xFFDB4437,
+        0xFF0F9D58,
+        0xFFF4B400,
+        0xFF1A73E8,
+      });
     });
 
-    test('an app takes its icon colour in light and dark', () {
-      ProcessColors.slots.setIconColor('code.exe', const IconColor(260, 50));
+    test('drawn exactly as in the icon where the contrast allows', () {
+      ProcessColors.slots.setIconColor('code.exe', const IconColor(0xFF1F7AD1));
       for (final dark in [false, true]) {
-        final c = ProcessColors.forName('Code.exe', dark: dark);
-        expect(hueGap(Hct.fromInt(c.toARGB32()).hue, 260), lessThan(3));
+        expect(
+          ProcessColors.forName('Code.exe', dark: dark),
+          const Color(0xFF1F7AD1),
+        );
       }
-      // Darker on light surfaces than on dark ones, so it reads on both.
-      final light = Hct.fromInt(
-        ProcessColors.forName('code.exe', dark: false).toARGB32(),
-      );
-      final dark = Hct.fromInt(
-        ProcessColors.forName('code.exe', dark: true).toARGB32(),
-      );
-      expect(light.tone, lessThan(dark.tone));
     });
 
-    test('a second app of the same hue on screen gets a variant apart', () {
-      ProcessColors.slots.setIconColor('code.exe', const IconColor(260, 50));
-      ProcessColors.forName('code.exe', dark: false); // on screen
+    test('too light on white or too dark on black: just enough darker '
+        'or lighter, same hue', () {
+      const yellow = IconColor(0xFFFFE14D);
+      final onWhite = ProcessColors.iconColor(yellow, dark: false);
+      expect(onWhite, isNot(const Color(0xFFFFE14D)));
+      expect(
+        Contrast.ratioOfTones(Hct.fromInt(onWhite.toARGB32()).tone, 100),
+        greaterThanOrEqualTo(ProcessColors.minContrast),
+      );
+      expect(
+        (Hct.fromInt(onWhite.toARGB32()).hue - Hct.fromInt(yellow.argb).hue)
+            .abs(),
+        lessThan(4),
+      );
+      expect(
+        ProcessColors.iconColor(yellow, dark: true),
+        const Color(0xFFFFE14D),
+      );
+    });
+
+    test("another of the icon's own colours comes before a shade", () {
+      ProcessColors.slots.setIconColor('edge.exe', const IconColor(0xFFDB4437));
+      ProcessColors.forName('edge.exe', dark: false);
+      final pick = ProcessColors.pickIconColor('chrome.exe', const [
+        IconColor(0xFFD9473A), // red, taken
+        IconColor(0xFF0F9D58), // green
+      ]);
+      expect(pick, const IconColor(0xFF0F9D58));
+    });
+
+    test('with no other colour of its own, a shade apart', () {
+      ProcessColors.slots.setIconColor('code.exe', const IconColor(0xFF1F7AD1));
+      ProcessColors.forName('code.exe', dark: false);
       final pick = ProcessColors.pickIconColor('outlook.exe', const [
-        IconColor(262, 55),
+        IconColor(0xFF2177CF),
       ]);
       expect(pick.variant, isNot(0));
       for (final dark in [false, true]) {
-        final a = ProcessColors.forName('code.exe', dark: dark);
-        final b = ProcessColors.iconColor(pick, dark: dark);
         expect(
-          Cam16.fromInt(a.toARGB32()).distance(Cam16.fromInt(b.toARGB32())),
+          distance(
+            ProcessColors.forName('code.exe', dark: dark),
+            ProcessColors.iconColor(pick, dark: dark),
+          ),
           greaterThanOrEqualTo(ProcessColors.minDistance),
         );
       }
     });
 
-    test("another of the icon's own colours comes before a variant", () {
-      ProcessColors.slots.setIconColor('edge.exe', const IconColor(25, 60));
-      ProcessColors.forName('edge.exe', dark: false);
-      final pick = ProcessColors.pickIconColor('chrome.exe', const [
-        IconColor(27, 60), // red, taken
-        IconColor(145, 50), // green
-      ]);
-      expect(pick, const IconColor(145, 50));
+    test('an app never changes colour while it is shown', () {
+      // Shown in its palette colour, icon read at once: takes the icon's.
+      final paletteA = ProcessColors.forName('a.exe', dark: false);
+      ProcessColors.takeIconColours('a.exe', const [IconColor(0xFF0F9D58)]);
+      expect(
+        ProcessColors.forName('a.exe', dark: false),
+        const Color(0xFF0F9D58),
+      );
+      expect(paletteA, isNot(const Color(0xFF0F9D58)));
+
+      // Icon read only after the app has been on screen a while: it keeps
+      // its palette colour until the next start, then has the icon's.
+      final paletteB = ProcessColors.forName('b.exe', dark: false);
+      ProcessColors.takeIconColours('b.exe', const [
+        IconColor(0xFFF4B400),
+      ], now: DateTime.now().add(const Duration(minutes: 1)));
+      expect(ProcessColors.forName('b.exe', dark: false), paletteB);
+      ProcessColors.forgetRecent(); // a new start
+      expect(ProcessColors.forName('b.exe', dark: false), isNot(paletteB));
+      expect(ProcessColors.slots.iconColorOf('b.exe')?.argb, 0xFFF4B400);
     });
 
     test('an app with no one like it on screen keeps the plain colour', () {
       ProcessColors.forName('firefox.exe', dark: false);
       expect(
-        ProcessColors.pickIconColor('code.exe', const [IconColor(260, 50)]),
-        const IconColor(260, 50),
+        ProcessColors.pickIconColor('code.exe', const [IconColor(0xFF1F7AD1)]),
+        const IconColor(0xFF1F7AD1),
       );
     });
 
-    test('icon colours survive a restart; old versions skip them', () {
+    test('icon colours survive a restart; damaged entries are skipped', () {
       String? saved;
       final before = AppColorSlots(slotCount: 10, onChanged: (s) => saved = s);
       before.slotOf('a.exe');
-      before.setIconColor('B.exe', const IconColor(123.45, 40, 2));
+      before.setIconColor('B.exe', const IconColor(0xFF12AB34, 2));
+      expect(saved, contains('#12ab34'));
       final after = AppColorSlots(slotCount: 10, stored: saved);
-      expect(after.iconColorOf('b.exe'), const IconColor(123.5, 40, 2));
+      expect(after.iconColorOf('b.exe'), const IconColor(0xFF12AB34, 2));
       expect(after.slotOf('a.exe'), before.slotOf('a.exe'));
       expect(
         AppColorSlots(
           slotCount: 10,
-          stored: '{"x": {"h": "no"}}',
+          stored: '{"x": {"rgb": "blue", "v": 0}}',
         ).iconColorOf('x'),
         isNull,
       );

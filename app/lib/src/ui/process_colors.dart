@@ -7,15 +7,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../model/app_color_slots.dart';
 import '../model/icon_accent.dart';
+import 'chart_colors.dart';
 
 /// Fixed colours for apps: the same program has the same colour in every
 /// chart, list and tooltip, and keeps it across restarts.
 ///
 /// The colour follows the program's name (case-insensitive), so all
 /// processes of one app share it. It is taken from the app's icon once the
-/// icon has been read (see [learnIcon]): the icon's accent hue, drawn at a
-/// lightness that reads on the chart's surface. Until then, and for apps
-/// whose icon is grey or missing, a palette colour (see [AppColorSlots]).
+/// icon has been read (see [learnIcon]): the colour covering most of the
+/// icon, as it is, or another of the icon's colours where that one is too
+/// close to an app on screen. Until then, and for apps whose icon is grey
+/// or missing, a palette colour (see [AppColorSlots]).
 /// Colour is never the only signal: the name
 /// always stands next to a swatch, and the highlighted line in a chart is
 /// also wider than the rest.
@@ -66,11 +68,12 @@ abstract final class ProcessColors {
         ..remove(_recent.first)
         ..add(key);
     }
+    _shownSince.putIfAbsent(key, DateTime.now);
     return _colorOf(key, dark: dark);
   }
 
   static Color _colorOf(String key, {required bool dark}) {
-    final icon = slots.iconColorOf(key);
+    final icon = _keptThisSession.contains(key) ? null : slots.iconColorOf(key);
     if (icon != null) return iconColor(icon, dark: dark);
     final palette = dark ? ProcessColors.dark : light;
     return palette[slots.slotOf(
@@ -106,47 +109,81 @@ abstract final class ProcessColors {
   static final _recent = <String>{};
   static const _recentCount = 24;
 
-  /// How a colour from an icon is varied when its plain form is too close
-  /// to the colour of an app on screen: hue turned by degrees, tone
-  /// (lightness, 0 to 100) moved. Small steps first, so it stays the
-  /// icon's colour as far as it can.
+  /// When each app was first shown in this session.
+  static final _shownSince = <String, DateTime>{};
+
+  /// Apps that were shown in their palette colour for a while before their
+  /// icon was read: they keep it until the next start, so no app changes
+  /// colour while it is being looked at.
+  static final _keptThisSession = <String>{};
+
+  /// How long an app may be shown in its palette colour and still take
+  /// its icon's colour at once: about the time it takes to read the icon.
+  static const iconGrace = Duration(seconds: 3);
+
+  /// How the chosen colour of an icon is varied when no colour of the
+  /// icon stands apart from the apps on screen: tone (lightness, 0 to
+  /// 100) moved away from the surface (darker on light surfaces, lighter
+  /// on dark ones; negative: towards it), then hue turned by degrees.
+  /// Same hue first, so it stays the icon's colour as far as it can.
+  /// Variant 0 is the colour as it is in the icon.
   static const iconVariants = [
     (0.0, 0.0),
-    (0.0, -20.0),
-    (0.0, 18.0),
-    (30.0, -10.0),
-    (-30.0, 9.0),
-    (45.0, 0.0),
-    (-45.0, 0.0),
-    (45.0, -20.0),
-    (-45.0, 18.0),
+    (22.0, 0.0),
+    (-22.0, 0.0),
+    (12.0, 30.0),
+    (12.0, -30.0),
+    (0.0, 45.0),
+    (0.0, -45.0),
+    (22.0, 45.0),
+    (22.0, -45.0),
   ];
 
   /// Below this distance (CAM16-UCS ΔE, as Material Color Utilities
   /// measures it) two app colours are too close to tell apart at a glance
-  /// in a chart, as stacked areas: a step of 20 in tone is about 9.5
-  /// (the closest pair of the palette, blue and slate, is 6.7 apart).
-  static const minDistance = 9.0;
+  /// in a chart: two blues 16 apart in tone are about 8; the closest pair
+  /// of the palette (blue and slate) is 6.7.
+  static const minDistance = 8.0;
 
-  /// The colour [icon] on light or [dark] surfaces: the icon's hue, vivid
-  /// enough to read as that hue, at the lightness of the palette (dark
-  /// enough on light surfaces, light enough on dark ones).
+  /// Contrast an app colour needs against the chart's surface: 3:1, what
+  /// WCAG asks of graphics such as chart lines.
+  static const minContrast = 3.0;
+
+  static final _lightSurfaceTone = Hct.fromInt(
+    ChartColors.light.surface.toARGB32(),
+  ).tone;
+  static final _darkSurfaceTone = Hct.fromInt(
+    ChartColors.dark.surface.toARGB32(),
+  ).tone;
+
+  /// The colour [icon] on light or [dark] surfaces: exactly the icon's
+  /// colour where it has enough contrast against the surface, else the
+  /// same hue and colourfulness just dark (or light) enough to have it.
   static Color iconColor(IconColor icon, {required bool dark}) {
-    final (turn, lighter) = iconVariants[icon.variant % iconVariants.length];
+    final (away, turn) = iconVariants[icon.variant % iconVariants.length];
+    final source = Hct.fromInt(icon.argb);
+    final surface = dark ? _darkSurfaceTone : _lightSurfaceTone;
+    var tone = (source.tone + (dark ? away : -away)).clamp(0.0, 100.0);
+    final step = dark ? 1.0 : -1.0;
+    while (Contrast.ratioOfTones(tone, surface) < minContrast &&
+        tone > 0 &&
+        tone < 100) {
+      tone += step;
+    }
+    if (away == 0 && turn == 0 && tone == source.tone) {
+      return Color(icon.argb);
+    }
     return Color(
-      Hct.from(
-        (icon.hue + turn) % 360,
-        icon.chroma.clamp(40.0, 64.0),
-        (dark ? 70.0 : 50.0) + lighter,
-      ).toInt(),
+      Hct.from((source.hue + turn) % 360, source.chroma, tone).toInt(),
     );
   }
 
-  /// Which colour from [accents] (an icon's accents, the most fitting
+  /// Which colour of the icon (its colours, the one covering most of it
   /// first) the app [name] gets: the first that is far enough from the
-  /// colours of the other apps on screen, in light and dark; the icon's
-  /// own accents before their variants. If none is, the farthest.
-  static IconColor pickIconColor(String name, List<IconColor> accents) {
+  /// colours of the other apps on screen, in light and dark. Only when
+  /// none is, a lighter, darker or turned shade of them, in that order;
+  /// if none of those is either, the farthest.
+  static IconColor pickIconColor(String name, List<IconColor> colours) {
     final key = name.toLowerCase();
     double nearest(IconColor candidate) => math.min(
       _distanceToOthers(key, iconColor(candidate, dark: false), dark: false),
@@ -156,8 +193,8 @@ abstract final class ProcessColors {
     IconColor? best;
     var bestDistance = -1.0;
     for (var v = 0; v < iconVariants.length; v++) {
-      for (final accent in accents) {
-        final candidate = IconColor(accent.hue, accent.chroma, v);
+      for (final colour in colours) {
+        final candidate = IconColor(colour.argb, v);
         final d = nearest(candidate);
         if (d >= minDistance) return candidate;
         if (d > bestDistance) (best, bestDistance) = (candidate, d);
@@ -168,6 +205,7 @@ abstract final class ProcessColors {
 
   /// Takes the colour of the app [name] from its icon, [png], unless it
   /// already has one from its icon. Apps with a grey icon keep theirs.
+  /// Once chosen, the colour is stored: the app has it on every start.
   static Future<void> learnIcon(String name, Uint8List png) async {
     if (slots.iconColorOf(name) != null) return;
     try {
@@ -179,16 +217,37 @@ abstract final class ProcessColors {
       frame.image.dispose();
       codec.dispose();
       if (data == null) return;
-      final accents = await iconAccents(data.buffer.asUint8List());
-      if (accents.isEmpty || slots.iconColorOf(name) != null) return;
-      slots.setIconColor(name, pickIconColor(name, accents));
+      takeIconColours(name, iconAccents(data.buffer.asUint8List()));
     } on Exception {
       // An icon that can't be read: the app keeps its palette colour.
     }
   }
 
-  /// Forgets which apps were on screen (tests and screenshots).
-  static void forgetRecent() => _recent.clear();
+  /// Gives the app [name] one of [colours], its icon's colours, unless it
+  /// has one from its icon already. If it has been shown in its palette
+  /// colour for longer than [iconGrace], it keeps that until the next
+  /// start; the icon's colour is stored for then.
+  static void takeIconColours(
+    String name,
+    List<IconColor> colours, {
+    DateTime? now,
+  }) {
+    if (colours.isEmpty || slots.iconColorOf(name) != null) return;
+    final key = name.toLowerCase();
+    final shown = _shownSince[key];
+    if (shown != null &&
+        (now ?? DateTime.now()).difference(shown) > iconGrace) {
+      _keptThisSession.add(key);
+    }
+    slots.setIconColor(name, pickIconColor(name, colours));
+  }
+
+  /// Forgets which apps were on screen and when (tests and screenshots).
+  static void forgetRecent() {
+    _recent.clear();
+    _shownSince.clear();
+    _keptThisSession.clear();
+  }
 
   /// The colour of the app [name] in the current theme.
   static Color of(BuildContext context, String name) =>

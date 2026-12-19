@@ -5,41 +5,60 @@ import 'package:material_color_utilities/material_color_utilities.dart';
 import 'app_color_slots.dart';
 
 /// Below this chroma (HCT) a colour reads as grey: an icon whose colours
-/// are all below it (a black terminal, a grey gear) has no accent, and the
-/// app keeps its palette colour.
+/// are all below it (a black terminal, a grey gear) has no colour of its
+/// own, and the app keeps its palette colour.
 const minAccentChroma = 16.0;
 
-/// The accent colours of an icon, the most fitting first: at most
-/// [desired], each a different hue.
+/// Shades closer than this (CAM16-UCS ΔE) count as one colour of the icon:
+/// the edges and gradients of one coloured area.
+const _sameColour = 6.0;
+
+/// A colour that covers less of the icon's coloured pixels than this is
+/// a detail, not a colour of the icon.
+const _minShare = 0.04;
+
+/// The colours of an icon, the one covering most of it first: at most
+/// [desired], each clearly different from the others, each exactly as it
+/// is in the icon (the pixel value that occurs most often in its area, not
+/// a blend).
 ///
 /// [rgba] holds the icon's pixels, 8 bits per channel, alpha not
-/// premultiplied. This is how Android picks theme colours from a wallpaper
-/// (Material Color Utilities): the opaque pixels are quantised to a few
-/// colours (Wu, then k-means in L*a*b*), and the colours are scored by how
-/// much of the icon has their hue and how colourful they are, so a small
-/// vivid accent beats a large grey area. Of a four-colour logo, the colour
-/// that covers most of it and is vivid comes first; the others follow as
-/// other hues to fall back on.
-Future<List<IconColor>> iconAccents(Uint8List rgba, {int desired = 3}) async {
-  final pixels = <int>[];
+/// premultiplied. Transparent edges and grey pixels (white, black, greys)
+/// don't count, so a small coloured logo on a grey tile gives the logo's
+/// colour. Shades of one area (anti-aliasing, a gradient) are counted
+/// together, so a four-colour logo gives its four colours, largest first.
+List<IconColor> iconAccents(Uint8List rgba, {int desired = 4}) {
+  final counts = <int, int>{};
   for (var i = 0; i + 3 < rgba.length; i += 4) {
-    // Edges blended into the background tell nothing about the colour.
     if (rgba[i + 3] < 128) continue;
-    pixels.add(0xFF000000 | (rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]);
+    final argb =
+        0xFF000000 | (rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2];
+    counts[argb] = (counts[argb] ?? 0) + 1;
   }
-  if (pixels.isEmpty) return const [];
-  final quantized = await QuantizerCelebi().quantize(pixels, 32);
-  // Transparent: no colour of the icon can be mistaken for it.
-  const none = 0x00000000;
-  final ranked = Score.score(
-    quantized.colorToCount,
-    desired: desired,
-    fallbackColorARGB: none,
-  );
+  final coloured = [
+    for (final MapEntry(:key, :value) in counts.entries)
+      if (Hct.fromInt(key).chroma >= minAccentChroma) (key, value),
+  ]..sort((a, b) => b.$2.compareTo(a.$2));
+  final total = coloured.fold(0, (sum, c) => sum + c.$2);
+  if (total == 0) return const [];
+  // Each area's most frequent pixel stands for it; the rest join the
+  // nearest area they look like.
+  final areas = <(int argb, Cam16 cam, int count)>[];
+  for (final (argb, count) in coloured) {
+    final cam = Cam16.fromInt(argb);
+    var joined = false;
+    for (var a = 0; a < areas.length; a++) {
+      if (areas[a].$2.distance(cam) < _sameColour) {
+        areas[a] = (areas[a].$1, areas[a].$2, areas[a].$3 + count);
+        joined = true;
+        break;
+      }
+    }
+    if (!joined) areas.add((argb, cam, count));
+  }
+  areas.sort((a, b) => b.$3.compareTo(a.$3));
   return [
-    for (final argb in ranked)
-      if (argb != none)
-        if (Hct.fromInt(argb) case final hct when hct.chroma >= minAccentChroma)
-          IconColor(hct.hue, hct.chroma),
+    for (final (argb, _, count) in areas.take(desired))
+      if (count / total >= _minShare) IconColor(argb),
   ];
 }

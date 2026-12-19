@@ -3893,4 +3893,14 @@ class AppLocalizationsEn extends AppLocalizations {
     });
     return 'Memory in use that the processes listed here don\'t account for: $_temp0.';
   }
+
+  @override
+  String get miniViewEnter =>
+      'Mini view: a small window that stays on top of other apps';
+
+  @override
+  String get miniViewExit => 'Back to the full view';
+
+  @override
+  String get miniMemory => 'RAM';
 }

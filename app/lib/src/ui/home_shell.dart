@@ -17,6 +17,7 @@ import '../model/services.dart';
 import '../model/startup.dart';
 import '../model/storage.dart';
 import '../model/update_check.dart';
+import '../model/window_mode.dart';
 import 'about.dart';
 import 'app_theme.dart';
 import 'breadcrumbs.dart';
@@ -25,6 +26,7 @@ import 'connections_page.dart';
 import 'dashboard_page.dart';
 import 'file_locks_page.dart';
 import 'live_panel.dart';
+import 'mini_overview.dart';
 import 'process_colors.dart';
 import 'process_details_sheet.dart';
 import 'processes_page.dart';
@@ -65,6 +67,7 @@ class HomeShell extends StatefulWidget {
     this.systemLogSource,
     this.packageInfo = PackageInfo.fromPlatform,
     this.updateChecker,
+    this.windowMode,
   });
 
   final MonitorController controller;
@@ -98,6 +101,10 @@ class HomeShell extends StatefulWidget {
   /// Looks for new releases, where the app doesn't update itself; `null`
   /// shows neither a notice nor the setting.
   final UpdateChecker? updateChecker;
+
+  /// Switches the window to the mini view and back; `null` where the app
+  /// can't change its own window (phones, tests).
+  final WindowMode? windowMode;
 
   /// Name and version of this build, for the About dialog.
   final Future<PackageInfo> Function() packageInfo;
@@ -159,6 +166,81 @@ class _HomeShellState extends State<HomeShell> {
     for (final p in waiting.take(32)) {
       if (_iconsAsked.add(p.name.toLowerCase())) _icons.load(p.name, p.exePath);
     }
+  }
+
+  /// Whether the window is the mini window (or turning into it).
+  bool _mini = false;
+
+  /// The window on its way between the full and the mini view, if it is.
+  _WindowMove? _move;
+
+  /// The size of the full view, kept for its pages while the window is
+  /// small, so that they keep their layout and state.
+  Size? _fullSize;
+
+  Future<void> _enterMini(WindowMode mode) async {
+    if (_mini || _move != null) return;
+    // The full view holds still while the window gets ready.
+    setState(() => _move = const _WindowMove.hold(showsMini: false));
+    WindowChange? change;
+    try {
+      change = await mode.enterMini(
+        miniWindowSize,
+        position: _settings.miniWindowPosition,
+      );
+    } catch (e) {
+      debugPrint('The mini view could not be opened: $e');
+    }
+    if (!mounted) return;
+    await _run(mode, change, entering: true);
+  }
+
+  Future<void> _exitMini() async {
+    final mode = widget.windowMode;
+    if (!_mini || _move != null || mode == null) return;
+    setState(() => _move = const _WindowMove.hold(showsMini: true));
+    WindowChange? change;
+    try {
+      change = await mode.exitMini();
+      if (change.miniPosition case final at?) {
+        _settings.miniWindowPosition = at;
+      }
+    } catch (e) {
+      debugPrint('The full view could not be restored: $e');
+    }
+    if (!mounted) return;
+    await _run(mode, change ?? const WindowChange(), entering: false);
+    _rootFocus.requestFocus();
+  }
+
+  /// Moves the window as [change] says, if it moves in steps, then
+  /// settles in the full view or the mini view.
+  Future<void> _run(
+    WindowMode mode,
+    WindowChange? change, {
+    required bool entering,
+  }) async {
+    if (change == null) {
+      // The window didn't change: stay in the full view.
+      setState(() => _move = null);
+      return;
+    }
+    if (change.animated) {
+      setState(() {
+        _mini = true;
+        _move = _WindowMove(change.from!, change.to!, entering: entering);
+      });
+      try {
+        await mode.animate();
+      } catch (e) {
+        debugPrint('The window could not move: $e');
+      }
+      if (!mounted) return;
+    }
+    setState(() {
+      _mini = entering;
+      _move = null;
+    });
   }
 
   void _storeCompared() =>
@@ -409,6 +491,15 @@ class _HomeShellState extends State<HomeShell> {
       current: widget.sampleInterval,
       onSelected: widget.onSampleIntervalChanged,
     );
+    final miniView = switch (widget.windowMode) {
+      final mode? => IconButton(
+        key: const Key('mini-view-enter'),
+        tooltip: l10n.miniViewEnter,
+        icon: const Icon(Icons.picture_in_picture_alt_outlined),
+        onPressed: () => _enterMini(mode),
+      ),
+      null => null,
+    };
     final capabilities = IconButton(
       key: const Key('capabilities'),
       tooltip: l10n.capTitle,
@@ -460,7 +551,7 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
 
-    return ProcessIconScope(
+    final shell = ProcessIconScope(
       cache: _icons,
       child: Breadcrumbs(
         trail: _trail,
@@ -517,6 +608,7 @@ class _HomeShellState extends State<HomeShell> {
                       ),
                       actions: [
                         ?updateNotice(compact: true),
+                        ?miniView,
                         ?themeToggle,
                         interval,
                         capabilities,
@@ -585,6 +677,7 @@ class _HomeShellState extends State<HomeShell> {
                                     : _focusSearch,
                                 actions: [
                                   ?updateNotice(),
+                                  ?miniView,
                                   ?panelToggle,
                                   ?themeToggle,
                                   interval,
@@ -652,7 +745,118 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
     );
+    final mini = MiniOverview(
+      controller: widget.controller,
+      onExit: _exitMini,
+      onDrag: () => widget.windowMode?.startDrag(),
+      onOpen: (chart) async {
+        // The overview unfolds already showing the chart.
+        _go(0);
+        _dashboard.currentState?.showChart(chart, least: true);
+        await _exitMini();
+      },
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        final move = _move;
+        if (!_mini && move == null) _fullSize = size;
+        final fullSize = _fullSize ?? size;
+        // Where the full view and the mini view sit in the window, and how
+        // much the mini view shows.
+        var full = Offset.zero & (_mini || move != null ? fullSize : size);
+        var miniAt = Offset.zero & size;
+        var miniOpacity = 1.0;
+        var showsFull = !_mini;
+        var showsMini = _mini;
+        if (move != null && move.from == null) {
+          showsFull = !move.showsMini;
+          showsMini = move.showsMini;
+          full = Offset.zero & fullSize;
+        } else if (move != null) {
+          // The window grows or shrinks around content that stays still on
+          // the screen: the full view where the full window is, the mini
+          // view where the mini window is, fading in or out. How far the
+          // window has come shows in its size.
+          final ratio = MediaQuery.devicePixelRatioOf(context);
+          final (from, to) = (move.from!, move.to!);
+          final span = to.width - from.width;
+          final e = span == 0
+              ? 1.0
+              : ((size.width * ratio - from.width) / span).clamp(0.0, 1.0);
+          final now = Rect.lerp(from, to, e)!;
+          final fullRect = move.entering ? from : to;
+          final miniRect = move.entering ? to : from;
+          full =
+              (fullRect.topLeft - now.topLeft) / ratio &
+              (fullRect.size / ratio);
+          miniAt =
+              (miniRect.topLeft - now.topLeft) / ratio &
+              (miniRect.size / ratio);
+          miniOpacity = move.entering
+              ? ((e - 0.6) / 0.4).clamp(0.0, 1.0)
+              : (1 - e / 0.4).clamp(0.0, 1.0);
+          showsFull = true;
+          showsMini = true;
+        }
+        final still = _mini || move != null;
+        return Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            // The full view stays built behind the mini view, at its own
+            // size, so that its pages keep their state (a scrolled list, a
+            // running analysis); it is neither drawn nor animated meanwhile.
+            Positioned.fromRect(
+              rect: full,
+              child: Offstage(
+                offstage: !showsFull,
+                child: TickerMode(
+                  enabled: !still,
+                  child: ExcludeFocus(
+                    excluding: still,
+                    child: MediaQuery(
+                      data: MediaQuery.of(context).copyWith(size: full.size),
+                      child: shell,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (showsMini)
+              Positioned.fromRect(
+                rect: miniAt,
+                child: IgnorePointer(
+                  ignoring: move != null,
+                  child: Opacity(opacity: miniOpacity, child: mini),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
+}
+
+/// The window on its way between the full view and the mini view: where its
+/// content area starts and ends (screen pixels), or, while the window gets
+/// ready, which view holds still.
+class _WindowMove {
+  const _WindowMove(this.from, this.to, {required this.entering})
+    : showsMini = false;
+
+  const _WindowMove.hold({required this.showsMini})
+    : from = null,
+      to = null,
+      entering = false;
+
+  final Rect? from;
+  final Rect? to;
+
+  /// Whether it goes into the mini view.
+  final bool entering;
+
+  /// While holding: whether the mini view is the one shown.
+  final bool showsMini;
 }
 
 /// The narrow navigation on the left of wide windows: the app icon, one
@@ -679,8 +883,6 @@ class _Rail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    final text = Theme.of(context).textTheme;
     return SizedBox(
       width: width,
       child: Padding(
@@ -701,69 +903,12 @@ class _Rail extends StatelessWidget {
                   child: Tooltip(
                     message: label,
                     preferBelow: false,
-                    child: Material(
+                    child: _RailTile(
                       key: Key('nav-$i'),
-                      color: i == selected ? tokens.subtle : Colors.transparent,
-                      shape: RoundedRectangleBorder(borderRadius: Radii.medium),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => onSelected(i),
-                        child: SizedBox(
-                          width: 68,
-                          height: 52,
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      i == selected ? selectedIcon : icon,
-                                      size: 20,
-                                      color: i == selected
-                                          ? tokens.text
-                                          : tokens.muted,
-                                    ),
-                                    const SizedBox(height: Space.xs),
-                                    // The short name, so the icons don't
-                                    // have to be guessed.
-                                    Text(
-                                      short,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: text.labelSmall?.copyWith(
-                                        fontSize: 11,
-                                        color: i == selected
-                                            ? tokens.text
-                                            : tokens.muted,
-                                        fontWeight: i == selected
-                                            ? FontWeight.w600
-                                            : FontWeight.w400,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              // The accent bar marks where you are, not
-                              // the fill alone.
-                              if (i == selected)
-                                Positioned(
-                                  left: 0,
-                                  top: 14,
-                                  bottom: 14,
-                                  child: Container(
-                                    width: 3,
-                                    decoration: BoxDecoration(
-                                      color: tokens.accent,
-                                      borderRadius: BorderRadius.circular(2),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      icon: i == selected ? selectedIcon : icon,
+                      label: short,
+                      selected: i == selected,
+                      onTap: () => onSelected(i),
                     ),
                   ),
                 ),
@@ -771,6 +916,67 @@ class _Rail extends StatelessWidget {
             const Spacer(),
             ...bottom,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One page in [_Rail]: its icon with the short name below. The page you
+/// are on gets an accent-tinted tile and an accent icon, so it stands out
+/// without an extra mark at the tile's edge.
+class _RailTile extends StatelessWidget {
+  const _RailTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    return Material(
+      color: selected ? tint(tokens.accent) : Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: Radii.medium),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 68,
+          height: 52,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 20,
+                color: selected ? tokens.accent : tokens.muted,
+              ),
+              const SizedBox(height: Space.xs),
+              // The short name, so the icons don't have to be guessed. It
+              // stays in the text colour on the tint: the accent there would
+              // fall below 4.5:1 in the light theme.
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: text.labelSmall?.copyWith(
+                  fontSize: 11,
+                  color: selected ? tokens.text : tokens.muted,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

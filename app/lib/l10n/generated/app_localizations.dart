@@ -5847,6 +5847,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Memory in use that the processes listed here don\'t account for: {os, select, windows{the kernel and drivers, compressed memory, protected system processes this app may not look into, changed file data not yet written back, and memory that several processes share (each is shown with its private memory only)} macos{the kernel, compressed and wired memory, and system processes this app may not look into. Memory that several processes share is counted for each of them, so the processes can also add up to more than the total} other{the kernel, its buffers and slabs, and processes of other users this app may not look into. Memory that several processes share is counted for each of them, so the processes can also add up to more than the total}}.'**
   String unattributedMemoryHint(String os);
+
+  /// Tooltip of the header button that shrinks the app to a small, frameless window above all other windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Mini view: a small window that stays on top of other apps'**
+  String get miniViewEnter;
+
+  /// No description provided for @miniViewExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the full view'**
+  String get miniViewExit;
+
+  /// Short label for memory in the small mini view window; screen readers read the full word.
+  ///
+  /// In en, this message translates to:
+  /// **'RAM'**
+  String get miniMemory;
 }
 
 class _AppLocalizationsDelegate

@@ -1152,6 +1152,7 @@ class DashboardPageState extends State<DashboardPage> {
       ProcessMetric metric, {
       double scale = 1,
       List<ChartPoint>? total,
+      bool scaleApps = true,
     }) {
       final previous = _stackTop[metric] ?? const <String>[];
       final apps = stored
@@ -1179,14 +1180,17 @@ class DashboardPageState extends State<DashboardPage> {
             ? apps
             // Scaled to the total read on every tick, so the stack ends
             // at the line instead of being cut through by its spikes.
-            : apps
-                  .withUnattributed(
-                    (fromMs, toMs) => _averageOver(total, fromMs, toMs, scale),
-                  )
-                  .scaledTo(
-                    Int64List.fromList([for (final p in total) p.timestampMs]),
-                    [for (final p in total) p.value / scale],
-                  ),
+            : switch (apps.withUnattributed(
+                (fromMs, toMs) => _averageOver(total, fromMs, toMs, scale),
+              )) {
+                // Memory is read at the moment of each list: its rest stays
+                // as it is, between two lists the areas hold.
+                final rest when !scaleApps => rest,
+                final rest => rest.scaledTo(
+                  Int64List.fromList([for (final p in total) p.timestampMs]),
+                  [for (final p in total) p.value / scale],
+                ),
+              },
         colorOf: (name) => ProcessColors.forName(name, dark: dark),
         otherColor: colors.textSecondary,
         unattributedColor: colors.textSecondary,
@@ -1222,6 +1226,18 @@ class DashboardPageState extends State<DashboardPage> {
 
     // The busiest processes by [metric] at [ms], as a chart's tooltip lists
     // them; `null` where no process list is kept for that moment.
+    // What no listed process explains, per metric.
+    String unattributedLabel(ProcessMetric metric) => switch (metric) {
+      ProcessMetric.cpu => l10n.unattributedCpu,
+      ProcessMetric.memory => l10n.unattributedMemory,
+      _ => l10n.unattributedDisk,
+    };
+    String unattributedHint(ProcessMetric metric) => switch (metric) {
+      ProcessMetric.cpu => l10n.unattributedCpuHint(platformOs),
+      ProcessMetric.memory => l10n.unattributedMemoryHint(platformOs),
+      _ => l10n.unattributedDiskHint,
+    };
+
     Widget? processesAt(
       int ms,
       ProcessMetric metric, {
@@ -1270,12 +1286,8 @@ class DashboardPageState extends State<DashboardPage> {
           ),
           _ => null,
         },
-        unattributedLabel: metric == ProcessMetric.cpu
-            ? l10n.unattributedCpu
-            : l10n.unattributedDisk,
-        unattributedHint: metric == ProcessMetric.cpu
-            ? l10n.unattributedCpuHint(platformOs)
-            : l10n.unattributedDiskHint,
+        unattributedLabel: unattributedLabel(metric),
+        unattributedHint: unattributedHint(metric),
         pinned: pinned,
         hint: hint,
       );
@@ -1377,9 +1389,7 @@ class DashboardPageState extends State<DashboardPage> {
             formatFor: (values) => processFormat(metric, values),
             highlighted: highlightedApp,
             unattributed: notable ? rest : null,
-            unattributedLabel: metric == ProcessMetric.cpu
-                ? l10n.unattributedCpu
-                : l10n.unattributedDisk,
+            unattributedLabel: unattributedLabel(metric),
             pinned: pinned,
             hint: hint,
           );
@@ -2063,7 +2073,15 @@ class DashboardPageState extends State<DashboardPage> {
     );
     final memoryStack = memoryTotal <= 0
         ? null
-        : stackOf(ProcessMetric.memory, scale: 100 / memoryTotal);
+        : stackOf(
+            ProcessMetric.memory,
+            scale: 100 / memoryTotal,
+            // What the processes' memory doesn't explain (the kernel,
+            // drivers, compressed memory) as an area of its own, so the
+            // areas reach the line.
+            total: window?.memory.average ?? controller.memory,
+            scaleApps: false,
+          );
     final diskStack = stackOf(ProcessMetric.disk);
     final gpuStack = stackOf(ProcessMetric.gpu);
 
@@ -2298,6 +2316,7 @@ class DashboardPageState extends State<DashboardPage> {
             colors.memory,
             history: window?.memory ?? (stored ? StoredSeries.empty : null),
             stack: memoryStack,
+            stackTotal: window?.memory.average ?? controller.memory,
             tooltipValue: (p) => formatBytes(
               (p.value / 100 * latest.memoryTotalBytes).round(),
               locale,
@@ -4814,9 +4833,13 @@ class _TopProcessesCard extends StatelessWidget {
             for (final c in top) row(c, format),
             if (unattributed != null && !loading)
               Tooltip(
-                message: metric == ProcessMetric.cpu
-                    ? l10n.unattributedCpuHint(platformOs)
-                    : l10n.unattributedDiskHint,
+                message: switch (metric) {
+                  ProcessMetric.cpu => l10n.unattributedCpuHint(platformOs),
+                  ProcessMetric.memory => l10n.unattributedMemoryHint(
+                    platformOs,
+                  ),
+                  _ => l10n.unattributedDiskHint,
+                },
                 child: Padding(
                   key: Key('top-unattributed-${metric.name}'),
                   padding: const EdgeInsets.symmetric(vertical: Space.xxs),

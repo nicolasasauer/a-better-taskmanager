@@ -954,5 +954,7 @@
   "columnNetReceived": "Empfangen",
   "columnNetSent": "Gesendet",
   "clockShow": "Klicken für den Verlauf",
-  "clockHide": "Klicken, um den Verlauf auszublenden"
+  "clockHide": "Klicken, um den Verlauf auszublenden",
+  "unattributedMemory": "In keinem gelisteten Prozess",
+  "unattributedMemoryHint": "Belegter Speicher, den die hier gelisteten Prozesse nicht erklären: {os, select, windows{der Kernel und Treiber, komprimierter Speicher, geschützte Systemprozesse, in die diese App nicht hineinsehen darf, und geänderte Dateidaten, die noch nicht zurückgeschrieben sind} macos{der Kernel, komprimierter und fest belegter Speicher und Systemprozesse, in die diese App nicht hineinsehen darf} other{der Kernel, seine Puffer und Slabs, gemeinsamer Speicher und Prozesse anderer Benutzer, in die diese App nicht hineinsehen darf}}. Speicher, den sich mehrere Prozesse teilen, zählt bei jedem von ihnen, deshalb können die Prozesse zusammen auch mehr ergeben als die Gesamtbelegung."
 }

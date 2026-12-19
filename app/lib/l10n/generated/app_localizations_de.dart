@@ -3897,4 +3897,17 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get clockHide => 'Klicken, um den Verlauf auszublenden';
+
+  @override
+  String get unattributedMemory => 'In keinem gelisteten Prozess';
+
+  @override
+  String unattributedMemoryHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'der Kernel und Treiber, komprimierter Speicher, geschützte Systemprozesse, in die diese App nicht hineinsehen darf, und geänderte Dateidaten, die noch nicht zurückgeschrieben sind',
+      'macos': 'der Kernel, komprimierter und fest belegter Speicher und Systemprozesse, in die diese App nicht hineinsehen darf',
+      'other': 'der Kernel, seine Puffer und Slabs, gemeinsamer Speicher und Prozesse anderer Benutzer, in die diese App nicht hineinsehen darf',
+    });
+    return 'Belegter Speicher, den die hier gelisteten Prozesse nicht erklären: $_temp0. Speicher, den sich mehrere Prozesse teilen, zählt bei jedem von ihnen, deshalb können die Prozesse zusammen auch mehr ergeben als die Gesamtbelegung.';
+  }
 }

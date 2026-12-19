@@ -5829,6 +5829,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'click to hide its chart'**
   String get clockHide;
+
+  /// No description provided for @unattributedMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in a listed process'**
+  String get unattributedMemory;
+
+  /// No description provided for @unattributedMemoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory in use that the processes listed here don\'t account for: {os, select, windows{the kernel and drivers, compressed memory, protected system processes this app may not look into, and changed file data not yet written back} macos{the kernel, compressed and wired memory, and system processes this app may not look into} other{the kernel, its buffers and slabs, shared memory, and processes of other users this app may not look into}}. Memory that several processes share is counted for each of them, so the processes can also add up to more than the total.'**
+  String unattributedMemoryHint(String os);
 }
 
 class _AppLocalizationsDelegate

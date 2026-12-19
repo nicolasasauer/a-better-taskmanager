@@ -3082,9 +3082,14 @@
   "perCoreTotal": "Total",
   "cpuByApp": "By app",
   "perCoreSwitchHint": "Switch between the total and one chart per logical processor",
-  "cpuAppsEstimatedHint": "The total is read every {sampleMs} ms, the processes about every {listMs} ms (reading every process costs much more). In between, each app keeps its share of the last list, scaled to the total: the total is exact, the split between the apps an estimate.",
-  "@cpuAppsEstimatedHint": {
-    "placeholders": {"sampleMs": {"type": "String"}, "listMs": {"type": "String"}}
+  "cpuAppsEstimatedHint": "The total is read more often than the processes (reading every process costs much more). In between, each app keeps its share of the last list, scaled to the total: the total is exact, the split between the apps an estimate.",
+  "cpuTotalEvery": "Total every {ms} ms",
+  "@cpuTotalEvery": {
+    "placeholders": {"ms": {"type": "String"}}
+  },
+  "cpuAppsEvery": "Apps every {ms} ms",
+  "@cpuAppsEvery": {
+    "placeholders": {"ms": {"type": "String"}}
   },
   "cpuByAppHint": "Stack each app's share under the total line; off: the total line alone",
   "perCoreLiveOnly": "Per core is shown for the live span only, not for the stored history",

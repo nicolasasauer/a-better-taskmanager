@@ -3100,8 +3100,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Zwischen der Gesamtauslastung und einem Diagramm je logischem Prozessor umschalten';
 
   @override
-  String cpuAppsEstimatedHint(String sampleMs, String listMs) {
-    return 'Die Gesamtlast wird alle $sampleMs ms gemessen, die Prozesse etwa alle $listMs ms (jeden Prozess auszulesen kostet deutlich mehr). Dazwischen behält jede App ihren Anteil aus der letzten Liste, hochgerechnet auf die Gesamtlast: Die Gesamtlast ist genau, die Aufteilung auf die Apps geschätzt.';
+  String get cpuAppsEstimatedHint =>
+      'Die Gesamtlast wird öfter gemessen als die Prozesse (jeden Prozess auszulesen kostet deutlich mehr). Dazwischen behält jede App ihren Anteil aus der letzten Liste, hochgerechnet auf die Gesamtlast: Die Gesamtlast ist genau, die Aufteilung auf die Apps geschätzt.';
+
+  @override
+  String cpuTotalEvery(String ms) {
+    return 'Gesamtlast alle $ms ms';
+  }
+
+  @override
+  String cpuAppsEvery(String ms) {
+    return 'Apps alle $ms ms';
   }
 
   @override

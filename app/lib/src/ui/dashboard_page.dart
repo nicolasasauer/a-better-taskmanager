@@ -2221,11 +2221,14 @@ class DashboardPageState extends State<DashboardPage> {
       );
       final listMs = span == null ? 1000 : span.toMs - span.fromMs;
       if (sampleMs <= 0 || listMs <= sampleMs * 3 / 2) return null;
-      // The intervals as measured, padded with figure spaces to a fixed
-      // number of digits, so the text wraps at the same place whether a
-      // reading took 95 or 105 ms.
-      String fixed(int ms, int digits) => '$ms'.padLeft(digits, '\u2007');
-      return l10n.cpuAppsEstimatedHint(fixed(sampleMs, 3), fixed(listMs, 4));
+      // The intervals as measured, on lines of their own below the
+      // explanation, so its line breaks never depend on them; padded with
+      // figure spaces (tooltips use digits of one width), so the numbers
+      // stay in place whether a reading took 95 or 105 ms.
+      String fixed(int ms) => '$ms'.padLeft(4, '\u2007');
+      return '${l10n.cpuAppsEstimatedHint}\n\n'
+          '${l10n.cpuTotalEvery(fixed(sampleMs))}\n'
+          '${l10n.cpuAppsEvery(fixed(listMs))}';
     }
 
     // The charts in the order they're shown; paging last, as the memory
@@ -2500,34 +2503,55 @@ class DashboardPageState extends State<DashboardPage> {
                           ? null
                           : l10n.networkAppsUnavailable(platformOs),
                     ),
+              // One chart per adapter in the room of the one with all, as
+              // the CPU's charts per core: a grid that keeps the card's
+              // height, so nothing below moves when switching.
               chart: split
-                  ? Column(
+                  ? LayoutBuilder(
                       key: const Key('network-split'),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: Space.sm,
-                      children: [
-                        for (var i = 0; i < directions.received.length; i++)
-                          if (mirroredAdapters(only: i) case (
-                            final lines,
-                            final entries,
-                            final rows,
-                          ))
-                            Column(
-                              key: Key('network-adapter-$i'),
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _DeviceLegend(entries: entries),
-                                const SizedBox(height: Space.xxs),
+                      builder: (context, box) {
+                        final n = directions.received.length;
+                        const gap = Space.md;
+                        const runGap = Space.sm;
+                        final columns = networkColumnsFor(n, box.maxWidth);
+                        final rows = (n / columns).ceil();
+                        final width =
+                            (box.maxWidth - gap * (columns - 1)) / columns;
+                        final chartHeight =
+                            ((ChartHeight.of(context) -
+                                        rows * (_DeviceLegend.height + 2) -
+                                        (rows - 1) * runGap) /
+                                    rows)
+                                .clamp(56.0, 560.0);
+                        return Wrap(
+                          spacing: gap,
+                          runSpacing: runGap,
+                          children: [
+                            for (var i = 0; i < n; i++)
+                              if (mirroredAdapters(only: i) case (
+                                final lines,
+                                final entries,
+                                final rows,
+                              ))
                                 SizedBox(
-                                  height: math.max(
-                                    110,
-                                    ChartHeight.of(context) * 0.65,
+                                  key: Key('network-adapter-$i'),
+                                  width: width,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _DeviceLegend(entries: entries),
+                                      const SizedBox(height: 2),
+                                      SizedBox(
+                                        height: chartHeight,
+                                        child: networkChart(lines, rows),
+                                      ),
+                                    ],
                                   ),
-                                  child: networkChart(lines, rows),
                                 ),
-                              ],
-                            ),
-                      ],
+                          ],
+                        );
+                      },
                     )
                   : networkChart(networkLines, networkTooltip, apps: byApp),
             );
@@ -3134,6 +3158,14 @@ String chartExportName(OverviewChart chart) => chart.name.replaceAllMapped(
   RegExp('[A-Z]'),
   (m) => '_${m[0]!.toLowerCase()}',
 );
+
+/// Columns for [adapters] network charts side by side in [width]: one
+/// for two, then about as many as rows, each at least 260 wide.
+int networkColumnsFor(int adapters, double width, {double gap = Space.md}) {
+  if (adapters <= 2) return 1;
+  final fit = math.max(1, ((width + gap) / (260 + gap)).floor());
+  return math.max(1, math.min(fit, math.sqrt(adapters).ceil()));
+}
 
 /// The resource [chart] belongs to.
 OverviewSection sectionOf(OverviewChart chart) => switch (chart) {

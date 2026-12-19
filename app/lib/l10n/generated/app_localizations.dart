@@ -4772,8 +4772,20 @@ abstract class AppLocalizations {
   /// No description provided for @cpuAppsEstimatedHint.
   ///
   /// In en, this message translates to:
-  /// **'The total is read every {sampleMs} ms, the processes about every {listMs} ms (reading every process costs much more). In between, each app keeps its share of the last list, scaled to the total: the total is exact, the split between the apps an estimate.'**
-  String cpuAppsEstimatedHint(String sampleMs, String listMs);
+  /// **'The total is read more often than the processes (reading every process costs much more). In between, each app keeps its share of the last list, scaled to the total: the total is exact, the split between the apps an estimate.'**
+  String get cpuAppsEstimatedHint;
+
+  /// No description provided for @cpuTotalEvery.
+  ///
+  /// In en, this message translates to:
+  /// **'Total every {ms} ms'**
+  String cpuTotalEvery(String ms);
+
+  /// No description provided for @cpuAppsEvery.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps every {ms} ms'**
+  String cpuAppsEvery(String ms);
 
   /// No description provided for @cpuByAppHint.
   ///

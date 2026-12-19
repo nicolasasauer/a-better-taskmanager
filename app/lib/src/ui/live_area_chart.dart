@@ -1606,9 +1606,13 @@ class _TooltipLayout extends SingleChildLayoutDelegate {
     var left = anchor.dx - child.width - 12;
     if (left < 0) left = anchor.dx + 12;
     left = left.clamp(0.0, math.max(0.0, size.width - child.width)).toDouble();
-    final top = (anchor.dy - 20)
-        .clamp(0.0, math.max(0.0, size.height - child.height))
-        .toDouble();
+    // Inside the chart where it fits; a tooltip taller than the chart ends
+    // at its bottom and reaches up over the card's head instead, as what
+    // follows below the chart would cover its end.
+    final lowest = size.height - child.height;
+    final top = lowest < 0
+        ? lowest
+        : (anchor.dy - 20).clamp(0.0, lowest).toDouble();
     onPlaced?.call(
       Offset(left, top) & child,
       left + child.width / 2 < anchor.dx,

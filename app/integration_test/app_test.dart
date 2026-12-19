@@ -471,9 +471,15 @@ void main() {
       );
       Size windowSize() =>
           tester.view.physicalSize / tester.view.devicePixelRatio;
-      bool mini() => find.byKey(const Key('mini-view')).evaluate().isNotEmpty;
+      // In the mini view once it has settled: while the window still moves,
+      // the mini view shows but takes no clicks.
+      bool mini() => find
+          .byKey(const Key('mini-view-exit'))
+          .hitTestable()
+          .evaluate()
+          .isNotEmpty;
       // Waits for the window to take a size and the view to follow
-      // (both are asynchronous).
+      // (both are asynchronous; on Windows the window moves in steps).
       Future<void> until(
         bool Function(Size) done, {
         required bool inMini,

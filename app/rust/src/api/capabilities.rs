@@ -50,7 +50,7 @@ pub enum CapabilityReason {
     /// The computer doesn't report this sensor.
     NoSensors,
     NoBattery,
-    /// Windows reports it only to elevated programs or through a driver.
+    /// Windows reports it only to elevated programs.
     NeedsElevatedService,
     /// Windows: only the ACPI thermal zones.
     ThermalZonesOnly,
@@ -60,6 +60,9 @@ pub enum CapabilityReason {
     TcpOnly,
     /// Linux without root: TCP of the user's own processes only.
     OwnProcessesTcpOnly,
+    /// Windows: only a hardware driver reads these sensors, administrator
+    /// rights don't help.
+    NeedsDriver,
 }
 
 pub struct CapabilityEntry {
@@ -144,5 +147,6 @@ fn reason(r: Reason) -> CapabilityReason {
         Reason::AdminOrService => C::AdminOrService,
         Reason::TcpOnly => C::TcpOnly,
         Reason::OwnProcessesTcpOnly => C::OwnProcessesTcpOnly,
+        Reason::NeedsDriver => C::NeedsDriver,
     }
 }

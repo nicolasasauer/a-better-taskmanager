@@ -3637,7 +3637,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get capReasonThermalZonesOnly =>
-      'Nur die ACPI-Temperaturzonen, die Windows jedem Programm zeigt. Die eigenen Sensoren von CPU, Grafikkarte und Laufwerken brauchen den Hintergrunddienst mit erhöhten Rechten (geplant).';
+      'Nur die ACPI-Temperaturzonen, die Windows jedem Programm zeigt. Die eigenen Sensoren von CPU und Mainboard liest nur ein Hardwaretreiber, den GlassTask nicht installiert; Administratorrechte helfen hier nicht.';
+
+  @override
+  String get capReasonNeedsDriver =>
+      'Windows bietet dafür keine Schnittstelle, auch nicht für Programme mit Administratorrechten. Nur ein Hardwaretreiber kann diese Sensoren lesen, und GlassTask installiert keinen: Store-Apps dürfen das nicht, und der verbreitete Treiber wird als unsicher blockiert.';
 
   @override
   String get otherSensors => 'Weitere Sensoren';

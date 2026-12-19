@@ -502,4 +502,5 @@ String? _reason(AppLocalizations l10n, CapabilityReason r, String os) =>
       CapabilityReason.adminOrService => l10n.capReasonAdminOrService,
       CapabilityReason.tcpOnly => l10n.capReasonTcpOnly,
       CapabilityReason.ownProcessesTcpOnly => l10n.capReasonOwnProcessesTcpOnly,
+      CapabilityReason.needsDriver => l10n.capReasonNeedsDriver,
     };

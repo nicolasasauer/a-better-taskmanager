@@ -142,7 +142,7 @@ void main() {
         cap(
           CapabilityFeature.fans,
           CapabilityStatus.missing,
-          CapabilityReason.needsElevatedService,
+          CapabilityReason.needsDriver,
         ),
         cap(CapabilityFeature.cpuClock, CapabilityStatus.available),
         cap(
@@ -161,8 +161,8 @@ void main() {
     expect(find.text('Fan speeds'), findsOne);
     expect(
       find.textContaining(
-        'Not available · Windows reports this only to programs with '
-        'administrator rights or through a hardware driver.',
+        'Not available · Windows has no interface for these sensors, not '
+        'even for programs with administrator rights.',
       ),
       findsOne,
     );

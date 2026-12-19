@@ -330,7 +330,7 @@ Status: based on research and experience. Every row will be confirmed with a pro
 | Open connections per process (who talks to whom) | ✅ | ✅ | ⚠️ own processes only | ✅ all |
 | **Bandwidth per process** | ❌ (✅ when the app runs as admin) | ✅ (ETW) | ⚠️ own processes, TCP only | ⚠️ all processes, TCP only (eBPF planned for UDP/QUIC) |
 | GPU usage & VRAM per process | ✅ (performance counters) | ✅ | ⚠️ vendor-dependent, own processes only | ✅ vendor-dependent |
-| Temperatures, fans | ⚠️ ACPI thermal zones only, no fans | ⚠️ more sensors¹ (planned) | ✅ (hwmon, thermal zones) | ✅ |
+| Temperatures, fans | ⚠️ ACPI thermal zones only, no fans¹ | ⚠️ same as without admin¹ | ✅ (hwmon, thermal zones) | ✅ |
 | CPU clock per core, battery (charge, power, health) | ✅ | ✅ | ✅ (cpufreq, power_supply) | ✅ |
 | End own processes / priority | ✅ | ✅ | ✅ | ✅ |
 | End other users'/elevated processes, raise priority | ❌ | ✅ | ❌ | ✅ |
@@ -339,8 +339,13 @@ Status: based on research and experience. Every row will be confirmed with a pro
 | Record history while the app is closed | ❌ | ✅ | ❌ | ✅ |
 | Remote access (Android → PC) | ❌ | ✅ | ❌ | ✅ |
 
-¹ Full CPU/motherboard sensors on Windows need a kernel driver. Common drivers (e.g. WinRing0)
-are flagged as unsafe by antivirus software. Such a driver is therefore **not** included for now; the exception would be a safe, signed approach.
+¹ Full CPU/motherboard sensors and case fans on Windows need a kernel driver; administrator rights alone
+don't help, because Windows has no interface for them at all. Common drivers (e.g. WinRing0) are blocked
+as vulnerable by Microsoft Defender, and Store apps can't install drivers. Such a driver is therefore
+**not** included for now; the exception would be a safe, signed approach. Without a driver, Windows does
+offer the graphics card's temperature and fan speed (D3DKMT adapter performance data, as Task Manager
+shows it) and NVMe/SSD temperatures (`IOCTL_STORAGE_QUERY_PROPERTY`, temperature property): candidates
+for a later step.
 
 **In short:** Without admin rights the task manager is already much better than the original (history,
 app grouping, charts, connections, GPU per app). The service additionally answers the deep "why" questions:

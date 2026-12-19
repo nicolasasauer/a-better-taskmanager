@@ -3618,7 +3618,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get capReasonThermalZonesOnly =>
-      'Only the ACPI thermal zones that Windows shares with every program. The CPU\'s, graphics card\'s and drives\' own sensors need the background service with elevated rights (planned).';
+      'Only the ACPI thermal zones that Windows shares with every program. The CPU\'s and mainboard\'s own sensors can only be read through a hardware driver, which GlassTask doesn\'t install; administrator rights don\'t help here.';
+
+  @override
+  String get capReasonNeedsDriver =>
+      'Windows has no interface for these sensors, not even for programs with administrator rights. Only a hardware driver can read them, and GlassTask doesn\'t install one: Store apps can\'t, and the common driver is blocked as unsafe.';
 
   @override
   String get otherSensors => 'Other sensors';

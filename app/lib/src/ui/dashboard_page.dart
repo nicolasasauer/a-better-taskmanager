@@ -241,6 +241,37 @@ class DashboardPageState extends State<DashboardPage> {
   /// CPU load at [ms] that the visible processes don't explain – protected
   /// system processes (Windows Update, the virus scanner) and short-lived
   /// ones – if it is worth showing: at least 5 points and a fifth of it.
+  /// The mean of [points] (sorted by time) after [fromMs] up to [toMs],
+  /// divided by [scale]; the point nearest [toMs] where none lies between.
+  static double? _averageOver(
+    List<ChartPoint> points,
+    int fromMs,
+    int toMs,
+    double scale,
+  ) {
+    if (points.isEmpty) return null;
+    var lo = 0, hi = points.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (points[mid].timestampMs <= fromMs) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    var sum = 0.0;
+    var count = 0;
+    for (var i = lo; i < points.length && points[i].timestampMs <= toMs; i++) {
+      if (points[i].value.isNaN) continue;
+      sum += points[i].value;
+      count++;
+    }
+    if (count > 0) return sum / count / scale;
+    final p = nearest(points, toMs, (p) => p.timestampMs);
+    if (p == null || (p.timestampMs - toMs).abs() > toMs - fromMs) return null;
+    return p.value / scale;
+  }
+
   double? _unattributedCpu(
     int ms,
     List<ProcessContribution>? top, {
@@ -1091,12 +1122,9 @@ class DashboardPageState extends State<DashboardPage> {
       final stack = ChartStack.of(
         total == null
             ? apps
-            : apps.withUnattributed((ms) {
-                final p = nearest(total, ms, (p) => p.timestampMs);
-                return p == null || (p.timestampMs - ms).abs() > stackTolerance
-                    ? null
-                    : p.value / scale;
-              }),
+            : apps.withUnattributed(
+                (fromMs, toMs) => _averageOver(total, fromMs, toMs, scale),
+              ),
         colorOf: (name) => ProcessColors.forName(name, dark: dark),
         otherColor: colors.textSecondary,
         unattributedColor: colors.textSecondary,

@@ -92,13 +92,24 @@ class AppStack {
   /// "Other"), one value per moment; drawn on top of "Other" where set.
   final Float64List? unattributed;
 
-  /// This stack with [unattributed] on top: per moment, what [totalAt]
-  /// (the chart's total there, if known) leaves over the apps and "Other".
-  AppStack withUnattributed(double? Function(int timestampMs) totalAt) {
+  /// This stack with [unattributed] on top: per moment, what [totalOver]
+  /// leaves over the apps and "Other". [totalOver] gives the chart's total
+  /// averaged over the span a moment's values cover (from the moment
+  /// before, exclusive, to its own), if known: the total may be read far
+  /// more often than the process lists, which are averages over their
+  /// span, so only the same span compares.
+  AppStack withUnattributed(
+    double? Function(int fromMs, int toMs) totalOver, {
+    int firstSpanMs = 1000,
+  }) {
     final n = timestampsMs.length;
     final rest = Float64List(n);
     for (var i = 0; i < n; i++) {
-      final total = totalAt(timestampsMs[i]);
+      final to = timestampsMs[i];
+      final total = totalOver(
+        i > 0 ? timestampsMs[i - 1] : to - firstSpanMs,
+        to,
+      );
       if (total == null) continue;
       var sum = other[i];
       for (final v in values) {

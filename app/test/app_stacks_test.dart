@@ -265,4 +265,26 @@ void main() {
       expect(perRedraw, lessThan(200));
     });
   });
+
+  test('what no process accounts for compares the total over the same '
+      'span as the process lists', () {
+    final stack = AppStack(
+      timestampsMs: Int64List.fromList([1000, 2000]),
+      keys: const ['a'],
+      names: const ['a'],
+      values: [
+        Float64List.fromList([10, 20]),
+      ],
+      other: Float64List.fromList([0, 2]),
+    );
+    final spans = <(int, int)>[];
+    final withRest = stack.withUnattributed((from, to) {
+      spans.add((from, to));
+      // The total averaged over the span: more than the processes in the
+      // first, less in the second (never below zero).
+      return to == 1000 ? 25 : 15;
+    });
+    expect(spans, [(0, 1000), (1000, 2000)]);
+    expect(withRest.unattributed, [15, 0]);
+  });
 }

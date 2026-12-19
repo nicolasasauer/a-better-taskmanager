@@ -184,7 +184,8 @@ void main() {
       await tester.tap(find.byKey(const Key('stat-sensors')));
       await tester.pumpAndSettle();
       expect(settings.overviewSection, OverviewSection.sensors);
-      for (final chart in ['temperature', 'clock', 'fans', 'battery']) {
+      // The clock is the CPU's: its chart shows under the CPU's.
+      for (final chart in ['temperature', 'fans', 'battery']) {
         expect(
           find.byKey(Key('chart-$chart'), skipOffstage: false),
           findsOne,
@@ -208,6 +209,31 @@ void main() {
       expect(inCard('2,450 RPM'), findsOne);
       expect(inCard('on battery · drawing 7.3 W · health 80%'), findsOne);
       expect(inCard('Not reported'), findsNothing, reason: 'all there');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the CPU clock: a number in the CPU section, its chart on '
+        'a click', (tester) async {
+      final settings = AppSettings.inMemory()
+        ..overviewSection = OverviewSection.cpu;
+      await pump(tester, laptopSensors(), settings: settings);
+      final button = find.byKey(const Key('cpu-clock'));
+      expect(button, findsOne);
+      expect(
+        find.descendant(of: button, matching: find.textContaining('GHz')),
+        findsOne,
+      );
+      // Rarely needed: CPU usage keeps the height until it's asked for.
+      expect(find.byKey(const Key('chart-clock')), findsNothing);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('chart-clock'), skipOffstage: false),
+        findsOne,
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chart-clock')), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

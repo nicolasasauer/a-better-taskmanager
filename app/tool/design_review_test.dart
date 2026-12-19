@@ -416,6 +416,10 @@ void main() {
                 ),
               );
               await tester.pumpAndSettle();
+              await tester.ensureVisible(
+                find.byKey(const Key('stat-network')).first,
+              );
+              await tester.pumpAndSettle();
               await tester.tap(find.byKey(const Key('stat-network')).first);
               await tester.pumpAndSettle();
             }

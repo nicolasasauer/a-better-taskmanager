@@ -294,7 +294,12 @@ ThemeData appTheme(Brightness brightness) {
         color: dark ? const Color(0xFF232937) : const Color(0xFF1F2430),
         borderRadius: radius,
       ),
-      textStyle: text.bodySmall?.copyWith(color: const Color(0xFFE6E8EE)),
+      // Digits of one width: a hint with live numbers in it keeps its
+      // line breaks while they change.
+      textStyle: text.bodySmall?.copyWith(
+        color: const Color(0xFFE6E8EE),
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       waitDuration: const Duration(milliseconds: 400),
     ),

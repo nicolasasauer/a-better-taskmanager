@@ -371,7 +371,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get selectMomentHint =>
-      'Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen oder Strg + Mausrad.';
+      'Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; das Mausrad blättert in der Zeit zurück, Strg + Mausrad oder Aufziehen vergrößert.';
 
   @override
   String get selectMomentHintTouch =>
@@ -3093,8 +3093,29 @@ class AppLocalizationsDe extends AppLocalizations {
   String get perCoreTotal => 'Gesamt';
 
   @override
+  String get cpuByApp => 'Nach App';
+
+  @override
   String get perCoreSwitchHint =>
       'Zwischen der Gesamtauslastung und einem Diagramm je logischem Prozessor umschalten';
+
+  @override
+  String get cpuAppsEstimatedHint =>
+      'Die Gesamtlast wird öfter gemessen als die Prozesse (jeden Prozess auszulesen kostet deutlich mehr). Dazwischen behält jede App ihren Anteil aus der letzten Liste, hochgerechnet auf die Gesamtlast: Die Gesamtlast ist genau, die Aufteilung auf die Apps geschätzt.';
+
+  @override
+  String cpuTotalEvery(String ms) {
+    return 'Gesamtlast alle $ms ms';
+  }
+
+  @override
+  String cpuAppsEvery(String ms) {
+    return 'Apps alle $ms ms';
+  }
+
+  @override
+  String get cpuByAppHint =>
+      'Den Anteil jeder App unter der Gesamtlinie stapeln; aus: nur die Gesamtlinie';
 
   @override
   String get perCoreLiveOnly =>
@@ -3140,7 +3161,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get stackLegendHint =>
-      'Zeigen Sie hier auf eine App oder im Diagramm auf ihre Fläche, um sie in allen Diagrammen hervorzuheben.';
+      'Zeig hier auf eine App oder im Diagramm auf ihre Fläche, um sie in allen Diagrammen hervorzuheben. Ein Klick hält die Markierung fest (auch mehrere), ein zweiter löst sie.';
 
   @override
   String get stackNoApps => 'Im Zeitraum von keiner App genutzt';
@@ -3870,4 +3891,23 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get columnNetSent => 'Gesendet';
+
+  @override
+  String get clockShow => 'Klicken für den Verlauf';
+
+  @override
+  String get clockHide => 'Klicken, um den Verlauf auszublenden';
+
+  @override
+  String get unattributedMemory => 'In keinem gelisteten Prozess';
+
+  @override
+  String unattributedMemoryHint(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'der Kernel und Treiber, komprimierter Speicher, geschützte Systemprozesse, in die diese App nicht hineinsehen darf, geänderte Dateidaten, die noch nicht zurückgeschrieben sind, und Speicher, den sich mehrere Prozesse teilen (jeder Prozess zeigt nur seinen privaten Speicher)',
+      'macos': 'der Kernel, komprimierter und fest belegter Speicher und Systemprozesse, in die diese App nicht hineinsehen darf. Speicher, den sich mehrere Prozesse teilen, zählt bei jedem von ihnen, deshalb können die Prozesse zusammen auch mehr ergeben als die Gesamtbelegung',
+      'other': 'der Kernel, seine Puffer und Slabs und Prozesse anderer Benutzer, in die diese App nicht hineinsehen darf. Speicher, den sich mehrere Prozesse teilen, zählt bei jedem von ihnen, deshalb können die Prozesse zusammen auch mehr ergeben als die Gesamtbelegung',
+    });
+    return 'Belegter Speicher, den die hier gelisteten Prozesse nicht erklären: $_temp0.';
+  }
 }

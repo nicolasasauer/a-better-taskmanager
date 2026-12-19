@@ -114,6 +114,7 @@ class AppSettings extends ChangeNotifier {
   static const _dailyScanKey = 'dailyStorageScan';
   static const _watchFilesKey = 'watchFiles';
   static const _cpuPerCoreKey = 'cpuPerCore';
+  static const _cpuByAppKey = 'cpuByApp';
   static const _networkUploadAboveKey = 'networkUploadAbove';
   static const _networkSplitKey = 'networkSplit';
   static const _appColorsKey = 'appColors';
@@ -195,9 +196,14 @@ class AppSettings extends ChangeNotifier {
   bool get cpuPerCore => _store.read(_cpuPerCoreKey) == 'true';
   set cpuPerCore(bool value) => _set(_cpuPerCoreKey, '$value');
 
+  /// Whether the CPU chart stacks the apps under its total (the default),
+  /// or shows the total line alone.
+  bool get cpuByApp => _store.read(_cpuByAppKey) != 'false';
+  set cpuByApp(bool value) => _set(_cpuByAppKey, '$value');
+
   /// Whether the network chart draws the upload above the zero line and
-  /// the download below it (by default the other way round).
-  bool get networkUploadAbove => _store.read(_networkUploadAboveKey) == 'true';
+  /// the download below it (the default; off: the other way round).
+  bool get networkUploadAbove => _store.read(_networkUploadAboveKey) != 'false';
   set networkUploadAbove(bool value) => _set(_networkUploadAboveKey, '$value');
 
   /// Whether the network chart shows one chart per adapter.
@@ -378,6 +384,10 @@ enum OverviewSection {
   /// Each resource with all its charts and devices.
   cpu,
   memory,
+
+  /// Memory pressure: paging and the page file or swap, what does not fit
+  /// in RAM.
+  pressure,
   disk,
   network,
   gpu,

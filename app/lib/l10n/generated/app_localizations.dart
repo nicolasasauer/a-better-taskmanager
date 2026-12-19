@@ -5455,8 +5455,14 @@ abstract class AppLocalizations {
   /// No description provided for @capReasonThermalZonesOnly.
   ///
   /// In en, this message translates to:
-  /// **'Only the ACPI thermal zones that Windows shares with every program. The CPU\'s, graphics card\'s and drives\' own sensors need the background service with elevated rights (planned).'**
+  /// **'Only the ACPI thermal zones that Windows shares with every program. The CPU\'s and mainboard\'s own sensors can only be read through a hardware driver, which GlassTask doesn\'t install; administrator rights don\'t help here.'**
   String get capReasonThermalZonesOnly;
+
+  /// No description provided for @capReasonNeedsDriver.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows has no interface for these sensors, not even for programs with administrator rights. Only a hardware driver can read them, and GlassTask doesn\'t install one: Store apps can\'t, and the common driver is blocked as unsafe.'**
+  String get capReasonNeedsDriver;
 
   /// No description provided for @otherSensors.
   ///

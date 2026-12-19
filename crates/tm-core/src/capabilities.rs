@@ -68,11 +68,11 @@ pub enum Reason {
     /// The computer doesn't report this sensor (common in virtual machines).
     NoSensors,
     NoBattery,
-    /// Windows reports it only to elevated programs or through a kernel
-    /// driver: planned for the elevated background service.
+    /// Windows reports it only to elevated programs: planned for the
+    /// elevated background service.
     NeedsElevatedService,
-    /// Windows: only the ACPI thermal zones; the CPU's, graphics card's and
-    /// drives' own sensors need the elevated background service.
+    /// Windows: only the ACPI thermal zones; the CPU's and board's own
+    /// sensors need a kernel driver (administrator rights don't help).
     ThermalZonesOnly,
     /// Windows: needs administrator rights, or the background service
     /// (which has them) running.
@@ -82,6 +82,10 @@ pub enum Reason {
     /// Linux without root and without the service: TCP of the user's own
     /// processes only.
     OwnProcessesTcpOnly,
+    /// Windows has no interface for these sensors, not even for elevated
+    /// programs: only a kernel driver reads them, which GlassTask doesn't
+    /// install (see the concept, section 3.1).
+    NeedsDriver,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -206,14 +210,14 @@ fn evaluate(p: &Probe, windows: bool) -> Vec<CapabilityItem> {
 
     let sensors = &p.sensors;
     let temperatures = match (sensors.temperatures, windows) {
-        (0, true) => item(Feature::Temperatures, Missing, Reason::NeedsElevatedService),
+        (0, true) => item(Feature::Temperatures, Missing, Reason::NeedsDriver),
         (0, false) => item(Feature::Temperatures, Missing, Reason::NoSensors),
         // Without a driver Windows only shows the ACPI thermal zones.
         (_, true) => item(Feature::Temperatures, Partial, Reason::ThermalZonesOnly),
         (_, false) => item(Feature::Temperatures, Available, Reason::None),
     };
     let fans = match (sensors.fans, windows) {
-        (_, true) => item(Feature::Fans, Missing, Reason::NeedsElevatedService),
+        (_, true) => item(Feature::Fans, Missing, Reason::NeedsDriver),
         (0, false) => item(Feature::Fans, Missing, Reason::NoSensors),
         _ => item(Feature::Fans, Available, Reason::None),
     };
@@ -596,7 +600,7 @@ mod tests {
         );
         assert_eq!(
             find(&windows, Feature::Fans),
-            (Availability::Missing, Reason::NeedsElevatedService)
+            (Availability::Missing, Reason::NeedsDriver)
         );
         // A virtual machine reports nothing.
         let vm = Probe {
@@ -613,7 +617,7 @@ mod tests {
         }
         assert_eq!(
             find(&evaluate(&vm, true), Feature::Temperatures),
-            (Availability::Missing, Reason::NeedsElevatedService)
+            (Availability::Missing, Reason::NeedsDriver)
         );
         let laptop = Probe {
             sensors: Sensors {

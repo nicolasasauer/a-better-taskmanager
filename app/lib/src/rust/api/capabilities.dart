@@ -81,7 +81,7 @@ enum CapabilityReason {
   noSensors,
   noBattery,
 
-  /// Windows reports it only to elevated programs or through a driver.
+  /// Windows reports it only to elevated programs.
   needsElevatedService,
 
   /// Windows: only the ACPI thermal zones.
@@ -95,6 +95,10 @@ enum CapabilityReason {
 
   /// Linux without root: TCP of the user's own processes only.
   ownProcessesTcpOnly,
+
+  /// Windows: only a hardware driver reads these sensors, administrator
+  /// rights don't help.
+  needsDriver,
 }
 
 class CapabilityReport {

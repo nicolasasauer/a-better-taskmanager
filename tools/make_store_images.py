@@ -1,5 +1,6 @@
-"""Draws the Microsoft Store display images (1:1 box art and 2:3 poster) in
-English and German, from the app icon. Run from the repository root:
+"""Draws the Microsoft Store display images (1:1 box art, 2:3 poster and the
+16:9 hero art behind the title) in English and German, from the app icon and
+the Store screenshots. Run from the repository root:
 
     python3 tools/make_store_images.py
 
@@ -15,6 +16,7 @@ from make_icon import METERS, draw as draw_icon
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store" / "images"
+SHOTS = ROOT / "store" / "screenshots"
 
 NAME = "GlassTask"
 TAGLINE = {
@@ -124,12 +126,59 @@ def render(w: int, h: int, lang: str) -> Image.Image:
     return img.convert("RGB")
 
 
+def window(path: Path, width: int, radius: int) -> Image.Image:
+    """A screenshot scaled to the width, with rounded corners."""
+    shot = Image.open(path).convert("RGBA")
+    shot = shot.resize((width, round(width * shot.height / shot.width)), Image.LANCZOS)
+    mask = Image.new("L", shot.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, shot.width - 1, shot.height - 1],
+                                           radius=radius, fill=255)
+    shot.putalpha(mask)
+    return shot
+
+
+def drop_shadow(img: Image.Image, box: list, radius: int, blur: float, alpha: int) -> None:
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).rounded_rectangle(box, radius=radius, fill=(0, 0, 0, alpha))
+    img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(blur)))
+
+
+def render_hero(w: int, h: int, lang: str) -> Image.Image:
+    """16:9 hero art: the Store puts icon, name and text over the left half, so
+    it stays empty (and the title must not appear); two app windows on the
+    right, the usage lines below. Lines are sized by the height here."""
+    img = background(w, h)
+    lane = h * 0.34 / len(LANES)
+    for i, ((colour, _), points) in enumerate(zip(METERS, LANES)):
+        y0 = h * 0.62 + i * lane
+        pts = smooth([(w * x, y0 + lane * 0.9 * y) for x, y in points])
+        layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        if i == 0:
+            d.polygon(pts + [(w, h), (0, h)], fill=colour + (30,))
+            img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(h * 0.01)))
+            layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            d = ImageDraw.Draw(layer)
+        d.line(pts, fill=colour + (170,), width=round(h * 0.008), joint="curve")
+        img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(h * 0.005)))
+    width, radius = round(w * 0.40), round(w * 0.008)
+    for name, x, y, blur, alpha in (("1-moment-dark", 0.50, 0.10, 0.012, 140),
+                                    ("4-overview-light", 0.58, 0.30, 0.015, 170)):
+        shot = window(SHOTS / lang / f"{name}.png", width, radius)
+        x, y = round(w * x), round(h * y)
+        drop_shadow(img, [x, y + h * 0.012, x + width, y + shot.height + h * 0.012],
+                    radius, w * blur, alpha)
+        img.alpha_composite(shot, (x, y))
+    return img.convert("RGB")
+
+
 def main():
     for lang in TAGLINE:
         folder = OUT / lang
         folder.mkdir(parents=True, exist_ok=True)
         for name, (w, h) in FORMATS.items():
             render(w, h, lang).save(folder / f"{name}.png", optimize=True)
+        render_hero(3840, 2160, lang).save(folder / "hero-16x9.png", optimize=True)
 
 
 if __name__ == "__main__":

@@ -3542,14 +3542,6 @@
   "@pinnedHint": {
     "description": "Last line of a chart tooltip once a click pinned it: its process rows can be clicked."
   },
-  "pinnedListedAbove": "Listed above, where you clicked",
-  "@pinnedListedAbove": {
-    "description": "In the details a click on a chart unfolds: the clicked chart's cell in the grid, whose processes stay listed in the pinned tooltip above the grid."
-  },
-  "pinnedListedBelow": "Listed below, where you clicked",
-  "@pinnedListedBelow": {
-    "description": "As pinnedListedAbove, where the pinned tooltip is below the grid."
-  },
   "@heldStatus": {
     "placeholders": {
       "time": {

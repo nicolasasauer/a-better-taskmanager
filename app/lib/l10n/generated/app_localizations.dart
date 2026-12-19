@@ -5704,18 +5704,6 @@ abstract class AppLocalizations {
   /// **'Click a process for its details'**
   String get pinnedHint;
 
-  /// In the details a click on a chart unfolds: the clicked chart's cell in the grid, whose processes stay listed in the pinned tooltip above the grid.
-  ///
-  /// In en, this message translates to:
-  /// **'Listed above, where you clicked'**
-  String get pinnedListedAbove;
-
-  /// As pinnedListedAbove, where the pinned tooltip is below the grid.
-  ///
-  /// In en, this message translates to:
-  /// **'Listed below, where you clicked'**
-  String get pinnedListedBelow;
-
   /// Status line above the process list while its order is frozen
   ///
   /// In en, this message translates to:

@@ -1069,6 +1069,22 @@ class _AreaChartPainter extends CustomPainter {
       path.close();
       below = top;
       final base = stack.colors[i];
+      if (stack.hasUnattributed && i == stack.tops.length - 1) {
+        // No app's load: faint, with a dashed edge.
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = base.withValues(alpha: highlighted == null ? 0.15 : 0.08),
+        );
+        canvas.drawPath(
+          dashed(edge, const [3, 3]),
+          Paint()
+            ..color = base.withValues(alpha: 0.6)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1,
+        );
+        continue;
+      }
       final strong = highlighted == null || highlighted == i;
       final fill = strong
           ? base.withValues(alpha: highlighted == i ? 0.8 : 0.5)
@@ -1849,6 +1865,7 @@ class ChartStack {
     this.highlighted,
     this.tolerance,
     this.below,
+    this.hasUnattributed,
   );
 
   /// [stack] scaled by [scale] into chart units, each app in its fixed
@@ -1858,6 +1875,7 @@ class ChartStack {
     AppStack stack, {
     required Color Function(String app) colorOf,
     required Color otherColor,
+    Color? unattributedColor,
     double scale = 1,
     String? highlighted,
     int tolerance = 5000,
@@ -1865,7 +1883,8 @@ class ChartStack {
     final n = stack.timestampsMs.length;
     final tops = <Float64List>[];
     var sum = Float64List(n);
-    for (final layer in [...stack.values, stack.other]) {
+    final unattributed = stack.unattributed;
+    for (final layer in [...stack.values, stack.other, ?unattributed]) {
       final top = Float64List(n);
       for (var j = 0; j < n; j++) {
         top[j] = sum[j] + layer[j] * scale;
@@ -1876,12 +1895,17 @@ class ChartStack {
     return ChartStack._(
       stack,
       stack.timestampsMs,
-      [...stack.names, null],
-      [for (final name in stack.names) colorOf(name), otherColor],
+      [...stack.names, null, if (unattributed != null) null],
+      [
+        for (final name in stack.names) colorOf(name),
+        otherColor,
+        if (unattributed != null) unattributedColor ?? otherColor,
+      ],
       tops,
       highlighted?.toLowerCase(),
       tolerance,
       scale < 0,
+      unattributed != null,
     );
   }
 
@@ -1906,6 +1930,15 @@ class ChartStack {
 
   /// The stack grows down from the zero line (a negative scale).
   final bool below;
+
+  /// The top layer is the load no process accounts for: drawn faint, with
+  /// a dashed edge, as it is no app.
+  final bool hasUnattributed;
+
+  /// The upper edge of the apps and "Other", without the unattributed
+  /// load on top.
+  Float64List get processTops =>
+      tops[hasUnattributed ? tops.length - 2 : tops.length - 1];
 
   bool get isEmpty => timestampsMs.isEmpty;
 

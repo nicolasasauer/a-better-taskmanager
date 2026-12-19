@@ -1061,7 +1061,14 @@ class DashboardPageState extends State<DashboardPage> {
 
     // [metric] per app for the span in view, in chart units ([scale]);
     // `null` where no app used any.
-    ChartStack? stackOf(ProcessMetric metric, {double scale = 1}) {
+    //
+    // With [total] (the chart's total line), the load no process accounts
+    // for is stacked on top, so the areas reach the line.
+    ChartStack? stackOf(
+      ProcessMetric metric, {
+      double scale = 1,
+      List<ChartPoint>? total,
+    }) {
       final previous = _stackTop[metric] ?? const <String>[];
       final apps = stored
           ? window?.appStack(metric, previous: previous) ?? AppStack.empty
@@ -1082,9 +1089,17 @@ class DashboardPageState extends State<DashboardPage> {
         return cached.$5;
       }
       final stack = ChartStack.of(
-        apps,
+        total == null
+            ? apps
+            : apps.withUnattributed((ms) {
+                final p = nearest(total, ms, (p) => p.timestampMs);
+                return p == null || (p.timestampMs - ms).abs() > stackTolerance
+                    ? null
+                    : p.value / scale;
+              }),
         colorOf: (name) => ProcessColors.forName(name, dark: dark),
         otherColor: colors.textSecondary,
+        unattributedColor: colors.textSecondary,
         scale: scale,
         highlighted: highlightedApp,
         tolerance: stackTolerance,
@@ -1236,18 +1251,22 @@ class DashboardPageState extends State<DashboardPage> {
           if (i == null) return null;
           // What the stored or listed processes don't explain: the
           // total line above the areas.
-          final sum = stack.tops.last[i];
+          final sum = stack.processTops[i];
           final total = nearest(
             stackTotal ?? const <ChartPoint>[],
             ms,
             (p) => p.timestampMs,
           )?.value;
           final rest = total == null ? 0.0 : total - sum;
-          final notable = switch (metric) {
-            ProcessMetric.cpu => rest >= 5 && rest >= total! / 5,
-            ProcessMetric.disk => rest >= 1 << 20 && rest >= total! / 5,
-            _ => false,
-          };
+          // Where the chart draws it as an area of its own, the tooltip
+          // names it whenever it shows; else only where it is notable.
+          final notable = stack.hasUnattributed
+              ? processValue(metric, rest) != processValue(metric, 0)
+              : switch (metric) {
+                  ProcessMetric.cpu => rest >= 5 && rest >= total! / 5,
+                  ProcessMetric.disk => rest >= 1 << 20 && rest >= total! / 5,
+                  _ => false,
+                };
           return _StackDetail(
             layers: stack.source.layersAt(i),
             format: (v) => processValue(metric, v),
@@ -1391,9 +1410,6 @@ class DashboardPageState extends State<DashboardPage> {
           _ => null,
         };
         final windows = Theme.of(context).platform == TargetPlatform.windows;
-        final up = _anchor?.up ?? false;
-        final muted = Theme.of(context).textTheme.bodySmall
-            ?.copyWith(color: AppTokens.of(context).muted);
         _PinnedSection section(
           ProcessMetric m,
           String title,
@@ -1404,20 +1420,12 @@ class DashboardPageState extends State<DashboardPage> {
           title: title,
           color: color,
           info: info,
-          // The clicked chart's processes stay in the tooltip, where the
-          // eye already is; its cell keeps the grid's order and points
-          // there.
-          body: m == metric
-              ? Text(
-                  up ? l10n.pinnedListedBelow : l10n.pinnedListedAbove,
-                  key: const Key('pinned-section-in-tooltip'),
-                  style: muted,
-                )
-              : processesAt(selected, m, pinned: pinnedRows, hint: false) ??
-                    Text(
-                      l10n.noBusyProcesses,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+          body:
+              processesAt(selected, m, pinned: pinnedRows, hint: false) ??
+              Text(
+                l10n.noBusyProcesses,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
         );
         // A fixed grid: CPU and memory above, disk and what is not in the
         // RAM below, so memory and swap stand one above the other.
@@ -1436,7 +1444,8 @@ class DashboardPageState extends State<DashboardPage> {
         return _PinnedMoment(
           pin: pin,
           left: _anchor?.left ?? false,
-          up: up,
+          up: _anchor?.up ?? false,
+          clicked: metric,
           // The tooltip keeps what it listed, at the same place, now
           // clickable.
           detail: _pinnedDetail[which]?.call(selected, pinnedRows, true),
@@ -1933,7 +1942,10 @@ class DashboardPageState extends State<DashboardPage> {
     // The apps behind CPU, memory, disk and GPU, stacked (section 2.6 of
     // the concept). Memory is drawn in percent of the RAM.
     final memoryTotal = latest.memoryTotalBytes;
-    final cpuStack = stackOf(ProcessMetric.cpu);
+    final cpuStack = stackOf(
+      ProcessMetric.cpu,
+      total: window?.cpu.average ?? controller.cpu,
+    );
     final memoryStack = memoryTotal <= 0
         ? null
         : stackOf(ProcessMetric.memory, scale: 100 / memoryTotal);
@@ -4095,6 +4107,7 @@ class _PinnedMoment extends StatelessWidget {
     required this.detail,
     required this.sections,
     required this.onClose,
+    this.clicked,
   });
 
   final ChartTooltipPin pin;
@@ -4105,8 +4118,11 @@ class _PinnedMoment extends StatelessWidget {
   /// place: a click doesn't move what the eye is on.
   final Widget? detail;
 
+  /// The clicked chart's resource: its cell is the tooltip's.
+  final ProcessMetric? clicked;
+
   /// CPU, memory, disk and what is not in the RAM: a grid of two columns,
-  /// always in this order; the clicked chart's cell points to the tooltip.
+  /// in this order where the tooltip leaves them their place.
   final List<_PinnedSection> sections;
   final VoidCallback onClose;
 
@@ -4208,60 +4224,70 @@ class _PinnedMoment extends StatelessWidget {
         ),
       ),
     );
-    // The close button sits at the top, on the side away from the
-    // tooltip: beside it where the tooltip is on top, else in the grid's
-    // first line.
-    final band = SizedBox(
-      width: 2 * width,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (left) ...[
-            if (!up) Padding(padding: chartTooltipPadding, child: close),
-            const Spacer(),
-            tooltip,
-          ] else ...[
-            tooltip,
-            const Spacer(),
-            if (!up) Padding(padding: chartTooltipPadding, child: close),
-          ],
-        ],
-      ),
-    );
-
-    // The resources in a fixed grid, each cell framed by thin lines, so
-    // no heading seems to belong to the list above it.
-    final line = BorderSide(color: colors.grid);
+    // One grid of two columns, the tooltip one of its cells, at the corner
+    // it is anchored at, so no corner stays empty beside it. The resources
+    // keep their fixed places (CPU | memory over disk | not in RAM); the
+    // clicked chart's resource is listed in the tooltip, and the one whose
+    // place the tooltip takes moves into the place that frees. A chart
+    // without a place of its own (network, GPU) adds a row for the
+    // tooltip, the resources filled in around it in their order.
+    final inGrid = sections.any((s) => s.metric == clicked);
+    final count = inGrid ? sections.length : sections.length + 1;
+    final rows = (count + 1) ~/ 2;
+    final corner = (up ? rows - 1 : 0) * 2 + (left ? 1 : 0);
+    final slots = List<_PinnedSection?>.filled(rows * 2, null);
+    if (inGrid) {
+      for (final (i, section) in sections.indexed) {
+        if (section.metric != clicked) slots[i] = section;
+      }
+      final displaced = slots[corner];
+      slots[corner] = null;
+      if (displaced != null) {
+        // The clicked resource's place, which is free.
+        slots[sections.indexWhere((s) => s.metric == clicked)] = displaced;
+      }
+    } else {
+      var next = 0;
+      for (var i = 0; i < slots.length && next < sections.length; i++) {
+        if (i != corner) slots[i] = sections[next++];
+      }
+    }
+    // The close button: in the top row, on the side away from the tooltip
+    // where that cell is a resource, else on the other side.
     final farColumn = left ? 0 : 1;
-    final grid = Table(
-      key: const Key('pinned-grid'),
-      columnWidths: {0: FixedColumnWidth(width), 1: FixedColumnWidth(width)},
-      border: TableBorder(verticalInside: line, horizontalInside: line),
-      children: [
-        for (var i = 0; i < sections.length; i += 2)
-          TableRow(
-            children: [
-              for (var c = 0; c < 2; c++)
-                if (i + c < sections.length)
-                  sectionCell(
-                    sections[i + c],
-                    withClose: up && i == 0 && c == farColumn,
-                  )
-                else
-                  const SizedBox.shrink(),
-            ],
-          ),
-      ],
-    );
-    final divider = Container(width: 2 * width, height: 1, color: colors.grid);
+    final closeAt = slots[farColumn] != null ? farColumn : 1 - farColumn;
+
+    final line = BorderSide(color: colors.grid);
     return KeyedSubtree(
       key: const Key('top-processes'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: left
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
-        children: up ? [grid, divider, band] : [band, divider, grid],
+      child: Table(
+        key: const Key('pinned-grid'),
+        columnWidths: {0: FixedColumnWidth(width), 1: FixedColumnWidth(width)},
+        border: TableBorder(verticalInside: line, horizontalInside: line),
+        children: [
+          for (var r = 0; r < rows; r++)
+            TableRow(
+              children: [
+                for (var c = 0; c < 2; c++)
+                  if (r * 2 + c == corner)
+                    TableCell(
+                      verticalAlignment: up
+                          ? TableCellVerticalAlignment.bottom
+                          : TableCellVerticalAlignment.top,
+                      child: Align(
+                        alignment: left
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: tooltip,
+                      ),
+                    )
+                  else if (slots[r * 2 + c] case final section?)
+                    sectionCell(section, withClose: r == 0 && c == closeAt)
+                  else
+                    const SizedBox.shrink(),
+              ],
+            ),
+        ],
       ),
     );
   }

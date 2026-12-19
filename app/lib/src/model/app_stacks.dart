@@ -63,6 +63,7 @@ class AppStack {
     required this.names,
     required this.values,
     required this.other,
+    this.unattributed,
   });
 
   static final empty = AppStack(
@@ -86,6 +87,34 @@ class AppStack {
 
   /// All other apps added up, one value per moment.
   final Float64List other;
+
+  /// The load no process accounts for (the total above the apps and
+  /// "Other"), one value per moment; drawn on top of "Other" where set.
+  final Float64List? unattributed;
+
+  /// This stack with [unattributed] on top: per moment, what [totalAt]
+  /// (the chart's total there, if known) leaves over the apps and "Other".
+  AppStack withUnattributed(double? Function(int timestampMs) totalAt) {
+    final n = timestampsMs.length;
+    final rest = Float64List(n);
+    for (var i = 0; i < n; i++) {
+      final total = totalAt(timestampsMs[i]);
+      if (total == null) continue;
+      var sum = other[i];
+      for (final v in values) {
+        sum += v[i];
+      }
+      rest[i] = math.max(0, total - sum);
+    }
+    return AppStack(
+      timestampsMs: timestampsMs,
+      keys: keys,
+      names: names,
+      values: values,
+      other: other,
+      unattributed: rest,
+    );
+  }
 
   bool get isEmpty => timestampsMs.isEmpty;
 

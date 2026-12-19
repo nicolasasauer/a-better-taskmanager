@@ -3813,12 +3813,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pinnedHint => 'Prozess anklicken für Details';
 
   @override
-  String get pinnedListedAbove => 'Oben aufgeführt, wo du geklickt hast';
-
-  @override
-  String get pinnedListedBelow => 'Unten aufgeführt, wo du geklickt hast';
-
-  @override
   String sortingHeldAt(String time) {
     return 'Reihenfolge angehalten bei $time, solange die Maus auf der Liste oder ihrem Menü ist – die Werte laufen weiter';
   }

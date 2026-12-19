@@ -934,8 +934,6 @@
   "sensorsNotReportedShort": "Von diesem Computer nicht gemeldet: {list}.",
   "sensorsWhyLink": "Warum? {page}",
   "pinnedHint": "Prozess anklicken für Details",
-  "pinnedListedAbove": "Oben aufgeführt, wo du geklickt hast",
-  "pinnedListedBelow": "Unten aufgeführt, wo du geklickt hast",
   "sortingHeldAt": "Reihenfolge angehalten bei {time}, solange die Maus auf der Liste oder ihrem Menü ist – die Werte laufen weiter",
   "tilesAt": "Werte von {time}",
   "networkAppsTooltipTitle": "Apps in diesem Moment",

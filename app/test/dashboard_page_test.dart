@@ -503,7 +503,7 @@ void main() {
     expect(popover.right, closeTo(tooltip.right, 1));
     expect(popover.top, closeTo(tooltip.top, 1));
     // The tooltip stays exactly where it was, with what it listed at the
-    // same place; its resource's cell in the grid points to it.
+    // same place: one cell of the grid, at its corner.
     final pinned = tester.getRect(find.byKey(const Key('pinned-tooltip')));
     expect(pinned.topLeft, offsetMoreOrLessEquals(tooltip.topLeft));
     expect(pinned.width, tooltip.width);
@@ -518,26 +518,16 @@ void main() {
       tester.getRect(busyIn(const Key('pinned-tooltip'))).topLeft,
       offsetMoreOrLessEquals(busy.topLeft),
     );
-    final memory = tester.getRect(
-      find.byKey(const Key('pinned-section-memory')),
-    );
-    expect(busyIn(const Key('pinned-section-memory')), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('pinned-section-memory')),
-        matching: find.text('Listed above, where you clicked'),
-      ),
-      findsOneWidget,
-    );
-    // A fixed grid: CPU beside memory, disk beneath CPU, whichever chart
-    // was clicked; the tooltip above the grid.
+    // Memory, the clicked resource, is the tooltip's cell: top right, in
+    // its own place. CPU stays beside it, disk beneath CPU.
+    expect(find.byKey(const Key('pinned-section-memory')), findsNothing);
     final cpu = tester.getRect(find.byKey(const Key('pinned-section-cpu')));
     final disk = tester.getRect(find.byKey(const Key('pinned-section-disk')));
-    expect(cpu.right, lessThanOrEqualTo(memory.left + 1));
-    expect(cpu.top, closeTo(memory.top, 1));
+    expect(cpu.right, lessThanOrEqualTo(pinned.left + 1));
+    expect(cpu.top, closeTo(pinned.top, 1));
     expect(disk.left, closeTo(cpu.left, 1));
     expect(disk.top, greaterThanOrEqualTo(cpu.bottom - 1));
-    expect(cpu.top, greaterThanOrEqualTo(pinned.bottom - 1));
+    expect(disk.top, greaterThanOrEqualTo(pinned.bottom - 1));
 
     // Pointing at a row offers to highlight it; a click opens its details.
     await mouse.moveTo(tester.getCenter(busyIn(const Key('pinned-tooltip'))));
@@ -945,8 +935,17 @@ void main() {
     );
     final cpu = chartOf('chart-cpu').stack!;
     // The five busiest at their own, the busiest at the bottom, the rest as
-    // "Other" on top.
-    expect(cpu.apps, ['compiler', 'tool5', 'tool4', 'tool3', 'tool2', null]);
+    // "Other" on top, and above it what no process accounts for.
+    expect(cpu.apps, [
+      'compiler',
+      'tool5',
+      'tool4',
+      'tool3',
+      'tool2',
+      null,
+      null,
+    ]);
+    expect(cpu.hasUnattributed, isTrue);
     expect(cpu.tops.first.last, 45);
     expect(cpu.tops.last.last, closeTo(45 + 6 + 5 + 4 + 3 + 2 + 1, 1e-9));
     // Memory in percent of the RAM: 5 of 16 GiB.

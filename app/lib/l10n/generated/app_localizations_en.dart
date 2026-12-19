@@ -3793,12 +3793,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pinnedHint => 'Click a process for its details';
 
   @override
-  String get pinnedListedAbove => 'Listed above, where you clicked';
-
-  @override
-  String get pinnedListedBelow => 'Listed below, where you clicked';
-
-  @override
   String sortingHeldAt(String time) {
     return 'Order held at $time while the mouse is on the list or its menu – the values keep updating';
   }

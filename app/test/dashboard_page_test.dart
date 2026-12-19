@@ -1929,6 +1929,118 @@ void main() {
       expect(cpuChart(tester).window, const Duration(minutes: 1));
     });
 
+    testWidgets('the mouse wheel moves the time axis, without scrolling '
+        'the page; back at now the charts are live again', (tester) async {
+      await tester.pumpWidget(shell());
+      for (var t = 0; t <= 180000; t += 500) {
+        stream.add(sample(t: t));
+      }
+      await tester.pumpAndSettle();
+      double page() => tester.state<ScrollableState>(_page).position.pixels;
+      final scrolled = page();
+      final at = tester.getCenter(find.byType(LiveAreaChart).first);
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(mouse.hover(at));
+      await tester.pump();
+      expect(find.byKey(const Key('held-banner')), findsOneWidget);
+
+      // Wheel up: back in time, by as much as a page would scroll.
+      for (var i = 0; i < 4; i++) {
+        await tester.sendEventToBinding(
+          mouse.scroll(
+            const Offset(0, -100),
+            timeStamp: Duration(milliseconds: 100 * i),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      var chart = cpuChart(tester);
+      final plot = tester.getRect(find.byType(LiveAreaChart).first).width - 80;
+      expect(
+        180000 - chart.endMs!,
+        closeTo(400 / plot * 60000, 50),
+        reason: '400 px of wheel over a ${plot.round()} px wide minute',
+      );
+      expect(chart.window, const Duration(minutes: 1), reason: 'no zoom');
+      expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+      expect(page(), scrolled, reason: 'the page did not scroll');
+
+      // Not before the oldest sample in memory.
+      for (var i = 0; i < 40; i++) {
+        await tester.sendEventToBinding(
+          mouse.scroll(
+            const Offset(0, -400),
+            timeStamp: Duration(milliseconds: 1000 + 50 * i),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(cpuChart(tester).endMs, 60000);
+      expect(page(), scrolled, reason: 'the turn stays with the chart');
+
+      // A sideways scroll (tilt wheel, Shift + wheel) moves the same way:
+      // forward, up to now, where the charts are live again.
+      for (var i = 0; i < 40; i++) {
+        await tester.sendEventToBinding(
+          mouse.scroll(
+            const Offset(400, 0),
+            timeStamp: Duration(milliseconds: 5000 + 50 * i),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      chart = cpuChart(tester);
+      expect(chart.endMs, 180000);
+      expect(find.byKey(const Key('paused-banner')), findsNothing);
+      expect(find.byKey(const Key('held-banner')), findsOneWidget);
+      expect(page(), scrolled);
+    });
+
+    testWidgets('a turn of the wheel that scrolls the page keeps scrolling '
+        'it over a chart; one on a live chart going forward scrolls the '
+        'page', (tester) async {
+      // Short, so the page has something to scroll.
+      tester.view.physicalSize = const Size(1200, 700);
+      await tester.pumpWidget(shell());
+      for (var t = 0; t <= 180000; t += 500) {
+        stream.add(sample(t: t));
+      }
+      await tester.pumpAndSettle();
+      double page() => tester.state<ScrollableState>(_page).position.pixels;
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      final chart = tester.getCenter(find.byType(LiveAreaChart).first);
+
+      // Down on a live chart: nothing later than now, so the page scrolls.
+      await tester.sendEventToBinding(mouse.hover(chart));
+      await tester.sendEventToBinding(
+        mouse.scroll(const Offset(0, 60), timeStamp: Duration.zero),
+      );
+      await tester.pumpAndSettle();
+      expect(page(), greaterThan(0));
+      // Up again within the same turn: still the page.
+      final before = page();
+      await tester.sendEventToBinding(
+        mouse.scroll(
+          const Offset(0, -30),
+          timeStamp: const Duration(milliseconds: 100),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(page(), before - 30);
+      expect(find.byKey(const Key('paused-banner')), findsNothing);
+
+      // A new turn up, after a pause: the chart goes back in time.
+      await tester.sendEventToBinding(
+        mouse.scroll(
+          const Offset(0, -30),
+          timeStamp: const Duration(seconds: 2),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(page(), before - 30);
+      expect(find.byKey(const Key('paused-banner')), findsOneWidget);
+    });
+
     testWidgets('dragging across a per-core chart zooms in, and '
         'Ctrl + wheel zooms there too', (tester) async {
       await tester.pumpWidget(shell());
@@ -1961,6 +2073,18 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
       expect(cores().window.inSeconds, 25, reason: '1.25 × 20 s');
+
+      // The wheel alone moves it back in time.
+      final end = cores().endMs;
+      await tester.sendEventToBinding(
+        mouse.scroll(
+          const Offset(0, -50),
+          timeStamp: const Duration(seconds: 5),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(cores().endMs, lessThan(end));
+      expect(cores().window.inSeconds, 25);
     });
 
     testWidgets('hovering an event marker explains the event', (tester) async {

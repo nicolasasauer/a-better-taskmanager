@@ -371,7 +371,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get selectMomentHint =>
-      'Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; zum Vergrößern einen Bereich aufziehen oder Strg + Mausrad.';
+      'Klicke in ein Diagramm, um zu sehen, welche Prozesse in diesem Moment aktiv waren; das Mausrad blättert in der Zeit zurück, Strg + Mausrad oder Aufziehen vergrößert.';
 
   @override
   String get selectMomentHintTouch =>

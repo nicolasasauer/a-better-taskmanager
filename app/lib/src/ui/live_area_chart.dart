@@ -27,7 +27,8 @@ import 'design.dart';
 /// so short spikes stay visible in long time spans.
 ///
 /// Dragging across the chart selects a time span to zoom into ([onZoom]);
-/// Ctrl + mouse wheel zooms in and out around the pointer ([onZoomAt]).
+/// Ctrl + mouse wheel zooms in and out around the pointer ([onZoomAt]); the
+/// mouse wheel alone moves the time axis back and forth ([onPan]).
 /// Hovering near an event marker adds the event ([markerLabel]) to the
 /// tooltip.
 ///
@@ -59,6 +60,7 @@ class LiveAreaChart extends StatefulWidget {
     this.peaks = const [],
     this.onZoom,
     this.onZoomAt,
+    this.onPan,
     this.onMouseInside,
     this.onHoverMoment,
     this.onPin,
@@ -159,6 +161,12 @@ class LiveAreaChart extends StatefulWidget {
   /// factor to scale the visible span by (below 1 zooms in).
   final void Function(int anchorMs, double factor)? onZoomAt;
 
+  /// Called on the mouse wheel (without Ctrl) with how far to move the time
+  /// axis, in milliseconds: negative goes back in time. Returns whether the
+  /// charts moved; at either end of the history they don't, and the wheel
+  /// is left to the page (see [chartWheel]).
+  final bool Function(int deltaMs)? onPan;
+
   /// Called with `true` when a mouse enters the chart and `false` when it
   /// leaves (not for touch), so the caller can hold the view still while
   /// the user looks at it.
@@ -216,6 +224,94 @@ const chartHoverInterval = Duration(milliseconds: 33);
 
 /// A drag shorter than this (in pixels) is no time span.
 const minZoomDrag = 8.0;
+
+/// Wheel events closer together than this belong to one turn of the wheel.
+const chartWheelGap = Duration(milliseconds: 500);
+
+/// What the mouse wheel does over a chart (here and in the per-core charts).
+///
+/// With Ctrl it zooms in or out around the pointer ([zoomAt], at the moment
+/// [anchorMs]). Without it, it moves the time axis ([pan]): turning the
+/// wheel up goes back in time, down towards now; a sideways scroll (a tilt
+/// wheel, or Shift + wheel) moves the same way. A wheel that moves the
+/// chart is taken from the page, so the page doesn't scroll along.
+///
+/// As in a browser, one turn of the wheel stays with what it started on: a
+/// turn that scrolls the page keeps scrolling it when a chart slides under
+/// the pointer, and one that moves a chart doesn't scroll the page once
+/// the chart reaches now or its oldest data. A turn that starts on a chart
+/// that can't move that way scrolls the page, so the page stays usable
+/// with the pointer over a chart.
+void chartWheel(
+  PointerSignalEvent event, {
+  required int Function() anchorMs,
+  required double width,
+  required int spanMs,
+  void Function(int anchorMs, double factor)? zoomAt,
+  bool Function(int deltaMs)? pan,
+}) {
+  if (event is! PointerScrollEvent) return;
+  final delta = event.scrollDelta;
+  if (HardwareKeyboard.instance.isControlPressed) {
+    if (zoomAt == null || delta.dy == 0) return;
+    final at = anchorMs();
+    _ChartWheel.claim(event, () => zoomAt(at, delta.dy > 0 ? 1.25 : 0.8));
+    return;
+  }
+  final along = delta.dx != 0 ? delta.dx : delta.dy;
+  if (pan == null || along == 0 || width <= 0 || spanMs <= 0) return;
+  final turn = _ChartWheel.turnOf(event);
+  // The page is scrolling: let it go on.
+  if (turn == false) return;
+  // As far as the wheel would scroll a page, as a share of the chart.
+  final moved = pan((along / width * spanMs).round());
+  if (moved || turn == true) _ChartWheel.claim(event, () {});
+}
+
+/// Remembers which way the last wheel event went: to a chart or the page.
+abstract final class _ChartWheel {
+  static bool _listening = false;
+  static Duration? _lastAt;
+  static bool _lastToChart = false;
+  static PointerEvent? _claimed;
+
+  /// Takes [event] from the page and runs [action] for it.
+  static void claim(PointerSignalEvent event, VoidCallback action) {
+    _listen();
+    // Each widget gets its own copy of the event; compare the original.
+    _claimed = event.original ?? event;
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      (_) => action(),
+    );
+  }
+
+  /// `true` while a turn of the wheel moves a chart, `false` while it
+  /// scrolls something else, `null` when [event] starts a new turn.
+  static bool? turnOf(PointerScrollEvent event) {
+    _listen();
+    final last = _lastAt;
+    if (last == null ||
+        event.timeStamp < last ||
+        event.timeStamp - last > chartWheelGap) {
+      return null;
+    }
+    return _lastToChart;
+  }
+
+  /// Every wheel event passes here after the widgets under the pointer had
+  /// it, so the page's scrolling is seen too.
+  static void _listen() {
+    if (_listening) return;
+    _listening = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute((event) {
+      if (event is! PointerScrollEvent) return;
+      _lastAt = event.timeStamp;
+      _lastToChart = identical(event.original ?? event, _claimed);
+      _claimed = null;
+    });
+  }
+}
 
 class _LiveAreaChartState extends State<LiveAreaChart> {
   double? _hoverX;
@@ -455,23 +551,17 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
         double clampX(double x) =>
             x.clamp(geometry.plot.left, geometry.plot.right).toDouble();
         return Listener(
-          onPointerSignal: zoomAt == null
+          onPointerSignal: zoomAt == null && widget.onPan == null
               ? null
-              : (event) {
-                  if (event is! PointerScrollEvent ||
-                      !HardwareKeyboard.instance.isControlPressed ||
-                      event.scrollDelta.dy == 0) {
-                    return;
-                  }
-                  // Claim the wheel, so the page doesn't scroll as well.
-                  GestureBinding.instance.pointerSignalResolver.register(
-                    event,
-                    (_) => zoomAt(
+              : (event) => chartWheel(
+                  event,
+                  anchorMs: () =>
                       geometry.msFor(clampX(event.localPosition.dx)),
-                      event.scrollDelta.dy > 0 ? 1.25 : 0.8,
-                    ),
-                  );
-                },
+                  width: geometry.plot.width,
+                  spanMs: widget.window.inMilliseconds,
+                  zoomAt: zoomAt,
+                  pan: widget.onPan,
+                ),
           child: MouseRegion(
             onEnter: (e) {
               if (e.kind == PointerDeviceKind.mouse) {

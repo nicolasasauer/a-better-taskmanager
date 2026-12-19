@@ -369,7 +369,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selectMomentHint =>
-      'Click a chart to see which processes were busy at that moment; drag across it or use Ctrl + mouse wheel to zoom in.';
+      'Click a chart to see which processes were busy at that moment; the mouse wheel moves back in time, Ctrl + wheel or dragging across it zooms in.';
 
   @override
   String get selectMomentHintTouch =>

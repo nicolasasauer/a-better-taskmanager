@@ -898,6 +898,36 @@ class DashboardPageState extends State<DashboardPage> {
     });
   }
 
+  /// Moves the charts along time by [deltaMs] (negative goes back), within
+  /// the history kept; they stand still there. Moved up to now again, they
+  /// go back to live (unless zoomed in, which only stands still). Returns
+  /// whether they moved.
+  bool _panBy(int deltaMs) {
+    final newest = controller.latest?.timestampMs;
+    if (newest == null || deltaMs == 0 || controller.samples.isEmpty) {
+      return false;
+    }
+    final span = _span.inMilliseconds;
+    final oldest = _stored
+        ? (_window?.oldestMs ?? newest - span)
+        : controller.samples.first.timestampMs;
+    final first = math.min(oldest + span, newest);
+    final end = (_endMs ?? _heldMs ?? newest).clamp(first, newest);
+    final to = (end + deltaMs).clamp(first, newest);
+    if (to == end) return false;
+    setState(() {
+      _pausedByMoment = false;
+      if (to == newest && _zoom == null) {
+        _endMs = null;
+        // Still on the chart: held at now.
+        if (_heldMs != null) _heldMs = newest;
+      } else {
+        _endMs = to;
+      }
+    });
+    return true;
+  }
+
   /// The disk flow at [atMs] from the process lists and drive readings in
   /// memory, or now where there is no moment or it is no longer kept.
   Widget _diskFlowCard({
@@ -1348,6 +1378,7 @@ class DashboardPageState extends State<DashboardPage> {
         hoverDetail: hasDetail ? detailAt : null,
         onZoom: _zoomTo,
         onZoomAt: _zoomAt,
+        onPan: _panBy,
         onMouseInside: hold,
         onHoverMoment: (ms) {
           _chartPointMs.value = ms;
@@ -2138,6 +2169,7 @@ class DashboardPageState extends State<DashboardPage> {
                   onMouseInside: hold,
                   onZoom: _zoomTo,
                   onZoomAt: _zoomAt,
+                  onPan: _panBy,
                 )
               : chart(
                   OverviewChart.cpu,

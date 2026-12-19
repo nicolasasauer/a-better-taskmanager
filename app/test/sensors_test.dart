@@ -184,7 +184,8 @@ void main() {
       await tester.tap(find.byKey(const Key('stat-sensors')));
       await tester.pumpAndSettle();
       expect(settings.overviewSection, OverviewSection.sensors);
-      for (final chart in ['temperature', 'clock', 'fans', 'battery']) {
+      // The clock is the CPU's: its chart shows under the CPU's.
+      for (final chart in ['temperature', 'fans', 'battery']) {
         expect(
           find.byKey(Key('chart-$chart'), skipOffstage: false),
           findsOne,

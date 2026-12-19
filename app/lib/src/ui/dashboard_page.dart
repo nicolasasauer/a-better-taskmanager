@@ -1688,7 +1688,12 @@ class DashboardPageState extends State<DashboardPage> {
           key: const Key('stat-cpu'),
           label: l10n.cpu,
           value: formatPercent(latest.cpuTotal, locale),
-          detail: l10n.logicalCoresCount(latest.cpuPerCore.length),
+          detail: switch (sensors?.cpuClock) {
+            final clock? when averageMhz(clock) != null =>
+              '${l10n.logicalCoresCount(latest.cpuPerCore.length)} · '
+                  '${formatMhz(averageMhz(clock)!, locale)}',
+            _ => l10n.logicalCoresCount(latest.cpuPerCore.length),
+          },
           color: colors.cpu,
           spark: controller.cpu,
           sparkMax: 100,
@@ -1696,6 +1701,7 @@ class DashboardPageState extends State<DashboardPage> {
           selected: _section == OverviewSection.cpu,
           onTap: () => _toggleSection(OverviewSection.cpu),
         ),
+        if (gpus?.isNotEmpty ?? true) _gpuTile(context, data),
         _StatTile(
           key: const Key('stat-memory'),
           label: l10n.memory,
@@ -1711,7 +1717,7 @@ class DashboardPageState extends State<DashboardPage> {
           selected: _section == OverviewSection.memory && !_fromPressure,
           onTap: () => _toggleSection(OverviewSection.memory),
         ),
-        _pressureTile(context, data),
+        _networkTile(context, data),
         if (drives?.isNotEmpty ?? true)
           _StatTile(
             key: const Key('stat-disk'),
@@ -1731,9 +1737,13 @@ class DashboardPageState extends State<DashboardPage> {
             selected: _section == OverviewSection.disk,
             onTap: () => _toggleSection(OverviewSection.disk),
           ),
-        _networkTile(context, data),
-        if (gpus?.isNotEmpty ?? true) _gpuTile(context, data),
-        if (sensors != null && hasAnySensor(sensors))
+        _pressureTile(context, data),
+        // The clock is in the CPU's tile; this one only for temperatures,
+        // fans or a battery.
+        if (sensors != null &&
+            (sensors.temperatures.isNotEmpty ||
+                sensors.fans.isNotEmpty ||
+                sensors.batteries.isNotEmpty))
           _sensorTile(context, data),
         _StatTile(
           key: const Key('stat-processes'),
@@ -2209,7 +2219,11 @@ class DashboardPageState extends State<DashboardPage> {
       );
       final listMs = span == null ? 1000 : span.toMs - span.fromMs;
       if (sampleMs <= 0 || listMs <= sampleMs * 3 / 2) return null;
-      return l10n.cpuAppsEstimatedHint(sampleMs, listMs);
+      // The intervals as measured, padded with figure spaces to a fixed
+      // number of digits, so the text wraps at the same place whether a
+      // reading took 95 or 105 ms.
+      String fixed(int ms, int digits) => '$ms'.padLeft(digits, '\u2007');
+      return l10n.cpuAppsEstimatedHint(fixed(sampleMs, 3), fixed(listMs, 4));
     }
 
     // The charts in the order they're shown; paging last, as the memory
@@ -3107,7 +3121,8 @@ String chartExportName(OverviewChart chart) => chart.name.replaceAllMapped(
 
 /// The resource [chart] belongs to.
 OverviewSection sectionOf(OverviewChart chart) => switch (chart) {
-  OverviewChart.cpu => OverviewSection.cpu,
+  // The clock is the CPU's: its chart shows under the CPU's.
+  OverviewChart.cpu || OverviewChart.clock => OverviewSection.cpu,
   OverviewChart.memory ||
   OverviewChart.paging ||
   OverviewChart.swap => OverviewSection.memory,
@@ -3115,7 +3130,6 @@ OverviewSection sectionOf(OverviewChart chart) => switch (chart) {
   OverviewChart.network => OverviewSection.network,
   OverviewChart.gpu => OverviewSection.gpu,
   OverviewChart.temperature ||
-  OverviewChart.clock ||
   OverviewChart.fans ||
   OverviewChart.battery => OverviewSection.sensors,
 };

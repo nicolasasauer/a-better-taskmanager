@@ -3081,7 +3081,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Switch between the total and one chart per logical processor';
 
   @override
-  String cpuAppsEstimatedHint(int sampleMs, int listMs) {
+  String cpuAppsEstimatedHint(String sampleMs, String listMs) {
     return 'The total is read every $sampleMs ms, the processes about every $listMs ms (reading every process costs much more). In between, each app keeps its share of the last list, scaled to the total: the total is exact, the split between the apps an estimate.';
   }
 

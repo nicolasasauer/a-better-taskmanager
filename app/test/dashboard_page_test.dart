@@ -2321,7 +2321,8 @@ void main() {
         greaterThan(tester.getRect(cpu).bottom),
       );
       final a = tester.getRect(find.byKey(const Key('stat-cpu')));
-      final b = tester.getRect(find.byKey(const Key('stat-memory')));
+      // CPU and GPU first, side by side.
+      final b = tester.getRect(find.byKey(const Key('stat-gpu')));
       expect(a.top, b.top, reason: 'two tiles per row');
       expect(a.width, b.width);
     });

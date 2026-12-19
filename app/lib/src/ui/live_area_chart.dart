@@ -47,6 +47,7 @@ class LiveAreaChart extends StatefulWidget {
     this.valueLabel,
     this.axisLabel,
     this.tooltipBuilder,
+    this.tooltipTitle,
     this.tooltipRows,
     this.hoverDetail,
     this.startLabel,
@@ -114,6 +115,10 @@ class LiveAreaChart extends StatefulWidget {
 
   /// Text for the tooltip of [point]. Defaults to [valueLabel].
   final String Function(ChartPoint point)? tooltipBuilder;
+
+  /// The resource the tooltip is about, with its colour, above its time:
+  /// the tooltip then reads as the details' other cells do when pinned.
+  final (String, Color)? tooltipTitle;
 
   /// One row per line at a moment (device, sample of its line and value),
   /// shown as a table under the tooltip's text; `null` or empty for none.
@@ -598,6 +603,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                           when widget.showTooltip && box is RenderBox) {
                         widget.onPin?.call(
                           ChartTooltipPin(
+                            title: widget.tooltipTitle,
                             rect: rect.shift(box.localToGlobal(Offset.zero)),
                             leftOfMoment: left,
                             text: text,
@@ -715,6 +721,7 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                     ),
                   if (hoverIndex != null && widget.showTooltip)
                     _Tooltip(
+                      title: widget.tooltipTitle,
                       onPlaced: (rect, left) =>
                           _tooltip = (rect, left, tooltip!, rows ?? const []),
                       anchor: geometry.pointFor(points[hoverIndex]),
@@ -1385,6 +1392,7 @@ class _AreaChartPainter extends CustomPainter {
 
 class _Tooltip extends StatelessWidget {
   const _Tooltip({
+    this.title,
     this.onPlaced,
     required this.anchor,
     required this.bounds,
@@ -1399,6 +1407,7 @@ class _Tooltip extends StatelessWidget {
   final Size bounds;
   final ChartColors colors;
   final String text;
+  final (String, Color)? title;
 
   /// Told where the tooltip is laid out, see [_TooltipLayout.onPlaced].
   final void Function(Rect rect, bool leftOfAnchor)? onPlaced;
@@ -1433,6 +1442,7 @@ class _Tooltip extends StatelessWidget {
             child: Padding(
               padding: chartTooltipPadding,
               child: ChartTooltipContent(
+                title: title,
                 text: text,
                 rows: rows,
                 detail: detail,
@@ -1449,11 +1459,15 @@ class _Tooltip extends StatelessWidget {
 /// screen, on which side of the moment, and what it said.
 class ChartTooltipPin {
   const ChartTooltipPin({
+    this.title,
     required this.rect,
     required this.leftOfMoment,
     required this.text,
     this.rows = const [],
   });
+
+  /// The chart's resource and colour (see [LiveAreaChart.tooltipTitle]).
+  final (String, Color)? title;
 
   /// In global coordinates.
   final Rect rect;
@@ -1482,12 +1496,14 @@ const chartTooltipPadding = EdgeInsets.symmetric(horizontal: 8, vertical: 6);
 class ChartTooltipContent extends StatelessWidget {
   const ChartTooltipContent({
     super.key,
+    this.title,
     required this.text,
     this.rows = const [],
     this.detail,
   });
 
   final String text;
+  final (String, Color)? title;
   final List<ChartTooltipRow> rows;
   final Widget? detail;
 
@@ -1499,7 +1515,7 @@ class ChartTooltipContent extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _headline(context, text),
+        _headline(context, text, title),
         if (rows.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -1517,31 +1533,127 @@ class ChartTooltipContent extends StatelessWidget {
 /// A tooltip's [text]: where its first line is "time · value · …", the
 /// value stands out large under the time, so the total is read at a
 /// glance; the rest of the text as it is.
-Widget _headline(BuildContext context, String text) {
-  final theme = Theme.of(context).textTheme;
-  final colors = ChartColors.of(context);
-  final small = theme.bodySmall?.copyWith(color: colors.textPrimary);
+Widget _headline(BuildContext context, String text, [(String, Color)? title]) {
   final lines = text.split('\n');
   final parts = lines.first.split(' · ');
-  if (parts.length < 2) return Text(text, style: small);
-  final big = theme.titleMedium?.copyWith(
-    color: colors.textPrimary,
-    fontWeight: FontWeight.w700,
-    fontFeatures: const [FontFeature.tabularFigures()],
-    height: 1.2,
+  if (parts.length < 2) {
+    if (title == null) {
+      final theme = Theme.of(context).textTheme;
+      return Text(
+        text,
+        style: theme.bodySmall?.copyWith(
+          color: ChartColors.of(context).textPrimary,
+        ),
+      );
+    }
+    return ChartHeadline(title: title.$1, color: title.$2, value: text);
+  }
+  return ChartHeadline(
+    title: title?.$1,
+    color: title?.$2,
+    caption: parts.first,
+    value: parts[1],
+    rest: [
+      if (parts.length > 2) ' · ${parts.skip(2).join(' · ')}',
+      for (final line in lines.skip(1)) '\n$line',
+    ].join(),
   );
-  return Text.rich(
-    TextSpan(
+}
+
+/// The head of a chart's tooltip and of each cell beside it when pinned,
+/// all alike: the resource's colour and name (and the [caption], such as
+/// the time) small, its [value] large below, so the totals are read at a
+/// glance and side by side; [rest] small after the value.
+class ChartHeadline extends StatelessWidget {
+  const ChartHeadline({
+    super.key,
+    this.title,
+    this.color,
+    this.caption,
+    this.value,
+    this.rest = '',
+    this.leading,
+    this.trailing,
+  });
+
+  final String? title;
+  final Color? color;
+  final String? caption;
+  final String? value;
+  final String rest;
+
+  /// At the start and the end of the first line, such as a close button.
+  final Widget? leading;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final colors = ChartColors.of(context);
+    final small = theme.bodySmall?.copyWith(color: colors.textPrimary);
+    final big = theme.titleMedium?.copyWith(
+      color: colors.textPrimary,
+      fontWeight: FontWeight.w700,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      height: 1.2,
+    );
+    final title = this.title;
+    final color = this.color;
+    final first = [?title, ?caption].join(' · ');
+    final head = Row(
       children: [
-        TextSpan(text: '${parts.first}\n', style: small),
-        TextSpan(text: parts[1], style: big),
-        if (parts.length > 2)
-          TextSpan(text: ' · ${parts.skip(2).join(' · ')}', style: small),
-        for (final line in lines.skip(1))
-          TextSpan(text: '\n$line', style: small),
+        ?leading,
+        if (color != null) ...[
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                if (title != null)
+                  TextSpan(
+                    text: title,
+                    style: small?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                if (caption case final c?)
+                  TextSpan(text: title == null ? c : ' · $c'),
+              ],
+            ),
+            style: small,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            semanticsLabel: first,
+          ),
+        ),
+        ?trailing,
       ],
-    ),
-  );
+    );
+    final value = this.value;
+    if (value == null && rest.isEmpty) return head;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(height: 20, child: head),
+        Text.rich(
+          TextSpan(
+            children: [
+              if (value != null) TextSpan(text: value, style: big),
+              if (rest.isNotEmpty) TextSpan(text: rest, style: small),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// The rows as a table: a sample of each line, its name, and its values in

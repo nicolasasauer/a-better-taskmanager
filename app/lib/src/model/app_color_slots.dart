@@ -124,8 +124,13 @@ class AppColorSlots {
     return slot;
   }
 
+  /// Marks stored colours as chosen apart from the colours on screen.
+  static const _formatKey = '_format';
+  static const _format = 2;
+
   /// The colours as text to store: a slot number, or the icon colour.
   String encode() => jsonEncode({
+    _formatKey: _format,
     ..._slots,
     for (final MapEntry(:key, :value) in _icons.entries) key: value.toJson(),
   });
@@ -135,9 +140,13 @@ class AppColorSlots {
     try {
       final map = jsonDecode(stored);
       if (map is! Map) return;
+      // Slots from before colours came from icons were given without
+      // looking at the colours on screen, and many apps shared one: they
+      // are chosen afresh, once.
+      final current = map[_formatKey] == _format;
       for (final MapEntry(:key, :value) in map.entries) {
-        if (key is! String) continue;
-        if (value is int && value >= 0 && value < slotCount) {
+        if (key is! String || key == _formatKey) continue;
+        if (current && value is int && value >= 0 && value < slotCount) {
           _slots[key] = value;
         } else if (IconColor.fromJson(value) case final icon?) {
           _icons[key] = icon;

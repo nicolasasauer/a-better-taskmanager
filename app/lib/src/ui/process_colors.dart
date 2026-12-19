@@ -121,6 +121,11 @@ abstract final class ProcessColors {
   /// its icon's colour at once: about the time it takes to read the icon.
   static const iconGrace = Duration(seconds: 3);
 
+  /// Until when, after the start, apps shown before their icon was read
+  /// still take its colour: reading the icons of all running apps takes
+  /// a few seconds.
+  static DateTime _settled = DateTime.now().add(const Duration(seconds: 15));
+
   /// How the chosen colour of an icon is varied when no colour of the
   /// icon stands apart from the apps on screen: tone (lightness, 0 to
   /// 100) moved away from the surface (darker on light surfaces, lighter
@@ -235,15 +240,20 @@ abstract final class ProcessColors {
     if (colours.isEmpty || slots.iconColorOf(name) != null) return;
     final key = name.toLowerCase();
     final shown = _shownSince[key];
-    if (shown != null &&
-        (now ?? DateTime.now()).difference(shown) > iconGrace) {
+    // In the first seconds after the start the icons of all running apps
+    // are being read: colours may settle once, then they hold.
+    final since = shown == null || shown.isAfter(_settled) ? shown : _settled;
+    if (since != null &&
+        (now ?? DateTime.now()).difference(since) > iconGrace) {
       _keptThisSession.add(key);
     }
     slots.setIconColor(name, pickIconColor(name, colours));
   }
 
-  /// Forgets which apps were on screen and when (tests and screenshots).
-  static void forgetRecent() {
+  /// Forgets which apps were on screen and when, as on a new start whose
+  /// first seconds ended at [settled] (tests and screenshots).
+  static void forgetRecent({DateTime? settled}) {
+    _settled = settled ?? DateTime.now();
     _recent.clear();
     _shownSince.clear();
     _keptThisSession.clear();

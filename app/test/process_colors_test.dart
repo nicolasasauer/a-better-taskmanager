@@ -66,6 +66,12 @@ void main() {
     );
   });
 
+  test('slots stored before icon colours are chosen afresh', () {
+    final old = AppColorSlots(slotCount: 10, stored: '{"x": 7, "y": 7}');
+    expect(old.hasSlot('x'), isFalse);
+    expect(old.slotOf('x'), isNot(old.slotOf('y')));
+  });
+
   test('forgets the oldest apps beyond its capacity', () {
     String? saved;
     final slots = AppColorSlots(
@@ -209,6 +215,20 @@ void main() {
           greaterThanOrEqualTo(ProcessColors.minDistance),
         );
       }
+    });
+
+    test('in the first seconds after the start colours may settle once', () {
+      ProcessColors.forgetRecent(
+        settled: DateTime.now().add(const Duration(seconds: 15)),
+      );
+      ProcessColors.forName('c.exe', dark: false);
+      ProcessColors.takeIconColours('c.exe', const [
+        IconColor(0xFF0F9D58),
+      ], now: DateTime.now().add(const Duration(seconds: 10)));
+      expect(
+        ProcessColors.forName('c.exe', dark: false),
+        const Color(0xFF0F9D58),
+      );
     });
 
     test('an app never changes colour while it is shown', () {

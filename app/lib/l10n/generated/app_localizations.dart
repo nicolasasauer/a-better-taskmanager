@@ -4157,6 +4157,42 @@ abstract class AppLocalizations {
   /// **'1 year'**
   String get storageSpaceYear;
 
+  /// Range choice for a drive's used space: everything recorded, up to ten years.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get storageSpaceAll;
+
+  /// Tooltip of the button that opens a drive's used space over time in a large, zoomable view.
+  ///
+  /// In en, this message translates to:
+  /// **'Show larger and zoom in'**
+  String get storageSpaceOpen;
+
+  /// Title of the large view of a drive's used space over time.
+  ///
+  /// In en, this message translates to:
+  /// **'Used space on {drive}'**
+  String storageSpaceDialogTitle(String drive);
+
+  /// No description provided for @storageSpaceZoomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag across the chart to zoom in. Ctrl + wheel zooms, the wheel moves through time.'**
+  String get storageSpaceZoomHint;
+
+  /// No description provided for @storageSpaceZoomHintTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag across the chart to zoom in.'**
+  String get storageSpaceZoomHintTouch;
+
+  /// No description provided for @storageSpaceRecordingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'GlassTask checks every drive every 5 seconds while it or its background service runs, and keeps a value when the free space changed by 16 MB or more, at least every 10 minutes. Older values are thinned: one a minute after a day, one every 10 minutes after 30 days, one an hour after a year. Kept for up to ten years.'**
+  String get storageSpaceRecordingNote;
+
   /// No description provided for @storageSpaceCollecting.
   ///
   /// In en, this message translates to:

@@ -19,6 +19,7 @@ import 'folder_treemap.dart';
 import 'motion.dart';
 import 'own_data_card.dart';
 import 'space_chart.dart';
+import 'space_dialog.dart';
 import 'storage_changes_view.dart';
 import 'design.dart';
 
@@ -57,17 +58,6 @@ class StoragePage extends StatefulWidget {
 }
 
 enum _Phase { choose, scanning, result, error, history }
-
-/// How far back the drives' fill level is shown.
-enum SpaceRange {
-  day(Duration(days: 1)),
-  week(Duration(days: 7)),
-  month(Duration(days: 30)),
-  year(Duration(days: 365));
-
-  const SpaceRange(this.length);
-  final Duration length;
-}
 
 class _StoragePageState extends State<StoragePage> {
   _Phase _phase = _Phase.choose;
@@ -137,7 +127,7 @@ class _StoragePageState extends State<StoragePage> {
   Future<void> _loadSpace() async {
     final volumes = _volumes ?? const <VolumeInfo>[];
     final to = widget.now();
-    final from = to - _range.length.inMilliseconds;
+    final from = _range.fromAt(to);
     final loaded = <String, List<SpacePointInfo>>{};
     final changes = <String, StorageChangesInfo?>{};
     for (final v in volumes) {
@@ -366,6 +356,17 @@ class _StoragePageState extends State<StoragePage> {
             _phase = _Phase.history;
           }),
           onReveal: (path) => unawaited(_reveal(path)),
+          onOpenSpace: () => unawaited(
+            showSpaceDialog(
+              context,
+              drive: v.name.isEmpty || v.name == v.mountPoint
+                  ? v.mountPoint
+                  : '${v.mountPoint}  ${v.name}',
+              range: _range,
+              now: widget.now,
+              load: (from, to) => widget.source.space(v.mountPoint, from, to),
+            ),
+          ),
         ),
       if (volumes.isNotEmpty) _autoScanChooser(context),
       const SizedBox(height: Space.sm),
@@ -510,6 +511,7 @@ class _StoragePageState extends State<StoragePage> {
                   SpaceRange.week => l10n.storageSpaceWeek,
                   SpaceRange.month => l10n.storageSpaceMonth,
                   SpaceRange.year => l10n.storageSpaceYear,
+                  SpaceRange.all => l10n.storageSpaceAll,
                 }, key: Key('storage-space-range-${r.name}')),
             ],
             selected: _range,
@@ -918,7 +920,11 @@ class _VolumeCard extends StatelessWidget {
     required this.changes,
     required this.onHistory,
     required this.onReveal,
+    required this.onOpenSpace,
   });
+
+  /// Opens the fill level in a large, zoomable view.
+  final VoidCallback onOpenSpace;
 
   /// Opens a folder in the file manager.
   final ValueChanged<String> onReveal;
@@ -1055,13 +1061,15 @@ class _VolumeCard extends StatelessWidget {
                   const SizedBox(height: Space.md),
                   // Same height whether read yet or not.
                   SizedBox(
-                    height: 70,
+                    height: 92,
                     child: space == null
                         ? null
                         : SpaceChart(
                             points: space!,
                             fromMs: fromMs,
                             toMs: toMs,
+                            height: 64,
+                            onOpen: space!.isEmpty ? null : onOpenSpace,
                           ),
                   ),
                   _Growth(

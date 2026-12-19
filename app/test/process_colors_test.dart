@@ -3,6 +3,10 @@ import 'dart:typed_data';
 
 import 'package:a_better_taskmanager/src/model/app_color_slots.dart';
 import 'package:a_better_taskmanager/src/model/icon_accent.dart';
+import 'package:a_better_taskmanager/src/model/process_icons.dart';
+
+import 'dart:async';
+
 import 'package:a_better_taskmanager/src/ui/process_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
@@ -83,6 +87,14 @@ void main() {
   test('sameApp ignores case', () {
     expect(sameApp('Code.exe', 'code.EXE'), isTrue);
     expect(sameApp('code', 'codium'), isFalse);
+  });
+
+  test('an icon found after the cache is gone is dropped quietly', () async {
+    final source = _SlowIcons();
+    final cache = ProcessIconCache(source)..load('a.exe', r'C:\a.exe');
+    cache.dispose();
+    source.pending.complete(Uint8List(4));
+    await pumpEventQueue();
   });
 
   group('colours from icons', () {
@@ -199,6 +211,13 @@ void main() {
       );
     });
   });
+}
+
+class _SlowIcons implements ProcessIconSource {
+  final pending = Completer<Uint8List?>();
+
+  @override
+  Future<Uint8List?> icon(String name, String? exePath) => pending.future;
 }
 
 /// A 32 × 32 icon whose pixel at (x, y) is [argb] of it.

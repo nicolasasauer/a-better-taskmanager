@@ -34,6 +34,7 @@ class ProcessIconCache extends ChangeNotifier {
   final void Function(String name, Uint8List png)? onIcon;
   final _images = <String, ImageProvider?>{};
   final _loading = <String>{};
+  bool _disposed = false;
 
   static String keyOf(String name, String? exePath) =>
       (exePath ?? name).toLowerCase();
@@ -51,12 +52,21 @@ class ProcessIconCache extends ChangeNotifier {
     final key = keyOf(name, exePath);
     if (_images.containsKey(key) || !_loading.add(key)) return;
     source.icon(name, exePath).then((bytes) {
+      // The shell asks for icons of running apps on its own, so a lookup
+      // can end after the window (and this cache) is gone.
+      if (_disposed) return;
       _loading.remove(key);
       final found = bytes != null && bytes.isNotEmpty;
       _images[key] = found ? MemoryImage(bytes) : null;
       if (found) onIcon?.call(name, bytes);
       notifyListeners();
     });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
 

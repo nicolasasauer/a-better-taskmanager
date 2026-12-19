@@ -3080,7 +3080,9 @@
   },
   "perCoreShow": "Per core",
   "perCoreTotal": "Total",
+  "cpuByApp": "By app",
   "perCoreSwitchHint": "Switch between the total and one chart per logical processor",
+  "cpuByAppHint": "Stack each app's share under the total line; off: the total line alone",
   "perCoreLiveOnly": "Per core is shown for the live span only, not for the stored history",
   "perCoreChartsLabel": "CPU usage of each of the {count} logical processors",
   "@perCoreChartsLabel": {

@@ -3074,8 +3074,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get perCoreTotal => 'Total';
 
   @override
+  String get cpuByApp => 'By app';
+
+  @override
   String get perCoreSwitchHint =>
       'Switch between the total and one chart per logical processor';
+
+  @override
+  String get cpuByAppHint =>
+      'Stack each app\'s share under the total line; off: the total line alone';
 
   @override
   String get perCoreLiveOnly =>

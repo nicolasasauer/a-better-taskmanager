@@ -177,8 +177,16 @@ class DashboardPageState extends State<DashboardPage> {
 
   /// A tile's tap: its resource, or back to the summary when that is
   /// already shown.
-  void _toggleSection(OverviewSection section) =>
-      _setSection(_section == section ? OverviewSection.summary : section);
+  void _toggleSection(OverviewSection section, {bool pressure = false}) {
+    // Memory and its pressure open the same section; only the tile
+    // clicked shows as selected, and a click on the other switches over.
+    final same = _section == section && _fromPressure == pressure;
+    _fromPressure = pressure;
+    _setSection(same ? OverviewSection.summary : section);
+  }
+
+  /// The memory section was opened from the pressure tile.
+  bool _fromPressure = false;
   late Duration _range = _ranges.contains(_settings.chartRange)
       ? _settings.chartRange!
       : chartRanges.first;
@@ -648,8 +656,8 @@ class DashboardPageState extends State<DashboardPage> {
       ].join('\n'),
       tooltip: hasCommit ? '$hint\n\n${l10n.commitHint}' : hint,
       at: _tileAt(context, data),
-      selected: _section == OverviewSection.memory,
-      onTap: () => _toggleSection(OverviewSection.memory),
+      selected: _section == OverviewSection.memory && _fromPressure,
+      onTap: () => _toggleSection(OverviewSection.memory, pressure: true),
     );
   }
 
@@ -1699,7 +1707,7 @@ class DashboardPageState extends State<DashboardPage> {
           spark: controller.memory,
           sparkMax: 100,
           at: at,
-          selected: _section == OverviewSection.memory,
+          selected: _section == OverviewSection.memory && !_fromPressure,
           onTap: () => _toggleSection(OverviewSection.memory),
         ),
         _pressureTile(context, data),
@@ -2128,6 +2136,8 @@ class DashboardPageState extends State<DashboardPage> {
       bool fit = false,
       bool byApp = false,
       ChartStack? apps,
+      bool appsShown = true,
+      ValueChanged<bool>? onAppsShown,
       Widget? footer,
     }) => KeyedSubtree(
       key: _chartKeys[which],
@@ -2173,6 +2183,8 @@ class DashboardPageState extends State<DashboardPage> {
                     stored: stored,
                     onHover: hoverApp,
                     onMark: controller.toggleMarked,
+                    shown: appsShown,
+                    onShown: onAppsShown,
                   )
                 : null,
             footer: footer,
@@ -2183,6 +2195,7 @@ class DashboardPageState extends State<DashboardPage> {
     );
 
     final perCore = _settings.cpuPerCore;
+    final cpuByApp = _settings.cpuByApp;
 
     // The charts in the order they're shown; paging last, as the memory
     // pressure tile already sums it up.
@@ -2197,6 +2210,10 @@ class DashboardPageState extends State<DashboardPage> {
           fit: perCore && !stored,
           byApp: !(perCore && !stored),
           apps: cpuStack,
+          // The apps can be put away for the total line alone; the switch
+          // sits in the legend's row, so the chart keeps its size.
+          appsShown: cpuByApp,
+          onAppsShown: (v) => setState(() => _settings.cpuByApp = v),
           action: _PerCoreSwitch(
             perCore: perCore,
             // Per core is kept for the live span only.
@@ -2219,7 +2236,7 @@ class DashboardPageState extends State<DashboardPage> {
                   controller.cpu,
                   colors.cpu,
                   history: window?.cpu ?? (stored ? StoredSeries.empty : null),
-                  stack: cpuStack,
+                  stack: cpuByApp ? cpuStack : null,
                   stackTotal: window?.cpu.average ?? controller.cpu,
                 ),
         ),
@@ -3795,7 +3812,14 @@ class _AppLegend extends StatelessWidget {
     required this.onHover,
     this.marked = const [],
     this.onMark,
+    this.shown = true,
+    this.onShown,
   });
+
+  /// Whether the chart stacks the apps; with [onShown], a switch at the
+  /// row's start puts them away (the total line alone) or back.
+  final bool shown;
+  final ValueChanged<bool>? onShown;
 
   /// `null` while no app used the resource in view.
   final ChartStack? stack;
@@ -3867,103 +3891,140 @@ class _AppLegend extends StatelessWidget {
         ),
       ),
     );
-    return SizedBox(
-      height: height,
-      child: stack == null
-          ? Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                l10n.stackNoApps,
-                key: const Key('app-legend-empty'),
-                style: style,
+    final onShown = this.onShown;
+    final Widget entries = !shown
+        ? const SizedBox.shrink()
+        : stack == null
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              l10n.stackNoApps,
+              key: const Key('app-legend-empty'),
+              style: style,
+            ),
+          )
+        // The trailing edge fades out, so a legend wider than the chart
+        // reads as "more to the side" instead of a word cut in half
+        // (design review O13).
+        : ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => LinearGradient(
+              begin: AlignmentDirectional.centerStart.resolve(
+                Directionality.of(context),
               ),
-            )
-          // The trailing edge fades out, so a legend wider than the chart
-          // reads as "more to the side" instead of a word cut in half
-          // (design review O13).
-          : ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (bounds) => LinearGradient(
-                begin: AlignmentDirectional.centerStart.resolve(
-                  Directionality.of(context),
-                ),
-                end: AlignmentDirectional.centerEnd.resolve(
-                  Directionality.of(context),
-                ),
-                colors: const [Colors.white, Colors.white, Colors.transparent],
-                stops: [0, 1 - 24 / bounds.width.clamp(48, double.infinity), 1],
-              ).createShader(bounds),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  key: const Key('app-legend'),
-                  spacing: Space.md,
-                  children: [
-                    // Bottom of the stack first, as the busiest started out.
-                    for (final (i, name) in stack.source.names.indexed)
-                      entry(
-                        key: name.toLowerCase(),
-                        hover: name,
-                        child: Tooltip(
-                          message: l10n.stackLegendHint,
-                          waitDuration: const Duration(milliseconds: 800),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              swatch(stack.colors[i]),
-                              const SizedBox(width: Space.xs),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 160,
-                                ),
-                                child: Text(
-                                  isOwnProcess(name)
-                                      ? l10n.ownProcessName(name)
-                                      : name,
-                                  overflow: TextOverflow.ellipsis,
-                                  style:
-                                      (highlighted != null &&
-                                              sameApp(name, highlighted!)) ||
-                                          marked.contains(name.toLowerCase())
-                                      ? strong
-                                      : style,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+              end: AlignmentDirectional.centerEnd.resolve(
+                Directionality.of(context),
+              ),
+              colors: const [Colors.white, Colors.white, Colors.transparent],
+              stops: [0, 1 - 24 / bounds.width.clamp(48, double.infinity), 1],
+            ).createShader(bounds),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                key: const Key('app-legend'),
+                spacing: Space.md,
+                children: [
+                  // Bottom of the stack first, as the busiest started out.
+                  for (final (i, name) in stack.source.names.indexed)
                     entry(
-                      key: otherAppsKey,
-                      hover: otherAppsKey,
+                      key: name.toLowerCase(),
+                      hover: name,
                       child: Tooltip(
-                        message: stored
-                            ? '${l10n.stackOtherHint}\n\n${l10n.stackStoredHint}'
-                            : l10n.stackOtherHint,
-                        constraints: const BoxConstraints(maxWidth: 320),
+                        message: l10n.stackLegendHint,
+                        waitDuration: const Duration(milliseconds: 800),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            swatch(colors.textSecondary),
+                            swatch(stack.colors[i]),
                             const SizedBox(width: Space.xs),
-                            Text(
-                              l10n.stackOther,
-                              style:
-                                  highlighted == otherAppsKey ||
-                                      marked.contains(otherAppsKey)
-                                  ? strong
-                                  : style,
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 160),
+                              child: Text(
+                                isOwnProcess(name)
+                                    ? l10n.ownProcessName(name)
+                                    : name,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    (highlighted != null &&
+                                            sameApp(name, highlighted!)) ||
+                                        marked.contains(name.toLowerCase())
+                                    ? strong
+                                    : style,
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                    // Room for the fade, so the last entry stays readable
-                    // when everything fits.
-                    const SizedBox(width: Space.lg),
-                  ],
-                ),
+                  entry(
+                    key: otherAppsKey,
+                    hover: otherAppsKey,
+                    child: Tooltip(
+                      message: stored
+                          ? '${l10n.stackOtherHint}\n\n${l10n.stackStoredHint}'
+                          : l10n.stackOtherHint,
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          swatch(colors.textSecondary),
+                          const SizedBox(width: Space.xs),
+                          Text(
+                            l10n.stackOther,
+                            style:
+                                highlighted == otherAppsKey ||
+                                    marked.contains(otherAppsKey)
+                                ? strong
+                                : style,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  // Room for the fade, so the last entry stays readable
+                  // when everything fits.
+                  const SizedBox(width: Space.lg),
+                ],
               ),
+            ),
+          );
+    return SizedBox(
+      height: height,
+      child: onShown == null
+          ? entries
+          : Row(
+              children: [
+                // Puts the apps away (the total line alone) or back; in the
+                // legend's row, so the chart keeps its size.
+                Tooltip(
+                  message: l10n.cpuByAppHint,
+                  waitDuration: const Duration(milliseconds: 800),
+                  child: InkWell(
+                    key: const Key('apps-shown'),
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: () => onShown(!shown),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            shown
+                                ? Icons.check_box_outlined
+                                : Icons.check_box_outline_blank,
+                            size: 16,
+                            color: shown ? colors.textPrimary : muted,
+                          ),
+                          const SizedBox(width: Space.xs),
+                          Text(l10n.cpuByApp, style: shown ? strong : style),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(child: entries),
+              ],
             ),
     );
   }

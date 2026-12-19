@@ -3093,8 +3093,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get perCoreTotal => 'Gesamt';
 
   @override
+  String get cpuByApp => 'Nach App';
+
+  @override
   String get perCoreSwitchHint =>
       'Zwischen der Gesamtauslastung und einem Diagramm je logischem Prozessor umschalten';
+
+  @override
+  String get cpuByAppHint =>
+      'Den Anteil jeder App unter der Gesamtlinie stapeln; aus: nur die Gesamtlinie';
 
   @override
   String get perCoreLiveOnly =>

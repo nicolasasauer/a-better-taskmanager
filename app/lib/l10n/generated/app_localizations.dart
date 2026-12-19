@@ -4757,11 +4757,23 @@ abstract class AppLocalizations {
   /// **'Total'**
   String get perCoreTotal;
 
+  /// No description provided for @cpuByApp.
+  ///
+  /// In en, this message translates to:
+  /// **'By app'**
+  String get cpuByApp;
+
   /// No description provided for @perCoreSwitchHint.
   ///
   /// In en, this message translates to:
   /// **'Switch between the total and one chart per logical processor'**
   String get perCoreSwitchHint;
+
+  /// No description provided for @cpuByAppHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack each app\'s share under the total line; off: the total line alone'**
+  String get cpuByAppHint;
 
   /// No description provided for @perCoreLiveOnly.
   ///

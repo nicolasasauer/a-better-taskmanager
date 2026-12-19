@@ -142,47 +142,79 @@ class _HomeShellState extends State<HomeShell> {
     compared.addListener(_storeCompared);
   }
 
-  /// Whether the window shows the mini view.
+  /// Whether the window is the mini window (or turning into it).
   bool _mini = false;
 
-  /// Whether the mini window is unfolding into the full one: the full view
-  /// shows already, at its full size, cut off by the growing window.
-  bool _unfolding = false;
+  /// The window on its way between the full and the mini view, if it is.
+  _WindowMove? _move;
 
   /// The size of the full view, kept for its pages while the window is
   /// small, so that they keep their layout and state.
   Size? _fullSize;
 
   Future<void> _enterMini(WindowMode mode) async {
-    setState(() => _mini = true);
-    var changed = false;
+    if (_mini || _move != null) return;
+    // The full view holds still while the window gets ready.
+    setState(() => _move = const _WindowMove.hold(showsMini: false));
+    WindowChange? change;
     try {
-      changed = await mode.enterMini(
+      change = await mode.enterMini(
         miniWindowSize,
         position: _settings.miniWindowPosition,
       );
     } catch (e) {
       debugPrint('The mini view could not be opened: $e');
     }
-    if (!changed && mounted) setState(() => _mini = false);
+    if (!mounted) return;
+    await _run(mode, change, entering: true);
   }
 
   Future<void> _exitMini() async {
-    if (!_mini || _unfolding) return;
     final mode = widget.windowMode;
-    setState(() => _unfolding = true);
+    if (!_mini || _move != null || mode == null) return;
+    setState(() => _move = const _WindowMove.hold(showsMini: true));
+    WindowChange? change;
     try {
-      final at = await mode?.exitMini();
-      if (at != null) _settings.miniWindowPosition = at;
+      change = await mode.exitMini();
+      if (change.miniPosition case final at?) {
+        _settings.miniWindowPosition = at;
+      }
     } catch (e) {
       debugPrint('The full view could not be restored: $e');
     }
     if (!mounted) return;
-    setState(() {
-      _mini = false;
-      _unfolding = false;
-    });
+    await _run(mode, change ?? const WindowChange(), entering: false);
     _rootFocus.requestFocus();
+  }
+
+  /// Moves the window as [change] says, if it moves in steps, then
+  /// settles in the full view or the mini view.
+  Future<void> _run(
+    WindowMode mode,
+    WindowChange? change, {
+    required bool entering,
+  }) async {
+    if (change == null) {
+      // The window didn't change: stay in the full view.
+      setState(() => _move = null);
+      return;
+    }
+    if (change.animated) {
+      setState(() {
+        _mini = true;
+        _move = _WindowMove(change.from!, change.to!, entering: entering);
+      });
+      try {
+        await mode.animate();
+      } catch (e) {
+        debugPrint('The window could not move: $e');
+      }
+      if (!mounted) return;
+    }
+    setState(() {
+      _mini = entering;
+      _move = null;
+    });
   }
 
   void _storeCompared() =>
@@ -686,45 +718,90 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
     );
+    final mini = MiniOverview(
+      controller: widget.controller,
+      onExit: _exitMini,
+      onDrag: () => widget.windowMode?.startDrag(),
+      onOpen: (chart) async {
+        // The overview unfolds, then shows the chart.
+        _go(0);
+        await _exitMini();
+        if (!mounted) return;
+        _dashboard.currentState?.showChart(chart);
+      },
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (!_mini) _fullSize = constraints.biggest;
-        final full = _mini ? (_fullSize ?? constraints.biggest) : null;
+        final size = constraints.biggest;
+        final move = _move;
+        if (!_mini && move == null) _fullSize = size;
+        final fullSize = _fullSize ?? size;
+        // Where the full view and the mini view sit in the window, and how
+        // much the mini view shows.
+        var full = Offset.zero & (_mini || move != null ? fullSize : size);
+        var miniAt = Offset.zero & size;
+        var miniOpacity = 1.0;
+        var showsFull = !_mini;
+        var showsMini = _mini;
+        if (move != null && move.from == null) {
+          showsFull = !move.showsMini;
+          showsMini = move.showsMini;
+          full = Offset.zero & fullSize;
+        } else if (move != null) {
+          // The window grows or shrinks around content that stays still on
+          // the screen: the full view where the full window is, the mini
+          // view where the mini window is, fading in or out. How far the
+          // window has come shows in its size.
+          final ratio = MediaQuery.devicePixelRatioOf(context);
+          final (from, to) = (move.from!, move.to!);
+          final span = to.width - from.width;
+          final e = span == 0
+              ? 1.0
+              : ((size.width * ratio - from.width) / span).clamp(0.0, 1.0);
+          final now = Rect.lerp(from, to, e)!;
+          final fullRect = move.entering ? from : to;
+          final miniRect = move.entering ? to : from;
+          full =
+              (fullRect.topLeft - now.topLeft) / ratio &
+              (fullRect.size / ratio);
+          miniAt =
+              (miniRect.topLeft - now.topLeft) / ratio &
+              (miniRect.size / ratio);
+          miniOpacity = move.entering
+              ? ((e - 0.6) / 0.4).clamp(0.0, 1.0)
+              : (1 - e / 0.4).clamp(0.0, 1.0);
+          showsFull = true;
+          showsMini = true;
+        }
+        final still = _mini || move != null;
         return Stack(
+          clipBehavior: Clip.hardEdge,
           children: [
             // The full view stays built behind the mini view, at its own
             // size, so that its pages keep their state (a scrolled list, a
             // running analysis); it is neither drawn nor animated meanwhile.
-            Offstage(
-              offstage: _mini && !_unfolding,
-              child: TickerMode(
-                enabled: !_mini,
-                child: ExcludeFocus(
-                  excluding: _mini,
-                  child: OverflowBox(
-                    alignment: AlignmentDirectional.topStart,
-                    minWidth: full?.width,
-                    maxWidth: full?.width,
-                    minHeight: full?.height,
-                    maxHeight: full?.height,
-                    child: shell,
+            Positioned.fromRect(
+              rect: full,
+              child: Offstage(
+                offstage: !showsFull,
+                child: TickerMode(
+                  enabled: !still,
+                  child: ExcludeFocus(
+                    excluding: still,
+                    child: MediaQuery(
+                      data: MediaQuery.of(context).copyWith(size: full.size),
+                      child: shell,
+                    ),
                   ),
                 ),
               ),
             ),
-            if (_mini && !_unfolding)
-              Positioned.fill(
-                child: MiniOverview(
-                  controller: widget.controller,
-                  onExit: _exitMini,
-                  onDrag: () => widget.windowMode?.startDrag(),
-                  onOpen: (chart) async {
-                    // The overview unfolds, then shows the chart.
-                    _go(0);
-                    await _exitMini();
-                    if (!mounted) return;
-                    _dashboard.currentState?.showChart(chart);
-                  },
+            if (showsMini)
+              Positioned.fromRect(
+                rect: miniAt,
+                child: IgnorePointer(
+                  ignoring: move != null,
+                  child: Opacity(opacity: miniOpacity, child: mini),
                 ),
               ),
           ],
@@ -732,6 +809,28 @@ class _HomeShellState extends State<HomeShell> {
       },
     );
   }
+}
+
+/// The window on its way between the full view and the mini view: where its
+/// content area starts and ends (screen pixels), or, while the window gets
+/// ready, which view holds still.
+class _WindowMove {
+  const _WindowMove(this.from, this.to, {required this.entering})
+    : showsMini = false;
+
+  const _WindowMove.hold({required this.showsMini})
+    : from = null,
+      to = null,
+      entering = false;
+
+  final Rect? from;
+  final Rect? to;
+
+  /// Whether it goes into the mini view.
+  final bool entering;
+
+  /// While holding: whether the mini view is the one shown.
+  final bool showsMini;
 }
 
 /// The narrow navigation on the left of wide windows: the app icon, one

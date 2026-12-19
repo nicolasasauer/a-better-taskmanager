@@ -13,35 +13,55 @@ import 'helpers.dart';
 import 'process_actions_test.dart' show FakeActions;
 
 /// Records what the app asks of its window, and resizes the test's view
-/// like the runner resizes the real one.
+/// like the runner resizes the real one: at once, as on Linux, or, with
+/// [animated], in steps the test takes itself, as on Windows.
 class FakeWindowMode implements WindowMode {
-  FakeWindowMode(this.view, {this.works = true});
+  FakeWindowMode(this.view, {this.works = true, this.animated = false});
 
   final TestFlutterView view;
   final bool works;
+  final bool animated;
   final calls = <String>[];
   Offset? openedAt;
   Size? _full;
 
-  /// Holds back the end of [exitMini], like the window unfolding.
-  Completer<void>? unfolding;
+  /// Where the full window's and the mini window's content areas are on
+  /// the screen, when [animated].
+  static final fullRect = Rect.fromLTWH(100, 100, 1200, 800);
+  static final miniRect = Rect.fromLTWH(1500, 30, 244, 134);
+
+  /// Holds back the end of [animate], while the test moves the window.
+  Completer<void>? moving;
 
   @override
-  Future<bool> enterMini(Size size, {Offset? position}) async {
+  Future<WindowChange?> enterMini(Size size, {Offset? position}) async {
     calls.add('enter');
     openedAt = position;
     if (!works) throw PlatformException(code: 'failed');
     _full = view.physicalSize;
+    if (animated) return WindowChange(from: fullRect, to: miniRect);
     view.physicalSize = size;
-    return true;
+    return const WindowChange();
   }
 
   @override
-  Future<Offset?> exitMini() async {
+  Future<WindowChange> exitMini() async {
     calls.add('exit');
-    await unfolding?.future;
+    if (animated) {
+      return WindowChange(
+        from: miniRect,
+        to: fullRect,
+        miniPosition: miniRect.topLeft,
+      );
+    }
     if (_full case final full?) view.physicalSize = full;
-    return const Offset(1500, 30);
+    return const WindowChange(miniPosition: Offset(1500, 30));
+  }
+
+  @override
+  Future<void> animate() async {
+    calls.add('animate');
+    await moving?.future;
   }
 
   @override
@@ -226,21 +246,72 @@ void main() {
     expect(page(), 0);
   });
 
-  testWidgets('the full view shows while the window unfolds', (tester) async {
-    final mode = await show(tester);
-    await tester.tap(find.byKey(const Key('mini-view-enter')));
+  testWidgets('the window grows and shrinks around content that holds still', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final mode = FakeWindowMode(tester.view, animated: true);
+    await tester.pumpWidget(
+      localizedApp(
+        HomeShell(
+          controller: controller,
+          settings: settings,
+          sampleInterval: const Duration(seconds: 1),
+          onSampleIntervalChanged: (_) {},
+          processActions: FakeActions(),
+          windowMode: mode,
+        ),
+      ),
+    );
+    stream.add(sample(t: 1000, cpu: 37));
     await tester.pumpAndSettle();
-    mode.unfolding = Completer();
+    final button = find.byKey(const Key('mini-view-enter'));
+    final atFull = tester.getTopLeft(button);
+    final full = FakeWindowMode.fullRect, mini = FakeWindowMode.miniRect;
+
+    // Halfway, the window is half way between both places and sizes.
+    Future<Rect> halfway() async {
+      final now = Rect.lerp(full, mini, 0.5)!;
+      tester.view.physicalSize = now.size;
+      await tester.pump();
+      return now;
+    }
+
+    mode.moving = Completer();
+    await tester.tap(button);
+    await tester.pump();
+    var now = await halfway();
+    // The full view stays where the full window was on the screen, the
+    // window only cuts it off ...
+    expect(tester.getTopLeft(button), atFull + (full.topLeft - now.topLeft));
+    // ... and the mini view is already where the mini window will be.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('mini-view'))),
+      mini.topLeft - now.topLeft,
+    );
+    expect(tester.takeException(), isNull);
+    tester.view.physicalSize = mini.size;
+    mode.moving!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byKey(const Key('mini-view'))), Offset.zero);
+    expect(button.hitTestable(), findsNothing);
+
+    // Back: the same, the other way round.
+    mode.moving = Completer();
     await tester.tap(find.byKey(const Key('mini-view-exit')));
     await tester.pump();
-    // The growing window shows the full view at its full size, not the
-    // mini view stretched.
-    expect(find.byKey(const Key('mini-view')), findsNothing);
-    expect(find.byKey(const Key('mini-view-enter')), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    mode.unfolding!.complete();
+    now = await halfway();
+    expect(tester.getTopLeft(button), atFull + (full.topLeft - now.topLeft));
+    tester.view.physicalSize = full.size;
+    mode.moving!.complete();
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('mini-view-enter')).hitTestable(), findsOne);
+    expect(mode.calls, ['enter', 'animate', 'exit', 'animate']);
+    expect(find.byKey(const Key('mini-view')), findsNothing);
+    expect(tester.getTopLeft(button), atFull);
+    expect(button.hitTestable(), findsOne);
+    expect(settings.miniWindowPosition, mini.topLeft);
   });
 
   testWidgets('a window that cannot change keeps the full view', (

@@ -590,17 +590,20 @@ class DemoWindowMode implements WindowMode {
   Size? _full;
 
   @override
-  Future<bool> enterMini(Size size, {Offset? position}) async {
+  Future<WindowChange?> enterMini(Size size, {Offset? position}) async {
     _full = tester.view.physicalSize;
     tester.view.physicalSize = size * tester.view.devicePixelRatio;
-    return true;
+    return const WindowChange();
   }
 
   @override
-  Future<Offset?> exitMini() async {
+  Future<WindowChange> exitMini() async {
     if (_full case final full?) tester.view.physicalSize = full;
-    return const Offset(1600, 40);
+    return const WindowChange(miniPosition: Offset(1600, 40));
   }
+
+  @override
+  Future<void> animate() async {}
 
   @override
   Future<void> startDrag() async {}

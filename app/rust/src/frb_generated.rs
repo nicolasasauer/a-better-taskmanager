@@ -2702,6 +2702,7 @@ impl SseDecode for crate::api::capabilities::CapabilityReason {
             15 => crate::api::capabilities::CapabilityReason::AdminOrService,
             16 => crate::api::capabilities::CapabilityReason::TcpOnly,
             17 => crate::api::capabilities::CapabilityReason::OwnProcessesTcpOnly,
+            18 => crate::api::capabilities::CapabilityReason::NeedsDriver,
             _ => unreachable!("Invalid variant for CapabilityReason: {}", inner),
         };
     }
@@ -5536,6 +5537,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityReaso
             Self::AdminOrService => 15.into_dart(),
             Self::TcpOnly => 16.into_dart(),
             Self::OwnProcessesTcpOnly => 17.into_dart(),
+            Self::NeedsDriver => 18.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -7740,6 +7742,7 @@ impl SseEncode for crate::api::capabilities::CapabilityReason {
                 crate::api::capabilities::CapabilityReason::AdminOrService => 15,
                 crate::api::capabilities::CapabilityReason::TcpOnly => 16,
                 crate::api::capabilities::CapabilityReason::OwnProcessesTcpOnly => 17,
+                crate::api::capabilities::CapabilityReason::NeedsDriver => 18,
                 _ => {
                     unimplemented!("");
                 }

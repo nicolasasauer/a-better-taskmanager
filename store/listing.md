@@ -36,7 +36,8 @@ Your PC was slow a minute ago – find out why. A free task manager with history
 ### Description
 
 Your PC was slow a minute ago, and by the time you open the Task Manager, everything looks fine again? GlassTask
-keeps a history. Click the spike, and see which app caused it.
+makes your PC see-through: full transparency instead of guesswork. You see which process uses what, even after the
+fact. Click the spike, and see which app caused it.
 
 Free, no ads, no account, no telemetry – and open source.
 
@@ -124,7 +125,8 @@ Dein PC war vor einer Minute langsam – finde heraus, warum. Ein kostenloser Ta
 ### Beschreibung
 
 Dein PC war vor einer Minute langsam, und sobald der Task-Manager offen ist, sieht alles wieder normal aus?
-GlassTask zeichnet einen Verlauf auf. Klick auf die Spitze und sieh, welche App es war.
+GlassTask macht deinen PC durchsichtig: volle Transparenz statt Rätselraten. Du siehst, welcher Prozess was
+verbraucht, auch rückblickend. Klick auf die Spitze und sieh, welche App es war.
 
 Kostenlos, ohne Werbung, ohne Konto, ohne Telemetrie – und Open Source.
 

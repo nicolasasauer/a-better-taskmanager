@@ -36,7 +36,7 @@ The first submission has to be made in Partner Center; later versions are upload
      only). The app sends nothing anywhere, but it *accesses* data that can identify a person – user names
      of process owners, command lines and file paths, network addresses – and "access" alone counts in the
      App Developer Agreement. Answering "No" risks failing certification.
-   - Website: `https://glasstask.nicolas-iot.eu/`; support: `https://github.com/nicolasasauer/a-better-taskmanager/issues`.
+   - Website: `https://glasstask.nicolas-iot.eu/`; support: `https://github.com/nicolasasauer/glasstask/issues`.
    - Product declarations: works with keyboard and mouse.
    - System requirements: *Minimum* – nothing (it runs on any 64-bit Windows 10/11 PC, and a minimum
      would only show a warning); *Recommended* – Keyboard and Mouse (hover values and the held charts need

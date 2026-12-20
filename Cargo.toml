@@ -5,4 +5,4 @@ members = ["crates/tm-core", "crates/tm-agent", "crates/tm-mcp", "app/rust"]
 [workspace.package]
 edition = "2021"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/nicolasasauer/a-better-taskmanager"
+repository = "https://github.com/nicolasasauer/glasstask"

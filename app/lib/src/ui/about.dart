@@ -12,7 +12,7 @@ import '../util/format.dart';
 import 'design.dart';
 
 /// Where the source code lives.
-const repositoryUrl = 'https://github.com/nicolasasauer/a-better-taskmanager';
+const repositoryUrl = 'https://github.com/nicolasasauer/glasstask';
 
 /// Shows name, version, licence and a link to the source code; the
 /// standard dialog also lists the licences of all packages used.

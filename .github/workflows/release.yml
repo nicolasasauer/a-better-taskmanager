@@ -33,6 +33,10 @@ on:
         description: Dry run (build only, publish nothing)
         type: boolean
         default: false
+      store_submit:
+        description: Submit to the Microsoft Store (off = the MSIX only goes into the GitHub release, e.g. to add it to a draft by hand)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -345,7 +349,10 @@ jobs:
     needs: [version, publish]
     # An environment's variables can't be read in a job's condition: the
     # first step checks for the Store ID.
-    if: ${{ !inputs.dry_run }}
+    # `msstore publish` deletes a draft submission made in Partner Center and
+    # starts a new one from the live listing, so listing changes in such a
+    # draft are lost: turn store_submit off then and add the MSIX by hand.
+    if: ${{ !inputs.dry_run && inputs.store_submit }}
     environment: microsoft-store
     runs-on: windows-latest
     defaults:

@@ -2675,6 +2675,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageSpaceYear => '1 year';
 
   @override
+  String get storageSpaceAll => 'All';
+
+  @override
+  String get storageSpaceOpen => 'Show larger and zoom in';
+
+  @override
+  String storageSpaceDialogTitle(String drive) {
+    return 'Used space on $drive';
+  }
+
+  @override
+  String get storageSpaceZoomHint =>
+      'Drag across the chart to zoom in. Ctrl + wheel zooms, the wheel moves through time.';
+
+  @override
+  String get storageSpaceZoomHintTouch => 'Drag across the chart to zoom in.';
+
+  @override
+  String get storageSpaceRecordingNote =>
+      'GlassTask checks every drive every 5 seconds while it or its background service runs, and keeps a value when the free space changed by 16 MB or more, at least every 10 minutes. Older values are thinned: one a minute after a day, one every 10 minutes after 30 days, one an hour after a year. Kept for up to ten years.';
+
+  @override
   String get storageSpaceCollecting =>
       'Recorded from now on while the app runs – check back later.';
 

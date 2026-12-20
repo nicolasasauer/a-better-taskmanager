@@ -7,6 +7,7 @@ import 'package:a_better_taskmanager/src/ui/home_shell.dart';
 import 'package:a_better_taskmanager/src/ui/recent_files_view.dart';
 import 'package:a_better_taskmanager/src/ui/storage_page.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
 import 'package:flutter_test/flutter_test.dart';
@@ -441,6 +442,76 @@ void main() {
     expect(source.spaceAsked.last, ('/media/usb', nowMs - 24 * hourMs, nowMs));
     // Within the day only the value before it and the last one: +12 GB.
     expect(find.textContaining('+12.0 GB since'), findsOneWidget);
+  });
+
+  testWidgets('the fill level opens large, zooms in and reads finer steps', (
+    tester,
+  ) async {
+    source.spaceOf = {
+      '/': [
+        for (var h = 200; h >= 2; h -= 2) spacePoint(h, 290 + (200 - h) ~/ 10),
+      ],
+    };
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('storage-space-open')));
+    await tester.pumpAndSettle();
+    expect(find.text('Used space on /  nvme0n1p2'), findsOneWidget);
+    expect(find.byKey(const Key('storage-space-time-axis')), findsOneWidget);
+    // The page's range, read again for the large chart.
+    const week = 7 * 24 * hourMs;
+    expect(source.spaceAsked.last, ('/', nowMs - week, nowMs));
+    final status = tester.getRect(
+      find.byKey(const Key('storage-space-status')),
+    );
+
+    // Dragging across the middle half zooms into it and reads that span.
+    final large = find.descendant(
+      of: find.byKey(const Key('storage-space-large')),
+      matching: find.byKey(const Key('storage-space-chart')),
+    );
+    final chart = tester.getRect(large);
+    await tester.dragFrom(
+      chart.centerLeft + Offset(chart.width / 4, 0),
+      Offset(chart.width / 2, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('storage-space-zoom-reset')), findsOneWidget);
+    final (_, from, to) = source.spaceAsked.last;
+    expect((to - from - week / 2).abs(), lessThan(week / 20));
+    expect(from, greaterThan(nowMs - week));
+    // The status line and the chart kept their place.
+    expect(
+      tester.getRect(find.byKey(const Key('storage-space-status'))).top,
+      status.top,
+    );
+    expect(tester.getRect(large), chart);
+
+    // Ctrl + wheel out, all the way: the whole range again.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(chart.center));
+    for (var i = 0; i < 6; i++) {
+      await tester.sendEventToBinding(
+        mouse.scroll(
+          const Offset(0, 100),
+          timeStamp: Duration(milliseconds: 600 * i),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(find.byKey(const Key('storage-space-zoom-reset')), findsNothing);
+    expect(source.spaceAsked.last, ('/', nowMs - week, nowMs));
+
+    // "All" reads from the beginning.
+    await tester.tap(find.byKey(const Key('storage-space-dialog-range-all')));
+    await tester.pumpAndSettle();
+    expect(source.spaceAsked.last, ('/', 0, nowMs));
+    expect(find.byKey(const Key('storage-space-large')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('storage-space-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('storage-space-large')), findsNothing);
   });
 
   for (final (battery, says) in [(true, true), (null, true), (false, false)]) {

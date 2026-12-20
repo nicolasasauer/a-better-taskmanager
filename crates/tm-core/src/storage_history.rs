@@ -12,7 +12,9 @@
 //! It also keeps how full each drive was over time ([`SpacePoint`]): a row
 //! whenever the free space changed by [`SPACE_CHANGE`], at least every
 //! [`SPACE_EVERY`]; after a day thinned to one per minute, after
-//! [`SPACE_FINE`] to one per [`SPACE_EVERY`], kept for [`KEEP_SPACE`].
+//! [`SPACE_FINE`] to one per [`SPACE_EVERY`], after [`SPACE_COARSE`] to one
+//! per hour, kept for [`KEEP_SPACE`] – years, so a drive's fill level can
+//! be followed over a long time (about 9,000 rows per drive and year).
 
 use std::path::Path;
 use std::time::Duration;
@@ -54,11 +56,14 @@ pub const SPACE_CHANGE: u64 = 16 << 20;
 /// Fill levels newer than this keep their full resolution…
 pub const SPACE_FULL: Duration = Duration::from_secs(24 * 3600);
 
-/// …up to this age one per minute, then one per [`SPACE_EVERY`].
+/// …up to this age one per minute, then one per [`SPACE_EVERY`]…
 pub const SPACE_FINE: Duration = Duration::from_secs(30 * 24 * 3600);
 
-/// How long a drive's used space is kept.
-pub const KEEP_SPACE: Duration = Duration::from_secs(366 * 24 * 3600);
+/// …up to this age, then one per hour.
+pub const SPACE_COARSE: Duration = Duration::from_secs(366 * 24 * 3600);
+
+/// How long a drive's used space is kept: ten years.
+pub const KEEP_SPACE: Duration = Duration::from_secs(10 * 366 * 24 * 3600);
 
 /// How full a drive was at a moment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -566,17 +571,20 @@ impl StorageHistory {
             let cutoff = at_ms.saturating_sub(KEEP_SPACE.as_millis() as u64);
             tx.execute("DELETE FROM space WHERE at_ms < ?1", [i64_of(cutoff)])?;
             // Thin once an hour: the newest row of each minute after a day,
-            // of each SPACE_EVERY after SPACE_FINE.
+            // of each SPACE_EVERY after SPACE_FINE, of each hour after
+            // SPACE_COARSE.
             if at_ms / 3_600_000 != self.thinned_hour {
                 self.thinned_hour = at_ms / 3_600_000;
                 let full = i64_of(at_ms.saturating_sub(SPACE_FULL.as_millis() as u64));
                 let fine = i64_of(at_ms.saturating_sub(SPACE_FINE.as_millis() as u64));
+                let coarse = i64_of(at_ms.saturating_sub(SPACE_COARSE.as_millis() as u64));
                 let thin = "DELETE FROM space WHERE at_ms >= ?1 AND at_ms < ?2
                     AND (volume, at_ms) NOT IN (
                         SELECT volume, MAX(at_ms) FROM space WHERE at_ms >= ?1 AND at_ms < ?2
                         GROUP BY volume, at_ms / ?3)";
                 tx.execute(thin, params![fine, full, 60_000])?;
-                tx.execute(thin, params![0, fine, SPACE_EVERY.as_millis() as i64])?;
+                tx.execute(thin, params![coarse, fine, SPACE_EVERY.as_millis() as i64])?;
+                tx.execute(thin, params![0, coarse, 3_600_000])?;
             }
         }
         tx.commit()?;
@@ -585,7 +593,8 @@ impl StorageHistory {
 
     /// How full `volume` was from `from_ms` to `to_ms`, oldest first, at
     /// most about `max_points` (the last value of each span); with the last
-    /// value before `from_ms`, so a line can start at the left edge.
+    /// value before `from_ms`, so a line can start at the left edge. A
+    /// `from_ms` before the first value counts from that value.
     pub fn space_series(
         &self,
         volume: &str,
@@ -593,6 +602,18 @@ impl StorageHistory {
         to_ms: u64,
         max_points: u32,
     ) -> rusqlite::Result<Vec<SpacePoint>> {
+        // Asked from before the first value (say from 0, for "everything"):
+        // the points spread over what there is, not over the empty years.
+        let first: Option<i64> = self.conn.query_row(
+            "SELECT MIN(at_ms) FROM space WHERE volume = ?1",
+            [volume],
+            |r| r.get(0),
+        )?;
+        // Just after it, so the first value is the one "before the span".
+        let from_ms = match first.map(u64_of) {
+            Some(first) if first > from_ms && first < to_ms => first + 1,
+            _ => from_ms,
+        };
         let span = (to_ms.saturating_sub(from_ms) / u64::from(max_points.max(1))).max(1);
         let mut stmt = self.conn.prepare_cached(
             "SELECT at_ms, total, free FROM (
@@ -1015,6 +1036,39 @@ mod tests {
         // earlier day.
         assert_eq!(kept.len(), 48 + 3);
         assert_eq!(&kept[48..], &[71, 47, 23]);
+    }
+
+    #[test]
+    fn fill_levels_older_than_a_year_keep_one_per_hour() {
+        let mut h = StorageHistory::open_in_memory().unwrap();
+        // A day of values every 10 minutes, then nothing for a year.
+        let mut t = 0;
+        while t < 24 * 60 * MIN {
+            h.record_space(t, &vol(50 * GB)).unwrap();
+            t += 10 * MIN;
+        }
+        let day = 24 * 60 * MIN;
+        let later = SPACE_COARSE.as_millis() as u64 + 2 * day;
+        h.record_space(later, &vol(50 * GB)).unwrap();
+        // 144 values became one per hour; the new one is kept too.
+        assert_eq!(h.space_series("C:", 0, day, u32::MAX).unwrap().len(), 24);
+        assert_eq!(
+            h.space_series("C:", later, later, u32::MAX).unwrap().len(),
+            2
+        );
+    }
+
+    #[test]
+    fn a_series_from_the_beginning_spreads_over_what_there_is() {
+        let mut h = StorageHistory::open_in_memory().unwrap();
+        let start = 1_700_000_000_000;
+        for i in 0..100 {
+            h.record_space(start + i * 20 * MIN, &vol((50 + i) * GB))
+                .unwrap();
+        }
+        let points = h.space_series("C:", 0, start + 2000 * MIN, 10).unwrap();
+        assert!(points.len() >= 9, "{}", points.len());
+        assert_eq!(points[0].at_ms, start);
     }
 
     #[test]

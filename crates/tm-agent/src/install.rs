@@ -58,7 +58,7 @@ mod systemd {
         format!(
             "[Unit]\n\
              Description={SERVICE_DISPLAY_NAME}\n\
-             Documentation=https://github.com/nicolasasauer/a-better-taskmanager\n\
+             Documentation=https://github.com/nicolasasauer/glasstask\n\
              \n\
              [Service]\n\
              ExecStart={exe} run\n\

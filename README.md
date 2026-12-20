@@ -164,7 +164,7 @@ A self-built app runs without the warning. `flutter run -d macos` starts it in d
 
 ## Releases
 
-Downloads are on the [releases page](https://github.com/nicolasasauer/a-better-taskmanager/releases):
+Downloads are on the [releases page](https://github.com/nicolasasauer/glasstask/releases):
 a zip and an MSIX package for Windows, a tar.gz for Linux, a zip for macOS (early, unsigned) and APKs for Android. The version is shown in the app
 when you click its icon or title.
 

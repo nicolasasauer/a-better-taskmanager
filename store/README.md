@@ -53,7 +53,7 @@ The background service `tm-agent` is not part of the MSIX yet; the zip on the Gi
 
 ## After the first release
 
-Later versions go to the Store from the Release workflow: its job *Microsoft Store* uploads the release's MSIX
+Later versions go to the Store from the Release workflow: its job *Submit to Microsoft Store (optional)* uploads the release's MSIX
 with the Microsoft Store CLI (`msstore publish`) and submits it for certification. It runs after the GitHub
 release, never on a dry run, and only when the variable below is set. Set up once:
 
@@ -66,7 +66,9 @@ release, never on a dry run, and only when the variable below is set. Set up onc
    under *Product identity* in Partner Center.
 
 Instead of repository values, the secrets and the variable can live in the environment **`microsoft-store`**
-(Settings → Environments), which the Windows and Store jobs use – for example to approve each submission there.
+(Settings → Environments). The Windows build only reads its values and creates no deployment there; the Store
+job is the deployment – for example to approve each submission there. Turn the workflow input *Submit to the
+Microsoft Store* off to build the MSIX for the GitHub release only; the Store job is then skipped.
 
 While `MSSTORE_PRODUCT_ID` is set, the MSIX is never signed with `MSIX_CERTIFICATE_BASE64`: the Store signs it.
 Each release needs a higher version than the one in the Store, which a new release always has. A submission

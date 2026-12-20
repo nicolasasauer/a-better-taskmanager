@@ -403,6 +403,41 @@ class Demo {
       processDiskAllIo: diskAllIo,
     );
   }
+
+  /// The second [t] read [ticks] times, like a fast sampling interval: the
+  /// total CPU jumps from reading to reading (bursty, averaging to the
+  /// second's value), the process list and the other figures come with the
+  /// last reading only, as they do in the app.
+  List<SystemSample> ticksAt(int t, int timestampMs, int ticks) {
+    final full = sampleAt(t, timestampMs);
+    if (ticks <= 1) return [full];
+    final random = math.Random(t * 31 + 7);
+    // Bursts: most readings near the mean, some far above or below.
+    final weights = [
+      for (var i = 0; i < ticks; i++)
+        math.max(0.05, 1 + (random.nextDouble() - 0.5) * 0.6 +
+            (random.nextDouble() < 0.12 ? random.nextDouble() * 1.1 : 0)),
+    ];
+    final mean = weights.reduce((a, b) => a + b) / ticks;
+    final stepMs = 1000 ~/ ticks;
+    return [
+      for (var i = 0; i < ticks; i++)
+        if (i == ticks - 1)
+          full
+        else
+          SystemSample(
+            timestampMs: timestampMs - (ticks - 1 - i) * stepMs,
+            cpuTotal: (full.cpuTotal * weights[i] / mean).clamp(0, 100),
+            cpuPerCore: full.cpuPerCore,
+            memoryUsedBytes: full.memoryUsedBytes,
+            memoryTotalBytes: full.memoryTotalBytes,
+            swapUsedBytes: full.swapUsedBytes,
+            swapTotalBytes: full.swapTotalBytes,
+            processCount: full.processCount,
+            processDiskAllIo: diskAllIo,
+          ),
+    ];
+  }
 }
 
 /// Answers like Windows would for the demo processes.
@@ -524,6 +559,10 @@ Future<StreamController<SystemSample>> pumpDemo(
   UpdateChecker Function(AppSettings settings)? updates,
   ProcessIconSource? icons,
   WindowMode? windowMode,
+  Duration chartRange = const Duration(minutes: 5),
+  int ticksPerSecond = 1,
+  int fastSeconds = 0,
+  void Function(AppSettings settings)? configure,
 }) async {
   await tester.runAsync(loadFonts);
   tester.view.physicalSize = size;
@@ -536,7 +575,7 @@ Future<StreamController<SystemSample>> pumpDemo(
   final controller = MonitorController(stream.stream);
   addTearDown(controller.dispose);
   final settings = AppSettings.inMemory()
-    ..chartRange = const Duration(minutes: 5)
+    ..chartRange = chartRange
     // Single processes by default, so the details open on one browser
     // process.
     ..processView = processView
@@ -544,6 +583,7 @@ Future<StreamController<SystemSample>> pumpDemo(
     ..themeMode = brightness == Brightness.dark
         ? ThemeMode.dark
         : ThemeMode.light;
+  configure?.call(settings);
   await tester.pumpWidget(
     MaterialApp(
       locale: locale,
@@ -555,7 +595,9 @@ Future<StreamController<SystemSample>> pumpDemo(
       home: HomeShell(
         controller: controller,
         settings: settings,
-        sampleInterval: const Duration(seconds: 1),
+        sampleInterval: Duration(
+          milliseconds: ticksPerSecond > 1 ? 1000 ~/ ticksPerSecond : 1000,
+        ),
         onSampleIntervalChanged: (_) {},
         processActions: DemoActions(),
         processIconSource: icons ?? DemoIcons(),
@@ -576,8 +618,11 @@ Future<StreamController<SystemSample>> pumpDemo(
   );
   final start = demoStart.millisecondsSinceEpoch;
   for (var t = 0; t <= demoSeconds; t++) {
-    stream.add(demo.sampleAt(t, start + t * 1000));
-    await tester.pump();
+    final ticks = t > demoSeconds - fastSeconds ? ticksPerSecond : 1;
+    for (final sample in demo.ticksAt(t, start + t * 1000, ticks)) {
+      stream.add(sample);
+      await tester.pump();
+    }
   }
   await tester.pumpAndSettle();
   // Decode images (the app icon) before the picture is taken.

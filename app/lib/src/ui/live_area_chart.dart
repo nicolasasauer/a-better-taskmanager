@@ -74,7 +74,15 @@ class LiveAreaChart extends StatefulWidget {
     this.onHoverApp,
     this.newest,
     this.newestTick,
+    this.faintPoints = const [],
+    this.lineHidden = false,
   });
+
+  /// PROTOTYPE: a fine series drawn thin and faint over the stack.
+  final List<ChartPoint> faintPoints;
+
+  /// PROTOTYPE: [points] are not drawn as a line (the stack alone).
+  final bool lineHidden;
 
   /// Points ordered from oldest to newest.
   final List<ChartPoint> points;
@@ -652,6 +660,8 @@ class _LiveAreaChartState extends State<LiveAreaChart> {
                         markNewest: !liveMarker,
                         points: points,
                         peaks: peaks,
+                        faint: widget.faintPoints,
+                        lineHidden: widget.lineHidden,
                         lines: lines,
                         focus: focus,
                         stack: stack,
@@ -868,6 +878,8 @@ class _AreaChartPainter extends CustomPainter {
     this.markNewest = true,
     required this.points,
     required this.peaks,
+    this.faint = const [],
+    this.lineHidden = false,
     required this.lines,
     required this.focus,
     required this.stack,
@@ -894,6 +906,8 @@ class _AreaChartPainter extends CustomPainter {
   /// does it.
   final bool markNewest;
   final List<ChartPoint> peaks;
+  final List<ChartPoint> faint;
+  final bool lineHidden;
   final List<ChartLine> lines;
   final ChartLine? focus;
   final ChartStack? stack;
@@ -1078,15 +1092,27 @@ class _AreaChartPainter extends CustomPainter {
           ).createShader(plot),
       );
     }
-    canvas.drawPath(
-      line,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round,
-    );
+    if (faint.isNotEmpty) {
+      canvas.drawPath(
+        _lineThrough(faint, plot.width),
+        Paint()
+          ..color = color.withValues(alpha: 0.4)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+    if (!lineHidden) {
+      canvas.drawPath(
+        line,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
+      );
+    }
     if (peaks.isNotEmpty) {
       // Thinner and lighter than the average, so the two never read as
       // separate series of their own; the legend names it.
@@ -1101,7 +1127,7 @@ class _AreaChartPainter extends CustomPainter {
     }
     canvas.restore();
 
-    if (hoverIndex == null && !markNewest) {
+    if (hoverIndex == null && (!markNewest || lineHidden)) {
       _paintFocus(canvas);
       return;
     }
@@ -1368,6 +1394,8 @@ class _AreaChartPainter extends CustomPainter {
   bool shouldRepaint(_AreaChartPainter old) =>
       !identical(old.points, points) ||
       !identical(old.peaks, peaks) ||
+      !identical(old.faint, faint) ||
+      old.lineHidden != lineHidden ||
       !listEquals(old.lines, lines) ||
       old.focus != focus ||
       old.stack != stack ||

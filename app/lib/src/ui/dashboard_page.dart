@@ -53,6 +53,12 @@ const sampleIntervalOptions = [
 ];
 
 /// The interval we recommend (and use by default).
+/// PROTOTYPE: how the CPU chart shows its apps (for the review pictures).
+enum CpuAppsStyle { today, sameWindow, faintTotal, noTotal }
+
+@visibleForTesting
+CpuAppsStyle debugCpuAppsStyle = CpuAppsStyle.today;
+
 const recommendedSampleInterval = Duration(milliseconds: 100);
 
 /// Time spans the charts can show from memory, live.
@@ -1333,6 +1339,9 @@ class DashboardPageState extends State<DashboardPage> {
       ChartStack? mirrorStack,
       List<ChartPoint>? stackTotal,
       Widget? Function(int ms, _PinnedRows? pinned, bool hint)? detail,
+      List<ChartPoint> faint = const [],
+      bool lineHidden = false,
+      bool noNewest = false,
     }) {
       history = tailed(history, points);
       final format = valueLabel ?? (v) => formatPercent(v, locale);
@@ -1434,8 +1443,10 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.gpu => (l10n.gpu, colors.gpu),
           _ => null,
         },
-        newest: newestOf(which),
+        newest: noNewest ? null : newestOf(which),
         newestTick: controller,
+        faintPoints: faint,
+        lineHidden: lineHidden,
         lines: lines,
         focus: focus,
         stack: stack,
@@ -2153,10 +2164,37 @@ class DashboardPageState extends State<DashboardPage> {
     // The apps behind CPU, memory, disk and GPU, stacked (section 2.6 of
     // the concept). Memory is drawn in percent of the RAM.
     final memoryTotal = latest.memoryTotalBytes;
-    final cpuStack = stackOf(
-      ProcessMetric.cpu,
-      total: window?.cpu.average ?? controller.cpu,
-    );
+    final cpuFast = window?.cpu.average ?? controller.cpu;
+    final cpuWindowed =
+        debugCpuAppsStyle != CpuAppsStyle.today &&
+        !stored &&
+        _settings.cpuByApp &&
+        !_settings.cpuPerCore;
+    var cpuStack = stackOf(ProcessMetric.cpu, total: cpuWindowed ? null : cpuFast);
+    var cpuLine = cpuFast;
+    var cpuFaint = const <ChartPoint>[];
+    var cpuLineHidden = false;
+    if (cpuWindowed) {
+      final apps = _chartStacks[ProcessMetric.cpu]?.$1;
+      if (apps != null && apps.timestampsMs.isNotEmpty) {
+        // The total averaged over the window each process list covers.
+        final ts = apps.timestampsMs;
+        final windowed = <ChartPoint>[];
+        for (var i = 0; i < ts.length; i++) {
+          final from = i == 0 ? ts[i] - 1000 : ts[i - 1];
+          final v = _averageOver(cpuFast, from, ts[i], 1);
+          if (v != null) windowed.add(ChartPoint(ts[i], v));
+        }
+        if (windowed.length >= 2) {
+          cpuStack = stackOf(ProcessMetric.cpu, total: windowed);
+          cpuLine = windowed;
+          if (debugCpuAppsStyle == CpuAppsStyle.faintTotal) {
+            cpuFaint = cpuFast;
+          }
+          cpuLineHidden = debugCpuAppsStyle == CpuAppsStyle.noTotal;
+        }
+      }
+    }
     final memoryStack = memoryTotal <= 0
         ? null
         : stackOf(
@@ -2375,11 +2413,14 @@ class DashboardPageState extends State<DashboardPage> {
                 )
               : chart(
                   OverviewChart.cpu,
-                  controller.cpu,
+                  cpuLine,
                   colors.cpu,
                   history: window?.cpu ?? (stored ? StoredSeries.empty : null),
                   stack: cpuByApp ? cpuStack : null,
-                  stackTotal: window?.cpu.average ?? controller.cpu,
+                  stackTotal: cpuLine,
+                  faint: cpuFaint,
+                  lineHidden: cpuLineHidden,
+                  noNewest: !identical(cpuLine, cpuFast),
                 ),
         ),
       ),

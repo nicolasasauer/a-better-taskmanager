@@ -1280,7 +1280,7 @@ mod tests {
     fn graphics_cards_give_a_temperature_and_a_fan() {
         use crate::gpu::{gpu_sensors_of, RawGpuPerf};
         let card = gpu_sensors_of(
-            "AMD Radeon RX 9060 XT",
+            "AMD Radeon RX 7600",
             RawGpuPerf {
                 deci_celsius: 523,
                 fan_rpm: 0,
@@ -1307,13 +1307,13 @@ mod tests {
         };
         let (temps, fans) = gpu_readings(&[card, twin]);
         assert_eq!(temps.len(), 2);
-        assert_eq!(temps[0].chip, "gpu@AMD Radeon RX 9060 XT");
-        assert_eq!(temps[1].chip, "gpu@AMD Radeon RX 9060 XT #2");
+        assert_eq!(temps[0].chip, "gpu@AMD Radeon RX 7600");
+        assert_eq!(temps[1].chip, "gpu@AMD Radeon RX 7600 #2");
         assert_eq!(temps[0].kind, SensorKind::Gpu);
-        assert_eq!(temps[0].model.as_deref(), Some("AMD Radeon RX 9060 XT"));
+        assert_eq!(temps[0].model.as_deref(), Some("AMD Radeon RX 7600"));
         assert_eq!(fans.len(), 1);
-        assert_eq!(fans[0].id, "gpu@AMD Radeon RX 9060 XT:1");
-        assert_eq!(fans[0].label, "AMD Radeon RX 9060 XT");
+        assert_eq!(fans[0].id, "gpu@AMD Radeon RX 7600:1");
+        assert_eq!(fans[0].label, "AMD Radeon RX 7600");
     }
 
     use super::*;

@@ -150,7 +150,13 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  const int command = start_minimized_ ? SW_SHOWMINNOACTIVE : SW_SHOWNORMAL;
+  start_minimized_ = false;
+  return ShowWindow(window_handle_, command);
+}
+
+void Win32Window::SetStartMinimized(bool start_minimized) {
+  start_minimized_ = start_minimized;
 }
 
 // static

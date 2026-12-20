@@ -77,6 +77,11 @@ Future<ActionOutcome> setProcessAffinity({
 Future<ActionOutcome> openInBrowser({required String url}) =>
     RustLib.instance.api.crateApiActionsOpenInBrowser(url: url);
 
+/// Opens Windows' list of apps that start at sign-in (Settings > Apps >
+/// Startup).
+Future<ActionOutcome> openStartupSettings() =>
+    RustLib.instance.api.crateApiActionsOpenStartupSettings();
+
 /// Result of an action, as sent to Dart.
 class ActionOutcome {
   final ActionStatus status;

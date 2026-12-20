@@ -1,16 +1,44 @@
 import 'dart:async';
 
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
+import 'package:a_better_taskmanager/src/model/autostart.dart';
 import 'package:a_better_taskmanager/src/model/events.dart';
 import 'package:a_better_taskmanager/src/model/history.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_history.dart';
 import 'helpers.dart';
+
+class FakeAutostart implements AutostartSource {
+  FakeAutostart(this.state);
+
+  AutostartStatus state;
+  Object? failWith;
+  final changes = <bool>[];
+  var opened = 0;
+
+  @override
+  Future<AutostartStatus> status() async => state;
+
+  @override
+  Future<AutostartStatus> setEnabled(bool enabled) async {
+    changes.add(enabled);
+    if (failWith case final e?) throw e;
+    state = enabled ? AutostartStatus.enabled : AutostartStatus.disabled;
+    return state;
+  }
+
+  @override
+  Future<bool> openSystemSettings() async {
+    opened++;
+    return true;
+  }
+}
 
 void main() {
   late StreamController<SystemSample> stream;
@@ -36,6 +64,7 @@ void main() {
     Size size = const Size(1200, 900),
     ThemeMode? themeMode,
     ValueChanged<ThemeMode>? onThemeMode,
+    AutostartSource? autostart,
   }) async {
     final view = tester.view;
     view.physicalSize = size;
@@ -50,6 +79,7 @@ void main() {
           onSampleIntervalChanged: (_) {},
           themeMode: themeMode,
           onThemeModeChanged: onThemeMode,
+          autostartSource: autostart,
         ),
         locale: locale,
       ),
@@ -230,5 +260,126 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Diagrammlinien'), findsOneWidget);
     expect(find.text('Stufen'), findsOneWidget);
+  });
+
+  group('start at sign-in', () {
+    final toggle = find.byKey(const Key('settings-autostart'));
+    bool? value(WidgetTester tester) =>
+        tester.widget<SwitchListTile>(toggle).value;
+    void onWindows() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    }
+
+    Finder inDialog(String text) => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(text),
+    );
+
+    bool enabled(WidgetTester tester) =>
+        tester.widget<SwitchListTile>(toggle).onChanged != null;
+
+    testWidgets('switches on and off; nothing moves', (tester) async {
+      onWindows();
+      final source = FakeAutostart(AutostartStatus.disabled);
+      await open(tester, autostart: source);
+      expect(inDialog('Startup'), findsOneWidget);
+      expect(find.text('Start with Windows'), findsOneWidget);
+      expect(
+        text(tester, 'settings-autostart-hint'),
+        startsWith('Opens minimised when you sign in'),
+      );
+      expect(value(tester), isFalse);
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      final before = tester.getTopLeft(toggle);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(source.changes, [true]);
+      expect(value(tester), isTrue);
+      expect(tester.getTopLeft(toggle), before);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(source.changes, [true, false]);
+      expect(value(tester), isFalse);
+    });
+
+    testWidgets('a failure moves the switch back and says why', (tester) async {
+      final source = FakeAutostart(AutostartStatus.disabled)
+        ..failWith = 'Access is denied.';
+      await open(tester, autostart: source);
+      expect(find.text('Start when I sign in'), findsOneWidget);
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(value(tester), isFalse);
+      expect(
+        text(tester, 'settings-autostart-hint'),
+        "Couldn't be changed: Access is denied.",
+      );
+      expect(enabled(tester), isTrue, reason: 'can be tried again');
+    });
+
+    testWidgets('switched off in Windows settings: only there', (tester) async {
+      onWindows();
+      final source = FakeAutostart(AutostartStatus.disabledInSystemSettings);
+      await open(tester, autostart: source);
+      expect(value(tester), isFalse);
+      expect(enabled(tester), isFalse);
+      expect(
+        text(tester, 'settings-autostart-hint'),
+        startsWith("Switched off in Windows' settings"),
+      );
+      final button = find.byKey(const Key('settings-autostart-open'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(source.opened, 1);
+
+      // Switched on there; the app reads it again when it is back in front.
+      source.state = AutostartStatus.enabled;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(value(tester), isTrue);
+      expect(enabled(tester), isTrue);
+      expect(find.byKey(const Key('settings-autostart-open')), findsNothing);
+    });
+
+    testWidgets('set by policy: shown, not changeable', (tester) async {
+      await open(
+        tester,
+        autostart: FakeAutostart(AutostartStatus.enabledByPolicy),
+      );
+      expect(value(tester), isTrue);
+      expect(enabled(tester), isFalse);
+      expect(
+        text(tester, 'settings-autostart-hint'),
+        'Set by your administrator.',
+      );
+    });
+
+    testWidgets('hidden where it is not possible', (tester) async {
+      await open(tester, autostart: FakeAutostart(AutostartStatus.unsupported));
+      expect(toggle, findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      expect(toggle, findsNothing);
+    });
+
+    testWidgets('German', (tester) async {
+      onWindows();
+      await open(
+        tester,
+        locale: const Locale('de'),
+        autostart: FakeAutostart(AutostartStatus.disabled),
+      );
+      expect(inDialog('Autostart'), findsOneWidget);
+      expect(find.text('Mit Windows starten'), findsOneWidget);
+    });
   });
 }

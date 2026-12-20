@@ -3,6 +3,7 @@
 // design_review_test.dart can render them. Built from the fakes of the
 // widget tests; the processes match the demo machine in demo.dart.
 
+import 'package:a_better_taskmanager/src/model/autostart.dart';
 import 'package:a_better_taskmanager/src/model/startup.dart';
 import 'package:a_better_taskmanager/src/model/system_log.dart';
 import 'package:a_better_taskmanager/src/rust/api/connections.dart';
@@ -14,6 +15,7 @@ import '../test/connections_page_test.dart' show FakeSource;
 import '../test/connections_test.dart' show conn;
 import '../test/fake_history.dart' show FakeHistory;
 import '../test/services_view_test.dart' show FakeServices, service;
+import '../test/settings_dialog_test.dart' show FakeAutostart;
 import '../test/startup_page_test.dart' show FakeStartup, entry;
 import '../test/storage_page_test.dart' show FakeStorage;
 import '../test/system_log_test.dart' show FakeSystemLog, logEntry;
@@ -23,6 +25,9 @@ export '../test/fake_history.dart' show FakeHistory;
 
 /// The fakes for every page, filled with plausible data.
 class DemoSources {
+  /// Starting at sign-in: off, as after installing; `null` hides it.
+  AutostartSource? autostart = FakeAutostart(AutostartStatus.disabled);
+
   final connections = FakeSource([
     conn(5400, '192.168.1.20', 51234, remote: '151.101.1.140', remotePort: 443),
     conn(

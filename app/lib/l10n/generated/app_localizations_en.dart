@@ -3963,4 +3963,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get miniMemory => 'RAM';
+
+  @override
+  String get autostartTitle => 'Startup';
+
+  @override
+  String autostartLabel(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Start with Windows',
+      'other': 'Start when I sign in',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get autostartHint =>
+      'Opens minimised when you sign in, so charts and history are already running when you need them.';
+
+  @override
+  String get autostartBlockedHint =>
+      'Switched off in Windows\' settings. Only there can it be switched on again, under Apps > Startup.';
+
+  @override
+  String get autostartOpenSettings => 'Open Windows settings';
+
+  @override
+  String get autostartPolicyHint => 'Set by your administrator.';
+
+  @override
+  String autostartFailed(String message) {
+    return 'Couldn\'t be changed: $message';
+  }
 }

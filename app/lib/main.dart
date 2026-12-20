@@ -13,6 +13,7 @@ import 'src/rust/api/storage.dart' as storage;
 import 'src/model/events.dart';
 import 'src/rust/frb_generated.dart';
 import 'src/model/app_settings.dart';
+import 'src/model/autostart.dart';
 import 'src/model/history.dart';
 import 'src/model/app_color_slots.dart';
 import 'src/model/mcp.dart';
@@ -235,6 +236,9 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
           }),
           // An assistant runs the server on the computer the app runs on.
           mcpSource: Platform.isAndroid ? null : const RustMcpSource(),
+          autostartSource: Platform.isWindows || Platform.isLinux
+              ? const RustAutostartSource()
+              : null,
           // The Windows event log and the systemd journal.
           systemLogSource: Platform.isWindows || Platform.isLinux
               ? const RustSystemLogSource()

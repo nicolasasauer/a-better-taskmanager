@@ -3670,5 +3670,16 @@
   "miniMemory": "RAM",
   "@miniMemory": {
     "description": "Short label for memory in the small mini view window; screen readers read the full word."
-  }
+  },
+  "autostartTitle": "Startup",
+  "@autostartTitle": {"description": "Settings section: whether the app itself starts when the user signs in."},
+  "autostartLabel": "{os, select, windows{Start with Windows} other{Start when I sign in}}",
+  "@autostartLabel": {"description": "Switch in the settings that starts the app at sign-in.", "placeholders": {"os": {"type": "String"}}},
+  "autostartHint": "Opens minimised when you sign in, so charts and history are already running when you need them.",
+  "autostartBlockedHint": "Switched off in Windows' settings. Only there can it be switched on again, under Apps > Startup.",
+  "@autostartBlockedHint": {"description": "The user switched the app's startup task off in Windows Settings; apps can't switch it on again themselves."},
+  "autostartOpenSettings": "Open Windows settings",
+  "autostartPolicyHint": "Set by your administrator.",
+  "autostartFailed": "Couldn't be changed: {message}",
+  "@autostartFailed": {"placeholders": {"message": {"type": "String"}}}
 }

@@ -5,6 +5,7 @@
 
 pub mod actions;
 pub mod agent;
+pub mod autostart;
 mod capabilities;
 pub mod cleanup;
 mod collector;

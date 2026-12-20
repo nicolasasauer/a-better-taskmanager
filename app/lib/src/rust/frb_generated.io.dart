@@ -5,6 +5,7 @@
 
 import 'api/actions.dart';
 import 'api/agent.dart';
+import 'api/autostart.dart';
 import 'api/capabilities.dart';
 import 'api/connections.dart';
 import 'api/export.dart';
@@ -70,6 +71,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AnalysisInfo dco_decode_analysis_info(dynamic raw);
+
+  @protected
+  AutostartStatus dco_decode_autostart_status(dynamic raw);
 
   @protected
   BatteryChargeState dco_decode_battery_charge_state(dynamic raw);
@@ -659,6 +663,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AnalysisInfo sse_decode_analysis_info(SseDeserializer deserializer);
+
+  @protected
+  AutostartStatus sse_decode_autostart_status(SseDeserializer deserializer);
 
   @protected
   BatteryChargeState sse_decode_battery_charge_state(
@@ -1379,6 +1386,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_analysis_info(AnalysisInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_autostart_status(
+    AutostartStatus self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_battery_charge_state(

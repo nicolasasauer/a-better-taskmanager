@@ -1313,8 +1313,16 @@ class _AreaChartPainter extends CustomPainter {
   /// so a moment of activity stays visible.
   Path _lineThrough(List<ChartPoint> points, double width) {
     final runs = chartRuns(points);
-    if (runs.length == 1) {
-      return chartLine(downsample(points, geometry.pointFor, width), lineStyle);
+    if (runs.isEmpty) return Path();
+    // One run is not always all of [points]: an app that ran only in the
+    // middle has gaps on both sides, which must not be joined (a NaN
+    // there drew the line along the top).
+    if (runs.length == 1 &&
+        (identical(runs.single, points) || runs.single.length >= 2)) {
+      return chartLine(
+        downsample(runs.single, geometry.pointFor, width),
+        lineStyle,
+      );
     }
     final path = Path();
     for (final run in runs) {

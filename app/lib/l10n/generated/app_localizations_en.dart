@@ -3784,6 +3784,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compareNotRunning => 'not running';
 
   @override
+  String get compareDiskRead => 'Disk read';
+
+  @override
+  String get compareDiskWrite => 'Disk written';
+
+  @override
   String get compareHeld => 'Holding still';
 
   @override

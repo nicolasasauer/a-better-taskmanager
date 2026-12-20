@@ -932,6 +932,8 @@
   "compareDropMore": "Ablegen fügt sie dem Vergleich hinzu",
   "compareChartHint": "Klick zeigt es groß. Steht still, solange die Maus darauf ist.",
   "compareNotRunning": "läuft nicht",
+  "compareDiskRead": "Datenträger gelesen",
+  "compareDiskWrite": "Datenträger geschrieben",
   "compareHeld": "Angehalten",
   "compareDialogTitle": "Prozesse vergleichen",
   "compareDialogEmpty": "Noch nichts zum Vergleichen. Ziehe Prozesse aus der Prozessliste in „Vergleich“ in der Live-Leiste oder wähle „Über die Zeit vergleichen“ im Menü eines Prozesses.",

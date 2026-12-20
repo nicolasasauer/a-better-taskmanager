@@ -53,6 +53,19 @@ void main() {
     expect(ProcessHistory(retention: Duration.zero).diskAt(0), isNull);
   });
 
+  test("charts an app's reads and writes apart", () {
+    final h = history();
+    List<double> of(String app, ProcessMetric m) => [
+      for (final p in h.seriesOfApp(app, m)) p.value,
+    ];
+    expect(of('build', ProcessMetric.diskWrite), [50 << 20, 0]);
+    expect(of('build', ProcessMetric.diskRead), [0, 0]);
+    expect(of('browser', ProcessMetric.diskRead), [1 << 20, 0]);
+    expect(of('browser', ProcessMetric.diskWrite), [0, 0]);
+    // The total stays read and write added up.
+    expect(of('build', ProcessMetric.disk), [50 << 20, 0]);
+  });
+
   test('ranks swapped memory, leaving out what has none', () {
     final h = ProcessHistory(retention: const Duration(seconds: 10))
       ..add(1000, [

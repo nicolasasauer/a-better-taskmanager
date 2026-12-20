@@ -500,8 +500,10 @@ Done:
   Android APKs; Microsoft Store listing in `store/`; the app is in the Microsoft Store, and each release is submitted there too (`msstore publish`, once the Partner Center access is set up). **macOS** builds and runs its integration test in CI
   (early, unsigned, the platform-specific collectors still missing).
 - **AI assistants (MCP), stage 1:** the optional server `tm-mcp` lets an assistant read the system, processes,
-  connections, the history and its events, file users, startup programs and services; reading and each command
-  can be turned off in the settings.
+  connections, the history and its events, file users, startup programs, services and the stored storage
+  analyses (drive fill levels and their trend, the folder tree of the last analysis to open level by level with the
+  largest files, what grew between two analyses); reading and each command can be turned off in the settings.
+  The storage commands read what the app and the background service stored; they never start an analysis.
 - **"What's going on?"** (from phase 4, needs no rights): the overview's first line is a traffic light and one
   sentence naming what slows the computer and the program behind it ("Busy: Chrome uses 62 % CPU, Disk 0 (C:) is
   100 % active"), from CPU, memory pressure, drives, GPU, network and the event markers. Scrolled back, it describes

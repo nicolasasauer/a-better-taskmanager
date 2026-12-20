@@ -7,6 +7,7 @@
 
 mod events;
 mod server;
+mod storage;
 mod tools;
 
 use std::io::{BufRead, Write};

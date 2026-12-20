@@ -2350,6 +2350,30 @@
   "@mcpToolServicesHint": {
     "description": "MCP command"
   },
+  "mcpToolStorageOverview": "Storage overview",
+  "@mcpToolStorageOverview": {
+    "description": "MCP command"
+  },
+  "mcpToolStorageOverviewHint": "How full each drive is, how that changed, and when each drive or folder was last analysed",
+  "@mcpToolStorageOverviewHint": {
+    "description": "MCP command"
+  },
+  "mcpToolStorageFolders": "Storage: folders by size",
+  "@mcpToolStorageFolders": {
+    "description": "MCP command"
+  },
+  "mcpToolStorageFoldersHint": "The folder tree of the last analysis, level by level, with the largest files (names and paths of your folders)",
+  "@mcpToolStorageFoldersHint": {
+    "description": "MCP command"
+  },
+  "mcpToolStorageChanges": "Storage: what grew",
+  "@mcpToolStorageChanges": {
+    "description": "MCP command"
+  },
+  "mcpToolStorageChangesHint": "Which folders grew or shrank between analyses, and larger files added lately",
+  "@mcpToolStorageChangesHint": {
+    "description": "MCP command"
+  },
   "searchShortcut": "Search processes",
   "@searchShortcut": {
     "description": "Button in the header that jumps to the process search (Ctrl+F is shown beside it)."

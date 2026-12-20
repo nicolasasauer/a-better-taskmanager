@@ -73,6 +73,21 @@ impl Context {
         }
         found
     }
+
+    /// The storage analyses to read, the app's first.
+    fn storage(&self, settings: &McpSettings) -> crate::storage::Stores {
+        use tm_core::storage_history::StorageHistory;
+        let mut found = Vec::new();
+        for (source, dir) in [
+            ("app", settings.history_dir.as_ref()),
+            ("background service", self.agent_history.as_ref()),
+        ] {
+            if let Some(h) = dir.and_then(|d| StorageHistory::open_read_only(d).ok()) {
+                found.push((source, h));
+            }
+        }
+        found
+    }
 }
 
 /// The tool definitions, in the order of [`tm_core::mcp::READ_TOOLS`].
@@ -208,6 +223,51 @@ pub fn definitions() -> Vec<Value> {
                 "limit": limit(50, 1000),
             }}),
         ),
+        (
+            "storage_overview",
+            "Storage overview",
+            "How full each drive is (total, used, free) and how its used space changed over \
+             the last day, week, month and year; and every drive or folder with a stored \
+             storage analysis, when it was last analysed and how large it was. Start here \
+             to find out what fills a drive.",
+            none.clone(),
+        ),
+        (
+            "storage_folders",
+            "Storage: folders by size",
+            "What takes the space, from the last storage analysis: a folder and its largest \
+             sub-folders, opened a few levels deep like a tree (size, files, share of the \
+             parent), what the rest adds up to, and the largest files inside. Call again with \
+             a sub-folder's path to go deeper. Without path: the drive or folder analysed last.",
+            json!({"type": "object", "properties": {
+                "path": {"type": "string", "description": "Folder to open, e.g. C:\\Users. Default: the root of the newest analysis."},
+                "depth": {"type": "integer", "minimum": 1, "maximum": 4, "default": 2,
+                          "description": "How many levels of sub-folders to open."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10,
+                          "description": "Sub-folders listed per folder, the largest."},
+                "files": {"type": "integer", "minimum": 0, "maximum": 100, "default": 10,
+                          "description": "How many of the largest files inside to list."},
+                "days_ago": {"type": "number", "minimum": 0,
+                             "description": "Look at the newest analysis at least this many days old instead of the newest."},
+            }}),
+        ),
+        (
+            "storage_changes",
+            "Storage: what grew",
+            "What changed between two storage analyses of a drive or folder: the folders \
+             that grew or shrank the most (caches and temporary folders marked), the size \
+             over all stored analyses, and the larger files added or changed lately.",
+            json!({"type": "object", "properties": {
+                "path": {"type": "string", "description": "Drive or folder to look at; only changes inside it. Default: the root of the newest analysis."},
+                "days": {"type": "number", "minimum": 0,
+                         "description": "Compare the newest analysis with one at least this many days older. Default: the one before it."},
+                "min_change_mib": {"type": "number", "minimum": 16, "default": 64,
+                                   "description": "Leave out folders that changed by less."},
+                "limit": limit(20, 200),
+                "files": {"type": "integer", "minimum": 0, "maximum": 200, "default": 20,
+                          "description": "How many recently added or changed files to list."},
+            }}),
+        ),
     ];
     defs.into_iter()
         .map(|(name, title, description, schema)| {
@@ -246,6 +306,9 @@ pub fn call(
         "file_users" => file_users(args),
         "startup_programs" => Ok(startup_programs()),
         "services" => services(args),
+        "storage_overview" => Ok(crate::storage::overview(&ctx.storage(settings))),
+        "storage_folders" => crate::storage::folders(args, &ctx.storage(settings)),
+        "storage_changes" => crate::storage::changes(args, &ctx.storage(settings)),
         _ => Err(format!("unknown tool: {name}")),
     }
 }
@@ -926,20 +989,20 @@ fn put<T: Into<Value>>(m: &mut Map<String, Value>, key: &str, value: Option<T>) 
     }
 }
 
-fn str_arg<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
+pub(crate) fn str_arg<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
     args.get(key)
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
 }
 
-fn int_arg(args: &Value, key: &str, default: usize, max: usize) -> usize {
+pub(crate) fn int_arg(args: &Value, key: &str, default: usize, max: usize) -> usize {
     args.get(key)
         .and_then(Value::as_u64)
         .map_or(default, |v| v as usize)
         .clamp(1, max)
 }
 
-fn num_arg(args: &Value, key: &str, default: f64) -> f64 {
+pub(crate) fn num_arg(args: &Value, key: &str, default: f64) -> f64 {
     args.get(key)
         .and_then(Value::as_f64)
         .filter(|v| v.is_finite())
@@ -965,14 +1028,14 @@ fn kib(bytes: u64) -> f64 {
 /// `CpuSpike` and `cpuSpike` → `cpu_spike`.
 use crate::events::snake;
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64)
 }
 
 /// Milliseconds since the epoch as `2026-12-08T16:30:05Z`.
-fn iso(ms: u64) -> String {
+pub(crate) fn iso(ms: u64) -> String {
     let secs = ms / 1000;
     let (days, rest) = (secs / 86_400, secs % 86_400);
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).

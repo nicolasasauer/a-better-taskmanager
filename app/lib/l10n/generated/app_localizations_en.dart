@@ -2440,6 +2440,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'System services with their state and start mode';
 
   @override
+  String get mcpToolStorageOverview => 'Storage overview';
+
+  @override
+  String get mcpToolStorageOverviewHint =>
+      'How full each drive is, how that changed, and when each drive or folder was last analysed';
+
+  @override
+  String get mcpToolStorageFolders => 'Storage: folders by size';
+
+  @override
+  String get mcpToolStorageFoldersHint =>
+      'The folder tree of the last analysis, level by level, with the largest files (names and paths of your folders)';
+
+  @override
+  String get mcpToolStorageChanges => 'Storage: what grew';
+
+  @override
+  String get mcpToolStorageChangesHint =>
+      'Which folders grew or shrank between analyses, and larger files added lately';
+
+  @override
   String get searchShortcut => 'Search processes';
 
   @override

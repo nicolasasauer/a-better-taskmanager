@@ -2454,6 +2454,27 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mcpToolServicesHint => 'Systemdienste mit Status und Startart';
 
   @override
+  String get mcpToolStorageOverview => 'Speicher-Übersicht';
+
+  @override
+  String get mcpToolStorageOverviewHint =>
+      'Wie voll jedes Laufwerk ist, wie sich das verändert hat und wann jedes Laufwerk oder jeder Ordner zuletzt analysiert wurde';
+
+  @override
+  String get mcpToolStorageFolders => 'Speicher: Ordner nach Größe';
+
+  @override
+  String get mcpToolStorageFoldersHint =>
+      'Der Ordnerbaum der letzten Analyse, Ebene für Ebene, mit den größten Dateien (Namen und Pfade deiner Ordner)';
+
+  @override
+  String get mcpToolStorageChanges => 'Speicher: Was gewachsen ist';
+
+  @override
+  String get mcpToolStorageChangesHint =>
+      'Welche Ordner zwischen Analysen gewachsen oder geschrumpft sind, und neu hinzugekommene größere Dateien';
+
+  @override
   String get searchShortcut => 'Prozesse suchen';
 
   @override

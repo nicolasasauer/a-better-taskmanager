@@ -25,6 +25,9 @@ const _tools = [
   'file_users',
   'startup_programs',
   'services',
+  'storage_overview',
+  'storage_folders',
+  'storage_changes',
 ];
 
 class FakeMcp implements McpSource {
@@ -90,7 +93,7 @@ void main() {
   testWidgets('one access level, saved at once', (tester) async {
     final mcp = FakeMcp();
     await openDialog(tester, mcp);
-    expect(find.text('10 of 10 allowed'), findsOneWidget);
+    expect(find.text('13 of 13 allowed'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('mcp-access-off')));
     await tester.pumpAndSettle();
@@ -134,7 +137,7 @@ void main() {
     await tester.tap(details);
     await tester.pumpAndSettle();
     expect(mcp.disabled, ['process_details']);
-    expect(find.text('9 of 10 allowed'), findsOneWidget);
+    expect(find.text('12 of 13 allowed'), findsOneWidget);
 
     await tester.tap(details);
     await tester.pumpAndSettle();
@@ -256,7 +259,7 @@ void main() {
       await openSettings(tester, mcp);
       final entry = find.byKey(const Key('settings-mcp'));
       await tester.ensureVisible(entry);
-      expect(find.text('Reading allowed · 9 of 10 commands'), findsOneWidget);
+      expect(find.text('Reading allowed · 12 of 13 commands'), findsOneWidget);
 
       await tester.tap(entry);
       await tester.pumpAndSettle();

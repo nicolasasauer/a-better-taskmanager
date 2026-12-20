@@ -56,6 +56,18 @@ String mcpSummary(AppLocalizations l10n, McpSettingsInfo info) {
         l10n.mcpToolStartupProgramsHint,
       ),
       'services' => (l10n.mcpToolServices, l10n.mcpToolServicesHint),
+      'storage_overview' => (
+        l10n.mcpToolStorageOverview,
+        l10n.mcpToolStorageOverviewHint,
+      ),
+      'storage_folders' => (
+        l10n.mcpToolStorageFolders,
+        l10n.mcpToolStorageFoldersHint,
+      ),
+      'storage_changes' => (
+        l10n.mcpToolStorageChanges,
+        l10n.mcpToolStorageChangesHint,
+      ),
       _ => (tool, ''),
     };
 

@@ -3749,6 +3749,42 @@ abstract class AppLocalizations {
   /// **'System services with their state and start mode'**
   String get mcpToolServicesHint;
 
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Storage overview'**
+  String get mcpToolStorageOverview;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'How full each drive is, how that changed, and when each drive or folder was last analysed'**
+  String get mcpToolStorageOverviewHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Storage: folders by size'**
+  String get mcpToolStorageFolders;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'The folder tree of the last analysis, level by level, with the largest files (names and paths of your folders)'**
+  String get mcpToolStorageFoldersHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Storage: what grew'**
+  String get mcpToolStorageChanges;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Which folders grew or shrank between analyses, and larger files added lately'**
+  String get mcpToolStorageChangesHint;
+
   /// Button in the header that jumps to the process search (Ctrl+F is shown beside it).
   ///
   /// In en, this message translates to:

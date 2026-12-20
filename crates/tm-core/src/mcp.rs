@@ -35,6 +35,9 @@ pub const READ_TOOLS: &[&str] = &[
     "file_users",
     "startup_programs",
     "services",
+    "storage_overview",
+    "storage_folders",
+    "storage_changes",
 ];
 
 /// How far an assistant may go. Writing always includes reading.

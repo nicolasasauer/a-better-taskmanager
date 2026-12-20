@@ -22,6 +22,10 @@ Future<List<VolumeInfo>> listVolumes() =>
 void setAutoScan({required int everyHours}) =>
     RustLib.instance.api.crateApiStorageSetAutoScan(everyHours: everyHours);
 
+/// Whether the computer has a battery of its own (`None`: can't tell).
+/// Without one the background analysis needn't say "not on battery".
+bool? hasBattery() => RustLib.instance.api.crateApiStorageHasBattery();
+
 /// The drive the daily analysis is reading right now, if any.
 String? dailyScanRunning() =>
     RustLib.instance.api.crateApiStorageDailyScanRunning();

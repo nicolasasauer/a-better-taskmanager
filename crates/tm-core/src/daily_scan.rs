@@ -43,6 +43,13 @@ pub fn on_battery() -> Option<bool> {
     imp::on_battery()
 }
 
+/// Whether the computer has a battery of its own at all (a laptop, not a
+/// desktop); `None` where that can't be told. Without one, "not on
+/// battery" is always true and needn't be said.
+pub fn has_battery() -> Option<bool> {
+    imp::has_battery()
+}
+
 /// Whether the drive holding `root` is spun down (a sleeping hard disk);
 /// `None` where that can't be told. A sleeping drive is not woken for an
 /// analysis: it is read once it runs anyway.
@@ -103,6 +110,19 @@ mod imp {
             _ => None,
         }
     }
+
+    pub(super) fn has_battery() -> Option<bool> {
+        // SAFETY: fills a plain struct we own.
+        let mut status: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+        if unsafe { GetSystemPowerStatus(&mut status) } == 0 {
+            return None;
+        }
+        // 128: "no system battery"; 255: unknown.
+        match status.BatteryFlag {
+            255 => None,
+            flag => Some(flag & 128 == 0),
+        }
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -115,6 +135,10 @@ mod imp {
 
     pub(super) fn on_battery() -> Option<bool> {
         super::on_battery_in(Path::new("/sys/class/power_supply"))
+    }
+
+    pub(super) fn has_battery() -> Option<bool> {
+        super::has_battery_in(Path::new("/sys/class/power_supply"))
     }
 }
 
@@ -139,6 +163,15 @@ mod imp {
             None
         }
     }
+
+    pub(super) fn has_battery() -> Option<bool> {
+        // A Mac with a battery lists "InternalBattery" in `pmset -g ps`.
+        let out = std::process::Command::new("pmset")
+            .args(["-g", "ps"])
+            .output()
+            .ok()?;
+        Some(String::from_utf8_lossy(&out.stdout).contains("InternalBattery"))
+    }
 }
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
@@ -150,6 +183,26 @@ mod imp {
     pub(super) fn on_battery() -> Option<bool> {
         None
     }
+
+    pub(super) fn has_battery() -> Option<bool> {
+        None
+    }
+}
+
+/// Linux: whether `dir` (`/sys/class/power_supply`) lists a battery of
+/// the computer itself; one of a mouse or headset doesn't count.
+#[cfg(any(target_os = "linux", test))]
+fn has_battery_in(dir: &std::path::Path) -> Option<bool> {
+    let read = |p: std::path::PathBuf| {
+        std::fs::read_to_string(p)
+            .map(|s| s.trim().to_owned())
+            .unwrap_or_default()
+    };
+    let entries = std::fs::read_dir(dir).ok()?;
+    Some(entries.flatten().any(|entry| {
+        let path = entry.path();
+        read(path.join("type")) == "Battery" && read(path.join("scope")) != "Device"
+    }))
 }
 
 /// Linux: plugged in when a mains (or USB) supply is online; on battery
@@ -235,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn tells_battery_from_mains_on_linux() {
+    fn tells_battery_from_mains_and_laptop_from_desktop_on_linux() {
         let dir = std::env::temp_dir().join(format!("tm-power-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let supply = |name: &str, files: &[(&str, &str)]| {
@@ -248,7 +301,8 @@ mod tests {
         // A desktop without supplies.
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(on_battery_in(&dir), Some(false));
-        supply("BAT0", &[("type", "Battery"), ("status", "Discharging")]);
+        assert_eq!(has_battery_in(&dir), Some(false));
+        // A wireless mouse's battery doesn't make a laptop.
         supply(
             "hidpp_battery_0",
             &[
@@ -257,6 +311,9 @@ mod tests {
                 ("status", "Charging"),
             ],
         );
+        assert_eq!(has_battery_in(&dir), Some(false));
+        supply("BAT0", &[("type", "Battery"), ("status", "Discharging")]);
+        assert_eq!(has_battery_in(&dir), Some(true));
         supply("AC", &[("type", "Mains"), ("online", "0")]);
         assert_eq!(on_battery_in(&dir), Some(true));
         supply("AC", &[("type", "Mains"), ("online", "1")]);

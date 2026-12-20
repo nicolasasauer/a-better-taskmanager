@@ -526,9 +526,10 @@ class _ProcessesPageState extends State<ProcessesPage> {
                         : l10n.sortingHeldAt(
                             formatClockTime(_frozenAtMs!, locale),
                           ),
-                    liveText: l10n.liveStatus,
+                    // Says up front what the mouse does to the list, so no
+                    // tooltip has to cover the column headers.
+                    liveText: l10n.processesLiveStatus,
                     heldKey: const Key('sorting-paused'),
-                    tooltip: l10n.sortingPausedTooltip,
                     maxLines: 1,
                   ),
                 ),

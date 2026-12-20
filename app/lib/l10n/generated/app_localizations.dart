@@ -5931,6 +5931,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'RAM'**
   String get miniMemory;
+
+  /// Label of a temperature row on the CPU and GPU pages
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get sensorTemperature;
+
+  /// Label of a graphics card's fan row
+  ///
+  /// In en, this message translates to:
+  /// **'Fan'**
+  String get sensorFan;
+
+  /// Card on the CPU page with its temperature and clock
+  ///
+  /// In en, this message translates to:
+  /// **'CPU sensors'**
+  String get cpuSensorsTitle;
+
+  /// Fills {list} of sensorsNotReportedShort on the CPU page
+  ///
+  /// In en, this message translates to:
+  /// **'CPU temperature'**
+  String get missingCpuTemperature;
 }
 
 class _AppLocalizationsDelegate

@@ -73,6 +73,9 @@ class _Proc {
 
 /// The scripted machine.
 class Demo {
+  /// The sensors of second t, if the demo has any.
+  SensorsSample Function(int t)? sensors;
+
   final _procs = <_Proc>[
     _Proc(4, 'System', r'C:\Windows\System32\ntoskrnl.exe', start: 90000),
     _Proc(812, 'svchost.exe', r'C:\Windows\System32\svchost.exe', parent: 700),
@@ -401,6 +404,7 @@ class Demo {
         ),
       ],
       processDiskAllIo: diskAllIo,
+      sensors: sensors?.call(t),
     );
   }
 
@@ -567,6 +571,7 @@ Future<StreamController<SystemSample>> pumpDemo(
   int ticksPerSecond = 1,
   int fastSeconds = 0,
   void Function(AppSettings settings)? configure,
+  SensorsSample Function(int t)? sensors,
 }) async {
   await tester.runAsync(loadFonts);
   tester.view.physicalSize = size;
@@ -574,7 +579,8 @@ Future<StreamController<SystemSample>> pumpDemo(
   addTearDown(tester.view.reset);
   final demo = Demo()
     ..networkPerProcess = networkPerProcess
-    ..diskAllIo = diskAllIo;
+    ..diskAllIo = diskAllIo
+    ..sensors = sensors;
   final stream = StreamController<SystemSample>();
   final controller = MonitorController(stream.stream);
   addTearDown(controller.dispose);

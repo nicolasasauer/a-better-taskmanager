@@ -63,7 +63,7 @@ PRIVATE BY DESIGN
 Everything runs on your computer. The history stays in a local database and is never sent anywhere. The app only
 goes online when you ask it to look something up. No administrator rights needed for everyday use.
 
-Open source under MIT or Apache-2.0: https://github.com/nicolasasauer/a-better-taskmanager
+Open source under MIT or Apache-2.0: https://github.com/nicolasasauer/glasstask
 
 ### Features
 
@@ -110,7 +110,7 @@ A Better Taskmanager is now called Afterlag – same app, new name.
 ### Additional license terms
 
 Licensed under the MIT license or the Apache License 2.0, at your option.
-https://github.com/nicolasasauer/a-better-taskmanager#license
+https://github.com/nicolasasauer/glasstask#license
 
 ## German (de-de)
 
@@ -152,7 +152,7 @@ PRIVAT VON ANFANG AN
 Alles läuft auf deinem Computer. Der Verlauf liegt in einer lokalen Datenbank und wird nirgendwohin gesendet. Die
 App geht nur online, wenn du sie etwas nachschlagen lässt. Für den Alltag sind keine Administratorrechte nötig.
 
-Open Source unter MIT oder Apache-2.0: https://github.com/nicolasasauer/a-better-taskmanager
+Open Source unter MIT oder Apache-2.0: https://github.com/nicolasasauer/glasstask
 
 ### Funktionen
 
@@ -199,4 +199,4 @@ A Better Taskmanager heißt jetzt Afterlag – gleiche App, neuer Name.
 ### Zusätzliche Lizenzbedingungen
 
 Lizenziert nach Wahl unter der MIT-Lizenz oder der Apache License 2.0.
-https://github.com/nicolasasauer/a-better-taskmanager#license
+https://github.com/nicolasasauer/glasstask#license

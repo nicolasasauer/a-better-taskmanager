@@ -2265,6 +2265,41 @@ void main() {
       expect(cpuChart(tester).highlightedMarkers, isEmpty);
     });
 
+    testWidgets('pointing at an entry of the event list marks its line in '
+        'the charts', (tester) async {
+      await tester.pumpWidget(shell());
+      bool spike(int t) => t >= 25000 && t <= 35000;
+      for (var t = 0; t <= 60000; t += 1000) {
+        stream.add(
+          sample(
+            t: t,
+            cpu: spike(t) ? 95 : 10,
+            processes: [
+              process(1, 'idle', cpu: 1, memory: 1 << 20),
+              if (spike(t)) process(2, 'compiler', cpu: 90, memory: 2 << 20),
+            ],
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      final entry = find.descendant(
+        of: find.byKey(const Key('events')),
+        matching: find.text('CPU at 95% – mostly compiler'),
+      );
+      await tester.scrollUntilVisible(entry, 300, scrollable: _page);
+      await tester.pumpAndSettle();
+      final spikeMs = cpuChart(tester).markers.single;
+      expect(cpuChart(tester).highlightedMarkers, isEmpty);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(entry));
+      await tester.pump();
+      expect(cpuChart(tester).highlightedMarkers, [spikeMs]);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      expect(cpuChart(tester).highlightedMarkers, isEmpty);
+    });
+
     testWidgets('events can be limited to important ones or hidden', (
       tester,
     ) async {

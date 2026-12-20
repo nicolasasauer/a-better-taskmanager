@@ -133,11 +133,18 @@ String? batteryPowerLabel(
 }
 
 /// The categories [s] doesn't report, in words, for "not available" hints.
-List<String> missingSensors(AppLocalizations l10n, SensorsSample? s) => [
+/// The battery only where the computer may have one: a desktop without a
+/// battery ([hasBattery] false) reports none, and that's no gap.
+List<String> missingSensors(
+  AppLocalizations l10n,
+  SensorsSample? s, {
+  bool? hasBattery,
+}) => [
   if (s == null || s.temperatures.isEmpty) l10n.missingTemperatures,
   if (s == null || s.fans.isEmpty) l10n.missingFans,
   if (s == null || s.cpuClock == null) l10n.missingClock,
-  if (s == null || s.batteries.isEmpty) l10n.missingBattery,
+  if (hasBattery != false && (s == null || s.batteries.isEmpty))
+    l10n.missingBattery,
 ];
 
 /// Every sensor with its current value, grouped by what it measures; and
@@ -148,7 +155,12 @@ class SensorsCard extends StatelessWidget {
     required this.sensors,
     required this.color,
     this.onOpenCapabilities,
+    this.hasBattery,
   });
+
+  /// Whether the computer has a battery; `false` leaves it out of what is
+  /// "not reported", `null` (unknown) keeps it.
+  final bool? hasBattery;
 
   /// `null` before the first reading.
   final SensorsSample? sensors;
@@ -167,7 +179,7 @@ class SensorsCard extends StatelessWidget {
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     final s = sensors;
-    final missing = missingSensors(l10n, s);
+    final missing = missingSensors(l10n, s, hasBattery: hasBattery);
     final sections = <Widget>[];
 
     void section(String title, List<Widget> children) {
@@ -256,7 +268,7 @@ class SensorsCard extends StatelessWidget {
           children: [
             Text(l10n.sensorsCardTitle, style: text.titleSmall),
             ...sections,
-            if (missing.length == 4) ...[
+            if (missing.length == (hasBattery == false ? 3 : 4)) ...[
               const SizedBox(height: Space.sm),
               Row(
                 children: [
@@ -336,7 +348,8 @@ class _ValueRow extends StatelessWidget {
   }
 }
 
-/// A chip's sensors: its name, then each sensor's value; warm and hot
+/// A chip's sensors: its name and its (hottest) value on the right, as for
+/// every chip; a chip with several sensors lists each below. Warm and hot
 /// values say so in words and with an icon, not by colour alone.
 class _ChipRow extends StatelessWidget {
   const _ChipRow({required this.label, required this.sensors});
@@ -352,7 +365,7 @@ class _ChipRow extends StatelessWidget {
     final muted = text.bodySmall?.copyWith(
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
-    Widget reading(TemperatureSample t) {
+    Widget reading(TemperatureSample t, {bool named = false}) {
       final warmth = warmthOf(t);
       final limits = switch ((t.highCelsius, t.criticalCelsius)) {
         (final h?, final c?) => l10n.temperatureLimits(
@@ -378,7 +391,7 @@ class _ChipRow extends StatelessWidget {
       final value = Text.rich(
         TextSpan(
           children: [
-            if (t.label.isNotEmpty && sensors.length > 1)
+            if (named && t.label.isNotEmpty)
               TextSpan(text: '${t.label} ', style: muted),
             if (icon != null)
               WidgetSpan(
@@ -407,34 +420,38 @@ class _ChipRow extends StatelessWidget {
             sensors.single.label != shortChip(sensors.single.chip)
         ? sensors.single.label
         : null;
+    final hottest = sensors.reduce((a, b) => b.celsius > a.celsius ? b : a);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Space.xxs),
-      child: single
-          ? Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    ownLabel == null ? label : '$label · $ownLabel',
-                    style: text.bodyMedium,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  ownLabel == null ? label : '$label · $ownLabel',
+                  style: text.bodyMedium,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(width: Space.sm),
-                reading(sensors.single),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: text.bodyMedium),
-                const SizedBox(height: Space.xxs),
-                Wrap(
-                  spacing: Space.lg,
-                  runSpacing: Space.xxs,
-                  children: [for (final t in sensors) reading(t)],
-                ),
-              ],
+              ),
+              const SizedBox(width: Space.sm),
+              reading(hottest),
+            ],
+          ),
+          if (!single) ...[
+            const SizedBox(height: Space.xxs),
+            DefaultTextStyle.merge(
+              style: muted,
+              child: Wrap(
+                spacing: Space.lg,
+                runSpacing: Space.xxs,
+                children: [for (final t in sensors) reading(t, named: true)],
+              ),
             ),
+          ],
+        ],
+      ),
     );
   }
 }

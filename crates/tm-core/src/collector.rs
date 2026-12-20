@@ -436,100 +436,87 @@ mod tests {
         assert!((own_cpu_percent(1000, second, 128) - 0.78125).abs() < 1e-6);
     }
 
+    /// Runs the collector's process schedule on simulated time: a tick is
+    /// due every `step` on the caller's grid, wakes `late[i]` after its grid
+    /// point (but never before the previous tick's work ended), and a tick
+    /// with a list then spends `busy` on the refresh and what follows it.
+    /// Simulated, so a busy CI runner cannot change the outcome: the real
+    /// clock made these checks fail now and then on the macOS runner.
+    fn ticks_with_a_list(step: Duration, busy: Duration, late: &[Duration]) -> Vec<bool> {
+        let t0 = Instant::now();
+        // The first sample starts the grid and always carries a list.
+        let mut due = process_schedule(t0, None, step);
+        let mut free = t0 + busy;
+        let mut lists = Vec::new();
+        for (i, late) in late.iter().enumerate() {
+            let now = (t0 + step * (i as u32 + 1) + *late).max(free);
+            let next = process_schedule(now, due, step);
+            if next.is_some() {
+                due = next;
+            }
+            free = now + if next.is_some() { busy } else { Duration::ZERO };
+            lists.push(next.is_some());
+        }
+        lists
+    }
+
     /// The background service samples once a second with a one-second
     /// process interval: every sample must carry a process list, not every
     /// other one (the refresh itself takes time).
     #[test]
     fn a_list_on_every_tick_when_ticks_match_the_process_interval() {
-        let mut c = Collector::new().expect("collector should initialise");
-        // A tick must have room for a refresh plus the extra work below; a
-        // slow runner (the macOS CI one) takes most of 200 ms for a refresh
-        // alone, and then every tick ran late until the grid started over.
-        // So the tick is at least twice the slowest of a few refreshes.
-        c.set_process_interval(Duration::ZERO);
-        let mut refresh = Duration::ZERO;
-        for _ in 0..5 {
-            let started = Instant::now();
-            let _ = c.sample();
-            refresh = refresh.max(started.elapsed());
-        }
-        let work = Duration::from_millis(30);
-        let step = Duration::from_millis(200).max((refresh + work) * 2);
-        c.set_process_interval(step);
-        // On the collector's grid, which starts when the first sample began.
-        let mut next = Instant::now();
-        let _ = c.sample();
-        let mut lists = 0;
-        for _ in 0..10 {
-            next += step;
-            std::thread::sleep(next.saturating_duration_since(Instant::now()));
-            let s = c.sample();
-            // Like a slow refresh with thousands of processes.
-            std::thread::sleep(work);
-            lists += usize::from(s.processes.is_some());
-        }
-        assert!(lists >= 9, "{lists} of 10 ticks had a process list");
+        let second = Duration::from_secs(1);
+        let lists = ticks_with_a_list(second, Duration::from_millis(330), &[Duration::ZERO; 10]);
+        assert_eq!(lists, [true; 10]);
     }
 
-    /// A refresh that takes a good part of the tick (thousands of
-    /// processes, a slow machine; the macOS CI runner at 200 ms ticks): the
-    /// next tick is still due, as refreshes are scheduled on a grid.
+    /// A refresh that takes most of the tick (thousands of processes, a
+    /// slow machine): the next tick is still due, as refreshes are
+    /// scheduled on a grid, also when each tick wakes a little late.
     #[test]
     fn a_list_on_every_tick_when_the_refresh_takes_most_of_a_tick() {
-        let mut c = Collector::new().expect("collector should initialise");
-        c.set_process_interval(Duration::ZERO);
-        let _ = c.sample();
-        // The slowest of a few refreshes: a busy runner varies a lot, and an
-        // average left the step shorter than many single refreshes.
-        let mut refresh = Duration::ZERO;
-        for _ in 0..5 {
-            let started = Instant::now();
-            let _ = c.sample();
-            refresh = refresh.max(started.elapsed());
-        }
-        // Longer than a refresh, but by less than the slack (half a tick).
-        let step = refresh * 3 / 2;
-        c.set_process_interval(step);
-        // The ticks' grid starts where the collector's does: when the first
-        // sample began, not when it ended (a slow runner's refresh would
-        // put every tick late by that much).
-        let mut next = Instant::now();
-        let _ = c.sample();
-        let mut lists = 0;
-        for _ in 0..10 {
-            next += step;
-            std::thread::sleep(next.saturating_duration_since(Instant::now()));
-            lists += usize::from(c.sample().processes.is_some());
-        }
-        assert!(
-            lists >= 9,
-            "{lists} of 10 ticks of {step:?} had a process list"
+        let step = Duration::from_millis(200);
+        let ms = Duration::from_millis;
+        let busy = ms(180);
+        assert_eq!(
+            ticks_with_a_list(step, busy, &[Duration::ZERO; 10]),
+            [true; 10]
         );
+        let jitter = [
+            ms(10),
+            ms(40),
+            ms(0),
+            ms(25),
+            ms(5),
+            ms(45),
+            ms(0),
+            ms(30),
+            ms(15),
+            ms(0),
+        ];
+        assert_eq!(ticks_with_a_list(step, busy, &jitter), [true; 10]);
     }
 
     /// One tick that runs late must not cost the next, punctual tick its
     /// list (it used to count from when the late refresh ran).
     #[test]
     fn a_late_tick_does_not_cost_the_next_one_its_list() {
+        let ms = Duration::from_millis;
+        // The second tick wakes 80 ms late: more than the slack.
+        let late = [ms(0), ms(80), ms(0), ms(0)];
+        assert_eq!(ticks_with_a_list(ms(200), ms(20), &late), [true; 4]);
+    }
+
+    /// The real collector follows that schedule: a zero interval lists on
+    /// every sample, a long one only on the first.
+    #[test]
+    fn the_collector_lists_processes_on_its_schedule() {
         let mut c = Collector::new().expect("collector should initialise");
-        let step = Duration::from_millis(200);
-        c.set_process_interval(step);
-        // On the collector's grid, which starts when the first sample began.
-        let mut next = Instant::now();
-        let _ = c.sample();
-        let mut lists = Vec::new();
-        for i in 0..4 {
-            next += step;
-            // The second tick wakes 80 ms late: more than the slack.
-            let late = if i == 1 {
-                Duration::from_millis(80)
-            } else {
-                Duration::ZERO
-            };
-            std::thread::sleep((next + late).saturating_duration_since(Instant::now()));
-            lists.push(c.sample().processes.is_some());
-        }
-        assert_eq!(lists, [true; 4], "a list on every tick");
+        c.set_process_interval(Duration::ZERO);
+        assert!(c.sample().processes.is_some(), "first sample");
+        assert!(c.sample().processes.is_some(), "zero interval");
+        c.set_process_interval(Duration::from_secs(3600));
+        assert!(c.sample().processes.is_none(), "not due yet");
     }
 
     #[test]

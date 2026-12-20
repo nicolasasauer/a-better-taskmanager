@@ -338,7 +338,7 @@ Status: based on research and experience. Every row will be confirmed with a pro
 | Open connections per process (who talks to whom) | ✅ | ✅ | ⚠️ own processes only | ✅ all |
 | **Bandwidth per process** | ❌ (✅ when the app runs as admin) | ✅ (ETW) | ⚠️ own processes, TCP only | ⚠️ all processes, TCP only (eBPF planned for UDP/QUIC) |
 | GPU usage & VRAM per process | ✅ (performance counters) | ✅ | ⚠️ vendor-dependent, own processes only | ✅ vendor-dependent |
-| Temperatures, fans | ⚠️ ACPI thermal zones only, no fans¹ | ⚠️ same as without admin¹ | ✅ (hwmon, thermal zones) | ✅ |
+| Temperatures, fans | ⚠️ graphics card, drives (NVMe), ACPI thermal zones; graphics card fans only¹ | ⚠️ same as without admin¹ | ✅ (hwmon, thermal zones) | ✅ |
 | CPU clock per core, battery (charge, power, health) | ✅ | ✅ | ✅ (cpufreq, power_supply) | ✅ |
 | End own processes / priority | ✅ | ✅ | ✅ | ✅ |
 | End other users'/elevated processes, raise priority | ❌ | ✅ | ❌ | ✅ |
@@ -350,10 +350,11 @@ Status: based on research and experience. Every row will be confirmed with a pro
 ¹ Full CPU/motherboard sensors and case fans on Windows need a kernel driver; administrator rights alone
 don't help, because Windows has no interface for them at all. Common drivers (e.g. WinRing0) are blocked
 as vulnerable by Microsoft Defender, and Store apps can't install drivers. Such a driver is therefore
-**not** included for now; the exception would be a safe, signed approach. Without a driver, Windows does
-offer the graphics card's temperature and fan speed (D3DKMT adapter performance data, as Task Manager
-shows it) and NVMe/SSD temperatures (`IOCTL_STORAGE_QUERY_PROPERTY`, temperature property): candidates
-for a later step.
+**not** included for now; the exception would be a safe, signed approach. Without a driver, GlassTask reads
+what Windows shares with every program: the graphics card's temperature and fan speed (D3DKMT adapter
+performance data, as Task Manager shows it, WDDM 2.4+ drivers), drive temperatures
+(`IOCTL_STORAGE_QUERY_PROPERTY`, temperature property; NVMe drives, SATA drives where the driver answers)
+and the ACPI thermal zones.
 
 **In short:** Without admin rights the task manager is already much better than the original (history,
 app grouping, charts, connections, GPU per app). The service additionally answers the deep "why" questions:

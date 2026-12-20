@@ -101,9 +101,14 @@ class DashboardPage extends StatefulWidget {
     this.onOpenProcess,
     this.summarizeStatus,
     this.systemLog,
+    this.hasBattery,
   });
 
   final MonitorController controller;
+
+  /// Whether the computer has a battery (`null`: unknown); a desktop's
+  /// sensors card then doesn't list the battery as missing.
+  final bool? hasBattery;
 
   /// The system log, shown beside or below the charts; `null` for none.
   final SystemLogSource? systemLog;
@@ -158,6 +163,10 @@ class DashboardPageState extends State<DashboardPage> {
 
   /// The moment of the system log entry pointed at, marked in the charts.
   int? _logPointMs;
+
+  /// The moment of the event list's entry under the mouse: its marker is
+  /// drawn stronger in the charts, so it is clear which line it is.
+  int? _eventPointMs;
 
   /// Keeps the status line calm (see [StatusTracker]).
   late final _status = StatusTracker(summarize: widget.summarizeStatus);
@@ -913,7 +922,7 @@ class DashboardPageState extends State<DashboardPage> {
     final newTo = anchorMs + ((end - anchorMs) * factor).round();
     if (newTo - newFrom >= _range.inMilliseconds) {
       // Zoomed out fully: the whole span chosen above, live again, as
-      // zooming out means "show me the overview" (Nicolas, Dec 2026).
+      // zooming out means "show me the overview".
       if (_zoom != null) {
         setState(() {
           _zoom = null;
@@ -1107,6 +1116,7 @@ class DashboardPageState extends State<DashboardPage> {
     final highlighted = [
       for (final e in hovered?.events ?? const <MonitorEvent>[]) e.timestampMs,
       ?_logPointMs,
+      ?_eventPointMs,
     ];
     final markers = shown == EventsShown.off
         ? const <int>[]
@@ -1135,6 +1145,8 @@ class DashboardPageState extends State<DashboardPage> {
       ProcessMetric.memory ||
       ProcessMetric.swap => formatBytes(v.round(), locale),
       ProcessMetric.disk ||
+      ProcessMetric.diskRead ||
+      ProcessMetric.diskWrite ||
       ProcessMetric.netReceived ||
       ProcessMetric.netSent => l10n.perSecond(formatBytes(v.round(), locale)),
     };
@@ -1148,6 +1160,8 @@ class DashboardPageState extends State<DashboardPage> {
       ProcessMetric.memory ||
       ProcessMetric.swap => bytesFormatFor(values, locale),
       ProcessMetric.disk ||
+      ProcessMetric.diskRead ||
+      ProcessMetric.diskWrite ||
       ProcessMetric.netReceived ||
       ProcessMetric.netSent => () {
         final bytes = bytesFormatFor(values, locale);
@@ -2867,6 +2881,10 @@ class DashboardPageState extends State<DashboardPage> {
               rows: fanTooltip,
               history: stored ? storedMaxOf(window?.fans ?? const []) : null,
               autoScale: true,
+              // At least 1,000 RPM: a fan that stands still (most graphics
+              // cards stop theirs at idle) would otherwise get an axis of
+              // 0–1 RPM with "1 RPM" twice.
+              ceiling: fanCeiling,
               valueLabel: rpm,
             ),
           ),
@@ -2922,6 +2940,7 @@ class DashboardPageState extends State<DashboardPage> {
               : sensors,
           color: colors.sensors,
           onOpenCapabilities: widget.onOpenCapabilities,
+          hasBattery: widget.hasBattery,
         ),
     ];
 
@@ -3191,6 +3210,7 @@ class DashboardPageState extends State<DashboardPage> {
                     : events,
                 time: clock,
                 onShow: showEvent,
+                onPoint: (ms) => setState(() => _eventPointMs = ms),
               ),
             ],
             if ((drives, controller.processes.value)
@@ -3439,6 +3459,8 @@ List<ProcessContribution> _topOf(
     ProcessMetric.gpu => p.gpu ?? 0,
     ProcessMetric.netReceived => (p.netReceived ?? 0).toDouble(),
     ProcessMetric.netSent => (p.netSent ?? 0).toDouble(),
+    // The stored lists keep read and write only added up.
+    ProcessMetric.diskRead || ProcessMetric.diskWrite => 0,
   };
   final busy = [
     for (final p in processes)
@@ -6396,7 +6418,12 @@ class _EventsCard extends StatefulWidget {
     required this.events,
     required this.onShow,
     required this.time,
+    this.onPoint,
   });
+
+  /// Called with the time of the entry under the mouse, and with `null`
+  /// when it leaves, so the charts can point out its marker.
+  final ValueChanged<int?>? onPoint;
 
   /// Formats the time of an event.
   final String Function(int timestampMs) time;
@@ -6504,6 +6531,9 @@ class _EventsCardState extends State<_EventsCard> {
                               key: Key('event-$i'),
                               borderRadius: Radii.medium,
                               onTap: () => onShow(e),
+                              onHover: (inside) => widget.onPoint?.call(
+                                inside ? e.timestampMs : null,
+                              ),
                               child: Row(
                                 children: [
                                   const SizedBox(width: Space.xs),

@@ -3385,7 +3385,8 @@
   "capReasonNoSensors": "This computer doesn't report it (common in virtual machines and some laptops).",
   "capReasonNoBattery": "No battery found.",
   "capReasonNeedsElevatedService": "Windows reports this only to programs with administrator rights or through a hardware driver. Planned for the background service with elevated rights.",
-  "capReasonThermalZonesOnly": "Only the ACPI thermal zones that Windows shares with every program. The CPU's and mainboard's own sensors can only be read through a hardware driver, which GlassTask doesn't install; administrator rights don't help here.",
+  "capReasonDriverFreeOnly": "Only what Windows shares with every program: the graphics card, drives and ACPI thermal zones, where this computer reports them. The CPU's and mainboard's own sensors can only be read through a hardware driver, which GlassTask doesn't install; administrator rights don't help here.",
+  "capReasonGpuFansOnly": "Only the graphics card's fans. Case and CPU fans can only be read through a hardware driver, which GlassTask doesn't install; administrator rights don't help here.",
   "capReasonNeedsDriver": "Windows has no interface for these sensors, not even for programs with administrator rights. Only a hardware driver can read them, and GlassTask doesn't install one: Store apps can't, and the common driver is blocked as unsafe.",
   "otherSensors": "Other sensors",
   "temperaturesTitle": "Temperatures",
@@ -3501,6 +3502,14 @@
   "compareNotRunning": "not running",
   "@compareNotRunning": {
     "description": "Process comparison: an app that had no process running at that moment"
+  },
+  "compareDiskRead": "Disk read",
+  "@compareDiskRead": {
+    "description": "Process comparison: title of the chart of what each app read from the drives per second"
+  },
+  "compareDiskWrite": "Disk written",
+  "@compareDiskWrite": {
+    "description": "Process comparison: title of the chart of what each app wrote to the drives per second"
   },
   "compareHeld": "Holding still",
   "compareDialogTitle": "Compare processes",

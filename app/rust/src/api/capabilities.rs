@@ -52,8 +52,8 @@ pub enum CapabilityReason {
     NoBattery,
     /// Windows reports it only to elevated programs.
     NeedsElevatedService,
-    /// Windows: only the ACPI thermal zones.
-    ThermalZonesOnly,
+    /// Windows: graphics cards, drives and ACPI thermal zones, no CPU sensors.
+    DriverFreeOnly,
     /// Windows: needs administrator rights or the background service.
     AdminOrService,
     /// Linux: TCP only.
@@ -63,6 +63,8 @@ pub enum CapabilityReason {
     /// Windows: only a hardware driver reads these sensors, administrator
     /// rights don't help.
     NeedsDriver,
+    /// Windows: only the graphics cards' fans.
+    GpuFansOnly,
 }
 
 pub struct CapabilityEntry {
@@ -143,10 +145,11 @@ fn reason(r: Reason) -> CapabilityReason {
         Reason::NoSensors => C::NoSensors,
         Reason::NoBattery => C::NoBattery,
         Reason::NeedsElevatedService => C::NeedsElevatedService,
-        Reason::ThermalZonesOnly => C::ThermalZonesOnly,
+        Reason::DriverFreeOnly => C::DriverFreeOnly,
         Reason::AdminOrService => C::AdminOrService,
         Reason::TcpOnly => C::TcpOnly,
         Reason::OwnProcessesTcpOnly => C::OwnProcessesTcpOnly,
         Reason::NeedsDriver => C::NeedsDriver,
+        Reason::GpuFansOnly => C::GpuFansOnly,
     }
 }

@@ -99,7 +99,10 @@ class _DragChip extends StatelessWidget {
 List<ProcessMetric> compareMetrics(MonitorController controller) => [
   ProcessMetric.cpu,
   ProcessMetric.memory,
-  ProcessMetric.disk,
+  // Reading and writing apart, side by side, rather than added up: which
+  // app writes and which only reads stays visible afterwards.
+  ProcessMetric.diskRead,
+  ProcessMetric.diskWrite,
   if (controller.latestGpus?.isNotEmpty ?? false) ProcessMetric.gpu,
 ];
 
@@ -112,6 +115,8 @@ String compareMetricLabel(AppLocalizations l10n, ProcessMetric metric) =>
       ProcessMetric.gpu => l10n.gpu,
       ProcessMetric.netReceived => l10n.networkReceived,
       ProcessMetric.netSent => l10n.networkSent,
+      ProcessMetric.diskRead => l10n.compareDiskRead,
+      ProcessMetric.diskWrite => l10n.compareDiskWrite,
     };
 
 /// Formats a value of [metric]: percent, bytes or bytes per second.
@@ -123,9 +128,13 @@ String Function(double) compareFormat(
   ProcessMetric.cpu || ProcessMetric.gpu => (v) => formatPercent(v, locale),
   ProcessMetric.memory ||
   ProcessMetric.swap => (v) => formatBytes(v.round(), locale),
-  ProcessMetric.disk || ProcessMetric.netReceived || ProcessMetric.netSent => (
-    v,
-  ) => l10n.perSecond(formatBytes(v.round(), locale)),
+  ProcessMetric.disk ||
+  ProcessMetric.diskRead ||
+  ProcessMetric.diskWrite ||
+  ProcessMetric.netReceived ||
+  ProcessMetric.netSent => (v) => l10n.perSecond(
+    formatBytes(v.round(), locale),
+  ),
 };
 
 /// The axis maximum for [metric]: round steps up to 100 % for shares, in
@@ -136,6 +145,40 @@ double Function(double) compareCeiling(ProcessMetric metric) =>
       ProcessMetric.gpu => (v) => math.min(100, niceCeiling(v)),
       _ => niceBytesCeiling,
     };
+
+/// The other half of disk read and write, whose charts share one scale so
+/// their heights can be compared; `null` for any other metric.
+ProcessMetric? compareScalePartner(ProcessMetric metric) => switch (metric) {
+  ProcessMetric.diskRead => ProcessMetric.diskWrite,
+  ProcessMetric.diskWrite => ProcessMetric.diskRead,
+  _ => null,
+};
+
+/// [compareCeiling], for disk read and write raised to the highest value
+/// the other one shows from [fromMs] to [toMs], so both charts end at the
+/// same value.
+double Function(double) compareSharedCeiling(
+  MonitorController controller,
+  List<String> apps,
+  ProcessMetric metric,
+  int fromMs,
+  int toMs,
+) {
+  final ceiling = compareCeiling(metric);
+  final partner = compareScalePartner(metric);
+  if (partner == null) return ceiling;
+  var other = 0.0;
+  for (final app in apps) {
+    for (final p in visibleRange(
+      controller.processHistory.seriesOfApp(app, partner, gaps: true),
+      fromMs,
+      toMs,
+    )) {
+      if (!p.value.isNaN && p.value > other) other = p.value;
+    }
+  }
+  return (v) => ceiling(math.max(v, other));
+}
 
 /// Dash patterns that keep the lines apart without colour alone.
 const _dashes = <List<double>?>[
@@ -483,7 +526,13 @@ class _SmallCompareChartState extends State<_SmallCompareChart> {
                         ],
                         endMs: end,
                         grid: colors.grid,
-                        ceiling: compareCeiling(widget.metric),
+                        ceiling: compareSharedCeiling(
+                          widget.controller,
+                          widget.apps,
+                          widget.metric,
+                          end - livePanelSpan.inMilliseconds,
+                          end,
+                        ),
                       ),
                     ),
                   ),
@@ -638,6 +687,16 @@ class _CompareViewState extends State<_CompareView> {
   int? _endMs;
 
   Duration get _shown => _zoom ?? _span;
+
+  /// The moment under the mouse in one chart, marked in all the others at
+  /// once, so the same time can be read across them.
+  final _pointedMs = ValueNotifier<int?>(null);
+
+  @override
+  void dispose() {
+    _pointedMs.dispose();
+    super.dispose();
+  }
 
   /// As in the overview's charts: zooms to [fromMs]..[toMs], at least
   /// [minZoomSpan], at most the span chosen.
@@ -905,6 +964,7 @@ class _CompareViewState extends State<_CompareView> {
     // gives the moments to point at – one without gaps, so the tooltip
     // always has a value to sit at.
     final base = controller.processHistory.seriesOfApp(apps.first, metric);
+    final shownEnd = _endMs ?? _heldMs ?? newest;
     return Padding(
       key: _keys[metric],
       padding: const EdgeInsets.only(bottom: Space.lg),
@@ -923,7 +983,7 @@ class _CompareViewState extends State<_CompareView> {
               points: base,
               lines: [for (final (_, l) in lines) l],
               window: _shown,
-              endMs: _endMs ?? _heldMs ?? newest,
+              endMs: shownEnd,
               // While held, the right edge is no longer "now".
               endLabel: switch (_endMs ?? _heldMs) {
                 final end? => time(end),
@@ -936,10 +996,18 @@ class _CompareViewState extends State<_CompareView> {
               onPan: _panBy,
               color: lines.first.$2.color,
               autoScale: true,
-              ceiling: compareCeiling(metric),
+              ceiling: compareSharedCeiling(
+                controller,
+                apps,
+                metric,
+                shownEnd - _shown.inMilliseconds,
+                shownEnd,
+              ),
               valueLabel: format,
               onMouseInside: (inside) =>
                   setState(() => _heldMs = inside ? newest : null),
+              pointedMs: _pointedMs,
+              onHoverMoment: (ms) => _pointedMs.value = ms,
               tooltipBuilder: (p) => time(p.timestampMs),
               tooltipRows: (ms) => [
                 for (final (app, line) in lines)

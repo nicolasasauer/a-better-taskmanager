@@ -781,6 +781,10 @@ double niceCeiling(double value) {
   return 10.0 * magnitude;
 }
 
+/// The axis maximum for fan speeds: [niceCeiling], but at least 1,000 RPM,
+/// so a fan that stands still gets a readable axis.
+double fanCeiling(double value) => niceCeiling(math.max(value, 1000));
+
 /// Like [niceCeiling], but in binary byte units, so that axis labels such as
 /// `500 MB` come out round with [formatBytes].
 double niceBytesCeiling(double value) {
@@ -1313,8 +1317,16 @@ class _AreaChartPainter extends CustomPainter {
   /// so a moment of activity stays visible.
   Path _lineThrough(List<ChartPoint> points, double width) {
     final runs = chartRuns(points);
-    if (runs.length == 1) {
-      return chartLine(downsample(points, geometry.pointFor, width), lineStyle);
+    if (runs.isEmpty) return Path();
+    // One run is not always all of [points]: an app that ran only in the
+    // middle has gaps on both sides, which must not be joined (a NaN
+    // there drew the line along the top).
+    if (runs.length == 1 &&
+        (identical(runs.single, points) || runs.single.length >= 2)) {
+      return chartLine(
+        downsample(runs.single, geometry.pointFor, width),
+        lineStyle,
+      );
     }
     final path = Path();
     for (final run in runs) {

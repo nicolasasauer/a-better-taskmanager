@@ -2977,7 +2977,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get diskFlowHint =>
-      'Welche Laufwerke welchen Programmen Daten liefern (links) und welche Programme auf welche Laufwerke schreiben (rechts), gerade jetzt. Zeig in den Datenträger-Diagrammen oben auf einen Zeitpunkt, um den Fluss von damals zu sehen. Die Breite eines Bands ist seine Datenrate. Klick auf ein Programm zeigt seine Details.';
+      'Welche Laufwerke welchen Programmen Daten liefern (links) und welche Programme auf welche Laufwerke schreiben (rechts), gerade jetzt. Zeig in den Datenträger-Diagrammen oben auf einen Zeitpunkt, um den Fluss von damals zu sehen. Die Breite eines Bands ist seine Datenrate. Klick auf ein Programm zeigt seine Details. Die Speicherverwaltung hat einen eigenen Kasten: Was sie bei knappem Arbeitsspeicher auslagert (in die Auslagerungsdatei bzw. den Swap) und wieder einliest. Während diese App ein Laufwerk analysiert, steht das dabei. Wo Windows der App nicht sagt, was die Analyse liest (ohne Administratorrechte oder Hintergrunddienst), werden die nicht zugeordneten Lesezugriffe dieses Laufwerks der Analyse zugerechnet und mit ≈ markiert.';
 
   @override
   String diskFlowTotals(String read, String write) {
@@ -3009,6 +3009,28 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get diskFlowEstimated =>
       'Mehrere Laufwerke sind aktiv. Das Betriebssystem sagt nicht, welches Laufwerk ein Programm nutzt, daher sind seine Bänder im Verhältnis des Datenverkehrs der Laufwerke aufgeteilt.';
+
+  @override
+  String diskFlowPaging(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Windows-Speicherverwaltung',
+      'other': 'Auslagerung (Swap)',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get diskFlowOwnScan => 'GlassTask-Speicheranalyse';
+
+  @override
+  String diskFlowEstimate(String traffic) {
+    return '≈ $traffic · geschätzt';
+  }
+
+  @override
+  String diskFlowScanning(String traffic) {
+    return 'Speicheranalyse · $traffic';
+  }
 
   @override
   String diskFlowReads1(String rate) {

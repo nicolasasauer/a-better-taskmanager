@@ -5,10 +5,12 @@
 //!   cpufreq for the clock of each core, `/sys/class/power_supply` for the
 //!   battery.
 //! - Windows: ACPI thermal zones and the processor performance through
-//!   performance counters, the battery through the battery driver's
-//!   documented requests. Fans and most CPU/board temperatures need a
-//!   kernel driver there, which GlassTask doesn't install (see the concept,
-//!   section 3.1).
+//!   performance counters, the graphics cards' temperature and fan from the
+//!   driver's performance data (D3DKMT, as the Task Manager shows them),
+//!   drive temperatures through the storage driver's temperature property,
+//!   the battery through the battery driver's documented requests. Case
+//!   fans and the CPU's and board's own temperatures need a kernel driver
+//!   there, which GlassTask doesn't install (see the concept, section 3.1).
 //!
 //! A sensor the computer doesn't have is simply missing from the snapshot;
 //! the UI then hides it or says it is not available.
@@ -554,6 +556,7 @@ mod imp {
         thermal: Option<(Query, Counter)>,
         /// `% Processor Performance` per core and the nominal frequency.
         clock: Option<(Query, Counter, Counter)>,
+        drives: drives::Drives,
     }
 
     impl Reader {
@@ -574,15 +577,27 @@ mod imp {
                 q.collect(); // baseline: performance is a rate
                 Some((q, perf, base))
             });
-            Self { thermal, clock }
+            Self {
+                thermal,
+                clock,
+                drives: drives::Drives::default(),
+            }
         }
 
         pub fn read(&mut self) -> SensorsSnapshot {
             let (batteries, on_ac_power) = battery::read();
+            let mut temperatures = self.temperatures();
+            // The board's own fans need a kernel driver on Windows; the
+            // graphics cards report theirs.
+            let mut fans = Vec::new();
+            let gpus = crate::gpu::gpu_sensors();
+            let (gpu_temps, gpu_fans) = super::gpu_readings(&gpus);
+            temperatures.extend(gpu_temps);
+            fans.extend(gpu_fans);
+            temperatures.extend(self.drives.read());
             SensorsSnapshot {
-                temperatures: self.temperatures(),
-                // Fan speeds need a kernel driver on Windows.
-                fans: Vec::new(),
+                temperatures,
+                fans,
                 cpu_clock: self.cpu_clock(),
                 batteries,
                 on_ac_power,
@@ -891,6 +906,180 @@ mod imp {
             }
         }
     }
+
+    /// Drive temperatures through `IOCTL_STORAGE_QUERY_PROPERTY` with the
+    /// temperature property: NVMe drives (and SATA drives whose driver
+    /// answers it) report it to any user, with a handle that asks for no
+    /// read or write access.
+    mod drives {
+        use super::super::{parse_storage_temperatures, TemperatureReading};
+        use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+        use windows_sys::Win32::Storage::FileSystem::{
+            CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+        };
+        use windows_sys::Win32::System::Ioctl::{
+            PropertyStandardQuery, StorageDeviceProperty, StorageDeviceTemperatureProperty,
+            IOCTL_STORAGE_QUERY_PROPERTY, STORAGE_PROPERTY_ID, STORAGE_PROPERTY_QUERY,
+        };
+        use windows_sys::Win32::System::IO::DeviceIoControl;
+
+        /// Physical drive numbers to look at; Windows numbers them from 0.
+        const MAX_DRIVES: u32 = 32;
+        /// Readings between two looks for new (or removed) drives.
+        const RESCAN_EVERY: u32 = 60;
+
+        struct Drive {
+            handle: HANDLE,
+            number: u32,
+            model: Option<String>,
+        }
+
+        #[derive(Default)]
+        pub struct Drives {
+            open: Vec<Drive>,
+            /// Readings until the next scan; 0 scans now.
+            until_scan: u32,
+        }
+
+        // SAFETY: the handles are only used by the reader that owns them.
+        unsafe impl Send for Drives {}
+
+        impl Drop for Drives {
+            fn drop(&mut self) {
+                self.close_all();
+            }
+        }
+
+        impl Drives {
+            pub fn read(&mut self) -> Vec<TemperatureReading> {
+                if self.until_scan == 0 {
+                    self.scan();
+                    self.until_scan = RESCAN_EVERY;
+                }
+                self.until_scan -= 1;
+                let mut out = Vec::new();
+                for d in &self.open {
+                    let Some(buf) = query(d.handle, StorageDeviceTemperatureProperty) else {
+                        continue;
+                    };
+                    let Some(t) = parse_storage_temperatures(&buf) else {
+                        continue;
+                    };
+                    let several = t.sensors.len() > 1;
+                    for (index, celsius) in t.sensors {
+                        out.push(TemperatureReading {
+                            chip: format!("drive@PhysicalDrive{}", d.number),
+                            model: d.model.clone(),
+                            kind: super::super::SensorKind::Drive,
+                            label: match (several, index) {
+                                (false, _) => String::new(),
+                                (true, 0) => "Composite".into(),
+                                (true, i) => format!("Sensor {i}"),
+                            },
+                            celsius,
+                            high_celsius: t.warning_celsius,
+                            critical_celsius: t.critical_celsius,
+                        });
+                    }
+                }
+                out
+            }
+
+            fn close_all(&mut self) {
+                for d in self.open.drain(..) {
+                    // SAFETY: opened by `scan`, closed once.
+                    unsafe { CloseHandle(d.handle) };
+                }
+            }
+
+            /// Opens every drive that answers the temperature property.
+            fn scan(&mut self) {
+                self.close_all();
+                for number in 0..MAX_DRIVES {
+                    let path: Vec<u16> = format!("\\\\.\\PhysicalDrive{number}")
+                        .encode_utf16()
+                        .chain(Some(0))
+                        .collect();
+                    // SAFETY: `path` is NUL-terminated. No access rights: only
+                    // property queries, which need none.
+                    let handle = unsafe {
+                        CreateFileW(
+                            path.as_ptr(),
+                            0,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE,
+                            std::ptr::null(),
+                            OPEN_EXISTING,
+                            0,
+                            std::ptr::null_mut(),
+                        )
+                    };
+                    if handle == INVALID_HANDLE_VALUE {
+                        continue;
+                    }
+                    let answers = query(handle, StorageDeviceTemperatureProperty)
+                        .and_then(|b| parse_storage_temperatures(&b))
+                        .is_some();
+                    if !answers {
+                        // SAFETY: opened above, closed once.
+                        unsafe { CloseHandle(handle) };
+                        continue;
+                    }
+                    let model = query(handle, StorageDeviceProperty).and_then(|b| model_of(&b));
+                    self.open.push(Drive {
+                        handle,
+                        number,
+                        model,
+                    });
+                }
+            }
+        }
+
+        /// The drive's answer to a standard property query, `None` where it
+        /// has none.
+        fn query(handle: HANDLE, property: STORAGE_PROPERTY_ID) -> Option<Vec<u8>> {
+            let q = STORAGE_PROPERTY_QUERY {
+                PropertyId: property,
+                QueryType: PropertyStandardQuery,
+                AdditionalParameters: [0],
+            };
+            let mut buf = vec![0u8; 1024];
+            let mut returned = 0u32;
+            // SAFETY: the buffers are valid for their sizes during the call.
+            let ok = unsafe {
+                DeviceIoControl(
+                    handle,
+                    IOCTL_STORAGE_QUERY_PROPERTY,
+                    (&q as *const STORAGE_PROPERTY_QUERY).cast(),
+                    std::mem::size_of::<STORAGE_PROPERTY_QUERY>() as u32,
+                    buf.as_mut_ptr().cast(),
+                    buf.len() as u32,
+                    &mut returned,
+                    std::ptr::null_mut(),
+                )
+            } != 0;
+            buf.truncate(returned as usize);
+            ok.then_some(buf)
+        }
+
+        /// Vendor and product from a `STORAGE_DEVICE_DESCRIPTOR`.
+        fn model_of(buf: &[u8]) -> Option<String> {
+            let field = |offset: usize| -> Option<String> {
+                let o = u32::from_le_bytes(buf.get(offset..offset + 4)?.try_into().ok()?) as usize;
+                if o == 0 || o >= buf.len() {
+                    return None;
+                }
+                let end = buf[o..]
+                    .iter()
+                    .position(|&c| c == 0)
+                    .map_or(buf.len(), |e| o + e);
+                Some(String::from_utf8_lossy(&buf[o..end]).trim().to_owned())
+            };
+            let at = |offset: usize| field(offset).unwrap_or_default();
+            // Offsets of VendorIdOffset and ProductIdOffset.
+            let name = format!("{} {}", at(12), at(16)).trim().to_owned();
+            (!name.is_empty()).then_some(name)
+        }
+    }
 }
 
 #[cfg(not(any(target_os = "linux", windows)))]
@@ -911,6 +1100,83 @@ mod imp {
 }
 
 /// What the Windows battery driver reports about its capacity, in mWh.
+/// A drive's temperatures from a `STORAGE_TEMPERATURE_DATA_DESCRIPTOR`
+/// (Windows' temperature property), in °C.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct StorageTemperatures {
+    /// `(sensor index, °C)`; index 0 is the drive's composite temperature.
+    pub sensors: Vec<(u16, f32)>,
+    pub warning_celsius: Option<f32>,
+    pub critical_celsius: Option<f32>,
+}
+
+/// Reads the descriptor's bytes: `Version`, `Size` (u32 each),
+/// `CriticalTemperature`, `WarningTemperature` (i16), `InfoCount` (u16),
+/// 10 reserved bytes, then `InfoCount` entries of 16 bytes, each starting
+/// with `Index` (u16) and `Temperature` (i16). Readings outside 1–150 °C
+/// are placeholders. `None` where no sensor is left.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn parse_storage_temperatures(buf: &[u8]) -> Option<StorageTemperatures> {
+    const HEADER: usize = 24;
+    const ENTRY: usize = 16;
+    let u16_at = |o: usize| Some(u16::from_le_bytes(buf.get(o..o + 2)?.try_into().ok()?));
+    let i16_at = |o: usize| u16_at(o).map(|v| v as i16);
+    let plausible = |c: i16| Some(f32::from(c)).filter(|c| (1.0..=150.0).contains(c));
+    let count = usize::from(u16_at(12)?);
+    let sensors: Vec<(u16, f32)> = (0..count)
+        .filter_map(|i| {
+            let o = HEADER + i * ENTRY;
+            Some((u16_at(o)?, plausible(i16_at(o + 2)?)?))
+        })
+        .collect();
+    (!sensors.is_empty()).then(|| StorageTemperatures {
+        sensors,
+        warning_celsius: i16_at(10).and_then(plausible),
+        critical_celsius: i16_at(8).and_then(plausible),
+    })
+}
+
+/// The graphics cards' sensors as readings: one temperature and one fan
+/// per card, named after the card (it stays the same across restarts;
+/// a second card of the same name gets its number).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn gpu_readings(
+    gpus: &[crate::gpu::GpuSensors],
+) -> (Vec<TemperatureReading>, Vec<FanReading>) {
+    let mut temps = Vec::new();
+    let mut fans = Vec::new();
+    let mut names: Vec<&str> = Vec::new();
+    for g in gpus {
+        let same = names.iter().filter(|n| **n == g.name).count();
+        names.push(&g.name);
+        let chip = if same == 0 {
+            format!("gpu@{}", g.name)
+        } else {
+            format!("gpu@{} #{}", g.name, same + 1)
+        };
+        if let Some(celsius) = g.celsius {
+            temps.push(TemperatureReading {
+                chip: chip.clone(),
+                model: Some(g.name.clone()),
+                kind: SensorKind::Gpu,
+                label: String::new(),
+                celsius,
+                high_celsius: g.high_celsius,
+                critical_celsius: g.critical_celsius,
+            });
+        }
+        if let Some(rpm) = g.fan_rpm {
+            fans.push(FanReading {
+                id: format!("{chip}:1"),
+                label: g.name.clone(),
+                rpm,
+            });
+        }
+    }
+    (temps, fans)
+}
+
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) struct WinBatteryInfo {
     pub designed_mwh: u32,
@@ -969,6 +1235,87 @@ pub(crate) fn windows_battery(
 
 #[cfg(test)]
 mod tests {
+    fn storage_descriptor(critical: i16, warning: i16, entries: &[(u16, i16)]) -> Vec<u8> {
+        let mut b = Vec::new();
+        b.extend(1u32.to_le_bytes());
+        b.extend(((24 + 16 * entries.len()) as u32).to_le_bytes());
+        b.extend(critical.to_le_bytes());
+        b.extend(warning.to_le_bytes());
+        b.extend((entries.len() as u16).to_le_bytes());
+        b.extend([0u8; 10]);
+        for (index, t) in entries {
+            b.extend(index.to_le_bytes());
+            b.extend(t.to_le_bytes());
+            b.extend([0u8; 12]);
+        }
+        b
+    }
+
+    #[test]
+    fn storage_temperatures_are_read_from_the_descriptor() {
+        let t =
+            parse_storage_temperatures(&storage_descriptor(84, 75, &[(0, 41), (1, 52)])).unwrap();
+        assert_eq!(t.sensors, vec![(0, 41.0), (1, 52.0)]);
+        assert_eq!(t.warning_celsius, Some(75.0));
+        assert_eq!(t.critical_celsius, Some(84.0));
+        // Placeholders and missing thresholds are dropped.
+        let t = parse_storage_temperatures(&storage_descriptor(0, 0, &[(0, 0), (1, 38)])).unwrap();
+        assert_eq!(t.sensors, vec![(1, 38.0)]);
+        assert_eq!((t.warning_celsius, t.critical_celsius), (None, None));
+        assert_eq!(
+            parse_storage_temperatures(&storage_descriptor(0, 0, &[(0, 0)])),
+            None
+        );
+        // Cut short: only the entries that are whole count.
+        let mut short = storage_descriptor(70, 60, &[(0, 40), (1, 45)]);
+        short.truncate(24 + 16 + 3);
+        assert_eq!(
+            parse_storage_temperatures(&short).unwrap().sensors,
+            vec![(0, 40.0)]
+        );
+        assert_eq!(parse_storage_temperatures(&[0u8; 8]), None);
+    }
+
+    #[test]
+    fn graphics_cards_give_a_temperature_and_a_fan() {
+        use crate::gpu::{gpu_sensors_of, RawGpuPerf};
+        let card = gpu_sensors_of(
+            "AMD Radeon RX 9060 XT",
+            RawGpuPerf {
+                deci_celsius: 523,
+                fan_rpm: 0,
+                max_fan_rpm: 3300,
+                max_deci_celsius: 1100,
+                warning_deci_celsius: 0,
+            },
+        )
+        .unwrap();
+        assert_eq!(card.celsius, Some(52.3));
+        assert_eq!(card.critical_celsius, Some(110.0));
+        assert_eq!(card.high_celsius, None);
+        // Stands still at idle, but the card has a fan.
+        assert_eq!(card.fan_rpm, Some(0));
+        // A built-in GPU that reports nothing is left out.
+        assert_eq!(
+            gpu_sensors_of("AMD Radeon(TM) Graphics", RawGpuPerf::default()),
+            None
+        );
+
+        let twin = crate::gpu::GpuSensors {
+            fan_rpm: None,
+            ..card.clone()
+        };
+        let (temps, fans) = gpu_readings(&[card, twin]);
+        assert_eq!(temps.len(), 2);
+        assert_eq!(temps[0].chip, "gpu@AMD Radeon RX 9060 XT");
+        assert_eq!(temps[1].chip, "gpu@AMD Radeon RX 9060 XT #2");
+        assert_eq!(temps[0].kind, SensorKind::Gpu);
+        assert_eq!(temps[0].model.as_deref(), Some("AMD Radeon RX 9060 XT"));
+        assert_eq!(fans.len(), 1);
+        assert_eq!(fans[0].id, "gpu@AMD Radeon RX 9060 XT:1");
+        assert_eq!(fans[0].label, "AMD Radeon RX 9060 XT");
+    }
+
     use super::*;
     use std::path::{Path, PathBuf};
 

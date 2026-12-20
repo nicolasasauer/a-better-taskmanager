@@ -2727,11 +2727,12 @@ impl SseDecode for crate::api::capabilities::CapabilityReason {
             11 => crate::api::capabilities::CapabilityReason::NoSensors,
             12 => crate::api::capabilities::CapabilityReason::NoBattery,
             13 => crate::api::capabilities::CapabilityReason::NeedsElevatedService,
-            14 => crate::api::capabilities::CapabilityReason::ThermalZonesOnly,
+            14 => crate::api::capabilities::CapabilityReason::DriverFreeOnly,
             15 => crate::api::capabilities::CapabilityReason::AdminOrService,
             16 => crate::api::capabilities::CapabilityReason::TcpOnly,
             17 => crate::api::capabilities::CapabilityReason::OwnProcessesTcpOnly,
             18 => crate::api::capabilities::CapabilityReason::NeedsDriver,
+            19 => crate::api::capabilities::CapabilityReason::GpuFansOnly,
             _ => unreachable!("Invalid variant for CapabilityReason: {}", inner),
         };
     }
@@ -5563,11 +5564,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::capabilities::CapabilityReaso
             Self::NoSensors => 11.into_dart(),
             Self::NoBattery => 12.into_dart(),
             Self::NeedsElevatedService => 13.into_dart(),
-            Self::ThermalZonesOnly => 14.into_dart(),
+            Self::DriverFreeOnly => 14.into_dart(),
             Self::AdminOrService => 15.into_dart(),
             Self::TcpOnly => 16.into_dart(),
             Self::OwnProcessesTcpOnly => 17.into_dart(),
             Self::NeedsDriver => 18.into_dart(),
+            Self::GpuFansOnly => 19.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -7768,11 +7770,12 @@ impl SseEncode for crate::api::capabilities::CapabilityReason {
                 crate::api::capabilities::CapabilityReason::NoSensors => 11,
                 crate::api::capabilities::CapabilityReason::NoBattery => 12,
                 crate::api::capabilities::CapabilityReason::NeedsElevatedService => 13,
-                crate::api::capabilities::CapabilityReason::ThermalZonesOnly => 14,
+                crate::api::capabilities::CapabilityReason::DriverFreeOnly => 14,
                 crate::api::capabilities::CapabilityReason::AdminOrService => 15,
                 crate::api::capabilities::CapabilityReason::TcpOnly => 16,
                 crate::api::capabilities::CapabilityReason::OwnProcessesTcpOnly => 17,
                 crate::api::capabilities::CapabilityReason::NeedsDriver => 18,
+                crate::api::capabilities::CapabilityReason::GpuFansOnly => 19,
                 _ => {
                     unimplemented!("");
                 }

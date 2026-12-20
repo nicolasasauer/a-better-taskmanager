@@ -3661,8 +3661,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Windows meldet das nur Programmen mit Administratorrechten oder über einen Hardwaretreiber. Geplant für den Hintergrunddienst mit erhöhten Rechten.';
 
   @override
-  String get capReasonThermalZonesOnly =>
-      'Nur die ACPI-Temperaturzonen, die Windows jedem Programm zeigt. Die eigenen Sensoren von CPU und Mainboard liest nur ein Hardwaretreiber, den GlassTask nicht installiert; Administratorrechte helfen hier nicht.';
+  String get capReasonDriverFreeOnly =>
+      'Nur, was Windows jedem Programm zeigt: Grafikkarte, Laufwerke und ACPI-Temperaturzonen, soweit dieser Computer sie meldet. Die eigenen Sensoren von CPU und Mainboard liest nur ein Hardwaretreiber, den GlassTask nicht installiert; Administratorrechte helfen hier nicht.';
+
+  @override
+  String get capReasonGpuFansOnly =>
+      'Nur die Lüfter der Grafikkarte. Gehäuse- und CPU-Lüfter liest nur ein Hardwaretreiber, den GlassTask nicht installiert; Administratorrechte helfen hier nicht.';
 
   @override
   String get capReasonNeedsDriver =>

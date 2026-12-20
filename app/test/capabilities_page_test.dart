@@ -137,7 +137,7 @@ void main() {
         cap(
           CapabilityFeature.temperatures,
           CapabilityStatus.partial,
-          CapabilityReason.thermalZonesOnly,
+          CapabilityReason.driverFreeOnly,
         ),
         cap(
           CapabilityFeature.fans,
@@ -155,7 +155,9 @@ void main() {
     await pumpPage(tester, windows: true);
     expect(find.text('Temperatures (CPU, graphics card, drives)'), findsOne);
     expect(
-      find.textContaining('Partly · Only the ACPI thermal zones'),
+      find.textContaining(
+        'Partly · Only what Windows shares with every program',
+      ),
       findsOne,
     );
     expect(find.text('Fan speeds'), findsOne);

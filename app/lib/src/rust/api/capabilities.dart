@@ -84,8 +84,8 @@ enum CapabilityReason {
   /// Windows reports it only to elevated programs.
   needsElevatedService,
 
-  /// Windows: only the ACPI thermal zones.
-  thermalZonesOnly,
+  /// Windows: graphics cards, drives and ACPI thermal zones, no CPU sensors.
+  driverFreeOnly,
 
   /// Windows: needs administrator rights or the background service.
   adminOrService,
@@ -99,6 +99,9 @@ enum CapabilityReason {
   /// Windows: only a hardware driver reads these sensors, administrator
   /// rights don't help.
   needsDriver,
+
+  /// Windows: only the graphics cards' fans.
+  gpuFansOnly,
 }
 
 class CapabilityReport {

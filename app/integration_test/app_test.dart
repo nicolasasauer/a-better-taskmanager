@@ -354,7 +354,7 @@ void main() {
     Directory('${dir.path}/big').createSync();
     File('${dir.path}/big/b.bin').writeAsBytesSync(List.filled(5000, 0));
 
-    expect(listVolumes(), isNotEmpty);
+    expect(await listVolumes(), isNotEmpty);
     final done = await startStorageScan(path: dir.path)
         .firstWhere((u) => u.kind != ScanUpdateKind.progress);
     expect(done.kind, ScanUpdateKind.done);

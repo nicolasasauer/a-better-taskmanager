@@ -190,6 +190,28 @@ fn share_network(data: &Path, snapshot: &tm_core::SystemSnapshot) {
     let _ = tm_core::process_net::write_live(data, snapshot.timestamp_ms, &reading);
 }
 
+/// Hands the real disk traffic per process to the app, which can't count
+/// it without administrator rights (Windows).
+fn share_disk(data: &Path, snapshot: &tm_core::SystemSnapshot) {
+    let Some(list) = &snapshot.processes else {
+        return;
+    };
+    let reading = tm_core::process_disk::ProcessDiskReading {
+        per_pid: list
+            .iter()
+            .filter(|p| p.disk_read_bytes_per_sec + p.disk_write_bytes_per_sec > 0)
+            .map(|p| {
+                (
+                    p.pid,
+                    (p.disk_read_bytes_per_sec, p.disk_write_bytes_per_sec),
+                )
+            })
+            .collect(),
+    };
+    // A failed write only leaves the app with Windows' all-I/O counters.
+    let _ = tm_core::process_disk::write_live(data, snapshot.timestamp_ms, &reading);
+}
+
 /// Set when the service is asked to stop (see [stop_on_signals]).
 static STOP: AtomicBool = AtomicBool::new(false);
 
@@ -257,6 +279,9 @@ pub fn record(data: &Path, stop: &AtomicBool, until: Option<Duration>) -> Result
             if collector.counts_all_network() {
                 share_network(data, &snapshot);
             }
+            if collector.counts_disk() {
+                share_disk(data, &snapshot);
+            }
             recorder.record(Record::of(&snapshot));
             if last_heartbeat.is_none_or(|t| t.elapsed() >= HEARTBEAT) {
                 status.heartbeat_ms = agent::now_ms();
@@ -283,5 +308,6 @@ pub fn record(data: &Path, stop: &AtomicBool, until: Option<Duration>) -> Result
     drop(recorder); // writes what is buffered
     AgentStatus::remove(data);
     tm_core::process_net::remove_live(data);
+    tm_core::process_disk::remove_live(data);
     Ok(())
 }

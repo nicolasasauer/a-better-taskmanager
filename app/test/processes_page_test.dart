@@ -290,6 +290,28 @@ void main() {
     expect(find.byKey(const Key('sort-swap')), findsNothing);
   });
 
+  testWidgets('the disk column says what it counts, the value how it splits', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final header = find.ancestor(
+      of: find.byKey(const Key('sort-disk')),
+      matching: find.byType(Tooltip),
+    );
+    String message(Finder f) => tester.widget<Tooltip>(f.first).message!;
+    expect(message(header), contains('read from and wrote to the drives'));
+    final cell = find.ancestor(
+      of: find.text('4.0 KB/s'),
+      matching: find.byType(Tooltip),
+    );
+    expect(message(cell), 'Read – · Write 4.0 KB/s');
+
+    // Windows without administrator rights: all I/O, and it says so.
+    stream.add(sample(t: 2000, processes: _list(), processDiskAllIo: true));
+    await tester.pumpAndSettle();
+    expect(message(header), contains('network, pipes and devices too'));
+  });
+
   testWidgets('on Windows, the column says what the figure is', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     await pumpPage(tester, locale: const Locale('de'));

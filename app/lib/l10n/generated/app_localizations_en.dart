@@ -2675,6 +2675,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageSpaceYear => '1 year';
 
   @override
+  String get storageSpaceAll => 'All';
+
+  @override
+  String get storageSpaceOpen => 'Show larger and zoom in';
+
+  @override
+  String storageSpaceDialogTitle(String drive) {
+    return 'Used space on $drive';
+  }
+
+  @override
+  String get storageSpaceZoomHint =>
+      'Drag across the chart to zoom in. Ctrl + wheel zooms, the wheel moves through time.';
+
+  @override
+  String get storageSpaceZoomHintTouch => 'Drag across the chart to zoom in.';
+
+  @override
+  String get storageSpaceRecordingNote =>
+      'GlassTask checks every drive every 5 seconds while it or its background service runs, and keeps a value when the free space changed by 16 MB or more, at least every 10 minutes. Older values are thinned: one a minute after a day, one every 10 minutes after 30 days, one an hour after a year. Kept for up to ten years.';
+
+  @override
   String get storageSpaceCollecting =>
       'Recorded from now on while the app runs – check back later.';
 
@@ -3766,6 +3788,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compareNotRunning => 'not running';
 
   @override
+  String get compareDiskRead => 'Disk read';
+
+  @override
+  String get compareDiskWrite => 'Disk written';
+
+  @override
   String get compareHeld => 'Holding still';
 
   @override
@@ -3876,6 +3904,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get columnNetworkHint =>
       'What the process received and sent over the network, per second (download + upload). Empty where it isn\'t known: on Windows without administrator rights or the background service; on Linux for other users\' processes.';
+
+  @override
+  String get columnDiskHint =>
+      'What the process read from and wrote to the drives, per second.';
+
+  @override
+  String get columnDiskAllIoHint =>
+      'On Windows without administrator rights or the background service, this counts everything the process reads and writes – network, pipes and devices too – so it doesn\'t show who keeps the drive busy. Run GlassTask as administrator or turn on the background service to count only the drives.';
+
+  @override
+  String diskReadWrite(String read, String write) {
+    return 'Read $read · Write $write';
+  }
 
   @override
   String get columnNetReceived => 'Received';

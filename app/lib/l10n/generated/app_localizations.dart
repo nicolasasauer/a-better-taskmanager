@@ -4157,6 +4157,42 @@ abstract class AppLocalizations {
   /// **'1 year'**
   String get storageSpaceYear;
 
+  /// Range choice for a drive's used space: everything recorded, up to ten years.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get storageSpaceAll;
+
+  /// Tooltip of the button that opens a drive's used space over time in a large, zoomable view.
+  ///
+  /// In en, this message translates to:
+  /// **'Show larger and zoom in'**
+  String get storageSpaceOpen;
+
+  /// Title of the large view of a drive's used space over time.
+  ///
+  /// In en, this message translates to:
+  /// **'Used space on {drive}'**
+  String storageSpaceDialogTitle(String drive);
+
+  /// No description provided for @storageSpaceZoomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag across the chart to zoom in. Ctrl + wheel zooms, the wheel moves through time.'**
+  String get storageSpaceZoomHint;
+
+  /// No description provided for @storageSpaceZoomHintTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag across the chart to zoom in.'**
+  String get storageSpaceZoomHintTouch;
+
+  /// No description provided for @storageSpaceRecordingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'GlassTask checks every drive every 5 seconds while it or its background service runs, and keeps a value when the free space changed by 16 MB or more, at least every 10 minutes. Older values are thinned: one a minute after a day, one every 10 minutes after 30 days, one an hour after a year. Kept for up to ten years.'**
+  String get storageSpaceRecordingNote;
+
   /// No description provided for @storageSpaceCollecting.
   ///
   /// In en, this message translates to:
@@ -5662,6 +5698,18 @@ abstract class AppLocalizations {
   /// **'not running'**
   String get compareNotRunning;
 
+  /// Process comparison: title of the chart of what each app read from the drives per second
+  ///
+  /// In en, this message translates to:
+  /// **'Disk read'**
+  String get compareDiskRead;
+
+  /// Process comparison: title of the chart of what each app wrote to the drives per second
+  ///
+  /// In en, this message translates to:
+  /// **'Disk written'**
+  String get compareDiskWrite;
+
   /// No description provided for @compareHeld.
   ///
   /// In en, this message translates to:
@@ -5823,6 +5871,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What the process received and sent over the network, per second (download + upload). Empty where it isn\'t known: on Windows without administrator rights or the background service; on Linux for other users\' processes.'**
   String get columnNetworkHint;
+
+  /// No description provided for @columnDiskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What the process read from and wrote to the drives, per second.'**
+  String get columnDiskHint;
+
+  /// No description provided for @columnDiskAllIoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'On Windows without administrator rights or the background service, this counts everything the process reads and writes – network, pipes and devices too – so it doesn\'t show who keeps the drive busy. Run GlassTask as administrator or turn on the background service to count only the drives.'**
+  String get columnDiskAllIoHint;
+
+  /// Tooltip on a process's disk rate: how it splits into reading and writing.
+  ///
+  /// In en, this message translates to:
+  /// **'Read {read} · Write {write}'**
+  String diskReadWrite(String read, String write);
 
   /// No description provided for @columnNetReceived.
   ///

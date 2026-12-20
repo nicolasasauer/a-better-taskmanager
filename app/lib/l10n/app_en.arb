@@ -2606,6 +2606,26 @@
   "storageSpaceWeek": "7 days",
   "storageSpaceMonth": "30 days",
   "storageSpaceYear": "1 year",
+  "storageSpaceAll": "All",
+  "@storageSpaceAll": {
+    "description": "Range choice for a drive's used space: everything recorded, up to ten years."
+  },
+  "storageSpaceOpen": "Show larger and zoom in",
+  "@storageSpaceOpen": {
+    "description": "Tooltip of the button that opens a drive's used space over time in a large, zoomable view."
+  },
+  "storageSpaceDialogTitle": "Used space on {drive}",
+  "@storageSpaceDialogTitle": {
+    "description": "Title of the large view of a drive's used space over time.",
+    "placeholders": {
+      "drive": {
+        "type": "String"
+      }
+    }
+  },
+  "storageSpaceZoomHint": "Drag across the chart to zoom in. Ctrl + wheel zooms, the wheel moves through time.",
+  "storageSpaceZoomHintTouch": "Drag across the chart to zoom in.",
+  "storageSpaceRecordingNote": "GlassTask checks every drive every 5 seconds while it or its background service runs, and keeps a value when the free space changed by 16 MB or more, at least every 10 minutes. Older values are thinned: one a minute after a day, one every 10 minutes after 30 days, one an hour after a year. Kept for up to ten years.",
   "storageSpaceCollecting": "Recorded from now on while the app runs – check back later.",
   "storageSpaceChange": "{change} since {time}",
   "@storageSpaceChange": {
@@ -3491,6 +3511,14 @@
   "@compareNotRunning": {
     "description": "Process comparison: an app that had no process running at that moment"
   },
+  "compareDiskRead": "Disk read",
+  "@compareDiskRead": {
+    "description": "Process comparison: title of the chart of what each app read from the drives per second"
+  },
+  "compareDiskWrite": "Disk written",
+  "@compareDiskWrite": {
+    "description": "Process comparison: title of the chart of what each app wrote to the drives per second"
+  },
   "compareHeld": "Holding still",
   "compareDialogTitle": "Compare processes",
   "compareDialogEmpty": "Nothing to compare yet. Drag processes from the process list into “Compare” in the live panel, or choose “Compare over time” in a process's menu.",
@@ -3599,6 +3627,16 @@
   "capReasonOwnProcessesTcpOnly": "TCP connections of your own processes only; other users' processes need root rights or the background service. Linux counts no bytes for UDP (for example QUIC in browsers).",
   "columnNetwork": "Network",
   "columnNetworkHint": "What the process received and sent over the network, per second (download + upload). Empty where it isn't known: on Windows without administrator rights or the background service; on Linux for other users' processes.",
+  "columnDiskHint": "What the process read from and wrote to the drives, per second.",
+  "columnDiskAllIoHint": "On Windows without administrator rights or the background service, this counts everything the process reads and writes – network, pipes and devices too – so it doesn't show who keeps the drive busy. Run GlassTask as administrator or turn on the background service to count only the drives.",
+  "diskReadWrite": "Read {read} · Write {write}",
+  "@diskReadWrite": {
+    "description": "Tooltip on a process's disk rate: how it splits into reading and writing.",
+    "placeholders": {
+      "read": {"type": "String"},
+      "write": {"type": "String"}
+    }
+  },
   "columnNetReceived": "Received",
   "columnNetSent": "Sent",
   "clockShow": "click to show its chart",

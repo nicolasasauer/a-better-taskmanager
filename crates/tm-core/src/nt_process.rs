@@ -97,21 +97,30 @@ pub(crate) fn fill_unreadable(
     }
 }
 
+/// Thread id → the id of the process it belongs to.
+pub type Threads = HashMap<u32, u32>;
+
 /// The counters of every process, by pid; empty if Windows refuses.
-#[cfg(windows)]
 pub fn read() -> HashMap<u32, NtProcess> {
+    read_with_threads().0
+}
+
+/// [`read`], plus which process each thread belongs to (from the same
+/// reading).
+#[cfg(windows)]
+pub fn read_with_threads() -> (HashMap<u32, NtProcess>, Threads) {
     imp::read()
 }
 
 /// Only Windows has these counters.
 #[cfg(not(windows))]
-pub fn read() -> HashMap<u32, NtProcess> {
-    HashMap::new()
+pub fn read_with_threads() -> (HashMap<u32, NtProcess>, Threads) {
+    (HashMap::new(), Threads::new())
 }
 
 #[cfg(windows)]
 mod imp {
-    use super::{unix_seconds, NtProcess};
+    use super::{unix_seconds, NtProcess, Threads};
     use std::collections::HashMap;
 
     #[repr(C)]
@@ -161,6 +170,24 @@ mod imp {
         other_transfer_count: i64,
     }
 
+    /// `SYSTEM_THREAD_INFORMATION`: `number_of_threads` of them follow
+    /// each process entry.
+    #[repr(C)]
+    struct SystemThreadInformation {
+        kernel_time: i64,
+        user_time: i64,
+        create_time: i64,
+        wait_time: u32,
+        start_address: usize,
+        unique_process: usize,
+        unique_thread: usize,
+        priority: i32,
+        base_priority: i32,
+        context_switches: u32,
+        thread_state: u32,
+        wait_reason: u32,
+    }
+
     const SYSTEM_PROCESS_INFORMATION_CLASS: i32 = 5;
     const STATUS_INFO_LENGTH_MISMATCH: i32 = 0xC000_0004_u32 as i32;
 
@@ -174,7 +201,7 @@ mod imp {
         ) -> i32;
     }
 
-    pub fn read() -> HashMap<u32, NtProcess> {
+    pub fn read() -> (HashMap<u32, NtProcess>, Threads) {
         // Grows until the list fits; it changes between calls, so with room
         // to spare.
         let mut size: usize = 512 * 1024;
@@ -196,17 +223,19 @@ mod imp {
                 continue;
             }
             if status < 0 {
-                return HashMap::new();
+                return Default::default();
             }
             return parse(&buffer, size);
         }
-        HashMap::new()
+        Default::default()
     }
 
-    fn parse(buffer: &[u64], size: usize) -> HashMap<u32, NtProcess> {
+    fn parse(buffer: &[u64], size: usize) -> (HashMap<u32, NtProcess>, Threads) {
         let base = buffer.as_ptr().cast::<u8>();
         let entry_size = std::mem::size_of::<SystemProcessInformation>();
+        let thread_size = std::mem::size_of::<SystemThreadInformation>();
         let mut out = HashMap::new();
+        let mut threads = Threads::new();
         let mut offset = 0usize;
         while offset + entry_size <= size {
             // SAFETY: inside the buffer (checked above) and 8-byte aligned:
@@ -231,19 +260,40 @@ mod imp {
                     threads: e.number_of_threads,
                 },
             );
+            let first = offset + entry_size;
+            let count = e.number_of_threads as usize;
+            let end = if e.next_entry_offset == 0 {
+                size
+            } else {
+                offset + e.next_entry_offset as usize
+            };
+            for i in 0..count {
+                let at = first + i * thread_size;
+                if at + thread_size > end.min(size) {
+                    break;
+                }
+                // SAFETY: inside this entry (checked above), 8-byte aligned
+                // as the entry is and the thread entries are 80 bytes.
+                let t = unsafe { &*base.add(at).cast::<SystemThreadInformation>() };
+                threads.insert(t.unique_thread as u32, t.unique_process as u32);
+            }
             if e.next_entry_offset == 0 {
                 break;
             }
             offset += e.next_entry_offset as usize;
         }
-        out
+        (out, threads)
     }
 
     #[cfg(test)]
     mod tests {
         #[test]
         fn reads_this_process() {
-            let all = super::read();
+            let (all, threads) = super::read();
+            // The thread running this test belongs to this process.
+            // SAFETY: no preconditions.
+            let me = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
+            assert_eq!(threads.get(&me), Some(&std::process::id()));
             let me = all
                 .get(&std::process::id())
                 .expect("this process is listed");

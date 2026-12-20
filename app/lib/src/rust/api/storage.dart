@@ -10,7 +10,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These functions are ignored because they are not marked as `pub`: `changes_info`, `clear_storage_history`, `close_storage_history`, `cpu_avg`, `daily_scans`, `i`, `note_load`, `now_ms`, `of`, `open_storage_history`, `record_volume_space`, `space_check_due`
 
 /// The drives (Windows) or mounted file systems (Linux) worth analysing.
-List<VolumeInfo> listVolumes() =>
+/// Not sync: a sleeping disk or a network drive can take seconds to answer,
+/// which must not stall the UI thread.
+Future<List<VolumeInfo>> listVolumes() =>
     RustLib.instance.api.crateApiStorageListVolumes();
 
 /// How often the fixed drives are analysed in the background, in hours
@@ -29,7 +31,9 @@ String? dailyScanRunning() =>
     RustLib.instance.api.crateApiStorageDailyScanRunning();
 
 /// When `root` was last analysed completely (by hand or daily), if it was.
-PlatformInt64? lastAnalysisMs({required String root}) =>
+/// Not sync: it waits for the history, which a just-finished analysis or a
+/// comparison may hold for seconds.
+Future<PlatformInt64?> lastAnalysisMs({required String root}) =>
     RustLib.instance.api.crateApiStorageLastAnalysisMs(root: root);
 
 /// How full the drive at `mount_point` was between `from_ms` and `to_ms`,

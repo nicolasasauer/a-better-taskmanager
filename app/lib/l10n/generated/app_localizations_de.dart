@@ -2692,6 +2692,29 @@ class AppLocalizationsDe extends AppLocalizations {
   String get storageSpaceYear => '1 Jahr';
 
   @override
+  String get storageSpaceAll => 'Alles';
+
+  @override
+  String get storageSpaceOpen => 'Größer zeigen und zoomen';
+
+  @override
+  String storageSpaceDialogTitle(String drive) {
+    return 'Belegter Platz auf $drive';
+  }
+
+  @override
+  String get storageSpaceZoomHint =>
+      'Über das Diagramm ziehen, um hineinzuzoomen. Strg + Mausrad zoomt, das Mausrad bewegt durch die Zeit.';
+
+  @override
+  String get storageSpaceZoomHintTouch =>
+      'Über das Diagramm ziehen, um hineinzuzoomen.';
+
+  @override
+  String get storageSpaceRecordingNote =>
+      'GlassTask prüft jedes Laufwerk alle 5 Sekunden, solange die App oder ihr Hintergrunddienst läuft, und speichert einen Wert, wenn sich der freie Platz um 16 MB oder mehr geändert hat, mindestens alle 10 Minuten. Ältere Werte werden ausgedünnt: nach einem Tag einer pro Minute, nach 30 Tagen einer alle 10 Minuten, nach einem Jahr einer pro Stunde. Aufbewahrt bis zu zehn Jahre.';
+
+  @override
   String get storageSpaceCollecting =>
       'Wird ab jetzt aufgezeichnet, solange die App läuft – schau später wieder rein.';
 
@@ -3786,6 +3809,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get compareNotRunning => 'läuft nicht';
 
   @override
+  String get compareDiskRead => 'Datenträger gelesen';
+
+  @override
+  String get compareDiskWrite => 'Datenträger geschrieben';
+
+  @override
   String get compareHeld => 'Angehalten';
 
   @override
@@ -3897,6 +3926,19 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get columnNetworkHint =>
       'Was der Prozess pro Sekunde über das Netzwerk empfangen und gesendet hat (Download + Upload). Leer, wo es nicht bekannt ist: unter Windows ohne Administratorrechte oder Hintergrunddienst, unter Linux bei Prozessen anderer Benutzer.';
+
+  @override
+  String get columnDiskHint =>
+      'Was der Prozess pro Sekunde von den Laufwerken gelesen und auf sie geschrieben hat.';
+
+  @override
+  String get columnDiskAllIoHint =>
+      'Unter Windows ohne Administratorrechte oder Hintergrunddienst zählt das alles, was der Prozess liest und schreibt – auch Netzwerk, Pipes und Geräte –, und zeigt deshalb nicht, wer das Laufwerk auslastet. Starte GlassTask als Administrator oder schalte den Hintergrunddienst ein, damit nur die Laufwerke zählen.';
+
+  @override
+  String diskReadWrite(String read, String write) {
+    return 'Lesen $read · Schreiben $write';
+  }
 
   @override
   String get columnNetReceived => 'Empfangen';

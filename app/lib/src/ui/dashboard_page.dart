@@ -1131,6 +1131,8 @@ class DashboardPageState extends State<DashboardPage> {
       ProcessMetric.memory ||
       ProcessMetric.swap => formatBytes(v.round(), locale),
       ProcessMetric.disk ||
+      ProcessMetric.diskRead ||
+      ProcessMetric.diskWrite ||
       ProcessMetric.netReceived ||
       ProcessMetric.netSent => l10n.perSecond(formatBytes(v.round(), locale)),
     };
@@ -1144,6 +1146,8 @@ class DashboardPageState extends State<DashboardPage> {
       ProcessMetric.memory ||
       ProcessMetric.swap => bytesFormatFor(values, locale),
       ProcessMetric.disk ||
+      ProcessMetric.diskRead ||
+      ProcessMetric.diskWrite ||
       ProcessMetric.netReceived ||
       ProcessMetric.netSent => () {
         final bytes = bytesFormatFor(values, locale);
@@ -3397,6 +3401,8 @@ List<ProcessContribution> _topOf(
     ProcessMetric.gpu => p.gpu ?? 0,
     ProcessMetric.netReceived => (p.netReceived ?? 0).toDouble(),
     ProcessMetric.netSent => (p.netSent ?? 0).toDouble(),
+    // The stored lists keep read and write only added up.
+    ProcessMetric.diskRead || ProcessMetric.diskWrite => 0,
   };
   final busy = [
     for (final p in processes)

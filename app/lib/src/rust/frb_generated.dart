@@ -205,7 +205,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<AgentActionResult> crateApiAgentInstallAgent();
 
-  PlatformInt64? crateApiStorageLastAnalysisMs({required String root});
+  Future<PlatformInt64?> crateApiStorageLastAnalysisMs({required String root});
 
   Future<List<ConnectionInfo>> crateApiConnectionsListConnections();
 
@@ -213,7 +213,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<List<StartupEntry>> crateApiStartupListStartupItems();
 
-  List<VolumeInfo> crateApiStorageListVolumes();
+  Future<List<VolumeInfo>> crateApiStorageListVolumes();
 
   McpSettingsInfo crateApiMcpMcpSettings();
 
@@ -1201,13 +1201,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "install_agent", argNames: []);
 
   @override
-  PlatformInt64? crateApiStorageLastAnalysisMs({required String root}) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+  Future<PlatformInt64?> crateApiStorageLastAnalysisMs({required String root}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(root, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 27,
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_i_64,
@@ -1305,12 +1310,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "list_startup_items", argNames: []);
 
   @override
-  List<VolumeInfo> crateApiStorageListVolumes() {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+  Future<List<VolumeInfo>> crateApiStorageListVolumes() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 31,
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_volume_info,
@@ -4170,8 +4180,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SystemSample dco_decode_system_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 14)
-      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
+    if (arr.length != 15)
+      throw Exception('unexpected arr length: expect 15 but see ${arr.length}');
     return SystemSample(
       timestampMs: dco_decode_i_64(arr[0]),
       cpuTotal: dco_decode_f_32(arr[1]),
@@ -4187,6 +4197,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       networks: dco_decode_opt_list_network_sample(arr[11]),
       gpus: dco_decode_opt_list_gpu_sample(arr[12]),
       sensors: dco_decode_opt_box_autoadd_sensors_sample(arr[13]),
+      processDiskAllIo: dco_decode_bool(arr[14]),
     );
   }
 
@@ -6540,6 +6551,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_networks = sse_decode_opt_list_network_sample(deserializer);
     var var_gpus = sse_decode_opt_list_gpu_sample(deserializer);
     var var_sensors = sse_decode_opt_box_autoadd_sensors_sample(deserializer);
+    var var_processDiskAllIo = sse_decode_bool(deserializer);
     return SystemSample(
       timestampMs: var_timestampMs,
       cpuTotal: var_cpuTotal,
@@ -6555,6 +6567,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       networks: var_networks,
       gpus: var_gpus,
       sensors: var_sensors,
+      processDiskAllIo: var_processDiskAllIo,
     );
   }
 
@@ -8629,6 +8642,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_list_network_sample(self.networks, serializer);
     sse_encode_opt_list_gpu_sample(self.gpus, serializer);
     sse_encode_opt_box_autoadd_sensors_sample(self.sensors, serializer);
+    sse_encode_bool(self.processDiskAllIo, serializer);
   }
 
   @protected

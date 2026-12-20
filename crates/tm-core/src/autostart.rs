@@ -22,6 +22,7 @@ pub const AUTOSTART_ARGUMENT: &str = "--autostart";
 pub const STARTUP_TASK_ID: &str = "GlassTaskStartup";
 
 /// The name of the `Run` value and of the autostart file.
+#[cfg_attr(any(target_os = "macos", target_os = "android"), allow(dead_code))]
 const ENTRY_NAME: &str = "GlassTask";
 
 /// Whether the app starts when the user signs in.
@@ -71,7 +72,10 @@ fn run_command(program: &Path) -> String {
 /// `s` as one argument of a `.desktop` file's `Exec` key: quoted, with the
 /// characters the specification reserves escaped, and `%` doubled (field
 /// codes).
-#[cfg_attr(not(unix), allow(dead_code))]
+#[cfg_attr(
+    not(all(unix, not(target_os = "macos"), not(target_os = "android"))),
+    allow(dead_code)
+)]
 fn desktop_exec_argument(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
@@ -90,7 +94,10 @@ fn desktop_exec_argument(s: &str) -> String {
 }
 
 /// The autostart file that starts `program`.
-#[cfg_attr(not(unix), allow(dead_code))]
+#[cfg_attr(
+    not(all(unix, not(target_os = "macos"), not(target_os = "android"))),
+    allow(dead_code)
+)]
 fn desktop_file(program: &Path) -> String {
     format!(
         "[Desktop Entry]\n\
@@ -105,7 +112,10 @@ fn desktop_file(program: &Path) -> String {
 
 /// The program of a `.desktop` file's `Exec` value: the first argument,
 /// unquoted and unescaped.
-#[cfg_attr(not(unix), allow(dead_code))]
+#[cfg_attr(
+    not(all(unix, not(target_os = "macos"), not(target_os = "android"))),
+    allow(dead_code)
+)]
 fn desktop_exec_program(exec: &str) -> Option<String> {
     let exec = exec.trim();
     let mut out = String::new();
@@ -126,7 +136,10 @@ fn desktop_exec_program(exec: &str) -> Option<String> {
 
 /// Whether an autostart file's text starts its program: not hidden, not
 /// switched off in GNOME's way.
-#[cfg_attr(not(unix), allow(dead_code))]
+#[cfg_attr(
+    not(all(unix, not(target_os = "macos"), not(target_os = "android"))),
+    allow(dead_code)
+)]
 fn desktop_enabled(text: &str) -> bool {
     !text.lines().any(|l| {
         let l = l.trim().replace(' ', "");

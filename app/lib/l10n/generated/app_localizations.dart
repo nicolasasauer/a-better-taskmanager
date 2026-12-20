@@ -5931,6 +5931,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'RAM'**
   String get miniMemory;
+
+  /// Settings section: whether the app itself starts when the user signs in.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup'**
+  String get autostartTitle;
+
+  /// Switch in the settings that starts the app at sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Start with Windows} other{Start when I sign in}}'**
+  String autostartLabel(String os);
+
+  /// No description provided for @autostartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens minimised when you sign in, so charts and history are already running when you need them.'**
+  String get autostartHint;
+
+  /// The user switched the app's startup task off in Windows Settings; apps can't switch it on again themselves.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched off in Windows\' settings. Only there can it be switched on again, under Apps > Startup.'**
+  String get autostartBlockedHint;
+
+  /// No description provided for @autostartOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Windows settings'**
+  String get autostartOpenSettings;
+
+  /// No description provided for @autostartPolicyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by your administrator.'**
+  String get autostartPolicyHint;
+
+  /// No description provided for @autostartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t be changed: {message}'**
+  String autostartFailed(String message);
 }
 
 class _AppLocalizationsDelegate

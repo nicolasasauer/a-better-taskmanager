@@ -1,6 +1,7 @@
 pub mod actions;
 pub mod agent;
 pub mod app;
+pub mod autostart;
 pub mod capabilities;
 pub mod connections;
 pub mod export;

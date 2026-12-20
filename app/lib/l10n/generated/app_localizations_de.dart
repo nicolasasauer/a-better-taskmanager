@@ -3964,4 +3964,35 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get miniMemory => 'RAM';
+
+  @override
+  String get autostartTitle => 'Autostart';
+
+  @override
+  String autostartLabel(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Mit Windows starten',
+      'other': 'Bei der Anmeldung starten',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get autostartHint =>
+      'Öffnet sich bei der Anmeldung minimiert – Diagramme und Verlauf laufen dann schon, wenn du sie brauchst.';
+
+  @override
+  String get autostartBlockedHint =>
+      'In den Windows-Einstellungen ausgeschaltet. Nur dort lässt es sich wieder einschalten, unter Apps > Autostart.';
+
+  @override
+  String get autostartOpenSettings => 'Windows-Einstellungen öffnen';
+
+  @override
+  String get autostartPolicyHint => 'Von deinem Administrator festgelegt.';
+
+  @override
+  String autostartFailed(String message) {
+    return 'Ließ sich nicht ändern: $message';
+  }
 }

@@ -52,6 +52,10 @@ class Win32Window {
   // If true, closing this window will quit the application.
   void SetQuitOnClose(bool quit_on_close);
 
+  // If true, the first |Show| minimises the window to the taskbar without
+  // activating it (the app was started at sign-in).
+  void SetStartMinimized(bool start_minimized);
+
   // Return a RECT representing the bounds of the current client area.
   RECT GetClientArea();
 
@@ -91,6 +95,8 @@ class Win32Window {
   static void UpdateTheme(HWND const window);
 
   bool quit_on_close_ = false;
+
+  bool start_minimized_ = false;
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;

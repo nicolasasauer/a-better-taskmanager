@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../model/system_log.dart';
 import '../model/app_settings.dart';
+import '../model/autostart.dart';
 import '../model/mcp.dart';
 import '../model/capabilities.dart';
 import '../model/connections.dart';
@@ -64,6 +65,7 @@ class HomeShell extends StatefulWidget {
     this.themeMode,
     this.onThemeModeChanged,
     this.mcpSource,
+    this.autostartSource,
     this.systemLogSource,
     this.packageInfo = PackageInfo.fromPlatform,
     this.updateChecker,
@@ -97,6 +99,10 @@ class HomeShell extends StatefulWidget {
 
   /// The MCP server's settings, where the app can host one (desktop).
   final McpSource? mcpSource;
+
+  /// Starting the app at sign-in, where the system allows it (Windows,
+  /// Linux).
+  final AutostartSource? autostartSource;
 
   /// Looks for new releases, where the app doesn't update itself; `null`
   /// shows neither a notice nor the setting.
@@ -290,6 +296,7 @@ class _HomeShellState extends State<HomeShell> {
         _ => null,
       },
       onUpdateCheck: (on) => _settings.updateCheck = on,
+      autostart: widget.autostartSource,
     );
     if (chosen == null) return;
     _settings.historyRetention = chosen;

@@ -66,6 +66,7 @@ Windows and Linux, no admin rights needed:
   remembers earlier analyses and shows which folders grew since (caches marked).
 - A page that says what works on this computer and what the optional background service adds.
 - An optional MCP server, so an AI assistant can read what the computer is doing (see [below](#ai-assistants-mcp)).
+- Optionally starts with Windows (or at sign-in on Linux), minimised to the taskbar.
 - Light and dark theme (following Windows or chosen), English and German, layouts from phone to wide screen.
 
 ## Layout

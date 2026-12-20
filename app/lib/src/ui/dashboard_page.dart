@@ -159,6 +159,10 @@ class DashboardPageState extends State<DashboardPage> {
   /// The moment of the system log entry pointed at, marked in the charts.
   int? _logPointMs;
 
+  /// The moment of the event list's entry under the mouse: its marker is
+  /// drawn stronger in the charts, so it is clear which line it is.
+  int? _eventPointMs;
+
   /// Keeps the status line calm (see [StatusTracker]).
   late final _status = StatusTracker(summarize: widget.summarizeStatus);
 
@@ -1103,6 +1107,7 @@ class DashboardPageState extends State<DashboardPage> {
     final highlighted = [
       for (final e in hovered?.events ?? const <MonitorEvent>[]) e.timestampMs,
       ?_logPointMs,
+      ?_eventPointMs,
     ];
     final markers = shown == EventsShown.off
         ? const <int>[]
@@ -3153,6 +3158,7 @@ class DashboardPageState extends State<DashboardPage> {
                     : events,
                 time: clock,
                 onShow: showEvent,
+                onPoint: (ms) => setState(() => _eventPointMs = ms),
               ),
             ],
             if ((drives, controller.processes.value)
@@ -6360,7 +6366,12 @@ class _EventsCard extends StatefulWidget {
     required this.events,
     required this.onShow,
     required this.time,
+    this.onPoint,
   });
+
+  /// Called with the time of the entry under the mouse, and with `null`
+  /// when it leaves, so the charts can point out its marker.
+  final ValueChanged<int?>? onPoint;
 
   /// Formats the time of an event.
   final String Function(int timestampMs) time;
@@ -6468,6 +6479,9 @@ class _EventsCardState extends State<_EventsCard> {
                               key: Key('event-$i'),
                               borderRadius: Radii.medium,
                               onTap: () => onShow(e),
+                              onHover: (inside) => widget.onPoint?.call(
+                                inside ? e.timestampMs : null,
+                              ),
                               child: Row(
                                 children: [
                                   const SizedBox(width: Space.xs),

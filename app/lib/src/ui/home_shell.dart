@@ -27,6 +27,7 @@ import 'dashboard_page.dart';
 import 'file_locks_page.dart';
 import 'live_panel.dart';
 import 'mini_overview.dart';
+import 'process_colors.dart';
 import 'process_details_sheet.dart';
 import 'processes_page.dart';
 import 'settings_dialog.dart';
@@ -126,7 +127,13 @@ class _HomeShellState extends State<HomeShell> {
   final _connectionsProcess = ValueNotifier<int?>(null);
   final _dashboard = GlobalKey<DashboardPageState>();
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
-  late final _icons = ProcessIconCache(widget.processIconSource);
+  late final _icons = ProcessIconCache(
+    widget.processIconSource,
+    onIcon: ProcessColors.learnIcon,
+  );
+
+  /// Apps whose icon was asked for to take their colour from it.
+  final _iconsAsked = <String>{};
 
   /// Steps the current page has opened below itself.
   final _trail = ValueNotifier<List<Crumb>>(const []);
@@ -140,6 +147,25 @@ class _HomeShellState extends State<HomeShell> {
       _settings.comparedApps.take(MonitorController.maxComparedApps),
     );
     compared.addListener(_storeCompared);
+    widget.controller.processes.addListener(_readIcons);
+  }
+
+  /// Reads the icons of the running apps, a few per process list and the
+  /// biggest first, so that the charts can draw each app in the colour of
+  /// its icon, not only the rows on screen in the process list.
+  void _readIcons() {
+    final list = widget.controller.processes.value;
+    if (list == null) return;
+    final waiting = [
+      for (final p in list)
+        if (p.exePath != null &&
+            !_iconsAsked.contains(p.name.toLowerCase()) &&
+            ProcessColors.slots.iconColorOf(p.name) == null)
+          p,
+    ]..sort((a, b) => b.memoryBytes.compareTo(a.memoryBytes));
+    for (final p in waiting.take(32)) {
+      if (_iconsAsked.add(p.name.toLowerCase())) _icons.load(p.name, p.exePath);
+    }
   }
 
   /// Whether the window is the mini window (or turning into it).
@@ -228,6 +254,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     widget.controller.comparedApps.removeListener(_storeCompared);
+    widget.controller.processes.removeListener(_readIcons);
     _searchFocus.dispose();
     _rootFocus.dispose();
     _connectionSearchFocus.dispose();

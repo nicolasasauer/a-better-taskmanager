@@ -12,7 +12,6 @@ class HoldStatus extends StatelessWidget {
     required this.heldText,
     required this.liveText,
     this.heldKey,
-    this.tooltip,
     this.maxLines = 2,
   });
 
@@ -25,14 +24,12 @@ class HoldStatus extends StatelessWidget {
   /// Marks the text while held.
   final Key? heldKey;
 
-  /// More about holding still, on hover.
-  final String? tooltip;
   final int maxLines;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final line = Row(
+    return Row(
       children: [
         Icon(
           held ? Icons.mouse_outlined : Icons.sensors,
@@ -51,7 +48,5 @@ class HoldStatus extends StatelessWidget {
         ),
       ],
     );
-    final tooltip = this.tooltip;
-    return tooltip == null ? line : Tooltip(message: tooltip, child: line);
   }
 }

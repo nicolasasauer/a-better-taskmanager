@@ -103,6 +103,9 @@ abstract interface class StorageSource {
 
   /// When [root] was last analysed completely, by hand or daily.
   int? lastAnalysis(String root);
+
+  /// Whether the computer has a battery of its own; `null`: can't tell.
+  bool? hasBattery();
 }
 
 /// The real implementation, backed by the Rust core.
@@ -190,4 +193,7 @@ class RustStorageSource implements StorageSource {
 
   @override
   int? lastAnalysis(String root) => rust.lastAnalysisMs(root: root);
+
+  @override
+  bool? hasBattery() => rust.hasBattery();
 }

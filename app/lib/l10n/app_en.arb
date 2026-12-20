@@ -281,7 +281,7 @@
       }
     }
   },
-  "sortingPausedTooltip": "The order is kept while the pointer is over the list, so rows don't jump. Values keep updating.",
+  "processesLiveStatus": "Live – while the mouse is on the list, the order stays put so rows don't jump",
   "viewList": "List",
   "viewTree": "Tree",
   "viewApps": "Apps",
@@ -1099,7 +1099,7 @@
   },
   "historyLoading": "Loading…",
   "chartRangeTooltip": "Time span",
-  "navFileLocks": "File locks",
+  "navFileLocks": "Locked files",
   "fileLocksTitle": "Who is using this file?",
   "fileLocksIntro": "Finds the programs that keep a file or folder open, so it can't be deleted, moved or renamed.",
   "fileLocksPathLabel": "File or folder",
@@ -1251,7 +1251,7 @@
   "startupCommandCopied": "Command copied.",
   "startupRefresh": "Refresh",
   "navConnectionsShort": "Network",
-  "navFileLocksShort": "Locks",
+  "navFileLocksShort": "Locked?",
   "startupTabPrograms": "Programs",
   "startupTabServices": "Services",
   "servicesTitle": "Background services",
@@ -2685,7 +2685,8 @@
   "storageAutoScanHourly": "Hourly",
   "storageAutoScanSixHours": "Every 6 h",
   "storageAutoScanDaily": "Daily",
-  "storageAutoScanHint": "Only while the computer is idle and plugged in, at the lowest priority. Each analysis is kept, so you see which folders grew and when.",
+  "storageAutoScanHint": "Only while the computer is idle and not running on battery, at the lowest priority. Each analysis is kept, so you see which folders grew and when.",
+  "storageAutoScanHintNoBattery": "Only while the computer is idle, at the lowest priority. Each analysis is kept, so you see which folders grew and when.",
   "storageGrowthSince": "Folders {from} → {to}: {change}",
   "@storageGrowthSince": {
     "placeholders": {
@@ -3588,7 +3589,7 @@
       }
     }
   },
-  "sortingHeldAt": "Order held at {time} while the mouse is on the list or its menu – the values keep updating",
+  "sortingHeldAt": "Order held since {time} while the mouse is on the list or its menu – the values still update",
   "@sortingHeldAt": {
     "description": "Status line above the process list while its order is frozen",
     "placeholders": {

@@ -127,6 +127,7 @@ class _HomeShellState extends State<HomeShell> {
   final _connectionsProcess = ValueNotifier<int?>(null);
   final _dashboard = GlobalKey<DashboardPageState>();
   late final AppSettings _settings = widget.settings ?? AppSettings.inMemory();
+  late final bool? _hasBattery = widget.storageSource.hasBattery();
   late final _icons = ProcessIconCache(
     widget.processIconSource,
     onIcon: ProcessColors.learnIcon,
@@ -408,6 +409,7 @@ class _HomeShellState extends State<HomeShell> {
               settings: _settings,
               history: widget.history,
               systemLog: widget.systemLogSource,
+              hasBattery: _hasBattery,
               onOpenProcesses: () => _go(1),
               onOpenCapabilities: () => showCapabilitiesPage(
                 context,

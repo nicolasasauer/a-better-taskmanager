@@ -781,6 +781,10 @@ double niceCeiling(double value) {
   return 10.0 * magnitude;
 }
 
+/// The axis maximum for fan speeds: [niceCeiling], but at least 1,000 RPM,
+/// so a fan that stands still gets a readable axis.
+double fanCeiling(double value) => niceCeiling(math.max(value, 1000));
+
 /// Like [niceCeiling], but in binary byte units, so that axis labels such as
 /// `500 MB` come out round with [formatBytes].
 double niceBytesCeiling(double value) {

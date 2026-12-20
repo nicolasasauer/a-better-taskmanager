@@ -269,6 +269,71 @@ fn client_usage(before: &DrmClient, now: &DrmClient, secs: f64) -> Vec<(String, 
     usage
 }
 
+/// What the graphics driver reports about one card's temperature and fan
+/// (Windows: the adapter performance data), in its own units.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct RawGpuPerf {
+    /// Tenths of a degree Celsius; 0 where the driver doesn't say.
+    pub deci_celsius: u32,
+    pub fan_rpm: u32,
+    /// 0 where the card has no fan the driver reports.
+    pub max_fan_rpm: u32,
+    /// The limits from the capabilities. Drivers report these in whole
+    /// degrees (a card gave 110 next to a reading of 370 for 37.0 °C),
+    /// though the documentation says tenths; see [`limit_celsius`].
+    pub max_limit: u32,
+    pub warning_limit: u32,
+}
+
+/// One graphics card's sensors, ready for the sensors snapshot.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct GpuSensors {
+    pub name: String,
+    pub celsius: Option<f32>,
+    pub high_celsius: Option<f32>,
+    pub critical_celsius: Option<f32>,
+    /// `None` where the card reports no fan; `Some(0)` for a fan that
+    /// stands still (most cards stop their fans when idle).
+    pub fan_rpm: Option<u32>,
+}
+
+/// Turns the driver's numbers into readings: an implausible temperature
+/// (0 means "not reported") is dropped, a fan counts where the card names
+/// a top speed or turns. `None` when nothing is left.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn gpu_sensors_of(name: &str, raw: RawGpuPerf) -> Option<GpuSensors> {
+    let deg = |v: u32| {
+        (v > 0)
+            .then(|| v as f32 / 10.0)
+            .filter(|c| (1.0..=150.0).contains(c))
+    };
+    let celsius = deg(raw.deci_celsius);
+    let limit = |v: u32| limit_celsius(v).filter(|l| celsius.is_none_or(|c| *l > c));
+    let fan_rpm = (raw.max_fan_rpm > 0 || raw.fan_rpm > 0).then_some(raw.fan_rpm);
+    (celsius.is_some() || fan_rpm.is_some()).then(|| GpuSensors {
+        name: name.to_owned(),
+        celsius,
+        high_celsius: limit(raw.warning_limit),
+        critical_celsius: limit(raw.max_limit),
+        fan_rpm,
+    })
+}
+
+/// A temperature limit from the adapter capabilities in °C: whole degrees
+/// as drivers send them, tenths where the value can only be that (above
+/// 200). 0 means "not reported". A limit at or below the current reading
+/// is dropped by the caller: it would mark a cool card as hot.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn limit_celsius(v: u32) -> Option<f32> {
+    let c = if v > 200 { v as f32 / 10.0 } else { v as f32 };
+    (v > 0 && (30.0..=150.0).contains(&c)).then_some(c)
+}
+
+#[cfg(windows)]
+pub(crate) use imp::sensors as gpu_sensors;
+
 #[cfg(target_os = "linux")]
 mod imp {
     use super::{by_kind, client_usage, parse_fdinfo, DrmClient, GpuEngineKind, GpuReading};
@@ -600,40 +665,33 @@ mod imp {
         }
     }
 
-    /// Hardware graphics adapters with name and memory sizes.
-    fn adapters() -> Vec<Adapter> {
-        use windows_sys::Wdk::Graphics::Direct3D::{
-            D3DKMTCloseAdapter, D3DKMTEnumAdapters2, D3DKMTQueryAdapterInfo, D3DKMT_ADAPTERINFO,
-            D3DKMT_ADAPTERREGISTRYINFO, D3DKMT_CLOSEADAPTER, D3DKMT_ENUMADAPTERS2,
-            D3DKMT_QUERYADAPTERINFO, D3DKMT_SEGMENTSIZEINFO, KMTQAITYPE_ADAPTERREGISTRYINFO,
-            KMTQAITYPE_GETSEGMENTSIZE, KMTQUERYADAPTERINFOTYPE,
-        };
+    use windows_sys::Wdk::Graphics::Direct3D::{
+        D3DKMTCloseAdapter, D3DKMTEnumAdapters2, D3DKMTQueryAdapterInfo, D3DKMT_ADAPTERINFO,
+        D3DKMT_ADAPTERREGISTRYINFO, D3DKMT_ADAPTER_PERFDATA, D3DKMT_ADAPTER_PERFDATACAPS,
+        D3DKMT_CLOSEADAPTER, D3DKMT_ENUMADAPTERS2, D3DKMT_QUERYADAPTERINFO, D3DKMT_SEGMENTSIZEINFO,
+        KMTQAITYPE_ADAPTERPERFDATA, KMTQAITYPE_ADAPTERPERFDATA_CAPS,
+        KMTQAITYPE_ADAPTERREGISTRYINFO, KMTQAITYPE_GETSEGMENTSIZE, KMTQUERYADAPTERINFOTYPE,
+    };
 
-        let mut e = D3DKMT_ENUMADAPTERS2 {
-            NumAdapters: 0,
-            pAdapters: std::ptr::null_mut(),
-        };
-        // SAFETY: a null array asks for the number of adapters.
-        if unsafe { D3DKMTEnumAdapters2(&mut e) } < 0 || e.NumAdapters == 0 {
-            return Vec::new();
-        }
-        // SAFETY: zeroed is a valid bit pattern for this plain C struct.
-        let mut infos: Vec<D3DKMT_ADAPTERINFO> =
-            vec![unsafe { std::mem::zeroed() }; e.NumAdapters as usize];
-        e.pAdapters = infos.as_mut_ptr();
-        // SAFETY: the array holds `NumAdapters` elements.
-        if unsafe { D3DKMTEnumAdapters2(&mut e) } < 0 {
-            return Vec::new();
-        }
-        infos.truncate(e.NumAdapters as usize);
+    /// One hardware adapter, open while [`for_each_adapter`] runs its
+    /// closure on it.
+    struct OpenAdapter {
+        handle: u32,
+        luid: String,
+        name: String,
+    }
 
+    impl OpenAdapter {
+        /// Asks the kernel about this adapter; a zeroed `T` goes in, so
+        /// index fields (e.g. the physical adapter) ask for the first.
+        ///
         /// # Safety
         /// `T` must be the struct the kernel expects for `kind`.
-        unsafe fn query<T>(adapter: u32, kind: KMTQUERYADAPTERINFOTYPE) -> Option<T> {
+        unsafe fn query<T>(&self, kind: KMTQUERYADAPTERINFOTYPE) -> Option<T> {
             // SAFETY: plain C struct, zeroed is valid.
             let mut out: T = unsafe { std::mem::zeroed() };
             let mut q = D3DKMT_QUERYADAPTERINFO {
-                hAdapter: adapter,
+                hAdapter: self.handle,
                 Type: kind,
                 pPrivateDriverData: (&mut out as *mut T).cast(),
                 PrivateDriverDataSize: std::mem::size_of::<T>() as u32,
@@ -641,44 +699,107 @@ mod imp {
             // SAFETY: `out` matches `kind` (caller) and outlives the call.
             (unsafe { D3DKMTQueryAdapterInfo(&mut q) } >= 0).then_some(out)
         }
+    }
 
-        let mut adapters: Vec<Adapter> = Vec::new();
-        for info in infos {
-            // SAFETY: each type matches its query kind.
+    /// Opens each hardware graphics adapter once (the software renderer
+    /// and duplicates left out) and runs `f` on it.
+    fn for_each_adapter(mut f: impl FnMut(&OpenAdapter)) {
+        let mut e = D3DKMT_ENUMADAPTERS2 {
+            NumAdapters: 0,
+            pAdapters: std::ptr::null_mut(),
+        };
+        // SAFETY: a null array asks for the number of adapters.
+        if unsafe { D3DKMTEnumAdapters2(&mut e) } < 0 || e.NumAdapters == 0 {
+            return;
+        }
+        // SAFETY: zeroed is a valid bit pattern for this plain C struct.
+        let mut infos: Vec<D3DKMT_ADAPTERINFO> =
+            vec![unsafe { std::mem::zeroed() }; e.NumAdapters as usize];
+        e.pAdapters = infos.as_mut_ptr();
+        // SAFETY: the array holds `NumAdapters` elements.
+        if unsafe { D3DKMTEnumAdapters2(&mut e) } < 0 {
+            return;
+        }
+        infos.truncate(e.NumAdapters as usize);
+
+        let mut seen: Vec<String> = Vec::new();
+        for (i, info) in infos.iter().enumerate() {
+            let mut adapter = OpenAdapter {
+                handle: info.hAdapter,
+                luid: format!(
+                    "0x{:08x}_0x{:08x}",
+                    info.AdapterLuid.HighPart as u32, info.AdapterLuid.LowPart
+                ),
+                name: String::new(),
+            };
+            // SAFETY: the type matches its query kind.
             let registry: Option<D3DKMT_ADAPTERREGISTRYINFO> =
-                unsafe { query(info.hAdapter, KMTQAITYPE_ADAPTERREGISTRYINFO) };
-            let sizes: Option<D3DKMT_SEGMENTSIZEINFO> =
-                unsafe { query(info.hAdapter, KMTQAITYPE_GETSEGMENTSIZE) };
+                unsafe { adapter.query(KMTQAITYPE_ADAPTERREGISTRYINFO) };
+            adapter.name = registry
+                .map(|r| wide(&r.AdapterString))
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| format!("GPU {i}"));
+            // The software renderer is no hardware; the Task Manager hides it too.
+            if !adapter.name.starts_with("Microsoft Basic") && !seen.contains(&adapter.luid) {
+                seen.push(adapter.luid.clone());
+                f(&adapter);
+            }
             // SAFETY: the handle came from D3DKMTEnumAdapters2.
             unsafe {
                 D3DKMTCloseAdapter(&D3DKMT_CLOSEADAPTER {
                     hAdapter: info.hAdapter,
                 })
             };
-            let name = registry
-                .map(|r| wide(&r.AdapterString))
-                .filter(|n| !n.is_empty())
-                .unwrap_or_else(|| format!("GPU {}", adapters.len()));
-            // The software renderer is no hardware; the Task Manager hides it too.
-            if name.starts_with("Microsoft Basic") {
-                continue;
-            }
-            let luid = format!(
-                "0x{:08x}_0x{:08x}",
-                info.AdapterLuid.HighPart as u32, info.AdapterLuid.LowPart
-            );
-            if adapters.iter().any(|a| a.luid == luid) {
-                continue;
-            }
+        }
+    }
+
+    /// Hardware graphics adapters with name and memory sizes.
+    fn adapters() -> Vec<Adapter> {
+        let mut adapters: Vec<Adapter> = Vec::new();
+        for_each_adapter(|a| {
+            // SAFETY: the type matches its query kind.
+            let sizes: Option<D3DKMT_SEGMENTSIZEINFO> =
+                unsafe { a.query(KMTQAITYPE_GETSEGMENTSIZE) };
             adapters.push(Adapter {
-                luid,
-                name,
+                luid: a.luid.clone(),
+                name: a.name.clone(),
                 dedicated_total: sizes.map(|s| s.DedicatedVideoMemorySize).filter(|s| *s > 0),
                 shared_total: sizes.map(|s| s.SharedSystemMemorySize).filter(|s| *s > 0),
                 kinds: BTreeSet::new(),
             });
-        }
+        });
         adapters
+    }
+
+    /// Temperature and fan of each graphics card, as the driver reports
+    /// them to Windows (what the Task Manager shows): readable by any user,
+    /// for drivers of WDDM 2.4 and newer. Adapters that report neither are
+    /// left out.
+    pub(crate) fn sensors() -> Vec<super::GpuSensors> {
+        let mut out = Vec::new();
+        for_each_adapter(|a| {
+            // SAFETY: the types match their query kinds; physical adapter 0
+            // (the zeroed index) is the card itself.
+            let perf: Option<D3DKMT_ADAPTER_PERFDATA> =
+                unsafe { a.query(KMTQAITYPE_ADAPTERPERFDATA) };
+            let caps: Option<D3DKMT_ADAPTER_PERFDATACAPS> =
+                unsafe { a.query(KMTQAITYPE_ADAPTERPERFDATA_CAPS) };
+            let Some(perf) = perf else { return };
+            let reading = super::gpu_sensors_of(
+                &a.name,
+                super::RawGpuPerf {
+                    deci_celsius: perf.Temperature,
+                    fan_rpm: perf.FanRPM,
+                    max_fan_rpm: caps.map_or(0, |c| c.MaxFanRPM),
+                    max_limit: caps.map_or(0, |c| c.TemperatureMax),
+                    warning_limit: caps.map_or(0, |c| c.TemperatureWarning),
+                },
+            );
+            if let Some(r) = reading {
+                out.push(r);
+            }
+        });
+        out
     }
 
     fn wide(s: &[u16]) -> String {

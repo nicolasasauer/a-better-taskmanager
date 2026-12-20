@@ -71,9 +71,10 @@ pub enum Reason {
     /// Windows reports it only to elevated programs: planned for the
     /// elevated background service.
     NeedsElevatedService,
-    /// Windows: only the ACPI thermal zones; the CPU's and board's own
-    /// sensors need a kernel driver (administrator rights don't help).
-    ThermalZonesOnly,
+    /// Windows: what it shares without a driver (graphics cards, drives,
+    /// ACPI thermal zones); the CPU's and board's own sensors need a kernel
+    /// driver (administrator rights don't help).
+    DriverFreeOnly,
     /// Windows: needs administrator rights, or the background service
     /// (which has them) running.
     AdminOrService,
@@ -86,6 +87,9 @@ pub enum Reason {
     /// programs: only a kernel driver reads them, which GlassTask doesn't
     /// install (see the concept, section 3.1).
     NeedsDriver,
+    /// Windows: only the graphics cards' fans; case and CPU fans need a
+    /// kernel driver.
+    GpuFansOnly,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -212,12 +216,14 @@ fn evaluate(p: &Probe, windows: bool) -> Vec<CapabilityItem> {
     let temperatures = match (sensors.temperatures, windows) {
         (0, true) => item(Feature::Temperatures, Missing, Reason::NeedsDriver),
         (0, false) => item(Feature::Temperatures, Missing, Reason::NoSensors),
-        // Without a driver Windows only shows the ACPI thermal zones.
-        (_, true) => item(Feature::Temperatures, Partial, Reason::ThermalZonesOnly),
+        // Without a driver Windows shows graphics cards, drives and the ACPI
+        // thermal zones, not the CPU's own sensors.
+        (_, true) => item(Feature::Temperatures, Partial, Reason::DriverFreeOnly),
         (_, false) => item(Feature::Temperatures, Available, Reason::None),
     };
     let fans = match (sensors.fans, windows) {
-        (_, true) => item(Feature::Fans, Missing, Reason::NeedsDriver),
+        (0, true) => item(Feature::Fans, Missing, Reason::NeedsDriver),
+        (_, true) => item(Feature::Fans, Partial, Reason::GpuFansOnly),
         (0, false) => item(Feature::Fans, Missing, Reason::NoSensors),
         _ => item(Feature::Fans, Available, Reason::None),
     };
@@ -592,14 +598,26 @@ mod tests {
             find(&linux, Feature::Battery),
             (Availability::Missing, Reason::NoBattery)
         );
-        // Windows without a driver: the ACPI zones, no fans.
+        // Windows without a driver: graphics card, drives and ACPI zones,
+        // the graphics card's fan.
         let windows = evaluate(&probe(), true);
         assert_eq!(
             find(&windows, Feature::Temperatures),
-            (Availability::Partial, Reason::ThermalZonesOnly)
+            (Availability::Partial, Reason::DriverFreeOnly)
         );
         assert_eq!(
             find(&windows, Feature::Fans),
+            (Availability::Partial, Reason::GpuFansOnly)
+        );
+        let no_gpu_fan = Probe {
+            sensors: Sensors {
+                fans: 0,
+                ..probe().sensors
+            },
+            ..probe()
+        };
+        assert_eq!(
+            find(&evaluate(&no_gpu_fan, true), Feature::Fans),
             (Availability::Missing, Reason::NeedsDriver)
         );
         // A virtual machine reports nothing.

@@ -498,9 +498,10 @@ String? _reason(AppLocalizations l10n, CapabilityReason r, String os) =>
       CapabilityReason.noBattery => l10n.capReasonNoBattery,
       CapabilityReason.needsElevatedService =>
         l10n.capReasonNeedsElevatedService,
-      CapabilityReason.thermalZonesOnly => l10n.capReasonThermalZonesOnly,
+      CapabilityReason.driverFreeOnly => l10n.capReasonDriverFreeOnly,
       CapabilityReason.adminOrService => l10n.capReasonAdminOrService,
       CapabilityReason.tcpOnly => l10n.capReasonTcpOnly,
       CapabilityReason.ownProcessesTcpOnly => l10n.capReasonOwnProcessesTcpOnly,
       CapabilityReason.needsDriver => l10n.capReasonNeedsDriver,
+      CapabilityReason.gpuFansOnly => l10n.capReasonGpuFansOnly,
     };

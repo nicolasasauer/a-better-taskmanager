@@ -120,6 +120,8 @@ class _DiskFlowCardState extends State<DiskFlowCard>
     String name(FlowNode n) => switch (n.kind) {
       FlowNodeKind.others => l10n.diskFlowOthers,
       FlowNodeKind.unattributed => l10n.unattributedDisk,
+      FlowNodeKind.paging => l10n.diskFlowPaging(platformOs),
+      FlowNodeKind.ownScan => l10n.diskFlowOwnScan,
       FlowNodeKind.process when isOwnProcess(n.label, processId: n.pid) =>
         l10n.ownProcessName(n.label),
       // A program's processes as one, counted as in the process list.
@@ -301,9 +303,14 @@ class _DiskFlowCardState extends State<DiskFlowCard>
   ) {
     final read = rate(n.readBytesPerSec);
     final write = rate(n.writeBytesPerSec);
-    if (n.writeBytesPerSec < 1) return l10n.diskFlowReads1(read);
-    if (n.readBytesPerSec < 1) return l10n.diskFlowWrites1(write);
-    return l10n.diskFlowReadWrite(read, write);
+    final traffic = n.writeBytesPerSec < 1
+        ? l10n.diskFlowReads1(read)
+        : n.readBytesPerSec < 1
+        ? l10n.diskFlowWrites1(write)
+        : l10n.diskFlowReadWrite(read, write);
+    if (n.estimated) return l10n.diskFlowEstimate(traffic);
+    if (n.scanning) return l10n.diskFlowScanning(traffic);
+    return traffic;
   }
 
   /// The widest the flow is drawn.
@@ -500,7 +507,7 @@ class _Scene {
         Offset(layout.middle[l.to].left, middleIn[l.to]),
         h,
         key,
-        unattributed: p.kind == FlowNodeKind.unattributed,
+        unattributed: _grey(p),
       );
       leftOut[l.from] += h;
       middleIn[l.to] += h;
@@ -514,7 +521,7 @@ class _Scene {
         Offset(layout.right[l.to].left, rightIn[l.to]),
         h,
         key,
-        unattributed: p.kind == FlowNodeKind.unattributed,
+        unattributed: _grey(p),
       );
       middleOut[l.from] += h;
       rightIn[l.to] += h;
@@ -538,6 +545,10 @@ class _Scene {
 
   bool get isEmpty => bands.isEmpty;
 
+  /// Whether [p]'s bands are drawn grey: traffic of no program.
+  static bool _grey(FlowNode p) =>
+      p.kind == FlowNodeKind.unattributed || p.kind == FlowNodeKind.paging;
+
   /// What tells a program's node apart from the others' in every flow.
   static String processKey(FlowNode p) => '${p.kind.name}:${p.label}';
 
@@ -553,6 +564,7 @@ class _Scene {
               o.node.writeBytesPerSec == e.value.node.writeBytesPerSec &&
               o.node.activePercent == e.value.node.activePercent &&
               o.node.count == e.value.node.count &&
+              o.node.scanning == e.value.node.scanning &&
               o.node.pid == e.value.node.pid;
         });
     return size == other.size &&
@@ -600,6 +612,7 @@ class _Scene {
               ),
               model: q.node.model,
               count: q.node.count,
+              scanning: q.node.scanning,
             ),
             mix(p.opacity, q.opacity),
           ),
@@ -778,7 +791,8 @@ class _FlowPainter extends CustomPainter {
             alpha: n.opacity,
           ),
       );
-      final italic = p.kind == FlowNodeKind.unattributed;
+      final italic =
+          p.kind == FlowNodeKind.unattributed || p.kind == FlowNodeKind.ownScan;
       _text(
         canvas,
         name(p),

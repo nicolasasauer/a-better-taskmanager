@@ -1,11 +1,35 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../rust/api/monitor.dart';
 import 'devices.dart';
+import 'memory_pressure.dart' show PagingPoint;
+import 'own_process.dart';
 import 'process_history.dart' show ProcessDisk;
 
 /// What a node in the disk flow stands for.
-enum FlowNodeKind { drive, process, others, unattributed }
+enum FlowNodeKind {
+  drive,
+  process,
+  others,
+
+  /// The memory manager moving memory to and from the drives (page file,
+  /// swap), which the per-process counters don't charge to anyone.
+  paging,
+
+  /// This app's own storage analysis, estimated where the per-process
+  /// counters miss it (see [OwnScan]).
+  ownScan,
+  unattributed,
+}
+
+/// This app's storage analysis during a flow's moment: [drive] the name of
+/// the drive it reads (`null` where that can't be told) and [measured]
+/// whether the per-process counters see its reads. Where they don't (on
+/// Windows without the disk events), what was read from that drive and no
+/// process accounts for is put down to the analysis, as an estimate.
+typedef OwnScan = ({String? drive, bool measured});
 
 /// A drive, a program, or a group of them, with the traffic through it.
 @immutable
@@ -19,6 +43,7 @@ class FlowNode {
     this.activePercent,
     this.model,
     this.count = 1,
+    this.scanning = false,
   });
 
   final FlowNodeKind kind;
@@ -45,6 +70,12 @@ class FlowNode {
 
   /// For a drive: its model, where known.
   final String? model;
+
+  /// For this app's own process: its storage analysis runs.
+  final bool scanning;
+
+  /// Whether the traffic is an estimate, not a measurement.
+  bool get estimated => kind == FlowNodeKind.ownScan;
 }
 
 /// Bytes per second from node [from] to node [to] (indices into the lists of
@@ -109,11 +140,19 @@ class DiskFlow {
 /// programs with the most disk traffic each get a node, the rest share one.
 /// Traffic below [minBytesPerSec] is left out, so idle drives and programs
 /// don't clutter it.
+///
+/// Of the traffic no program accounts for, the memory manager's
+/// ([pagingRead], [pagingWrite]: what it read into and wrote out of memory,
+/// where the per-process counters leave that out) and this app's storage
+/// analysis ([ownScan]) get nodes of their own.
 DiskFlow diskFlow({
   required List<DriveSample> drives,
   required List<ProcessSample> processes,
   int top = 6,
   double minBytesPerSec = 1024,
+  double pagingRead = 0,
+  double pagingWrite = 0,
+  OwnScan? ownScan,
 }) => diskFlowOf(
   drives: drives,
   processes: [
@@ -127,6 +166,9 @@ DiskFlow diskFlow({
   ],
   top: top,
   minBytesPerSec: minBytesPerSec,
+  pagingRead: pagingRead,
+  pagingWrite: pagingWrite,
+  ownScan: ownScan,
 );
 
 /// [diskFlow] from what each process read and wrote, e.g. a past moment
@@ -136,6 +178,9 @@ DiskFlow diskFlowOf({
   required Iterable<ProcessDisk> processes,
   int top = 6,
   double minBytesPerSec = 1024,
+  double pagingRead = 0,
+  double pagingWrite = 0,
+  OwnScan? ownScan,
 }) {
   final readDrives = [
     for (final d in drives)
@@ -178,8 +223,9 @@ DiskFlow diskFlowOf({
       ? driveWrite / procWrite
       : 1.0;
 
-  // (node, read, write) in the middle column.
-  final middle = <(FlowNode, double, double)>[];
+  // (node, read, write, the one drive it reads from) in the middle column;
+  // without that drive, a node's reads come from all drives in proportion.
+  final middle = <(FlowNode, double, double, DriveSample?)>[];
   for (final p in busy.take(top)) {
     middle.add((
       FlowNode(
@@ -187,9 +233,11 @@ DiskFlow diskFlowOf({
         label: p.name,
         pid: p.pid,
         count: p.count,
+        scanning: ownScan != null && isOwnProcess(p.name, processId: p.pid),
       ),
       p.read * readScale,
       p.write * writeScale,
+      null,
     ));
   }
   final rest = busy.skip(top);
@@ -198,15 +246,50 @@ DiskFlow diskFlowOf({
       const FlowNode(kind: FlowNodeKind.others, label: ''),
       rest.fold(0.0, (s, p) => s + p.read) * readScale,
       rest.fold(0.0, (s, p) => s + p.write) * writeScale,
+      null,
     ));
   }
-  final unRead = driveRead - procRead * readScale;
-  final unWrite = driveWrite - procWrite * writeScale;
+  var unRead = driveRead - procRead * readScale;
+  var unWrite = driveWrite - procWrite * writeScale;
+  // This app's analysis, where the counters miss it: the unattributed reads
+  // of the drive it reads (its share of them, with more drives busy). It
+  // goes first – the analysis's reads of the file system's tables also
+  // count as memory read in.
+  if (ownScan != null && !ownScan.measured) {
+    final d = readDrives.where((d) => d.name == ownScan.drive).firstOrNull;
+    final read = d == null || unRead <= 0
+        ? 0.0
+        : unRead * d.readBytesPerSec / driveRead;
+    if (read >= minBytesPerSec) {
+      middle.add((
+        const FlowNode(kind: FlowNodeKind.ownScan, label: ''),
+        read,
+        0.0,
+        d,
+      ));
+      unRead -= read;
+    }
+  }
+  final pagedIn = math.min(math.max(unRead, 0.0), pagingRead);
+  final pagedOut = math.min(math.max(unWrite, 0.0), pagingWrite);
+  if (pagedIn >= minBytesPerSec || pagedOut >= minBytesPerSec) {
+    final read = pagedIn < minBytesPerSec ? 0.0 : pagedIn;
+    final write = pagedOut < minBytesPerSec ? 0.0 : pagedOut;
+    middle.add((
+      const FlowNode(kind: FlowNodeKind.paging, label: ''),
+      read,
+      write,
+      null,
+    ));
+    unRead -= read;
+    unWrite -= write;
+  }
   if (unRead >= minBytesPerSec || unWrite >= minBytesPerSec) {
     middle.add((
       const FlowNode(kind: FlowNodeKind.unattributed, label: ''),
       unRead < minBytesPerSec ? 0.0 : unRead,
       unWrite < minBytesPerSec ? 0.0 : unWrite,
+      null,
     ));
   }
   middle.removeWhere((m) => m.$2 + m.$3 < minBytesPerSec);
@@ -220,9 +303,11 @@ DiskFlow diskFlowOf({
 
   final reads = <FlowLink>[];
   final writes = <FlowLink>[];
-  for (final (i, (_, read, write)) in middle.indexed) {
+  for (final (i, (_, read, write, only)) in middle.indexed) {
     for (final (j, d) in readDrives.indexed) {
-      final v = read * d.readBytesPerSec / driveRead;
+      final v = only == null
+          ? read * d.readBytesPerSec / driveRead
+          : (identical(d, only) ? read : 0.0);
       if (v > 0) reads.add(FlowLink(j, i, v));
     }
     for (final (j, d) in writeDrives.indexed) {
@@ -248,7 +333,7 @@ DiskFlow diskFlowOf({
         drive(d, write: d.writeBytesPerSec.toDouble()),
     ],
     processes: [
-      for (final (n, read, write) in middle)
+      for (final (n, read, write, _) in middle)
         FlowNode(
           kind: n.kind,
           label: n.label,
@@ -256,6 +341,7 @@ DiskFlow diskFlowOf({
           writeBytesPerSec: write,
           pid: n.pid,
           count: n.count,
+          scanning: n.scanning,
         ),
     ],
     reads: reads,
@@ -321,4 +407,36 @@ List<DriveSample>? drivesOver(List<DrivePoint> points, int fromMs, int toMs) {
         writeBytesPerSec: (write / n).round(),
       ),
   ];
+}
+
+/// What the memory manager read in and wrote out, averaged over the points
+/// in [points] after [fromMs] up to [toMs], as for [drivesOver]; the point
+/// nearest to [toMs] where none lies between, if it is at most [near] away.
+({double read, double write})? pagingOver(
+  List<PagingPoint> points,
+  int fromMs,
+  int toMs, {
+  int near = 2000,
+}) {
+  if (points.isEmpty) return null;
+  var read = 0.0, write = 0.0, n = 0;
+  for (final p in points) {
+    if (p.timestampMs > fromMs && p.timestampMs <= toMs) {
+      read += p.inBytesPerSec;
+      write += p.outBytesPerSec;
+      n++;
+    }
+  }
+  if (n > 0) return (read: read / n, write: write / n);
+  var best = points.first;
+  for (final p in points) {
+    if ((p.timestampMs - toMs).abs() < (best.timestampMs - toMs).abs()) {
+      best = p;
+    }
+  }
+  if ((best.timestampMs - toMs).abs() > near) return null;
+  return (
+    read: best.inBytesPerSec.toDouble(),
+    write: best.outBytesPerSec.toDouble(),
+  );
 }

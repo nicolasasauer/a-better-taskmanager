@@ -4628,7 +4628,7 @@ abstract class AppLocalizations {
   /// Explains the disk flow card.
   ///
   /// In en, this message translates to:
-  /// **'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. Point at a moment in the disk charts above to see the flow then. The width of a band is its data rate. Click a program for its details.'**
+  /// **'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. Point at a moment in the disk charts above to see the flow then. The width of a band is its data rate. Click a program for its details. The memory manager has its own box: what it writes out of memory (to the page file or swap) and reads back in when memory runs short. While this app analyses a drive, it says so; where Windows doesn\'t tell the app what the analysis reads (without administrator rights or the background service), the drive\'s unattributed reads are put down to the analysis, marked ≈.'**
   String get diskFlowHint;
 
   /// Totals of all drives.
@@ -4678,6 +4678,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Several drives are busy. The operating system doesn\'t say which drive a program uses, so its bands are split in proportion to each drive\'s traffic.'**
   String get diskFlowEstimated;
+
+  /// Disk flow node: the memory manager moving memory to and from the drives (page file, swap), which no process is charged for.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Windows memory manager} other{Swap}}'**
+  String diskFlowPaging(String os);
+
+  /// Disk flow node: this app's own storage analysis, estimated because the per-process counters miss its reads.
+  ///
+  /// In en, this message translates to:
+  /// **'GlassTask storage analysis'**
+  String get diskFlowOwnScan;
+
+  /// What an estimated node reads, e.g. '≈ reads 12 MB/s · estimated'.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {traffic} · estimated'**
+  String diskFlowEstimate(String traffic);
+
+  /// This app's own process in the disk flow while its storage analysis runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage analysis · {traffic}'**
+  String diskFlowScanning(String traffic);
 
   /// What a program only reads or only writes.
   ///

@@ -11,6 +11,7 @@ import '../model/app_settings.dart';
 import '../model/process_actions.dart';
 import '../model/history.dart';
 import '../model/storage.dart';
+import '../model/own_scans.dart';
 import '../util/format.dart';
 import 'cleanup_view.dart';
 import 'drive_history_view.dart';
@@ -184,7 +185,10 @@ class _StoragePageState extends State<StoragePage> {
     _scroll.dispose();
     _visible?.removeListener(_onVisibility);
     // Leaving the app mid-scan stops the walk.
-    if (_phase == _Phase.scanning) widget.source.cancel();
+    if (_phase == _Phase.scanning) {
+      widget.source.cancel();
+      ownScans.manualEnded();
+    }
     unawaited(_scan?.cancel());
     super.dispose();
   }
@@ -199,7 +203,9 @@ class _StoragePageState extends State<StoragePage> {
       _stored = const [];
       _shownId = null;
     });
-    _scan = widget.source.scan(path).listen((u) {
+    ownScans.manualStarted(path);
+    _scan = widget.source.scan(path).listen(onDone: ownScans.manualEnded, (u) {
+      if (u.kind != ScanUpdateKind.progress) ownScans.manualEnded();
       if (!mounted) return;
       setState(() {
         switch (u.kind) {

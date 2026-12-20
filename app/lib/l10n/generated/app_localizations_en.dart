@@ -2980,7 +2980,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diskFlowHint =>
-      'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. Point at a moment in the disk charts above to see the flow then. The width of a band is its data rate. Click a program for its details.';
+      'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. Point at a moment in the disk charts above to see the flow then. The width of a band is its data rate. Click a program for its details. The memory manager has its own box: what it writes out of memory (to the page file or swap) and reads back in when memory runs short. While this app analyses a drive, it says so; where Windows doesn\'t tell the app what the analysis reads (without administrator rights or the background service), the drive\'s unattributed reads are put down to the analysis, marked ≈.';
 
   @override
   String diskFlowTotals(String read, String write) {
@@ -3012,6 +3012,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get diskFlowEstimated =>
       'Several drives are busy. The operating system doesn\'t say which drive a program uses, so its bands are split in proportion to each drive\'s traffic.';
+
+  @override
+  String diskFlowPaging(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Windows memory manager',
+      'other': 'Swap',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get diskFlowOwnScan => 'GlassTask storage analysis';
+
+  @override
+  String diskFlowEstimate(String traffic) {
+    return '≈ $traffic · estimated';
+  }
+
+  @override
+  String diskFlowScanning(String traffic) {
+    return 'Storage analysis · $traffic';
+  }
 
   @override
   String diskFlowReads1(String rate) {

@@ -688,6 +688,16 @@ class _CompareViewState extends State<_CompareView> {
 
   Duration get _shown => _zoom ?? _span;
 
+  /// The moment under the mouse in one chart, marked in all the others at
+  /// once, so the same time can be read across them.
+  final _pointedMs = ValueNotifier<int?>(null);
+
+  @override
+  void dispose() {
+    _pointedMs.dispose();
+    super.dispose();
+  }
+
   /// As in the overview's charts: zooms to [fromMs]..[toMs], at least
   /// [minZoomSpan], at most the span chosen.
   void _zoomTo(int fromMs, int toMs) {
@@ -996,6 +1006,8 @@ class _CompareViewState extends State<_CompareView> {
               valueLabel: format,
               onMouseInside: (inside) =>
                   setState(() => _heldMs = inside ? newest : null),
+              pointedMs: _pointedMs,
+              onHoverMoment: (ms) => _pointedMs.value = ms,
               tooltipBuilder: (p) => time(p.timestampMs),
               tooltipRows: (ms) => [
                 for (final (app, line) in lines)

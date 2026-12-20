@@ -99,6 +99,11 @@ class MonitorController extends ChangeNotifier {
   /// Latest process list, or `null` until the first one arrives.
   final ValueNotifier<List<ProcessSample>?> processes = ValueNotifier(null);
 
+  /// Whether the disk reads and writes in [processes] count all I/O –
+  /// network, pipes and devices too – not only the drives (Windows without
+  /// administrator rights or the background service).
+  final ValueNotifier<bool> processDiskAllIo = ValueNotifier(false);
+
   /// The app highlighted in all charts and lists (its program name), or
   /// `null`. Chosen from a process's menu or details; not remembered
   /// across restarts.
@@ -514,6 +519,7 @@ class MonitorController extends ChangeNotifier {
           ChartPoint(t, bytes.toDouble()),
       ];
       if (_latestDrives?.isNotEmpty != true) _disk = _processDisk;
+      processDiskAllIo.value = sample.processDiskAllIo;
       processes.value = list;
       if (sample.swapTotalBytes > 0) {
         _swapPoints.add(
@@ -697,6 +703,7 @@ class MonitorController extends ChangeNotifier {
     networks: s.networks,
     gpus: s.gpus,
     sensors: s.sensors,
+    processDiskAllIo: s.processDiskAllIo,
   );
 
   void _onError(Object error) {

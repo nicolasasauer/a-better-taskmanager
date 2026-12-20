@@ -3918,6 +3918,19 @@ class AppLocalizationsDe extends AppLocalizations {
       'Was der Prozess pro Sekunde über das Netzwerk empfangen und gesendet hat (Download + Upload). Leer, wo es nicht bekannt ist: unter Windows ohne Administratorrechte oder Hintergrunddienst, unter Linux bei Prozessen anderer Benutzer.';
 
   @override
+  String get columnDiskHint =>
+      'Was der Prozess pro Sekunde von den Laufwerken gelesen und auf sie geschrieben hat.';
+
+  @override
+  String get columnDiskAllIoHint =>
+      'Unter Windows ohne Administratorrechte oder Hintergrunddienst zählt das alles, was der Prozess liest und schreibt – auch Netzwerk, Pipes und Geräte –, und zeigt deshalb nicht, wer das Laufwerk auslastet. Starte GlassTask als Administrator oder schalte den Hintergrunddienst ein, damit nur die Laufwerke zählen.';
+
+  @override
+  String diskReadWrite(String read, String write) {
+    return 'Lesen $read · Schreiben $write';
+  }
+
+  @override
   String get columnNetReceived => 'Empfangen';
 
   @override

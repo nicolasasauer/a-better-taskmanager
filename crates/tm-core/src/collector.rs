@@ -9,6 +9,7 @@ use sysinfo::{
 
 use crate::nt_process::NtProcess;
 use crate::process::is_listed;
+use crate::process_disk::ProcessDiskReader;
 use crate::process_net::{NetCoverage, ProcessNetReader};
 use crate::{
     CpuSnapshot, DriveReader, GpuReader, MemorySnapshot, NetworkReader, PagingReader,
@@ -53,6 +54,11 @@ pub struct Collector {
     /// per process are used where [`Collector::process_net`] can't count
     /// every process (see [`Collector::use_service_network`]).
     service_net: Option<PathBuf>,
+    /// Real disk traffic per process (Windows), where these rights allow it.
+    process_disk: Option<ProcessDiskReader>,
+    /// The thread list read with the process counters at the last process
+    /// refresh, for [`Collector::process_disk`].
+    threads: crate::nt_process::Threads,
 }
 
 impl Collector {
@@ -80,6 +86,8 @@ impl Collector {
             boot_time_s: System::boot_time().unwrap_or(0),
             process_net: ProcessNetReader::new(),
             service_net: None,
+            process_disk: ProcessDiskReader::new(),
+            threads: Default::default(),
         })
     }
 
@@ -107,6 +115,12 @@ impl Collector {
             .is_some_and(|r| r.coverage() == NetCoverage::All)
     }
 
+    /// Whether this program counts the real disk traffic of every process
+    /// itself (Windows, as administrator).
+    pub fn counts_disk(&self) -> bool {
+        self.process_disk.is_some()
+    }
+
     pub fn sample(&mut self) -> SystemSnapshot {
         self.system.refresh_cpu_usage();
         self.system.refresh_memory();
@@ -117,8 +131,10 @@ impl Collector {
             self.process_due = due;
         }
         let mut processes = processes_due.then(|| self.refresh_processes());
+        let mut process_disk_all_io = false;
         if let Some(list) = &mut processes {
             self.apply_network(list);
+            process_disk_all_io = !self.apply_disk(list);
         }
         let gpu = processes_due.then(|| self.gpus.read());
         if let (Some(list), Some(gpu)) = (&mut processes, &gpu) {
@@ -169,7 +185,35 @@ impl Collector {
             networks,
             gpus: gpu.map(|g| g.gpus),
             sensors,
+            process_disk_all_io,
         }
+    }
+
+    /// Windows: replaces each process's disk reads and writes – counted by
+    /// Windows over all I/O, network and devices included – by its real
+    /// disk traffic, counted here as administrator, else the background
+    /// service's reading while it runs. Returns whether the list now holds
+    /// disk traffic only (always elsewhere: Linux counts storage only).
+    fn apply_disk(&mut self, list: &mut [ProcessSnapshot]) -> bool {
+        if !cfg!(windows) {
+            return true;
+        }
+        let reading = match (&mut self.process_disk, &self.service_net) {
+            (Some(r), _) => Some(r.read(&self.threads)),
+            (None, Some(dir)) => {
+                crate::process_disk::read_live(dir, now_ms(), SERVICE_NET_MAX_AGE_MS)
+            }
+            (None, None) => None,
+        };
+        let Some(reading) = reading else {
+            return false;
+        };
+        for p in list.iter_mut() {
+            let (read, written) = reading.per_pid.get(&p.pid).copied().unwrap_or_default();
+            p.disk_read_bytes_per_sec = read;
+            p.disk_write_bytes_per_sec = written;
+        }
+        true
     }
 
     /// Fills in each process's network traffic: counted here where these
@@ -217,7 +261,8 @@ impl Collector {
         self.last_process_refresh = Some(now);
 
         let cpu_count = self.system.cpus().len();
-        let nt = crate::nt_process::read();
+        let (nt, threads) = crate::nt_process::read_with_threads();
+        self.threads = threads;
         let own_cpu = cfg!(any(target_os = "linux", target_os = "android"));
         // Linux derives start times from the boot time, which moves when the
         // clock is stepped; actions compare with a fresh reading.

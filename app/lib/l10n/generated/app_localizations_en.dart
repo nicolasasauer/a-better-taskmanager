@@ -3896,6 +3896,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'What the process received and sent over the network, per second (download + upload). Empty where it isn\'t known: on Windows without administrator rights or the background service; on Linux for other users\' processes.';
 
   @override
+  String get columnDiskHint =>
+      'What the process read from and wrote to the drives, per second.';
+
+  @override
+  String get columnDiskAllIoHint =>
+      'On Windows without administrator rights or the background service, this counts everything the process reads and writes – network, pipes and devices too – so it doesn\'t show who keeps the drive busy. Run GlassTask as administrator or turn on the background service to count only the drives.';
+
+  @override
+  String diskReadWrite(String read, String write) {
+    return 'Read $read · Write $write';
+  }
+
+  @override
   String get columnNetReceived => 'Received';
 
   @override

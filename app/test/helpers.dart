@@ -48,6 +48,7 @@ SystemSample sample({
   int swapUsed = 0,
   int swapTotal = 0,
   List<double> cores = const [10, 90],
+  bool processDiskAllIo = false,
 }) => SystemSample(
   timestampMs: t,
   cpuTotal: cpu,
@@ -63,6 +64,7 @@ SystemSample sample({
   networks: networks,
   gpus: gpus,
   sensors: sensors,
+  processDiskAllIo: processDiskAllIo,
 );
 
 GpuSample gpu(

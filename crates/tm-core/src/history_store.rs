@@ -2241,6 +2241,7 @@ mod tests {
                 }],
                 on_ac_power: Some(false),
             }),
+            process_disk_all_io: false,
         };
         let values: Vec<_> = Record::of(&snapshot)
             .device_values
@@ -2287,6 +2288,7 @@ mod tests {
             }]),
             gpus: None,
             sensors: None,
+            process_disk_all_io: false,
         };
         let values: Vec<_> = Record::of(&snapshot)
             .device_values
@@ -2685,6 +2687,7 @@ mod tests {
             networks: None,
             gpus: None,
             sensors: None,
+            process_disk_all_io: false,
         };
         let all_memory = (1..=80u64).sum::<u64>() * MB;
         let mut records: Vec<Record> = (0..40u64)

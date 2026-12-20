@@ -39,6 +39,10 @@ pub struct SystemSample {
     /// Temperatures, fans, CPU clock and battery; present on the same
     /// samples as the process list.
     pub sensors: Option<SensorsSample>,
+    /// The disk reads and writes per process count all I/O (network,
+    /// pipes and devices too), not only the disk: Windows without
+    /// administrator rights or the background service.
+    pub process_disk_all_io: bool,
 }
 
 /// Where a temperature is measured.
@@ -367,6 +371,7 @@ impl From<SystemSnapshot> for SystemSample {
                 .gpus
                 .map(|list| list.into_iter().map(Into::into).collect()),
             sensors: s.sensors.map(Into::into),
+            process_disk_all_io: s.process_disk_all_io,
         }
     }
 }

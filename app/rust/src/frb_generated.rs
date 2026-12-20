@@ -5035,6 +5035,7 @@ impl SseDecode for crate::api::monitor::SystemSample {
         let mut var_gpus = <Option<Vec<crate::api::monitor::GpuSample>>>::sse_decode(deserializer);
         let mut var_sensors =
             <Option<crate::api::monitor::SensorsSample>>::sse_decode(deserializer);
+        let mut var_processDiskAllIo = <bool>::sse_decode(deserializer);
         return crate::api::monitor::SystemSample {
             timestamp_ms: var_timestampMs,
             cpu_total: var_cpuTotal,
@@ -5050,6 +5051,7 @@ impl SseDecode for crate::api::monitor::SystemSample {
             networks: var_networks,
             gpus: var_gpus,
             sensors: var_sensors,
+            process_disk_all_io: var_processDiskAllIo,
         };
     }
 }
@@ -7456,6 +7458,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::monitor::SystemSample {
             self.networks.into_into_dart().into_dart(),
             self.gpus.into_into_dart().into_dart(),
             self.sensors.into_into_dart().into_dart(),
+            self.process_disk_all_io.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -9592,6 +9595,7 @@ impl SseEncode for crate::api::monitor::SystemSample {
         <Option<Vec<crate::api::monitor::NetworkSample>>>::sse_encode(self.networks, serializer);
         <Option<Vec<crate::api::monitor::GpuSample>>>::sse_encode(self.gpus, serializer);
         <Option<crate::api::monitor::SensorsSample>>::sse_encode(self.sensors, serializer);
+        <bool>::sse_encode(self.process_disk_all_io, serializer);
     }
 }
 

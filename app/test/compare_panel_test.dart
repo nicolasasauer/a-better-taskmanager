@@ -116,6 +116,11 @@ void main() {
     expect(controller.comparedApps.value, ['builder', 'editor']);
     expect(settings.comparedApps, ['builder', 'editor']);
 
+    // The disk as reading and writing apart, not added up.
+    expect(find.byKey(const Key('compare-chart-diskRead')), findsOneWidget);
+    expect(find.byKey(const Key('compare-chart-diskWrite')), findsOneWidget);
+    expect(find.byKey(const Key('compare-chart-disk')), findsNothing);
+
     // Taken out with its button.
     await tester.tap(find.byKey(const Key('compare-remove-editor')));
     await tester.pumpAndSettle();
@@ -207,6 +212,46 @@ void main() {
     await tester.tap(find.byKey(const Key('compare-close')));
     await tester.pumpAndSettle();
     expect(cpu, findsNothing);
+  });
+
+  testWidgets('disk read and write are charted apart, on one scale', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final settings = AppSettings.inMemory()
+      ..comparedApps = ['builder', 'editor'];
+    await tester.pumpWidget(shell(settings: settings));
+    for (var t = 0; t <= 60000; t += 1000) {
+      stream.add(
+        sample(
+          t: t,
+          processes: [
+            process(1, 'builder', write: 8 << 20),
+            process(2, 'editor', read: 1 << 20),
+          ],
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    await openProcesses(tester);
+    await tester.tap(find.byKey(const Key('compare-chart-diskRead')));
+    await tester.pumpAndSettle();
+    final read = tester.widget<LiveAreaChart>(
+      find.byKey(const Key('compare-large-diskRead')),
+    );
+    final write = tester.widget<LiveAreaChart>(
+      find.byKey(const Key('compare-large-diskWrite')),
+    );
+    expect(find.text('Disk read'), findsWidgets);
+    expect(find.text('Disk written'), findsWidgets);
+    // Builder only writes, editor only reads.
+    expect([for (final l in read.lines) l.points.last.value], [0, 1 << 20]);
+    expect([for (final l in write.lines) l.points.last.value], [8 << 20, 0]);
+    // Both end at the same value: the higher of the two.
+    expect(read.ceiling(1024.0 * 1024), write.ceiling(8.0 * 1024 * 1024));
+    expect(read.ceiling(1024.0 * 1024), greaterThanOrEqualTo(8 << 20));
   });
 
   testWidgets('the process menu adds and removes an app, also without '

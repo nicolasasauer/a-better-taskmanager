@@ -3489,6 +3489,14 @@
   "@compareNotRunning": {
     "description": "Process comparison: an app that had no process running at that moment"
   },
+  "compareDiskRead": "Disk read",
+  "@compareDiskRead": {
+    "description": "Process comparison: title of the chart of what each app read from the drives per second"
+  },
+  "compareDiskWrite": "Disk written",
+  "@compareDiskWrite": {
+    "description": "Process comparison: title of the chart of what each app wrote to the drives per second"
+  },
   "compareHeld": "Holding still",
   "compareDialogTitle": "Compare processes",
   "compareDialogEmpty": "Nothing to compare yet. Drag processes from the process list into “Compare” in the live panel, or choose “Compare over time” in a process's menu.",

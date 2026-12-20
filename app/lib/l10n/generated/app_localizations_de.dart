@@ -3778,6 +3778,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get compareNotRunning => 'läuft nicht';
 
   @override
+  String get compareDiskRead => 'Datenträger gelesen';
+
+  @override
+  String get compareDiskWrite => 'Datenträger geschrieben';
+
+  @override
   String get compareHeld => 'Angehalten';
 
   @override

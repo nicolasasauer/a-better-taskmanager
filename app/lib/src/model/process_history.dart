@@ -19,7 +19,19 @@ enum ProcessMetric {
 
   /// Network bytes sent per second.
   netSent,
+
+  /// Bytes read from the drives per second: the reading part of [disk].
+  /// Kept last, with [diskWrite], as neither is stacked per app.
+  diskRead,
+
+  /// Bytes written to the drives per second: the writing part of [disk].
+  diskWrite,
 }
+
+/// The metrics stacked per app ([ProcessHistory.appStack]): every one
+/// before [ProcessMetric.diskRead]. Disk read and write are only drawn as
+/// lines (the comparison), so they cost the stacks no memory.
+const stackedProcessMetrics = ProcessMetric.diskRead;
 
 /// A process and its value of one [ProcessMetric] at a point in time.
 @immutable
@@ -132,6 +144,8 @@ class _Frame {
     ProcessMetric.gpu => gpu[i],
     ProcessMetric.netReceived => netReceived[i].toDouble(),
     ProcessMetric.netSent => netSent[i].toDouble(),
+    ProcessMetric.diskRead => diskRead[i].toDouble(),
+    ProcessMetric.diskWrite => diskWrite[i].toDouble(),
   };
 
   int get totalDisk =>
@@ -149,7 +163,7 @@ class ProcessHistory {
   final Map<int, String> _names = {};
   final Map<int, int> _lastSeenMs = {};
   final Map<(String, ProcessMetric, bool), _AppSeries> _apps = {};
-  final _stacks = LiveAppStacks(metrics: ProcessMetric.values.length);
+  final _stacks = LiveAppStacks(metrics: stackedProcessMetrics.index);
 
   int get length => _frames.length;
   bool get isEmpty => _frames.isEmpty;
@@ -177,7 +191,7 @@ class ProcessHistory {
       timestampMs,
       [for (final p in processes) p.name],
       [
-        for (final m in ProcessMetric.values)
+        for (final m in ProcessMetric.values.take(stackedProcessMetrics.index))
           [for (var i = 0; i < processes.length; i++) frame.valueAt(m, i)],
       ],
     );
@@ -309,6 +323,8 @@ class ProcessHistory {
   /// [metric] per app (processes added up by program name) in the lists
   /// from [fromMs] to [toMs], the busiest apps on their own and the rest as
   /// "Other"; see [LiveAppStacks.stack] for [previous] and the caching.
+  /// Not for [ProcessMetric.diskRead] and [ProcessMetric.diskWrite], which
+  /// aren't stacked ([stackedProcessMetrics]).
   AppStack appStack(
     ProcessMetric metric,
     int fromMs,

@@ -5650,6 +5650,18 @@ abstract class AppLocalizations {
   /// **'not running'**
   String get compareNotRunning;
 
+  /// Process comparison: title of the chart of what each app read from the drives per second
+  ///
+  /// In en, this message translates to:
+  /// **'Disk read'**
+  String get compareDiskRead;
+
+  /// Process comparison: title of the chart of what each app wrote to the drives per second
+  ///
+  /// In en, this message translates to:
+  /// **'Disk written'**
+  String get compareDiskWrite;
+
   /// No description provided for @compareHeld.
   ///
   /// In en, this message translates to:

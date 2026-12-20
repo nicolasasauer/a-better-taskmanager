@@ -17,9 +17,12 @@ name: Release
 # Microsoft Store: with the variable MSSTORE_PRODUCT_ID (the app's Store ID,
 # 9…) and the secrets AZURE_AD_TENANT_ID, AZURE_AD_CLIENT_ID,
 # AZURE_AD_CLIENT_SECRET and SELLER_ID (an Entra ID app with the Manager role
-# in Partner Center), each release is submitted to the Store as well. They
-# may be repository values or live in the environment "microsoft-store"
-# (Settings → Environments), which the Windows and Store jobs use.
+# in Partner Center), each release is submitted to the Store as well (turn
+# the input store_submit off to skip that). They may be repository values or
+# live in the environment "microsoft-store" (Settings → Environments). The
+# Windows build only reads that environment's values (deployment: false, so
+# the run shows no "Deploying to microsoft-store" for it); only the Store
+# job, which uploads the package, counts as a deployment.
 
 on:
   workflow_dispatch:
@@ -91,7 +94,11 @@ jobs:
     name: Windows (zip, MSIX)
     needs: version
     # Sees the Store's ID there, so a package for the Store stays unsigned.
-    environment: microsoft-store
+    # Only reads the environment's values: this job uploads nothing, so it
+    # creates no deployment.
+    environment:
+      name: microsoft-store
+      deployment: false
     runs-on: windows-latest
     defaults:
       run:
@@ -345,7 +352,8 @@ jobs:
             --generate-notes
 
   store:
-    name: Microsoft Store
+    # Skipped when the input store_submit is off or for a dry run.
+    name: Submit to Microsoft Store (optional)
     needs: [version, publish]
     # An environment's variables can't be read in a job's condition: the
     # first step checks for the Store ID.

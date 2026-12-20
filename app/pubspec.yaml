@@ -141,3 +141,11 @@ msix_config:
   executable_file_name: glasstask.exe
   build_windows: false
   install_certificate: false
+  # "Start with Windows" in the settings switches this task on; it stays
+  # off until the user does (crates/tm-core/src/autostart.rs).
+  startup_task:
+    task_id: GlassTaskStartup
+    enabled: false
+    parameters: --autostart
+  # The startup task's parameters (uap10:Parameters) need Windows 10 2004.
+  os_min_version: 10.0.19041.0

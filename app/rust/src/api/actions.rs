@@ -124,3 +124,9 @@ pub fn set_process_affinity(pid: u32, start_time_s: i64, cpus: Vec<u32>) -> Acti
 pub fn open_in_browser(url: String) -> ActionOutcome {
     outcome(actions::open_in_browser(&url))
 }
+
+/// Opens Windows' list of apps that start at sign-in (Settings > Apps >
+/// Startup).
+pub fn open_startup_settings() -> ActionOutcome {
+    outcome(actions::open_startup_settings())
+}

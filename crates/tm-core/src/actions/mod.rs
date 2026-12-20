@@ -178,6 +178,17 @@ pub fn open_in_browser(url: &str) -> Result<(), ActionError> {
     platform::open_url(url)
 }
 
+/// Opens the system's own list of apps that start at sign-in (Windows:
+/// Settings > Apps > Startup), where a user switches an app back on that
+/// was switched off there.
+pub fn open_startup_settings() -> Result<(), ActionError> {
+    if cfg!(windows) {
+        platform::open_url("ms-settings:startupapps")
+    } else {
+        Err(ActionError::Unsupported)
+    }
+}
+
 fn new_system() -> Result<System, ActionError> {
     System::new().map_err(|e| ActionError::Other(e.to_string()))
 }

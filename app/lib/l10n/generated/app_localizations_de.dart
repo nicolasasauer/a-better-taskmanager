@@ -2454,6 +2454,27 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mcpToolServicesHint => 'Systemdienste mit Status und Startart';
 
   @override
+  String get mcpToolStorageOverview => 'Speicher-Übersicht';
+
+  @override
+  String get mcpToolStorageOverviewHint =>
+      'Wie voll jedes Laufwerk ist, wie sich das verändert hat und wann jedes Laufwerk oder jeder Ordner zuletzt analysiert wurde';
+
+  @override
+  String get mcpToolStorageFolders => 'Speicher: Ordner nach Größe';
+
+  @override
+  String get mcpToolStorageFoldersHint =>
+      'Der Ordnerbaum der letzten Analyse, Ebene für Ebene, mit den größten Dateien (Namen und Pfade deiner Ordner)';
+
+  @override
+  String get mcpToolStorageChanges => 'Speicher: Was gewachsen ist';
+
+  @override
+  String get mcpToolStorageChangesHint =>
+      'Welche Ordner zwischen Analysen gewachsen oder geschrumpft sind, und neu hinzugekommene größere Dateien';
+
+  @override
   String get searchShortcut => 'Prozesse suchen';
 
   @override
@@ -2977,7 +2998,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get diskFlowHint =>
-      'Welche Laufwerke welchen Programmen Daten liefern (links) und welche Programme auf welche Laufwerke schreiben (rechts), gerade jetzt. Zeig in den Datenträger-Diagrammen oben auf einen Zeitpunkt, um den Fluss von damals zu sehen. Die Breite eines Bands ist seine Datenrate. Klick auf ein Programm zeigt seine Details.';
+      'Welche Laufwerke welchen Programmen Daten liefern (links) und welche Programme auf welche Laufwerke schreiben (rechts), gerade jetzt. Zeig in den Datenträger-Diagrammen oben auf einen Zeitpunkt, um den Fluss von damals zu sehen. Die Breite eines Bands ist seine Datenrate. Klick auf ein Programm zeigt seine Details. Die Speicherverwaltung hat einen eigenen Kasten: Was sie bei knappem Arbeitsspeicher auslagert (in die Auslagerungsdatei bzw. den Swap) und wieder einliest. Während diese App ein Laufwerk analysiert, steht das dabei. Wo Windows der App nicht sagt, was die Analyse liest (ohne Administratorrechte oder Hintergrunddienst), werden die nicht zugeordneten Lesezugriffe dieses Laufwerks der Analyse zugerechnet und mit ≈ markiert.';
 
   @override
   String diskFlowTotals(String read, String write) {
@@ -3009,6 +3030,28 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get diskFlowEstimated =>
       'Mehrere Laufwerke sind aktiv. Das Betriebssystem sagt nicht, welches Laufwerk ein Programm nutzt, daher sind seine Bänder im Verhältnis des Datenverkehrs der Laufwerke aufgeteilt.';
+
+  @override
+  String diskFlowPaging(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Windows-Speicherverwaltung',
+      'other': 'Auslagerung (Swap)',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get diskFlowOwnScan => 'GlassTask-Speicheranalyse';
+
+  @override
+  String diskFlowEstimate(String traffic) {
+    return '≈ $traffic · geschätzt';
+  }
+
+  @override
+  String diskFlowScanning(String traffic) {
+    return 'Speicheranalyse · $traffic';
+  }
 
   @override
   String diskFlowReads1(String rate) {
@@ -3976,4 +4019,35 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get missingCpuTemperature => 'CPU-Temperatur';
+
+  @override
+  String get autostartTitle => 'Autostart';
+
+  @override
+  String autostartLabel(String os) {
+    String _temp0 = intl.Intl.selectLogic(os, {
+      'windows': 'Mit Windows starten',
+      'other': 'Bei der Anmeldung starten',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get autostartHint =>
+      'Öffnet sich bei der Anmeldung minimiert – Diagramme und Verlauf laufen dann schon, wenn du sie brauchst.';
+
+  @override
+  String get autostartBlockedHint =>
+      'In den Windows-Einstellungen ausgeschaltet. Nur dort lässt es sich wieder einschalten, unter Apps > Autostart.';
+
+  @override
+  String get autostartOpenSettings => 'Windows-Einstellungen öffnen';
+
+  @override
+  String get autostartPolicyHint => 'Von deinem Administrator festgelegt.';
+
+  @override
+  String autostartFailed(String message) {
+    return 'Ließ sich nicht ändern: $message';
+  }
 }

@@ -342,7 +342,18 @@ impl StorageHistory {
             .optional()
     }
 
-    fn folders(&self, id: i64) -> rusqlite::Result<Vec<(String, u64)>> {
+    /// Every folder (drive or folder) with at least one stored analysis.
+    pub fn roots(&self) -> rusqlite::Result<Vec<String>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT DISTINCT root FROM scans ORDER BY root")?;
+        let rows = stmt.query_map([], |r| r.get(0))?;
+        rows.collect()
+    }
+
+    /// The kept folders of the stored analysis `id` (see
+    /// [`MIN_FOLDER_BYTES`]) as (path, bytes), in no particular order.
+    pub fn folders(&self, id: i64) -> rusqlite::Result<Vec<(String, u64)>> {
         let mut stmt = self
             .conn
             .prepare("SELECT path, bytes FROM folders WHERE scan = ?1")?;
@@ -966,6 +977,19 @@ mod tests {
         let g = h.growth(&root, 1, 1, 1, 16 * MB).unwrap();
         assert_eq!(g.steps.len(), 1);
         assert_eq!(g.steps[0].by_group, vec![-100 * m, 0]);
+    }
+
+    #[test]
+    fn lists_each_analysed_folder_once() {
+        let mut h = StorageHistory::open_in_memory().unwrap();
+        assert!(h.roots().unwrap().is_empty());
+        let root = format!("{}data", sep());
+        let tree = |n: u64| scan(&root, vec![node(&root, None, n * MB, vec![])]);
+        h.save(&tree(100), 1000).unwrap();
+        h.save(&tree(120), 2000).unwrap();
+        assert_eq!(h.roots().unwrap(), vec![root.clone()]);
+        let newest = h.scans(&root).unwrap()[0].id;
+        assert_eq!(h.folders(newest).unwrap(), vec![(root, 120 * MB)]);
     }
 
     /// A row written while the clock was far ahead must not make every

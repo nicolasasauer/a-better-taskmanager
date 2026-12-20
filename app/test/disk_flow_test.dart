@@ -1,7 +1,12 @@
+import 'dart:io' show pid;
+
 import 'package:a_better_taskmanager/src/model/devices.dart';
 import 'package:a_better_taskmanager/src/model/disk_flow.dart';
+import 'package:a_better_taskmanager/src/model/memory_pressure.dart';
+import 'package:a_better_taskmanager/src/model/own_process.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/disk_flow_card.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -211,5 +216,121 @@ void main() {
     expect(find.text('The drives are idle.'), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text('The drives are idle.'), findsOne);
+  });
+
+  test('paging the counters miss gets a node, taken from the unattributed', () {
+    final flow = diskFlow(
+      drives: [drive('0 C:', read: 10 * mb, write: 200 * mb)],
+      processes: [process(1, 'cmd.exe', read: 2 * mb, write: 1 * mb)],
+      pagingRead: 3.0 * mb,
+      // More than is left: at most what no process accounts for.
+      pagingWrite: 365.0 * mb,
+    );
+    final paging = flow.processes.singleWhere(
+      (p) => p.kind == FlowNodeKind.paging,
+    );
+    expect(paging.readBytesPerSec, 3 * mb);
+    expect(paging.writeBytesPerSec, 199 * mb);
+    final rest = flow.processes.singleWhere(
+      (p) => p.kind == FlowNodeKind.unattributed,
+    );
+    expect(rest.readBytesPerSec, 5 * mb);
+    expect(rest.writeBytesPerSec, 0);
+    // Nothing is counted twice: the drives' totals still add up.
+    expect(flow.reads.fold(0.0, (s, l) => s + l.bytesPerSec), 10 * mb);
+    expect(flow.writes.fold(0.0, (s, l) => s + l.bytesPerSec), 200 * mb);
+  });
+
+  test("the app's own analysis takes the drive's unattributed reads", () {
+    final flow = diskFlow(
+      drives: [
+        drive('0 C:', read: 30 * mb),
+        drive('1 D:', read: 10 * mb),
+      ],
+      processes: [process(1, 'backup', read: 8 * mb)],
+      pagingRead: 100.0 * mb,
+      ownScan: (drive: '0 C:', measured: false),
+    );
+    final scan = flow.processes.singleWhere(
+      (p) => p.kind == FlowNodeKind.ownScan,
+    );
+    // C:'s share of the 32 MB/s no process accounts for.
+    expect(scan.readBytesPerSec, 24 * mb);
+    expect(scan.estimated, isTrue);
+    // Its band comes from C: only.
+    final i = flow.processes.indexOf(scan);
+    expect(
+      [
+        for (final l in flow.reads)
+          if (l.to == i) flow.readDrives[l.from].label,
+      ],
+      ['0 C:'],
+    );
+    // What is left goes to the memory manager.
+    expect(
+      flow.processes
+          .singleWhere((p) => p.kind == FlowNodeKind.paging)
+          .readBytesPerSec,
+      8 * mb,
+    );
+    expect(flow.reads.fold(0.0, (s, l) => s + l.bytesPerSec), 40 * mb);
+  });
+
+  test('measured, the analysis is marked on the app\'s own process', () {
+    final flow = diskFlow(
+      drives: [drive('0 C:', read: 30 * mb)],
+      processes: [process(pid, ownProgramName, read: 25 * mb)],
+      ownScan: (drive: '0 C:', measured: true),
+    );
+    expect(flow.processes.first.scanning, isTrue);
+    expect(flow.processes.first.readBytesPerSec, 25 * mb);
+    expect(
+      flow.processes.where((p) => p.kind == FlowNodeKind.ownScan),
+      isEmpty,
+    );
+  });
+
+  test('paging over a span is averaged, else the nearest reading', () {
+    const points = [
+      PagingPoint(1100, 2 * mb, 10 * mb),
+      PagingPoint(1200, 4 * mb, 20 * mb),
+      PagingPoint(3000, 1 * mb, 1 * mb),
+    ];
+    final over = pagingOver(points, 1000, 2000)!;
+    expect(over.read, 3 * mb);
+    expect(over.write, 15 * mb);
+    expect(pagingOver(points, 2000, 2900)!.write, 1 * mb);
+    expect(pagingOver(points, 6000, 9000), isNull);
+  });
+
+  testWidgets('the card names the memory manager and the estimate', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await tester.pumpWidget(
+      localizedApp(
+        Scaffold(
+          body: DiskFlowCard(
+            flow: diskFlow(
+              drives: [drive('0 C:', read: 30 * mb, write: 200 * mb)],
+              processes: const [],
+              pagingWrite: 190.0 * mb,
+              ownScan: (drive: '0 C:', measured: false),
+            ),
+          ),
+        ),
+      ),
+    );
+    final value = tester.getSemantics(find.byType(CustomPaint).last).value;
+    debugDefaultTargetPlatformOverride = null;
+    expect(value, contains('Windows memory manager: writes 190.0 MB/s'));
+    expect(
+      value,
+      contains("GlassTask storage analysis: ≈ reads 30.0 MB/s · estimated"),
+    );
+    expect(value, contains('Not attributed to a process: writes 10.0 MB/s'));
   });
 }

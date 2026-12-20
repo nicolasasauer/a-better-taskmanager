@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/app_settings.dart';
+import '../model/autostart.dart';
 import '../model/export.dart';
 import '../model/history.dart';
 import '../model/mcp.dart';
@@ -26,6 +29,7 @@ Future<HistoryRetention?> showSettingsDialog(
   McpSource? mcp,
   bool? updateCheck,
   ValueChanged<bool>? onUpdateCheck,
+  AutostartSource? autostart,
 }) => showDialog<HistoryRetention>(
   context: context,
   builder: (context) => SettingsDialog(
@@ -38,6 +42,7 @@ Future<HistoryRetention?> showSettingsDialog(
     mcp: mcp,
     updateCheck: updateCheck,
     onUpdateCheck: onUpdateCheck,
+    autostart: autostart,
   ),
 );
 
@@ -66,6 +71,7 @@ class SettingsDialog extends StatefulWidget {
     this.mcp,
     this.updateCheck,
     this.onUpdateCheck,
+    this.autostart,
   });
 
   final HistoryRetention current;
@@ -93,6 +99,10 @@ class SettingsDialog extends StatefulWidget {
   final bool? updateCheck;
   final ValueChanged<bool>? onUpdateCheck;
 
+  /// Whether the app starts at sign-in; the switch is shown when given and
+  /// the system supports it (Windows, Linux).
+  final AutostartSource? autostart;
+
   @override
   State<SettingsDialog> createState() => _SettingsDialogState();
 }
@@ -104,6 +114,17 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late McpSettingsInfo? _mcp = widget.mcp?.load();
   late bool? _updateCheck = widget.updateCheck;
 
+  /// `null` while it is being read.
+  AutostartStatus? _autostart;
+  bool _autostartBusy = false;
+  String? _autostartError;
+
+  /// Reads the state again when the app is back in front: the user may
+  /// have switched it in the system's settings meanwhile.
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onResume: _loadAutostart,
+  );
+
   /// Space used now; `null` while it is being measured.
   int? _size;
   bool _measuring = true;
@@ -112,6 +133,52 @@ class _SettingsDialogState extends State<SettingsDialog> {
   void initState() {
     super.initState();
     _measure();
+    if (widget.autostart != null) {
+      _lifecycle;
+      _loadAutostart();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.autostart != null) _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadAutostart() async {
+    final source = widget.autostart;
+    if (source == null || _autostartBusy) return;
+    try {
+      final status = await source.status();
+      if (mounted) setState(() => _autostart = status);
+    } catch (e) {
+      debugPrint('Autostart: $e');
+      if (mounted) setState(() => _autostart = AutostartStatus.unsupported);
+    }
+  }
+
+  Future<void> _setAutostart(bool enabled) async {
+    final source = widget.autostart!;
+    setState(() {
+      _autostartBusy = true;
+      _autostartError = null;
+      // The switch moves at once; it moves back if that fails.
+      _autostart = enabled ? AutostartStatus.enabled : AutostartStatus.disabled;
+    });
+    AutostartStatus? status;
+    String? error;
+    try {
+      status = await source.setEnabled(enabled);
+    } catch (e) {
+      error = e.toString();
+      status = await source.status().catchError((_) => _autostart!);
+    }
+    if (!mounted) return;
+    setState(() {
+      _autostartBusy = false;
+      _autostart = status;
+      _autostartError = error;
+    });
   }
 
   Future<void> _measure() async {
@@ -444,6 +511,65 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 ),
               ],
             ),
+            if ((widget.autostart, _autostart)
+                case (final source?, final status)
+                when status != AutostartStatus.unsupported) ...[
+              const SizedBox(height: Space.lg),
+              Text(l10n.autostartTitle, style: theme.textTheme.titleMedium),
+              SwitchListTile(
+                key: const Key('settings-autostart'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  l10n.autostartLabel(
+                    defaultTargetPlatform == TargetPlatform.windows
+                        ? 'windows'
+                        : 'other',
+                  ),
+                ),
+                subtitle: Text(
+                  switch ((status, _autostartError)) {
+                    (_, final error?) => l10n.autostartFailed(error),
+                    (AutostartStatus.disabledInSystemSettings, _) =>
+                      l10n.autostartBlockedHint,
+                    (
+                      AutostartStatus.enabledByPolicy ||
+                          AutostartStatus.disabledByPolicy,
+                      _,
+                    ) =>
+                      l10n.autostartPolicyHint,
+                    _ => l10n.autostartHint,
+                  },
+                  key: const Key('settings-autostart-hint'),
+                  style: _autostartError == null
+                      ? secondary
+                      : secondary?.copyWith(color: theme.colorScheme.error),
+                ),
+                value:
+                    status == AutostartStatus.enabled ||
+                    status == AutostartStatus.enabledByPolicy,
+                // Off while it is read or changed, and where only the
+                // system's settings or a policy can change it.
+                onChanged:
+                    _autostartBusy ||
+                        switch (status) {
+                          AutostartStatus.enabled ||
+                          AutostartStatus.disabled => false,
+                          _ => true,
+                        }
+                    ? null
+                    : _setAutostart,
+              ),
+              if (status == AutostartStatus.disabledInSystemSettings)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: const Key('settings-autostart-open'),
+                    onPressed: source.openSystemSettings,
+                    icon: const Icon(Icons.open_in_new),
+                    label: Text(l10n.autostartOpenSettings),
+                  ),
+                ),
+            ],
             if ((_updateCheck, widget.onUpdateCheck) case (
               final on?,
               final setCheck?,

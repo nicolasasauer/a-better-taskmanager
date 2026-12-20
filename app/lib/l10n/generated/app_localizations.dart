@@ -3749,6 +3749,42 @@ abstract class AppLocalizations {
   /// **'System services with their state and start mode'**
   String get mcpToolServicesHint;
 
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Storage overview'**
+  String get mcpToolStorageOverview;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'How full each drive is, how that changed, and when each drive or folder was last analysed'**
+  String get mcpToolStorageOverviewHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Storage: folders by size'**
+  String get mcpToolStorageFolders;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'The folder tree of the last analysis, level by level, with the largest files (names and paths of your folders)'**
+  String get mcpToolStorageFoldersHint;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Storage: what grew'**
+  String get mcpToolStorageChanges;
+
+  /// MCP command
+  ///
+  /// In en, this message translates to:
+  /// **'Which folders grew or shrank between analyses, and larger files added lately'**
+  String get mcpToolStorageChangesHint;
+
   /// Button in the header that jumps to the process search (Ctrl+F is shown beside it).
   ///
   /// In en, this message translates to:
@@ -4592,7 +4628,7 @@ abstract class AppLocalizations {
   /// Explains the disk flow card.
   ///
   /// In en, this message translates to:
-  /// **'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. Point at a moment in the disk charts above to see the flow then. The width of a band is its data rate. Click a program for its details.'**
+  /// **'Which drives deliver data to which programs (left) and which programs write to which drives (right), right now. Point at a moment in the disk charts above to see the flow then. The width of a band is its data rate. Click a program for its details. The memory manager has its own box: what it writes out of memory (to the page file or swap) and reads back in when memory runs short. While this app analyses a drive, it says so; where Windows doesn\'t tell the app what the analysis reads (without administrator rights or the background service), the drive\'s unattributed reads are put down to the analysis, marked ≈.'**
   String get diskFlowHint;
 
   /// Totals of all drives.
@@ -4642,6 +4678,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Several drives are busy. The operating system doesn\'t say which drive a program uses, so its bands are split in proportion to each drive\'s traffic.'**
   String get diskFlowEstimated;
+
+  /// Disk flow node: the memory manager moving memory to and from the drives (page file, swap), which no process is charged for.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Windows memory manager} other{Swap}}'**
+  String diskFlowPaging(String os);
+
+  /// Disk flow node: this app's own storage analysis, estimated because the per-process counters miss its reads.
+  ///
+  /// In en, this message translates to:
+  /// **'GlassTask storage analysis'**
+  String get diskFlowOwnScan;
+
+  /// What an estimated node reads, e.g. '≈ reads 12 MB/s · estimated'.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {traffic} · estimated'**
+  String diskFlowEstimate(String traffic);
+
+  /// This app's own process in the disk flow while its storage analysis runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage analysis · {traffic}'**
+  String diskFlowScanning(String traffic);
 
   /// What a program only reads or only writes.
   ///
@@ -5955,6 +6015,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'CPU temperature'**
   String get missingCpuTemperature;
+
+  /// Settings section: whether the app itself starts when the user signs in.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup'**
+  String get autostartTitle;
+
+  /// Switch in the settings that starts the app at sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'{os, select, windows{Start with Windows} other{Start when I sign in}}'**
+  String autostartLabel(String os);
+
+  /// No description provided for @autostartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens minimised when you sign in, so charts and history are already running when you need them.'**
+  String get autostartHint;
+
+  /// The user switched the app's startup task off in Windows Settings; apps can't switch it on again themselves.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched off in Windows\' settings. Only there can it be switched on again, under Apps > Startup.'**
+  String get autostartBlockedHint;
+
+  /// No description provided for @autostartOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Windows settings'**
+  String get autostartOpenSettings;
+
+  /// No description provided for @autostartPolicyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by your administrator.'**
+  String get autostartPolicyHint;
+
+  /// No description provided for @autostartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t be changed: {message}'**
+  String autostartFailed(String message);
 }
 
 class _AppLocalizationsDelegate

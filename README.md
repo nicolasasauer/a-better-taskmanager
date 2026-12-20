@@ -66,6 +66,7 @@ Windows and Linux, no admin rights needed:
   remembers earlier analyses and shows which folders grew since (caches marked).
 - A page that says what works on this computer and what the optional background service adds.
 - An optional MCP server, so an AI assistant can read what the computer is doing (see [below](#ai-assistants-mcp)).
+- Optionally starts with Windows (or at sign-in on Linux), minimised to the taskbar.
 - Light and dark theme (following Windows or chosen), English and German, layouts from phone to wide screen.
 
 ## Layout
@@ -121,10 +122,11 @@ which the app reads. The Windows zip and the Linux archive of each release inclu
 
 An AI assistant on the same computer – Claude Desktop, Claude Code or any other
 [MCP](https://modelcontextprotocol.io) client – can ask the task manager what is going on: "Why was my PC slow ten
-minutes ago?", "What is using the network?", "Which program keeps this file open?". The optional server `tm-mcp`
+minutes ago?", "What is using the network?", "Which program keeps this file open?", "What fills my drive?". The optional server `tm-mcp`
 ships next to the app in the Windows zip, the Linux archive and the macOS app; the Windows app package (MSIX) has it
 as the command `tm-mcp`. It needs no administrator rights and **only reads** – system overview, processes and their details, connections, the history with its events, file
-users, startup programs and services – and changes nothing.
+users, startup programs, services and the storage analyses (how full each drive is, the folder tree of the last
+analysis level by level, and what grew between analyses) – and changes nothing.
 
 It is **off until you allow it**: in the app, *Settings → AI assistants (MCP)* sets what assistants may do – *Off*,
 *Read* or later *Read & write* (changing commands, each confirmed in the app) –, turns single commands off, and has

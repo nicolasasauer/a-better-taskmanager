@@ -4,7 +4,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../model/system_log.dart';
+import '../model/own_scans.dart';
 import '../model/app_settings.dart';
+import '../model/autostart.dart';
 import '../model/mcp.dart';
 import '../model/capabilities.dart';
 import '../model/connections.dart';
@@ -64,6 +66,7 @@ class HomeShell extends StatefulWidget {
     this.themeMode,
     this.onThemeModeChanged,
     this.mcpSource,
+    this.autostartSource,
     this.systemLogSource,
     this.packageInfo = PackageInfo.fromPlatform,
     this.updateChecker,
@@ -97,6 +100,10 @@ class HomeShell extends StatefulWidget {
 
   /// The MCP server's settings, where the app can host one (desktop).
   final McpSource? mcpSource;
+
+  /// Starting the app at sign-in, where the system allows it (Windows,
+  /// Linux).
+  final AutostartSource? autostartSource;
 
   /// Looks for new releases, where the app doesn't update itself; `null`
   /// shows neither a notice nor the setting.
@@ -149,7 +156,13 @@ class _HomeShellState extends State<HomeShell> {
     );
     compared.addListener(_storeCompared);
     widget.controller.processes.addListener(_readIcons);
+    widget.controller.processes.addListener(_noteDailyScan);
   }
+
+  /// Notes the daily analysis once per process list, so the disk charts
+  /// can tell its load from other programs'.
+  void _noteDailyScan() =>
+      ownScans.noteDaily(widget.storageSource.dailyScanRunning());
 
   /// Reads the icons of the running apps, a few per process list and the
   /// biggest first, so that the charts can draw each app in the colour of
@@ -256,6 +269,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     widget.controller.comparedApps.removeListener(_storeCompared);
     widget.controller.processes.removeListener(_readIcons);
+    widget.controller.processes.removeListener(_noteDailyScan);
     _searchFocus.dispose();
     _rootFocus.dispose();
     _connectionSearchFocus.dispose();
@@ -290,6 +304,7 @@ class _HomeShellState extends State<HomeShell> {
         _ => null,
       },
       onUpdateCheck: (on) => _settings.updateCheck = on,
+      autostart: widget.autostartSource,
     );
     if (chosen == null) return;
     _settings.historyRetention = chosen;

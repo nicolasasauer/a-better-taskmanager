@@ -1175,6 +1175,7 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "trash",
+ "windows",
  "windows-sys 0.59.0",
 ]
 

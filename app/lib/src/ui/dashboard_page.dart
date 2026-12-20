@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
+
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +20,7 @@ import '../model/memory_pressure.dart';
 import '../model/monitor_controller.dart';
 import '../model/network_traffic.dart';
 import '../model/own_process.dart';
+import '../model/own_scans.dart';
 import '../model/process_history.dart';
 import '../model/sensors.dart';
 import '../model/status_summary.dart';
@@ -1006,11 +1010,48 @@ class DashboardPageState extends State<DashboardPage> {
     final pastDrives = past == null
         ? null
         : drivesOver(controller.drive, past.fromMs, past.toMs);
+    final shown = past != null && pastDrives != null ? past : null;
+    final shownDrives = pastDrives ?? drives;
+    // Live: the span of the newest process list.
+    final toMs = shown?.toMs ?? controller.latest?.timestampMs ?? 0;
+    final fromMs = shown?.fromMs ?? toMs - 1000;
+    // What the per-process counters leave out of the drives' traffic: on
+    // Windows without the disk events, all paging I/O and the reads of the
+    // storage analysis (through the file cache); on Linux, writes to swap.
+    final allIo = controller.processDiskAllIo.value;
+    final windows = defaultTargetPlatform == TargetPlatform.windows;
+    final paging = pagingOver(controller.paging, fromMs, toMs);
+    final pagingRead = windows && allIo ? paging?.read ?? 0.0 : 0.0;
+    final pagingWrite =
+        (windows && allIo) || defaultTargetPlatform == TargetPlatform.linux
+        ? paging?.write ?? 0.0
+        : 0.0;
+    final scanRoot = shown == null
+        ? ownScans.running
+        : ownScans.rootDuring(fromMs, toMs);
+    final OwnScan? ownScan = scanRoot == null
+        ? null
+        : (
+            drive: driveOfPath(scanRoot, [for (final d in shownDrives) d.name]),
+            measured: !(windows && allIo),
+          );
     return DiskFlowCard(
-      flow: past != null && pastDrives != null
-          ? diskFlowOf(drives: pastDrives, processes: past.processes)
-          : diskFlow(drives: drives, processes: processes),
-      time: past != null && pastDrives != null ? time(past.toMs) : null,
+      flow: shown != null
+          ? diskFlowOf(
+              drives: shownDrives,
+              processes: shown.processes,
+              pagingRead: pagingRead,
+              pagingWrite: pagingWrite,
+              ownScan: ownScan,
+            )
+          : diskFlow(
+              drives: drives,
+              processes: processes,
+              pagingRead: pagingRead,
+              pagingWrite: pagingWrite,
+              ownScan: ownScan,
+            ),
+      time: shown != null ? time(shown.toMs) : null,
       onOpenProcess: onOpenProcess,
     );
   }

@@ -159,6 +159,18 @@ void main() {
     // The tooltip names both apps with their values.
     expect(find.text('builder'), findsWidgets);
     expect(find.textContaining('Holding still'), findsOneWidget);
+    // The same moment is marked in every other chart at once.
+    final memory = tester.widget<LiveAreaChart>(
+      find.byKey(const Key('compare-large-memory')),
+    );
+    expect(memory.pointedMs!.value, isNotNull);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('compare-large-memory')),
+        matching: find.byKey(const Key('chart-pointed')),
+      ),
+      findsOneWidget,
+    );
     for (var t = 61000; t <= 64000; t += 1000) {
       stream.add(sample(t: t, processes: [process(1, 'builder', cpu: 60)]));
     }

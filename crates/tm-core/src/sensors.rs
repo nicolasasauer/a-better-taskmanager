@@ -912,14 +912,17 @@ mod imp {
     /// answers it) report it to any user, with a handle that asks for no
     /// read or write access.
     mod drives {
-        use super::super::{parse_storage_temperatures, TemperatureReading};
+        use super::super::{
+            parse_nvme_health_temperatures, parse_storage_temperatures, StorageTemperatures,
+            TemperatureReading,
+        };
         use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
         use windows_sys::Win32::Storage::FileSystem::{
             CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
         };
         use windows_sys::Win32::System::Ioctl::{
-            PropertyStandardQuery, StorageDeviceProperty, StorageDeviceTemperatureProperty,
-            IOCTL_STORAGE_QUERY_PROPERTY, STORAGE_PROPERTY_ID, STORAGE_PROPERTY_QUERY,
+            PropertyStandardQuery, StorageDeviceProperty, StorageDeviceProtocolSpecificProperty,
+            StorageDeviceTemperatureProperty, IOCTL_STORAGE_QUERY_PROPERTY, STORAGE_PROPERTY_ID,
         };
         use windows_sys::Win32::System::IO::DeviceIoControl;
 
@@ -959,10 +962,7 @@ mod imp {
                 self.until_scan -= 1;
                 let mut out = Vec::new();
                 for d in &self.open {
-                    let Some(buf) = query(d.handle, StorageDeviceTemperatureProperty) else {
-                        continue;
-                    };
-                    let Some(t) = parse_storage_temperatures(&buf) else {
+                    let Some(t) = temperatures(d.handle) else {
                         continue;
                     };
                     let several = t.sensors.len() > 1;
@@ -992,7 +992,7 @@ mod imp {
                 }
             }
 
-            /// Opens every drive that answers the temperature property.
+            /// Opens every drive that reports a temperature.
             fn scan(&mut self) {
                 self.close_all();
                 for number in 0..MAX_DRIVES {
@@ -1016,15 +1016,13 @@ mod imp {
                     if handle == INVALID_HANDLE_VALUE {
                         continue;
                     }
-                    let answers = query(handle, StorageDeviceTemperatureProperty)
-                        .and_then(|b| parse_storage_temperatures(&b))
-                        .is_some();
-                    if !answers {
+                    if temperatures(handle).is_none() {
                         // SAFETY: opened above, closed once.
                         unsafe { CloseHandle(handle) };
                         continue;
                     }
-                    let model = query(handle, StorageDeviceProperty).and_then(|b| model_of(&b));
+                    let model =
+                        query(handle, StorageDeviceProperty, &[]).and_then(|b| model_of(&b));
                     self.open.push(Drive {
                         handle,
                         number,
@@ -1036,12 +1034,45 @@ mod imp {
 
         /// The drive's answer to a standard property query, `None` where it
         /// has none.
-        fn query(handle: HANDLE, property: STORAGE_PROPERTY_ID) -> Option<Vec<u8>> {
-            let q = STORAGE_PROPERTY_QUERY {
-                PropertyId: property,
-                QueryType: PropertyStandardQuery,
-                AdditionalParameters: [0],
-            };
+        /// The drive's temperatures: the temperature property where the
+        /// driver answers it, else the NVMe health log (some NVMe drivers
+        /// refuse the property with an I/O error but hand out the log).
+        fn temperatures(handle: HANDLE) -> Option<StorageTemperatures> {
+            query(handle, StorageDeviceTemperatureProperty, &[])
+                .and_then(|b| parse_storage_temperatures(&b))
+                .or_else(|| {
+                    query(
+                        handle,
+                        StorageDeviceProtocolSpecificProperty,
+                        &NVME_HEALTH_LOG,
+                    )
+                    .and_then(|b| parse_nvme_health_temperatures(&b))
+                })
+        }
+
+        /// `STORAGE_PROTOCOL_SPECIFIC_DATA` asking for the NVMe health log
+        /// (log page 2, 512 bytes), followed by room for the answer:
+        /// `ProtocolType` NVMe (3), `DataType` log page (2), request value 2,
+        /// `ProtocolDataOffset` 40, `ProtocolDataLength` 512.
+        const NVME_HEALTH_LOG: [u8; 40 + 512] = {
+            let mut b = [0u8; 40 + 512];
+            b[0] = 3;
+            b[4] = 2;
+            b[8] = 2;
+            b[16] = 40;
+            b[21] = 2; // 512 = 0x200
+            b
+        };
+
+        /// The drive's answer to a standard property query with `extra`
+        /// as its additional parameters, `None` where it has none.
+        fn query(handle: HANDLE, property: STORAGE_PROPERTY_ID, extra: &[u8]) -> Option<Vec<u8>> {
+            // STORAGE_PROPERTY_QUERY: PropertyId, QueryType, then the
+            // additional parameters (at least the one byte of the struct).
+            let mut input = vec![0u8; 8 + extra.len().max(4)];
+            input[0..4].copy_from_slice(&property.to_le_bytes());
+            input[4..8].copy_from_slice(&PropertyStandardQuery.to_le_bytes());
+            input[8..8 + extra.len()].copy_from_slice(extra);
             let mut buf = vec![0u8; 1024];
             let mut returned = 0u32;
             // SAFETY: the buffers are valid for their sizes during the call.
@@ -1049,8 +1080,8 @@ mod imp {
                 DeviceIoControl(
                     handle,
                     IOCTL_STORAGE_QUERY_PROPERTY,
-                    (&q as *const STORAGE_PROPERTY_QUERY).cast(),
-                    std::mem::size_of::<STORAGE_PROPERTY_QUERY>() as u32,
+                    input.as_ptr().cast(),
+                    input.len() as u32,
                     buf.as_mut_ptr().cast(),
                     buf.len() as u32,
                     &mut returned,
@@ -1134,6 +1165,38 @@ pub(crate) fn parse_storage_temperatures(buf: &[u8]) -> Option<StorageTemperatur
         sensors,
         warning_celsius: i16_at(10).and_then(plausible),
         critical_celsius: i16_at(8).and_then(plausible),
+    })
+}
+
+/// Reads the NVMe health log (SMART / Health Information, log page 2) out
+/// of a `STORAGE_PROTOCOL_DATA_DESCRIPTOR`: `Version`, `Size` (u32 each),
+/// then `STORAGE_PROTOCOL_SPECIFIC_DATA`, whose `ProtocolDataOffset` (at
+/// +16) and `ProtocolDataLength` (+20) locate the log, relative to that
+/// struct. In the log, bytes 1–2 hold the composite temperature and bytes
+/// 200–215 up to eight more sensors, all in kelvin (0: no sensor).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn parse_nvme_health_temperatures(buf: &[u8]) -> Option<StorageTemperatures> {
+    const SPECIFIC: usize = 8;
+    let u32_at = |o: usize| Some(u32::from_le_bytes(buf.get(o..o + 4)?.try_into().ok()?));
+    let offset = u32_at(SPECIFIC + 16)? as usize;
+    let length = u32_at(SPECIFIC + 20)? as usize;
+    let log = buf.get(SPECIFIC + offset..SPECIFIC + offset + length.min(512))?;
+    let kelvin_at = |o: usize| Some(u16::from_le_bytes(log.get(o..o + 2)?.try_into().ok()?));
+    let celsius = |k: u16| Some(f32::from(k) - 273.15).filter(|c| (1.0..=150.0).contains(c));
+    let mut sensors = Vec::new();
+    if let Some(c) = kelvin_at(1).and_then(celsius) {
+        sensors.push((0, c.round()));
+    }
+    for i in 0..8u16 {
+        if let Some(c) = kelvin_at(200 + 2 * usize::from(i)).and_then(celsius) {
+            sensors.push((i + 1, c.round()));
+        }
+    }
+    (!sensors.is_empty()).then_some(StorageTemperatures {
+        sensors,
+        // The limits are in the controller's identify data, not in the log.
+        warning_celsius: None,
+        critical_celsius: None,
     })
 }
 
@@ -1277,6 +1340,61 @@ mod tests {
     }
 
     #[test]
+    fn nvme_health_log_gives_the_temperatures() {
+        // Descriptor header, the protocol-specific data (offset 40, length
+        // 512), then the log: composite 310 K, sensor 1 at 318 K.
+        let mut b = vec![0u8; 8 + 40 + 512];
+        b[8..12].copy_from_slice(&3u32.to_le_bytes());
+        b[8 + 16..8 + 20].copy_from_slice(&40u32.to_le_bytes());
+        b[8 + 20..8 + 24].copy_from_slice(&512u32.to_le_bytes());
+        let log = 8 + 40;
+        b[log + 1..log + 3].copy_from_slice(&310u16.to_le_bytes());
+        b[log + 200..log + 202].copy_from_slice(&318u16.to_le_bytes());
+        let t = parse_nvme_health_temperatures(&b).unwrap();
+        assert_eq!(t.sensors, vec![(0, 37.0), (1, 45.0)]);
+        assert_eq!((t.warning_celsius, t.critical_celsius), (None, None));
+        // Nothing reported, or cut short.
+        b[log + 1..log + 3].copy_from_slice(&0u16.to_le_bytes());
+        b[log + 200..log + 202].copy_from_slice(&0u16.to_le_bytes());
+        assert_eq!(parse_nvme_health_temperatures(&b), None);
+        assert_eq!(parse_nvme_health_temperatures(&b[..30]), None);
+    }
+
+    #[test]
+    fn graphics_card_limits_in_whole_degrees_are_read_as_such() {
+        use crate::gpu::{gpu_sensors_of, RawGpuPerf};
+        // As one driver reports it: 37.0 °C, limit 110 (whole degrees).
+        let card = gpu_sensors_of(
+            "AMD Radeon RX 7600",
+            RawGpuPerf {
+                deci_celsius: 370,
+                max_limit: 110,
+                max_fan_rpm: 3500,
+                ..RawGpuPerf::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(card.celsius, Some(37.0));
+        assert_eq!(card.critical_celsius, Some(110.0));
+        // Tenths where the value can only be that; nonsense dropped.
+        let tenths = |v| {
+            gpu_sensors_of(
+                "x",
+                RawGpuPerf {
+                    deci_celsius: 370,
+                    max_limit: v,
+                    ..RawGpuPerf::default()
+                },
+            )
+            .unwrap()
+            .critical_celsius
+        };
+        assert_eq!(tenths(1050), Some(105.0));
+        assert_eq!(tenths(11), None);
+        assert_eq!(tenths(35), None); // below the reading
+    }
+
+    #[test]
     fn graphics_cards_give_a_temperature_and_a_fan() {
         use crate::gpu::{gpu_sensors_of, RawGpuPerf};
         let card = gpu_sensors_of(
@@ -1285,8 +1403,9 @@ mod tests {
                 deci_celsius: 523,
                 fan_rpm: 0,
                 max_fan_rpm: 3300,
-                max_deci_celsius: 1100,
-                warning_deci_celsius: 0,
+                // Whole degrees, as drivers send it.
+                max_limit: 110,
+                warning_limit: 0,
             },
         )
         .unwrap();

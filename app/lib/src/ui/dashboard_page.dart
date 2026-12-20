@@ -101,9 +101,14 @@ class DashboardPage extends StatefulWidget {
     this.onOpenProcess,
     this.summarizeStatus,
     this.systemLog,
+    this.hasBattery,
   });
 
   final MonitorController controller;
+
+  /// Whether the computer has a battery (`null`: unknown); a desktop's
+  /// sensors card then doesn't list the battery as missing.
+  final bool? hasBattery;
 
   /// The system log, shown beside or below the charts; `null` for none.
   final SystemLogSource? systemLog;
@@ -2829,6 +2834,10 @@ class DashboardPageState extends State<DashboardPage> {
               rows: fanTooltip,
               history: stored ? storedMaxOf(window?.fans ?? const []) : null,
               autoScale: true,
+              // At least 1,000 RPM: a fan that stands still (most graphics
+              // cards stop theirs at idle) would otherwise get an axis of
+              // 0–1 RPM with "1 RPM" twice.
+              ceiling: fanCeiling,
               valueLabel: rpm,
             ),
           ),
@@ -2884,6 +2893,7 @@ class DashboardPageState extends State<DashboardPage> {
               : sensors,
           color: colors.sensors,
           onOpenCapabilities: widget.onOpenCapabilities,
+          hasBattery: widget.hasBattery,
         ),
     ];
 

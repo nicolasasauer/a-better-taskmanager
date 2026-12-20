@@ -6,6 +6,7 @@ import 'package:a_better_taskmanager/l10n/generated/app_localizations_en.dart';
 import 'package:a_better_taskmanager/src/model/app_settings.dart';
 import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/sensors.dart';
+import 'package:a_better_taskmanager/src/model/storage.dart';
 import 'package:a_better_taskmanager/src/model/stored_history.dart';
 import 'package:a_better_taskmanager/src/rust/api/history.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
@@ -142,6 +143,7 @@ void main() {
       Locale locale = const Locale('en'),
       Size size = const Size(1200, 1600),
       AppSettings? settings,
+      bool? hasBattery,
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -154,6 +156,7 @@ void main() {
             sampleInterval: const Duration(milliseconds: 100),
             onSampleIntervalChanged: (_) {},
             processActions: FakeActions(),
+            storageSource: _Battery(hasBattery),
           ),
           locale: locale,
         ),
@@ -273,6 +276,27 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
     });
 
+    testWidgets('a desktop without a battery doesn\'t miss one', (
+      tester,
+    ) async {
+      final settings = AppSettings.inMemory()
+        ..overviewSection = OverviewSection.sensors;
+      await pump(
+        tester,
+        laptopSensors(fans: false, battery: false),
+        settings: settings,
+        hasBattery: false,
+      );
+      expect(
+        find.textContaining(
+          'Not reported by this computer: fans.',
+          skipOffstage: false,
+        ),
+        findsOne,
+      );
+      expect(find.textContaining('battery', skipOffstage: false), findsNothing);
+    });
+
     testWidgets('a machine without sensors has no tile', (tester) async {
       await pump(
         tester,
@@ -315,4 +339,15 @@ void main() {
       expect(find.textContaining('heiß', skipOffstage: false), findsWidgets);
     });
   });
+}
+
+/// The real storage source, but with a battery as the test says (`null`:
+/// can't tell), so the tests don't depend on the machine running them.
+class _Battery extends RustStorageSource {
+  const _Battery(this.battery);
+
+  final bool? battery;
+
+  @override
+  bool? hasBattery() => battery;
 }

@@ -133,11 +133,18 @@ String? batteryPowerLabel(
 }
 
 /// The categories [s] doesn't report, in words, for "not available" hints.
-List<String> missingSensors(AppLocalizations l10n, SensorsSample? s) => [
+/// The battery only where the computer may have one: a desktop without a
+/// battery ([hasBattery] false) reports none, and that's no gap.
+List<String> missingSensors(
+  AppLocalizations l10n,
+  SensorsSample? s, {
+  bool? hasBattery,
+}) => [
   if (s == null || s.temperatures.isEmpty) l10n.missingTemperatures,
   if (s == null || s.fans.isEmpty) l10n.missingFans,
   if (s == null || s.cpuClock == null) l10n.missingClock,
-  if (s == null || s.batteries.isEmpty) l10n.missingBattery,
+  if (hasBattery != false && (s == null || s.batteries.isEmpty))
+    l10n.missingBattery,
 ];
 
 /// Every sensor with its current value, grouped by what it measures; and
@@ -148,7 +155,12 @@ class SensorsCard extends StatelessWidget {
     required this.sensors,
     required this.color,
     this.onOpenCapabilities,
+    this.hasBattery,
   });
+
+  /// Whether the computer has a battery; `false` leaves it out of what is
+  /// "not reported", `null` (unknown) keeps it.
+  final bool? hasBattery;
 
   /// `null` before the first reading.
   final SensorsSample? sensors;
@@ -167,7 +179,7 @@ class SensorsCard extends StatelessWidget {
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     final s = sensors;
-    final missing = missingSensors(l10n, s);
+    final missing = missingSensors(l10n, s, hasBattery: hasBattery);
     final sections = <Widget>[];
 
     void section(String title, List<Widget> children) {
@@ -256,7 +268,7 @@ class SensorsCard extends StatelessWidget {
           children: [
             Text(l10n.sensorsCardTitle, style: text.titleSmall),
             ...sections,
-            if (missing.length == 4) ...[
+            if (missing.length == (hasBattery == false ? 3 : 4)) ...[
               const SizedBox(height: Space.sm),
               Row(
                 children: [

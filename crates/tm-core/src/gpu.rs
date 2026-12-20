@@ -279,8 +279,11 @@ pub(crate) struct RawGpuPerf {
     pub fan_rpm: u32,
     /// 0 where the card has no fan the driver reports.
     pub max_fan_rpm: u32,
-    pub max_deci_celsius: u32,
-    pub warning_deci_celsius: u32,
+    /// The limits from the capabilities. Drivers report these in whole
+    /// degrees (a card gave 110 next to a reading of 370 for 37.0 °C),
+    /// though the documentation says tenths; see [`limit_celsius`].
+    pub max_limit: u32,
+    pub warning_limit: u32,
 }
 
 /// One graphics card's sensors, ready for the sensors snapshot.
@@ -307,14 +310,25 @@ pub(crate) fn gpu_sensors_of(name: &str, raw: RawGpuPerf) -> Option<GpuSensors> 
             .filter(|c| (1.0..=150.0).contains(c))
     };
     let celsius = deg(raw.deci_celsius);
+    let limit = |v: u32| limit_celsius(v).filter(|l| celsius.is_none_or(|c| *l > c));
     let fan_rpm = (raw.max_fan_rpm > 0 || raw.fan_rpm > 0).then_some(raw.fan_rpm);
     (celsius.is_some() || fan_rpm.is_some()).then(|| GpuSensors {
         name: name.to_owned(),
         celsius,
-        high_celsius: deg(raw.warning_deci_celsius),
-        critical_celsius: deg(raw.max_deci_celsius),
+        high_celsius: limit(raw.warning_limit),
+        critical_celsius: limit(raw.max_limit),
         fan_rpm,
     })
+}
+
+/// A temperature limit from the adapter capabilities in °C: whole degrees
+/// as drivers send them, tenths where the value can only be that (above
+/// 200). 0 means "not reported". A limit at or below the current reading
+/// is dropped by the caller: it would mark a cool card as hot.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn limit_celsius(v: u32) -> Option<f32> {
+    let c = if v > 200 { v as f32 / 10.0 } else { v as f32 };
+    (v > 0 && (30.0..=150.0).contains(&c)).then_some(c)
 }
 
 #[cfg(windows)]
@@ -777,8 +791,8 @@ mod imp {
                     deci_celsius: perf.Temperature,
                     fan_rpm: perf.FanRPM,
                     max_fan_rpm: caps.map_or(0, |c| c.MaxFanRPM),
-                    max_deci_celsius: caps.map_or(0, |c| c.TemperatureMax),
-                    warning_deci_celsius: caps.map_or(0, |c| c.TemperatureWarning),
+                    max_limit: caps.map_or(0, |c| c.TemperatureMax),
+                    warning_limit: caps.map_or(0, |c| c.TemperatureWarning),
                 },
             );
             if let Some(r) = reading {

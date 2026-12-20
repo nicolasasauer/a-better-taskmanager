@@ -989,15 +989,16 @@ fn wire__crate__api__agent__install_agent_impl(
     )
 }
 fn wire__crate__api__storage__last_analysis_ms_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "last_analysis_ms",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
             let message = unsafe {
@@ -1011,10 +1012,12 @@ fn wire__crate__api__storage__last_analysis_ms_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_root = <String>::sse_decode(&mut deserializer);
             deserializer.end();
-            transform_result_sse::<_, ()>((move || {
-                let output_ok = Ok::<_, ()>(crate::api::storage::last_analysis_ms(api_root))?;
-                std::result::Result::Ok(output_ok)
-            })())
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::storage::last_analysis_ms(api_root))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -1115,15 +1118,16 @@ fn wire__crate__api__startup__list_startup_items_impl(
     )
 }
 fn wire__crate__api__storage__list_volumes_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "list_volumes",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
             let message = unsafe {
@@ -1136,10 +1140,12 @@ fn wire__crate__api__storage__list_volumes_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             deserializer.end();
-            transform_result_sse::<_, ()>((move || {
-                let output_ok = Ok::<_, ()>(crate::api::storage::list_volumes())?;
-                std::result::Result::Ok(output_ok)
-            })())
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::storage::list_volumes())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -5178,11 +5184,13 @@ fn pde_ffi_dispatcher_primary_impl(
         24 => wire__crate__api__history__history_size_bytes_impl(port, ptr, rust_vec_len, data_len),
         25 => wire__crate__api__app__init_app_impl(port, ptr, rust_vec_len, data_len),
         26 => wire__crate__api__agent__install_agent_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__storage__last_analysis_ms_impl(port, ptr, rust_vec_len, data_len),
         28 => {
             wire__crate__api__connections__list_connections_impl(port, ptr, rust_vec_len, data_len)
         }
         29 => wire__crate__api__services__list_services_impl(port, ptr, rust_vec_len, data_len),
         30 => wire__crate__api__startup__list_startup_items_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__storage__list_volumes_impl(port, ptr, rust_vec_len, data_len),
         34 => wire__crate__api__history__open_history_impl(port, ptr, rust_vec_len, data_len),
         35 => wire__crate__api__actions__open_in_browser_impl(port, ptr, rust_vec_len, data_len),
         36 => {
@@ -5265,8 +5273,6 @@ fn pde_ffi_dispatcher_sync_impl(
         6 => wire__crate__api__storage__daily_scan_running_impl(ptr, rust_vec_len, data_len),
         12 => wire__crate__api__history__estimate_history_bytes_impl(ptr, rust_vec_len, data_len),
         17 => wire__crate__api__storage__has_battery_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__storage__last_analysis_ms_impl(ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__storage__list_volumes_impl(ptr, rust_vec_len, data_len),
         32 => wire__crate__api__mcp__mcp_settings_impl(ptr, rust_vec_len, data_len),
         33 => wire__crate__api__monitor__min_sample_interval_ms_impl(ptr, rust_vec_len, data_len),
         49 => wire__crate__api__monitor__sample_interval_ms_impl(ptr, rust_vec_len, data_len),

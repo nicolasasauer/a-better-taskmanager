@@ -205,7 +205,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<AgentActionResult> crateApiAgentInstallAgent();
 
-  PlatformInt64? crateApiStorageLastAnalysisMs({required String root});
+  Future<PlatformInt64?> crateApiStorageLastAnalysisMs({required String root});
 
   Future<List<ConnectionInfo>> crateApiConnectionsListConnections();
 
@@ -213,7 +213,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<List<StartupEntry>> crateApiStartupListStartupItems();
 
-  List<VolumeInfo> crateApiStorageListVolumes();
+  Future<List<VolumeInfo>> crateApiStorageListVolumes();
 
   McpSettingsInfo crateApiMcpMcpSettings();
 
@@ -1201,13 +1201,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "install_agent", argNames: []);
 
   @override
-  PlatformInt64? crateApiStorageLastAnalysisMs({required String root}) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+  Future<PlatformInt64?> crateApiStorageLastAnalysisMs({required String root}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(root, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 27,
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_i_64,
@@ -1305,12 +1310,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "list_startup_items", argNames: []);
 
   @override
-  List<VolumeInfo> crateApiStorageListVolumes() {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+  Future<List<VolumeInfo>> crateApiStorageListVolumes() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 31,
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_volume_info,

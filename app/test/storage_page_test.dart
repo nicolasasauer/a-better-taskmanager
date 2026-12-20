@@ -70,9 +70,13 @@ class FakeStorage implements StorageSource {
   int generation = 1;
   StreamController<ScanUpdate>? running;
 
+  /// While set, reading the drives waits for it, like a sleeping disk.
+  Completer<void>? volumesGate;
+
   @override
-  List<VolumeInfo> volumes() {
+  Future<List<VolumeInfo>> volumes() async {
     volumeReads++;
+    await volumesGate?.future;
     return [
       VolumeInfo(
         mountPoint: '/',
@@ -191,7 +195,7 @@ class FakeStorage implements StorageSource {
   String? dailyScanRunning() => dailyRunning;
 
   @override
-  int? lastAnalysis(String root) => analysed[root];
+  Future<int?> lastAnalysis(String root) async => analysed[root];
 
   bool? battery;
 
@@ -1128,6 +1132,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('That is a file, not a folder.'), findsOneWidget);
     await tester.tap(find.byKey(const Key('storage-new')));
+    await tester.pumpAndSettle();
+    expect(find.text('Analyse'), findsNWidgets(2));
+  });
+
+  testWidgets('going back from a result does not wait for slow drives', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Analyse').first);
+    await tester.pump();
+    await finish(tester);
+    // A sleeping disk: reading the drives takes a while.
+    final gate = source.volumesGate = Completer<void>();
+    final reads = source.volumeReads;
+    await tester.tap(find.byKey(const Key('storage-new')));
+    await tester.pump();
+    expect(source.volumeReads, reads + 1);
+    // The chooser is there at once, with the drives known before.
+    expect(find.byKey(const Key('storage-choose-folder')), findsOneWidget);
+    expect(find.text('Analyse'), findsNWidgets(2));
+    gate.complete();
     await tester.pumpAndSettle();
     expect(find.text('Analyse'), findsNWidgets(2));
   });

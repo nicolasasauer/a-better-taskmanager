@@ -38,7 +38,9 @@ export '../rust/api/storage.dart'
 /// Storage analysis. An interface so the UI can be tested without walking
 /// real folders.
 abstract interface class StorageSource {
-  List<VolumeInfo> volumes();
+  /// The drives worth analysing. A future: a sleeping disk or a network
+  /// drive can take seconds to answer.
+  Future<List<VolumeInfo>> volumes();
 
   /// Analyses [path]; ends with a done or error update.
   Stream<ScanUpdate> scan(String path);
@@ -101,8 +103,9 @@ abstract interface class StorageSource {
   /// The drive the daily analysis reads right now, if any.
   String? dailyScanRunning();
 
-  /// When [root] was last analysed completely, by hand or daily.
-  int? lastAnalysis(String root);
+  /// When [root] was last analysed completely, by hand or daily. A future:
+  /// it waits while an analysis or comparison holds the stored history.
+  Future<int?> lastAnalysis(String root);
 
   /// Whether the computer has a battery of its own; `null`: can't tell.
   bool? hasBattery();
@@ -113,7 +116,7 @@ class RustStorageSource implements StorageSource {
   const RustStorageSource();
 
   @override
-  List<VolumeInfo> volumes() => rust.listVolumes();
+  Future<List<VolumeInfo>> volumes() => rust.listVolumes();
 
   @override
   Stream<ScanUpdate> scan(String path) => rust.startStorageScan(path: path);
@@ -192,7 +195,7 @@ class RustStorageSource implements StorageSource {
   String? dailyScanRunning() => rust.dailyScanRunning();
 
   @override
-  int? lastAnalysis(String root) => rust.lastAnalysisMs(root: root);
+  Future<int?> lastAnalysis(String root) => rust.lastAnalysisMs(root: root);
 
   @override
   bool? hasBattery() => rust.hasBattery();

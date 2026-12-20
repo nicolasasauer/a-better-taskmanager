@@ -563,11 +563,11 @@ abstract class AppLocalizations {
   /// **'{value}/s'**
   String perSecond(String value);
 
-  /// No description provided for @sortingPausedTooltip.
+  /// No description provided for @processesLiveStatus.
   ///
   /// In en, this message translates to:
-  /// **'The order is kept while the pointer is over the list, so rows don\'t jump. Values keep updating.'**
-  String get sortingPausedTooltip;
+  /// **'Live – while the mouse is on the list, the order stays put so rows don\'t jump'**
+  String get processesLiveStatus;
 
   /// No description provided for @viewList.
   ///
@@ -1706,7 +1706,7 @@ abstract class AppLocalizations {
   /// No description provided for @navFileLocks.
   ///
   /// In en, this message translates to:
-  /// **'File locks'**
+  /// **'Locked files'**
   String get navFileLocks;
 
   /// No description provided for @fileLocksTitle.
@@ -1994,7 +1994,7 @@ abstract class AppLocalizations {
   /// No description provided for @navFileLocksShort.
   ///
   /// In en, this message translates to:
-  /// **'Locks'**
+  /// **'Locked?'**
   String get navFileLocksShort;
 
   /// No description provided for @startupTabPrograms.
@@ -4232,8 +4232,14 @@ abstract class AppLocalizations {
   /// No description provided for @storageAutoScanHint.
   ///
   /// In en, this message translates to:
-  /// **'Only while the computer is idle and plugged in, at the lowest priority. Each analysis is kept, so you see which folders grew and when.'**
+  /// **'Only while the computer is idle and not running on battery, at the lowest priority. Each analysis is kept, so you see which folders grew and when.'**
   String get storageAutoScanHint;
+
+  /// No description provided for @storageAutoScanHintNoBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Only while the computer is idle, at the lowest priority. Each analysis is kept, so you see which folders grew and when.'**
+  String get storageAutoScanHintNoBattery;
 
   /// No description provided for @storageGrowthSince.
   ///
@@ -5743,7 +5749,7 @@ abstract class AppLocalizations {
   /// Status line above the process list while its order is frozen
   ///
   /// In en, this message translates to:
-  /// **'Order held at {time} while the mouse is on the list or its menu – the values keep updating'**
+  /// **'Order held since {time} while the mouse is on the list or its menu – the values still update'**
   String sortingHeldAt(String time);
 
   /// Label on the dashboard tiles while they show a moment instead of now

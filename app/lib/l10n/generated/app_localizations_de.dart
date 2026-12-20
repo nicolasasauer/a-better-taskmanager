@@ -330,8 +330,8 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get sortingPausedTooltip =>
-      'Solange der Mauszeiger über der Liste ist, bleibt die Reihenfolge stehen, damit Zeilen nicht springen. Die Werte aktualisieren sich weiter.';
+  String get processesLiveStatus =>
+      'Live – solange die Maus auf der Liste ist, bleibt die Reihenfolge stehen, damit Zeilen nicht springen';
 
   @override
   String get viewList => 'Liste';
@@ -1114,7 +1114,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chartRangeTooltip => 'Zeitraum';
 
   @override
-  String get navFileLocks => 'Dateisperren';
+  String get navFileLocks => 'Gesperrte Dateien';
 
   @override
   String get fileLocksTitle => 'Wer verwendet diese Datei?';
@@ -1308,7 +1308,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get navConnectionsShort => 'Netzwerk';
 
   @override
-  String get navFileLocksShort => 'Sperren';
+  String get navFileLocksShort => 'Gesperrt?';
 
   @override
   String get startupTabPrograms => 'Programme';
@@ -2740,7 +2740,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get storageAutoScanHint =>
-      'Nur wenn der Computer nichts zu tun hat und am Netz hängt, mit niedrigster Priorität. Jede Analyse wird aufgehoben – so siehst du, welche Ordner wann gewachsen sind.';
+      'Nur wenn der Computer nichts zu tun hat und nicht im Akkubetrieb läuft, mit niedrigster Priorität. Jede Analyse wird aufgehoben – so siehst du, welche Ordner wann gewachsen sind.';
+
+  @override
+  String get storageAutoScanHintNoBattery =>
+      'Nur wenn der Computer nichts zu tun hat, mit niedrigster Priorität. Jede Analyse wird aufgehoben – so siehst du, welche Ordner wann gewachsen sind.';
 
   @override
   String storageGrowthSince(String from, String to, String change) {
@@ -3839,7 +3843,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String sortingHeldAt(String time) {
-    return 'Reihenfolge angehalten bei $time, solange die Maus auf der Liste oder ihrem Menü ist – die Werte laufen weiter';
+    return 'Reihenfolge angehalten seit $time, solange die Maus auf der Liste oder ihrem Menü ist – die Werte aktualisieren sich weiter';
   }
 
   @override

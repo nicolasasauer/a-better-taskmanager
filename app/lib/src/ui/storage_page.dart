@@ -93,6 +93,9 @@ class _StoragePageState extends State<StoragePage> {
 
   SpaceRange _range = SpaceRange.week;
 
+  /// Whether the computer has a battery (`null`: can't tell); asked once.
+  late final bool? _hasBattery = widget.source.hasBattery();
+
   /// The folder the shown result is of, and its stored analyses (newest
   /// first) to switch between; which of them is shown.
   String? _resultRoot;
@@ -446,7 +449,10 @@ class _StoragePageState extends State<StoragePage> {
           ),
           const SizedBox(height: Space.iconGap),
           Text(
-            l10n.storageAutoScanHint,
+            // A desktop is never on battery: no need to say so.
+            _hasBattery == false
+                ? l10n.storageAutoScanHintNoBattery
+                : l10n.storageAutoScanHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

@@ -1,26 +1,32 @@
-// PROTOTYPE: renders the CPU chart "By app" in the variants up for choice,
-// with the total read ten times a second and the processes once a second.
+// Renders the CPU chart with the total read ten times a second and the
+// processes once a second, "By app" on and off, for review: in English and
+// German, light and dark.
 //
-//   cd app && flutter test tool/cpu_apps_variants_test.dart --update-goldens
+//   cd app && flutter test tool/cpu_by_app_screenshots_test.dart --update-goldens
+//
+// The pictures land in app/build/design-review/<tag>/cpu-by-app/ (tag as in
+// design_review_test.dart). Needs the Rust core (`cargo build -p tm_bridge`).
 
-import 'package:a_better_taskmanager/src/ui/dashboard_page.dart';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'demo.dart';
 
+final _tag = Platform.environment['DESIGN_REVIEW_TAG'] ?? 'current';
+
 void main() {
-  for (final style in CpuAppsStyle.values) {
-    for (final (lang, brightness) in [
-      ('en', Brightness.light),
-      ('de', Brightness.dark),
-    ]) {
+  for (final (lang, brightness) in [
+    ('en', Brightness.light),
+    ('de', Brightness.dark),
+  ]) {
+    for (final byApp in [true, false]) {
       final theme = brightness == Brightness.dark ? 'dark' : 'light';
-      final name = '${style.name}-$lang-$theme';
+      final name = '${byApp ? 'by-app' : 'total'}-$lang-$theme';
       testWidgets(name, (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-        debugCpuAppsStyle = style;
         try {
           final stream = await pumpDemo(
             tester,
@@ -32,17 +38,17 @@ void main() {
             chartRange: const Duration(minutes: 1),
             ticksPerSecond: 10,
             fastSeconds: 75,
+            configure: (settings) => settings.cpuByApp = byApp,
           );
-          final r = tester.getRect(find.byKey(const Key('chart-cpu')));
-          debugPrint('RECT $name ${r.left} ${r.top} ${r.right} ${r.bottom}');
           await expectLater(
             find.byType(MaterialApp),
-            matchesGoldenFile('../build/cpu-apps/$name.png'),
+            matchesGoldenFile(
+              '../build/design-review/$_tag/cpu-by-app/$name.png',
+            ),
           );
           await stream.close();
         } finally {
           debugDefaultTargetPlatformOverride = null;
-          debugCpuAppsStyle = CpuAppsStyle.today;
         }
       });
     }

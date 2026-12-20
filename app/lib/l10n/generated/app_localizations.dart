@@ -4811,28 +4811,16 @@ abstract class AppLocalizations {
   /// **'Switch between the total and one chart per logical processor'**
   String get perCoreSwitchHint;
 
-  /// No description provided for @cpuAppsEstimatedHint.
+  /// No description provided for @cpuAppsAveragedHint.
   ///
   /// In en, this message translates to:
-  /// **'The total is read more often than the processes (reading every process costs much more). In between, each app keeps its share of the last list, scaled to the total: the total is exact, the split between the apps an estimate.'**
-  String get cpuAppsEstimatedHint;
-
-  /// No description provided for @cpuTotalEvery.
-  ///
-  /// In en, this message translates to:
-  /// **'Total every {ms} ms'**
-  String cpuTotalEvery(String ms);
-
-  /// No description provided for @cpuAppsEvery.
-  ///
-  /// In en, this message translates to:
-  /// **'Apps every {ms} ms'**
-  String cpuAppsEvery(String ms);
+  /// **'By app, the chart shows averages over each process list (about once a second), so the apps always add up to the line. Switch \"By app\" off for the total as read on every tick.'**
+  String get cpuAppsAveragedHint;
 
   /// No description provided for @cpuByAppHint.
   ///
   /// In en, this message translates to:
-  /// **'Stack each app\'s share under the total line; off: the total line alone'**
+  /// **'Stack each app\'s share under the total line, both per process list; off: the total line alone, read on every tick'**
   String get cpuByAppHint;
 
   /// No description provided for @perCoreLiveOnly.

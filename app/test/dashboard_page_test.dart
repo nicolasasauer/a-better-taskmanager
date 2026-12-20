@@ -1049,6 +1049,61 @@ void main() {
     expect(controller.markedApps.value, ['compiler', otherAppsKey]);
   });
 
+  testWidgets('by app, the CPU line runs at the pace of the process lists '
+      'and the apps add up to it; off, it is the total of every tick', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    // The total ten times a second, jumping between 20 and 80 %; the
+    // processes once a second.
+    for (var t = 0; t <= 20000; t += 100) {
+      final list = t % 1000 == 0;
+      stream.add(
+        sample(
+          t: t,
+          cpu: (t ~/ 100).isEven ? 20 : 80,
+          processes: list
+              ? [process(1, 'compiler', cpu: 30), process(2, 'editor', cpu: 10)]
+              : null,
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    LiveAreaChart cpu() => tester.widget<LiveAreaChart>(
+      find.descendant(
+        of: find.byKey(const Key('chart-cpu')),
+        matching: find.byType(LiveAreaChart),
+      ),
+    );
+    final chart = cpu();
+    // One point per list, each the average of the readings since the list
+    // before (half at 20, half at 80).
+    expect(chart.points.length, lessThanOrEqualTo(21));
+    for (final p in chart.points.skip(1)) {
+      expect(p.timestampMs % 1000, 0);
+      expect(p.value, closeTo(50, 1e-9));
+    }
+    // The top of the stack is the line at every moment: nothing jitters
+    // or reaches past it.
+    final stack = chart.stack!;
+    for (var i = 1; i < stack.timestampsMs.length; i++) {
+      expect(stack.tops.last[i], closeTo(50, 1e-9));
+    }
+    // The compiler as listed; what no process explains fills up to it.
+    expect(stack.tops.first.last, closeTo(30, 1e-9));
+
+    // With the apps put away, the line is the total as read.
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('chart-cpu')),
+        matching: find.text('By app'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(cpu().stack, isNull);
+    expect(cpu().points.length, greaterThan(100));
+  });
+
   testWidgets('a stacked chart keeps its apps in place as time goes on', (
     tester,
   ) async {

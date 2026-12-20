@@ -415,8 +415,12 @@ class Demo {
     // Bursts: most readings near the mean, some far above or below.
     final weights = [
       for (var i = 0; i < ticks; i++)
-        math.max(0.05, 1 + (random.nextDouble() - 0.5) * 0.6 +
-            (random.nextDouble() < 0.12 ? random.nextDouble() * 1.1 : 0)),
+        math.max(
+          0.05,
+          1 +
+              (random.nextDouble() - 0.5) * 0.6 +
+              (random.nextDouble() < 0.12 ? random.nextDouble() * 1.1 : 0),
+        ),
     ];
     final mean = weights.reduce((a, b) => a + b) / ticks;
     final stepMs = 1000 ~/ ticks;

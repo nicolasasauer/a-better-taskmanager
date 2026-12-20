@@ -53,12 +53,6 @@ const sampleIntervalOptions = [
 ];
 
 /// The interval we recommend (and use by default).
-/// PROTOTYPE: how the CPU chart shows its apps (for the review pictures).
-enum CpuAppsStyle { today, sameWindow, faintTotal, noTotal }
-
-@visibleForTesting
-CpuAppsStyle debugCpuAppsStyle = CpuAppsStyle.today;
-
 const recommendedSampleInterval = Duration(milliseconds: 100);
 
 /// Time spans the charts can show from memory, live.
@@ -418,8 +412,12 @@ class DashboardPageState extends State<DashboardPage> {
   final _chartStacks =
       <
         ProcessMetric,
-        (AppStack, String?, bool, double, ChartStack, List<String>, int?)
+        (AppStack, String?, bool, double, ChartStack, List<String>, int?, bool)
       >{};
+
+  /// The total averaged over the window of each process list, for the
+  /// apps it was made for (see `stackOf`'s `perList`).
+  (AppStack, List<ChartPoint>)? _cpuPerList;
 
   /// The moment pointed at in a disk chart: the disk flow shows it.
   int? _flowHoverMs;
@@ -1182,6 +1180,7 @@ class DashboardPageState extends State<DashboardPage> {
       double scale = 1,
       List<ChartPoint>? total,
       bool scaleApps = true,
+      void Function(List<ChartPoint> perList)? perList,
     }) {
       final previous = _stackTop[metric] ?? const <String>[];
       final apps = stored
@@ -1194,30 +1193,61 @@ class DashboardPageState extends State<DashboardPage> {
             );
       if (apps.keys.isEmpty) return null;
       _stackTop[metric] = apps.keys;
+      if (perList != null && total != null) {
+        // The total averaged over the window each list covers (from the
+        // list before it to its own time), so the line and the apps run at
+        // the same pace: their sum is the line at every moment, and a
+        // reading of the total between two lists can't make the areas
+        // jitter. Worked out once per set of lists.
+        final cached = _cpuPerList;
+        final List<ChartPoint> averaged;
+        if (cached != null && identical(cached.$1, apps)) {
+          averaged = cached.$2;
+        } else {
+          final ts = apps.timestampsMs;
+          averaged = [
+            for (var i = 0; i < ts.length; i++)
+              if (_averageOver(
+                    total,
+                    i == 0 ? ts[0] - 1000 : ts[i - 1],
+                    ts[i],
+                    1,
+                  )
+                  case final v?)
+                ChartPoint(ts[i], v),
+          ];
+          _cpuPerList = (apps, averaged);
+        }
+        if (averaged.length < 2) return null;
+        perList(averaged);
+      }
+      final shown = perList == null ? total : _cpuPerList?.$2;
       final cached = _chartStacks[metric];
       if (cached != null &&
           identical(cached.$1, apps) &&
           cached.$2 == highlightedApp &&
           identical(cached.$6, markedApps) &&
-          cached.$7 == total?.lastOrNull?.timestampMs &&
+          cached.$7 == shown?.lastOrNull?.timestampMs &&
+          cached.$8 == (perList != null) &&
           cached.$3 == dark &&
           cached.$4 == scale) {
         return cached.$5;
       }
       final stack = ChartStack.of(
-        total == null
+        shown == null
             ? apps
-            // Scaled to the total read on every tick, so the stack ends
-            // at the line instead of being cut through by its spikes.
+            // Scaled to the line's total (as read on every tick, or
+            // averaged per list), so the stack ends at the line instead of
+            // being cut through by its spikes.
             : switch (apps.withUnattributed(
-                (fromMs, toMs) => _averageOver(total, fromMs, toMs, scale),
+                (fromMs, toMs) => _averageOver(shown, fromMs, toMs, scale),
               )) {
                 // Memory is read at the moment of each list: its rest stays
                 // as it is, between two lists the areas hold.
                 final rest when !scaleApps => rest,
                 final rest => rest.scaledTo(
-                  Int64List.fromList([for (final p in total) p.timestampMs]),
-                  [for (final p in total) p.value / scale],
+                  Int64List.fromList([for (final p in shown) p.timestampMs]),
+                  [for (final p in shown) p.value / scale],
                 ),
               },
         colorOf: (name) => ProcessColors.forName(name, dark: dark),
@@ -1235,7 +1265,8 @@ class DashboardPageState extends State<DashboardPage> {
         scale,
         stack,
         markedApps,
-        total?.lastOrNull?.timestampMs,
+        shown?.lastOrNull?.timestampMs,
+        perList != null,
       );
       return stack;
     }
@@ -1339,9 +1370,7 @@ class DashboardPageState extends State<DashboardPage> {
       ChartStack? mirrorStack,
       List<ChartPoint>? stackTotal,
       Widget? Function(int ms, _PinnedRows? pinned, bool hint)? detail,
-      List<ChartPoint> faint = const [],
-      bool lineHidden = false,
-      bool noNewest = false,
+      ChartPoint? Function()? newest,
     }) {
       history = tailed(history, points);
       final format = valueLabel ?? (v) => formatPercent(v, locale);
@@ -1443,10 +1472,8 @@ class DashboardPageState extends State<DashboardPage> {
           OverviewChart.gpu => (l10n.gpu, colors.gpu),
           _ => null,
         },
-        newest: noNewest ? null : newestOf(which),
+        newest: newest ?? newestOf(which),
         newestTick: controller,
-        faintPoints: faint,
-        lineHidden: lineHidden,
         lines: lines,
         focus: focus,
         stack: stack,
@@ -2164,37 +2191,17 @@ class DashboardPageState extends State<DashboardPage> {
     // The apps behind CPU, memory, disk and GPU, stacked (section 2.6 of
     // the concept). Memory is drawn in percent of the RAM.
     final memoryTotal = latest.memoryTotalBytes;
-    final cpuFast = window?.cpu.average ?? controller.cpu;
-    final cpuWindowed =
-        debugCpuAppsStyle != CpuAppsStyle.today &&
-        !stored &&
-        _settings.cpuByApp &&
-        !_settings.cpuPerCore;
-    var cpuStack = stackOf(ProcessMetric.cpu, total: cpuWindowed ? null : cpuFast);
-    var cpuLine = cpuFast;
-    var cpuFaint = const <ChartPoint>[];
-    var cpuLineHidden = false;
-    if (cpuWindowed) {
-      final apps = _chartStacks[ProcessMetric.cpu]?.$1;
-      if (apps != null && apps.timestampsMs.isNotEmpty) {
-        // The total averaged over the window each process list covers.
-        final ts = apps.timestampsMs;
-        final windowed = <ChartPoint>[];
-        for (var i = 0; i < ts.length; i++) {
-          final from = i == 0 ? ts[i] - 1000 : ts[i - 1];
-          final v = _averageOver(cpuFast, from, ts[i], 1);
-          if (v != null) windowed.add(ChartPoint(ts[i], v));
-        }
-        if (windowed.length >= 2) {
-          cpuStack = stackOf(ProcessMetric.cpu, total: windowed);
-          cpuLine = windowed;
-          if (debugCpuAppsStyle == CpuAppsStyle.faintTotal) {
-            cpuFaint = cpuFast;
-          }
-          cpuLineHidden = debugCpuAppsStyle == CpuAppsStyle.noTotal;
-        }
-      }
-    }
+    // Live with the apps shown, the line is averaged over the windows of
+    // the process lists, like the apps below it; with the apps put away,
+    // it is the total as read on every tick.
+    var cpuLine = controller.cpu;
+    final cpuStack = stackOf(
+      ProcessMetric.cpu,
+      total: window?.cpu.average ?? controller.cpu,
+      perList: stored || !_settings.cpuByApp || _settings.cpuPerCore
+          ? null
+          : (averaged) => cpuLine = averaged,
+    );
     final memoryStack = memoryTotal <= 0
         ? null
         : stackOf(
@@ -2256,6 +2263,7 @@ class DashboardPageState extends State<DashboardPage> {
         stack,
         markedApps,
         null,
+        false,
       );
       return stack;
     }
@@ -2352,8 +2360,8 @@ class DashboardPageState extends State<DashboardPage> {
     final perCore = _settings.cpuPerCore;
     final cpuByApp = _settings.cpuByApp;
     // Where the total is read more often than the process lists, the
-    // apps' shares between two lists are estimated: the chart says so.
-    String? cpuAppsEstimated() {
+    // chart with the apps runs at the lists' pace: it says so.
+    String? cpuAppsAveraged() {
       final samples = controller.samples;
       if (stored || !cpuByApp || samples.length < 2) return null;
       final sampleMs =
@@ -2363,14 +2371,7 @@ class DashboardPageState extends State<DashboardPage> {
       );
       final listMs = span == null ? 1000 : span.toMs - span.fromMs;
       if (sampleMs <= 0 || listMs <= sampleMs * 3 / 2) return null;
-      // The intervals as measured, on lines of their own below the
-      // explanation, so its line breaks never depend on them; padded with
-      // figure spaces (tooltips use digits of one width), so the numbers
-      // stay in place whether a reading took 95 or 105 ms.
-      String fixed(int ms) => '$ms'.padLeft(4, '\u2007');
-      return '${l10n.cpuAppsEstimatedHint}\n\n'
-          '${l10n.cpuTotalEvery(fixed(sampleMs))}\n'
-          '${l10n.cpuAppsEvery(fixed(listMs))}';
+      return l10n.cpuAppsAveragedHint;
     }
 
     // The charts in the order they're shown; paging last, as the memory
@@ -2383,9 +2384,9 @@ class DashboardPageState extends State<DashboardPage> {
         OverviewChart.cpu,
         chartCard(
           OverviewChart.cpu,
-          value: reading(controller.cpu, window?.cpu, percent),
+          value: reading(cpuLine, window?.cpu, percent),
           title: l10n.cpuUsageTitle,
-          tooltip: perCore && !stored ? null : cpuAppsEstimated(),
+          tooltip: perCore && !stored ? null : cpuAppsAveraged(),
           color: colors.cpu,
           fit: perCore && !stored,
           byApp: !(perCore && !stored),
@@ -2418,9 +2419,9 @@ class DashboardPageState extends State<DashboardPage> {
                   history: window?.cpu ?? (stored ? StoredSeries.empty : null),
                   stack: cpuByApp ? cpuStack : null,
                   stackTotal: cpuLine,
-                  faint: cpuFaint,
-                  lineHidden: cpuLineHidden,
-                  noNewest: !identical(cpuLine, cpuFast),
+                  newest: identical(cpuLine, controller.cpu)
+                      ? null
+                      : () => cpuLine.last,
                 ),
         ),
       ),

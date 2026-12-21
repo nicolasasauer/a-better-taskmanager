@@ -122,3 +122,71 @@ Warmth warmthOf(TemperatureSample t) {
   if (t.celsius >= warm) return Warmth.warm;
   return Warmth.normal;
 }
+
+/// The temperatures and fans of each graphics card in [gpus], by the
+/// card's id; sensors no card claims are left out.
+///
+/// Windows names a card's sensors after the card (`gpu@<name>`, a second
+/// card of the same name `gpu@<name> #2`); Linux after the device its chip
+/// sits on (`amdgpu@0000:03:00.0`, the card's id) – or, with one chip of
+/// a kind, not at all, which only tells where there is one card.
+({
+  Map<String, List<TemperatureSample>> temperatures,
+  Map<String, List<FanSample>> fans,
+})
+gpuSensorsByCard(List<GpuSample> gpus, SensorsSample? sensors) {
+  final temperatures = <String, List<TemperatureSample>>{};
+  final fans = <String, List<FanSample>>{};
+  if (sensors == null || gpus.isEmpty) {
+    return (temperatures: temperatures, fans: fans);
+  }
+  // The chip a fan belongs to: its id is `chip:number`.
+  String fanChip(FanSample f) {
+    final i = f.id.lastIndexOf(':');
+    return i < 0 ? f.id : f.id.substring(0, i);
+  }
+
+  final chips = {
+    for (final t in sensors.temperatures)
+      if (t.place == SensorPlace.gpu) t.chip,
+    ...sensors.fans.map(fanChip),
+  };
+  final cardOf = <String, String>{};
+  final names = <String>[];
+  for (final g in gpus) {
+    final same = names.where((n) => n == g.name).length;
+    names.add(g.name);
+    final byName = same == 0 ? 'gpu@${g.name}' : 'gpu@${g.name} #${same + 1}';
+    for (final chip in chips) {
+      if (chip == byName || (g.id.isNotEmpty && chip.endsWith('@${g.id}'))) {
+        cardOf[chip] = g.id;
+      }
+    }
+  }
+  // One card and one graphics chip nobody else claims: they are the same.
+  final unclaimed = {
+    for (final t in sensors.temperatures)
+      if (t.place == SensorPlace.gpu && !cardOf.containsKey(t.chip)) t.chip,
+  };
+  if (gpus.length == 1 && cardOf.isEmpty && unclaimed.length == 1) {
+    cardOf[unclaimed.single] = gpus.single.id;
+  }
+  for (final t in sensors.temperatures) {
+    final card = t.place == SensorPlace.gpu ? cardOf[t.chip] : null;
+    if (card != null) (temperatures[card] ??= []).add(t);
+  }
+  for (final f in sensors.fans) {
+    final card = cardOf[fanChip(f)];
+    if (card != null) (fans[card] ??= []).add(f);
+  }
+  return (temperatures: temperatures, fans: fans);
+}
+
+/// The CPU's own temperatures in [sensors], one list per chip.
+Map<String, List<TemperatureSample>> cpuTemperatures(SensorsSample? sensors) {
+  final chips = <String, List<TemperatureSample>>{};
+  for (final t in sensors?.temperatures ?? const <TemperatureSample>[]) {
+    if (t.place == SensorPlace.cpu) (chips[t.chip] ??= []).add(t);
+  }
+  return chips;
+}

@@ -2964,21 +2964,29 @@ class DashboardPageState extends State<DashboardPage> {
         ),
     ];
 
+    // The moment looked at while paused (as long as it is in memory), else
+    // now.
+    final shownSensors = paused
+        ? controller.sensorsAt(endMs)?.sensors ?? sensors
+        : sensors;
     // The devices with their resource.
     final devices = <Widget>[
+      if (_section == OverviewSection.cpu &&
+          CpuSensorsCard.hasAny(shownSensors))
+        CpuSensorsCard(
+          sensors: shownSensors,
+          onOpenCapabilities: widget.onOpenCapabilities,
+        ),
       if (drives case final drives?
           when drives.isNotEmpty && _section == OverviewSection.disk)
         _DrivesCard(drives: drives, color: colors.disk),
       if (gpus case final gpus?
           when gpus.isNotEmpty && _section == OverviewSection.gpu)
-        _GpusCard(gpus: gpus, color: colors.gpu),
+        // With the sensors of the same moment as its usage: now.
+        _GpusCard(gpus: gpus, color: colors.gpu, sensors: sensors),
       if (_section == OverviewSection.sensors)
         SensorsCard(
-          // The moment looked at while paused (as long as it is in
-          // memory), else now.
-          sensors: paused
-              ? controller.sensorsAt(endMs)?.sensors ?? sensors
-              : sensors,
+          sensors: shownSensors,
           color: colors.sensors,
           onOpenCapabilities: widget.onOpenCapabilities,
           hasBattery: widget.hasBattery,
@@ -6287,10 +6295,13 @@ String gpuEngineLabel(AppLocalizations l10n, GpuEngineType type) =>
 
 /// Every graphics card: usage per kind of engine and memory.
 class _GpusCard extends StatelessWidget {
-  const _GpusCard({required this.gpus, required this.color});
+  const _GpusCard({required this.gpus, required this.color, this.sensors});
 
   final List<GpuSample> gpus;
   final Color color;
+
+  /// Each card's temperature and fan come from here, where reported.
+  final SensorsSample? sensors;
 
   @override
   Widget build(BuildContext context) {
@@ -6314,6 +6325,7 @@ class _GpusCard extends StatelessWidget {
           : l10n.gpuSharedOfTotal(bytes(used), bytes(total));
     }
 
+    final cardSensors = gpuSensorsByCard(gpus, sensors);
     return Card(
       key: const Key('gpus'),
       child: Padding(
@@ -6381,6 +6393,20 @@ class _GpusCard extends StatelessWidget {
                   message: l10n.gpuMemoryHint,
                   constraints: const BoxConstraints(maxWidth: 320),
                   child: Text(line, style: text.bodySmall),
+                ),
+              ],
+              if (cardSensors.temperatures[g.id] != null ||
+                  cardSensors.fans[g.id] != null) ...[
+                const SizedBox(height: Space.xs),
+                // About as wide as the engines above, so label and value
+                // stay in one glance on wide windows.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 482),
+                  child: GpuSensorRows(
+                    key: Key('gpu-sensors-${g.id}'),
+                    temperatures: cardSensors.temperatures[g.id] ?? const [],
+                    fans: cardSensors.fans[g.id] ?? const [],
+                  ),
                 ),
               ],
             ],

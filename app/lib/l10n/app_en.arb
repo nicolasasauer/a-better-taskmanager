@@ -3702,6 +3702,22 @@
   "@miniMemory": {
     "description": "Short label for memory in the small mini view window; screen readers read the full word."
   },
+  "sensorTemperature": "Temperature",
+  "@sensorTemperature": {
+    "description": "Label of a temperature row on the CPU and GPU pages"
+  },
+  "sensorFan": "Fan",
+  "@sensorFan": {
+    "description": "Label of a graphics card's fan row"
+  },
+  "cpuSensorsTitle": "CPU sensors",
+  "@cpuSensorsTitle": {
+    "description": "Card on the CPU page with its temperature and clock"
+  },
+  "missingCpuTemperature": "CPU temperature",
+  "@missingCpuTemperature": {
+    "description": "Fills {list} of sensorsNotReportedShort on the CPU page"
+  },
   "autostartTitle": "Startup",
   "@autostartTitle": {"description": "Settings section: whether the app itself starts when the user signs in."},
   "autostartLabel": "{os, select, windows{Start with Windows} other{Start when I sign in}}",

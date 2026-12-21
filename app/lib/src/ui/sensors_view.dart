@@ -147,6 +147,170 @@ List<String> missingSensors(
     l10n.missingBattery,
 ];
 
+/// The CPU clock as rows: the average of all cores (each core on hover)
+/// and the fastest core, with the highest clock where known.
+List<Widget> clockRows(
+  AppLocalizations l10n,
+  String locale,
+  CpuClockSample clock,
+) {
+  final avg = averageMhz(clock);
+  final fastest = fastestMhz(clock);
+  final max = clock.maxMhz;
+  return [
+    Tooltip(
+      // Each core on demand: there can be dozens.
+      message: [
+        for (final (i, mhz) in clock.perCoreMhz.indexed)
+          '${i + 1}: ${formatMhz(mhz.toDouble(), locale)}',
+      ].join('\n'),
+      child: SensorValueRow(
+        label: l10n.clockAverage,
+        value: avg == null ? '–' : formatMhz(avg, locale),
+        detail: l10n.clockCores(clock.perCoreMhz.length),
+      ),
+    ),
+    SensorValueRow(
+      label: l10n.clockFastest,
+      value: fastest == null
+          ? '–'
+          : max == null
+          ? formatMhz(fastest, locale)
+          : l10n.clockOfMax(
+              formatMhz(fastest, locale),
+              formatMhz(max.toDouble(), locale),
+            ),
+    ),
+  ];
+}
+
+/// A graphics card's temperature and fans, as rows under its usage: the
+/// same values "All sensors" shows, where one looks at the card.
+class GpuSensorRows extends StatelessWidget {
+  const GpuSensorRows({
+    super.key,
+    required this.temperatures,
+    required this.fans,
+  });
+
+  final List<TemperatureSample> temperatures;
+  final List<FanSample> fans;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    // Several chips (rare) say which one.
+    final byChip = <String, List<TemperatureSample>>{};
+    for (final t in temperatures) {
+      (byChip[t.chip] ??= []).add(t);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final MapEntry(key: chip, value: sensors) in byChip.entries)
+          TemperatureChipRow(
+            label: byChip.length > 1
+                ? '${l10n.sensorTemperature} · ${shortChip(chip)}'
+                : l10n.sensorTemperature,
+            sensors: sensors,
+          ),
+        for (final f in fans)
+          Tooltip(
+            // A fan at rest is the card's fan stop, not a fault.
+            message: l10n.fansHint,
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: SensorValueRow(
+              label: fans.length > 1 ? fanLabel(l10n, f.id) : l10n.sensorFan,
+              value: l10n.rpm(formatCount(f.rpm, locale)),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The CPU's own sensors on the CPU page: its temperature and clock, the
+/// same values "All sensors" shows; says so where the temperature isn't
+/// reported (Windows without a driver), with the way to why.
+class CpuSensorsCard extends StatelessWidget {
+  const CpuSensorsCard({
+    super.key,
+    required this.sensors,
+    this.onOpenCapabilities,
+  });
+
+  final SensorsSample? sensors;
+  final VoidCallback? onOpenCapabilities;
+
+  /// Whether [sensors] has anything of the CPU's to show.
+  static bool hasAny(SensorsSample? sensors) =>
+      sensors?.cpuClock != null || cpuTemperatures(sensors).isNotEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final text = Theme.of(context).textTheme;
+    final muted = text.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    final chips = cpuTemperatures(sensors);
+    final clock = sensors?.cpuClock;
+    return Card(
+      key: const Key('cpu-sensors'),
+      child: Padding(
+        padding: const EdgeInsets.all(Space.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.cpuSensorsTitle, style: text.titleSmall),
+            const SizedBox(height: Space.sm),
+            for (final MapEntry(key: chip, value: list) in chips.entries)
+              TemperatureChipRow(
+                label: chips.length > 1
+                    ? '${l10n.sensorTemperature} · ${shortChip(chip)}'
+                    : l10n.sensorTemperature,
+                sensors: list,
+              ),
+            if (clock != null) ...clockRows(l10n, locale, clock),
+            if (chips.isEmpty) ...[
+              const SizedBox(height: Space.sm),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline, size: 16, color: muted?.color),
+                  const SizedBox(width: Space.iconGap),
+                  Expanded(
+                    child: Text(
+                      l10n.sensorsNotReportedShort(l10n.missingCpuTemperature),
+                      style: muted,
+                    ),
+                  ),
+                ],
+              ),
+              if (onOpenCapabilities != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 16),
+                  child: TextButton.icon(
+                    key: const Key('cpu-sensors-capabilities'),
+                    onPressed: onOpenCapabilities,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.arrow_forward, size: 16),
+                    label: Text(l10n.sensorsWhyLink(l10n.capTitle)),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Every sensor with its current value, grouped by what it measures; and
 /// what this computer doesn't report, so nothing just looks empty.
 class SensorsCard extends StatelessWidget {
@@ -203,7 +367,7 @@ class SensorsCard extends StatelessWidget {
         });
       section(l10n.temperaturesTitle, [
         for (final key in keys)
-          _ChipRow(
+          TemperatureChipRow(
             label: temperatureLabel(
               l10n,
               key,
@@ -215,39 +379,12 @@ class SensorsCard extends StatelessWidget {
       ]);
     }
     if (s?.cpuClock case final clock?) {
-      final avg = averageMhz(clock);
-      final fastest = fastestMhz(clock);
-      final max = clock.maxMhz;
-      section(l10n.clockTitle, [
-        Tooltip(
-          // Each core on demand: there can be dozens.
-          message: [
-            for (final (i, mhz) in clock.perCoreMhz.indexed)
-              '${i + 1}: ${formatMhz(mhz.toDouble(), locale)}',
-          ].join('\n'),
-          child: _ValueRow(
-            label: l10n.clockAverage,
-            value: avg == null ? '–' : formatMhz(avg, locale),
-            detail: l10n.clockCores(clock.perCoreMhz.length),
-          ),
-        ),
-        _ValueRow(
-          label: l10n.clockFastest,
-          value: fastest == null
-              ? '–'
-              : max == null
-              ? formatMhz(fastest, locale)
-              : l10n.clockOfMax(
-                  formatMhz(fastest, locale),
-                  formatMhz(max.toDouble(), locale),
-                ),
-        ),
-      ]);
+      section(l10n.clockTitle, clockRows(l10n, locale, clock));
     }
     if (s != null && s.fans.isNotEmpty) {
       section(l10n.fansTitle, [
         for (final f in s.fans)
-          _ValueRow(
+          SensorValueRow(
             label: fanLabel(l10n, f.id, label: f.label),
             value: l10n.rpm(formatCount(f.rpm, locale)),
           ),
@@ -319,8 +456,13 @@ class SensorsCard extends StatelessWidget {
 
 /// A label and its value on one line; the label gives way on narrow
 /// windows.
-class _ValueRow extends StatelessWidget {
-  const _ValueRow({required this.label, required this.value, this.detail});
+class SensorValueRow extends StatelessWidget {
+  const SensorValueRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.detail,
+  });
 
   final String label;
   final String value;
@@ -351,8 +493,12 @@ class _ValueRow extends StatelessWidget {
 /// A chip's sensors: its name and its (hottest) value on the right, as for
 /// every chip; a chip with several sensors lists each below. Warm and hot
 /// values say so in words and with an icon, not by colour alone.
-class _ChipRow extends StatelessWidget {
-  const _ChipRow({required this.label, required this.sensors});
+class TemperatureChipRow extends StatelessWidget {
+  const TemperatureChipRow({
+    super.key,
+    required this.label,
+    required this.sensors,
+  });
 
   final String label;
   final List<TemperatureSample> sensors;

@@ -67,6 +67,84 @@ void main() {
       expect(fanLabel(de, 'nct6798:2', label: 'CPU_FAN'), 'CPU_FAN');
     });
 
+    test('gives each graphics card its own temperature and fan', () {
+      FanSample fan(String id, int rpm) =>
+          FanSample(id: id, label: '', rpm: rpm);
+      // Windows: named after the card, a second of the same name numbered.
+      final windows = [
+        gpu('AMD Radeon RX 7600'),
+        gpu('AMD Radeon RX 7600').copyWithId('luid-2'),
+        gpu('Intel(R) UHD Graphics'),
+      ];
+      final byCard = gpuSensorsByCard(
+        windows,
+        SensorsSample(
+          temperatures: [
+            temperature('gpu@AMD Radeon RX 7600', 40, place: SensorPlace.gpu),
+            temperature(
+              'gpu@AMD Radeon RX 7600 #2',
+              52,
+              place: SensorPlace.gpu,
+            ),
+            temperature('drive@PhysicalDrive0', 35, place: SensorPlace.drive),
+          ],
+          fans: [fan('gpu@AMD Radeon RX 7600 #2:1', 1200)],
+          batteries: const [],
+        ),
+      );
+      expect(
+        byCard.temperatures.map((id, t) => MapEntry(id, t.single.celsius)),
+        {'AMD Radeon RX 7600': 40, 'luid-2': 52},
+      );
+      expect(byCard.fans.keys, ['luid-2']);
+
+      // Linux: named after the device the chip sits on, the card's id.
+      final linux = gpuSensorsByCard(
+        [
+          gpu('Radeon RX 7600').copyWithId('0000:03:00.0'),
+          gpu('iGPU').copyWithId('0000:0c:00.0'),
+        ],
+        SensorsSample(
+          temperatures: [
+            temperature(
+              'amdgpu@0000:03:00.0',
+              45,
+              place: SensorPlace.gpu,
+              label: 'edge',
+            ),
+            temperature(
+              'amdgpu@0000:03:00.0',
+              58,
+              place: SensorPlace.gpu,
+              label: 'junction',
+            ),
+            temperature('amdgpu@0000:0c:00.0', 50, place: SensorPlace.gpu),
+          ],
+          fans: [fan('amdgpu@0000:03:00.0:1', 0)],
+          batteries: const [],
+        ),
+      );
+      expect(linux.temperatures['0000:03:00.0'], hasLength(2));
+      expect(linux.temperatures['0000:0c:00.0'], hasLength(1));
+      expect(linux.fans['0000:03:00.0']!.single.rpm, 0);
+
+      // One card, one unnamed chip: they are the same; with two cards
+      // nothing is guessed.
+      final single = SensorsSample(
+        temperatures: [temperature('amdgpu', 45, place: SensorPlace.gpu)],
+        fans: [fan('amdgpu:1', 900)],
+        batteries: const [],
+      );
+      final one = gpuSensorsByCard([
+        gpu('Radeon').copyWithId('0000:03:00.0'),
+      ], single);
+      expect(one.temperatures.keys, ['0000:03:00.0']);
+      expect(one.fans.keys, ['0000:03:00.0']);
+      final two = gpuSensorsByCard([gpu('a'), gpu('b')], single);
+      expect(two.temperatures, isEmpty);
+      expect(gpuSensorsByCard(windows, null).temperatures, isEmpty);
+    });
+
     test('the tile shows the CPU temperature and names the rest', () {
       final (value, detail) = sensorTileText(en, laptopSensors(), 'en');
       expect(value, '61\u202f°C');
@@ -144,6 +222,7 @@ void main() {
       Size size = const Size(1200, 1600),
       AppSettings? settings,
       bool? hasBattery,
+      List<GpuSample>? gpus,
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -167,6 +246,7 @@ void main() {
             t: 1000 + i * 1000,
             processes: [process(1, 'a.exe', cpu: 5)],
             sensors: sensors,
+            gpus: gpus,
           ),
         );
       }
@@ -306,6 +386,105 @@ void main() {
       expect(find.byKey(const Key('stat-cpu')), findsOne);
     });
 
+    testWidgets('the GPU page shows each card\'s temperature and fan', (
+      tester,
+    ) async {
+      final settings = AppSettings.inMemory()
+        ..overviewSection = OverviewSection.gpu;
+      await pump(
+        tester,
+        SensorsSample(
+          temperatures: [
+            temperature('gpu@AMD Radeon RX 7600', 37, place: SensorPlace.gpu),
+          ],
+          fans: const [
+            FanSample(id: 'gpu@AMD Radeon RX 7600:1', label: '', rpm: 0),
+          ],
+          batteries: const [],
+        ),
+        settings: settings,
+        locale: const Locale('de'),
+        gpus: [
+          gpu('AMD Radeon RX 7600', engines: {GpuEngineType.graphics: 12}),
+          gpu('Intel(R) UHD Graphics', engines: {GpuEngineType.graphics: 3}),
+        ],
+      );
+      final rows = find.byKey(
+        const Key('gpu-sensors-AMD Radeon RX 7600'),
+        skipOffstage: false,
+      );
+      expect(rows, findsOne);
+      Finder inRows(String text) =>
+          find.descendant(of: rows, matching: find.textContaining(text));
+      expect(inRows('Temperatur'), findsOne);
+      expect(inRows('37\u202f°C'), findsOne);
+      expect(inRows('Lüfter'), findsOne);
+      expect(inRows('0 U/min'), findsOne);
+      // The other card reports nothing: no empty rows.
+      expect(
+        find.byKey(
+          const Key('gpu-sensors-Intel(R) UHD Graphics'),
+          skipOffstage: false,
+        ),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the CPU page shows its temperature and clock', (tester) async {
+      final settings = AppSettings.inMemory()
+        ..overviewSection = OverviewSection.cpu;
+      await pump(tester, laptopSensors(), settings: settings);
+      final card = find.byKey(const Key('cpu-sensors'), skipOffstage: false);
+      expect(card, findsOne);
+      Finder inCard(String text) => find.descendant(
+        of: card,
+        matching: find.textContaining(text, skipOffstage: false),
+        skipOffstage: false,
+      );
+      expect(inCard('Temperature'), findsOne);
+      expect(inCard('61\u202f°C'), findsWidgets);
+      expect(inCard('4.70\u00a0GHz (up to 4.90\u00a0GHz)'), findsOne);
+      expect(inCard('Not reported'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the CPU page says when its temperature isn\'t reported', (
+      tester,
+    ) async {
+      final settings = AppSettings.inMemory()
+        ..overviewSection = OverviewSection.cpu;
+      await pump(
+        tester,
+        SensorsSample(
+          temperatures: [
+            temperature('gpu@AMD Radeon RX 7600', 37, place: SensorPlace.gpu),
+          ],
+          fans: const [],
+          cpuClock: CpuClockSample(perCoreMhz: Uint32List.fromList([4100])),
+          batteries: const [],
+        ),
+        settings: settings,
+      );
+      expect(
+        find.textContaining(
+          'Not reported by this computer: CPU temperature.',
+          skipOffstage: false,
+        ),
+        findsOne,
+      );
+      expect(
+        find.byKey(const Key('cpu-sensors-capabilities'), skipOffstage: false),
+        findsOne,
+      );
+      // A graphics card's temperature isn't the CPU's.
+      final card = find.byKey(const Key('cpu-sensors'), skipOffstage: false);
+      expect(
+        find.descendant(of: card, matching: find.textContaining('37')),
+        findsNothing,
+      );
+    });
+
     testWidgets('a section remembered from another computer explains itself', (
       tester,
     ) async {
@@ -350,4 +529,18 @@ class _Battery extends RustStorageSource {
 
   @override
   bool? hasBattery() => battery;
+}
+
+extension on GpuSample {
+  /// The same card under another id (a second card of the same name, or
+  /// Linux's PCI slot).
+  GpuSample copyWithId(String id) => GpuSample(
+    id: id,
+    name: name,
+    engines: engines,
+    dedicatedUsedBytes: dedicatedUsedBytes,
+    dedicatedTotalBytes: dedicatedTotalBytes,
+    sharedUsedBytes: sharedUsedBytes,
+    sharedTotalBytes: sharedTotalBytes,
+  );
 }

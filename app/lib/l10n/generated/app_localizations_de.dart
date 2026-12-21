@@ -4009,6 +4009,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get miniMemory => 'RAM';
 
   @override
+  String get sensorTemperature => 'Temperatur';
+
+  @override
+  String get sensorFan => 'Lüfter';
+
+  @override
+  String get cpuSensorsTitle => 'CPU-Sensoren';
+
+  @override
+  String get missingCpuTemperature => 'CPU-Temperatur';
+
+  @override
   String get autostartTitle => 'Autostart';
 
   @override

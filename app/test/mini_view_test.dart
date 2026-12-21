@@ -5,6 +5,7 @@ import 'package:a_better_taskmanager/src/model/monitor_controller.dart';
 import 'package:a_better_taskmanager/src/model/window_mode.dart';
 import 'package:a_better_taskmanager/src/rust/api/monitor.dart';
 import 'package:a_better_taskmanager/src/ui/home_shell.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -184,6 +185,28 @@ void main() {
     await tester.tap(find.byKey(const Key('mini-view-enter')));
     await tester.pumpAndSettle();
     expect(mode.openedAt, const Offset(1500, 30));
+  });
+
+  testWidgets('the button\'s tooltip does not stay over the mini view', (
+    tester,
+  ) async {
+    await show(tester);
+    final button = find.byKey(const Key('mini-view-enter'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: tester.getCenter(button));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    const text = 'Mini view: a small window that stays on top of other apps';
+    expect(find.text(text), findsOneWidget);
+
+    await mouse.down(tester.getCenter(button));
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mini-view')), findsOneWidget);
+    // The tooltip is drawn in the app's overlay, so it would show even
+    // though the full view is offstage: it must be gone, not half faded.
+    expect(find.text(text, skipOffstage: false), findsNothing);
   });
 
   testWidgets('Escape and the corner button leave the mini view', (

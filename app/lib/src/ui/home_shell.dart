@@ -831,9 +831,16 @@ class _HomeShellState extends State<HomeShell> {
                   enabled: !still,
                   child: ExcludeFocus(
                     excluding: still,
-                    child: MediaQuery(
-                      data: MediaQuery.of(context).copyWith(size: full.size),
-                      child: shell,
+                    // Its tooltips go at once: they are drawn in the app's
+                    // overlay, so one fading out (the mini view button's
+                    // own) would stop half way with the tickers and stay
+                    // over the mini view.
+                    child: TooltipVisibility(
+                      visible: !still,
+                      child: MediaQuery(
+                        data: MediaQuery.of(context).copyWith(size: full.size),
+                        child: shell,
+                      ),
                     ),
                   ),
                 ),

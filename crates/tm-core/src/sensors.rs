@@ -1291,7 +1291,7 @@ pub(crate) fn windows_battery(
             .map(|mw| mw.unsigned_abs() as f32 / 1000.0)
             .filter(|w| *w < 1000.0),
         health_percent: (info.designed_mwh > 0 && info.full_mwh > 0)
-            .then(|| info.full_mwh as f32 / info.designed_mwh as f32 * 100.0)
+            .then_some(info.full_mwh as f32 / info.designed_mwh as f32 * 100.0)
             .filter(|h| *h <= 150.0),
     }
 }

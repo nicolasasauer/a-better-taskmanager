@@ -2121,7 +2121,10 @@ class DashboardPageState extends State<DashboardPage> {
           ? math.max(150000, 3 * rangeMs ~/ maxStoredPoints)
           : 5000,
       removed: l10n.deviceRemoved,
-      allAdapters: l10n.networkAllAdapters,
+      allAdapters: directions.hasVirtual
+          ? l10n.networkPhysicalAdapters
+          : l10n.networkAllAdapters,
+      virtualHint: l10n.networkVirtualHint,
       withPeak: l10n.valueWithPeak,
       uploadAbove: uploadAbove,
       only: only,
@@ -2680,25 +2683,20 @@ class DashboardPageState extends State<DashboardPage> {
                           ? null
                           : AppTraffic(
                               null,
-                              [
-                                for (final d in directions.received)
-                                  bytesOf(
-                                    d.points,
-                                    fromMs: endMs - rangeMs,
-                                    toMs: endMs,
-                                    forward: stored,
-                                  ),
-                              ].fold(0.0, (a, b) => a + b),
-                              [
-                                for (final d in directions.sent)
-                                  bytesOf(
-                                    d.points,
-                                    fromMs: endMs - rangeMs,
-                                    toMs: endMs,
-                                    forward: stored,
-                                  ),
-                              ].fold(0.0, (a, b) => a + b),
+                              bytesOf(
+                                directions.totalReceived,
+                                fromMs: endMs - rangeMs,
+                                toMs: endMs,
+                                forward: stored,
+                              ),
+                              bytesOf(
+                                directions.totalSent,
+                                fromMs: endMs - rangeMs,
+                                toMs: endMs,
+                                forward: stored,
+                              ),
                             ),
+                      withoutVirtual: directions.hasVirtual,
                       highlighted: highlightedApp,
                       onHover: hoverApp,
                       unavailable: netKnown
@@ -5809,6 +5807,7 @@ _MirroredAdapters _mirroredAdapters(
   required int goneAfter,
   required String removed,
   required String allAdapters,
+  required String virtualHint,
   required String Function(String value, String peak) withPeak,
   bool uploadAbove = false,
   int? only,
@@ -5880,6 +5879,7 @@ _MirroredAdapters _mirroredAdapters(
         name,
         downLine,
         gone && !other ? removed : both(d, u),
+        tooltip: received.label == virtualAdapterLabel ? virtualHint : null,
         removed: gone && !other,
       ),
     );
@@ -5891,6 +5891,7 @@ _MirroredAdapters _mirroredAdapters(
         allAdapters,
         totalLine,
         both(last(directions.totalReceived), last(directions.totalSent)),
+        tooltip: directions.hasVirtual ? virtualHint : null,
       ),
     );
   }

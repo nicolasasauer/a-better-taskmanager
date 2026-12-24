@@ -306,7 +306,7 @@ pub(crate) struct GpuSensors {
 pub(crate) fn gpu_sensors_of(name: &str, raw: RawGpuPerf) -> Option<GpuSensors> {
     let deg = |v: u32| {
         (v > 0)
-            .then(|| v as f32 / 10.0)
+            .then_some(v as f32 / 10.0)
             .filter(|c| (1.0..=150.0).contains(c))
     };
     let celsius = deg(raw.deci_celsius);

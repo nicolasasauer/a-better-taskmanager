@@ -117,10 +117,15 @@ pub struct DeviceValue {
     /// The drive's or adapter's name; for a GPU engine, the GPU's id and
     /// the engine type (see [`gpu_engine_key`]).
     pub device: String,
-    /// How the device is shown: a drive's model, a GPU's name.
+    /// How the device is shown: a drive's model, a GPU's name. For a
+    /// network adapter, [`VIRTUAL_ADAPTER`] or nothing.
     pub label: Option<String>,
     pub value: f32,
 }
+
+/// Label of a virtual network adapter, whose traffic is not part of the
+/// total (see [`crate::NetworkSnapshot::is_virtual`]). The app compares it.
+pub const VIRTUAL_ADAPTER: &str = "virtual";
 
 /// Key of a GPU engine type's line: the GPU's id, a NUL, and the type in
 /// camelCase (as the app's enum names it).
@@ -184,6 +189,7 @@ pub struct ProcessRecord {
 impl Record {
     /// The part of `s` that is stored.
     pub fn of(s: &SystemSnapshot) -> Self {
+        let network = s.networks.as_deref().and_then(crate::network_total);
         let devices = s.processes.as_ref().map(|_| {
             let sum = |values: Vec<u64>| (!values.is_empty()).then(|| values.iter().sum());
             DeviceRecord {
@@ -201,14 +207,8 @@ impl Record {
                     .drives
                     .as_ref()
                     .and_then(|d| sum(d.iter().map(|d| d.write_bytes_per_sec).collect())),
-                net_received: s
-                    .networks
-                    .as_ref()
-                    .and_then(|n| sum(n.iter().map(|n| n.received_bytes_per_sec).collect())),
-                net_sent: s
-                    .networks
-                    .as_ref()
-                    .and_then(|n| sum(n.iter().map(|n| n.sent_bytes_per_sec).collect())),
+                net_received: network.map(|(received, _)| received),
+                net_sent: network.map(|(_, sent)| sent),
                 gpu: s
                     .gpus
                     .as_ref()
@@ -281,16 +281,17 @@ fn device_values(s: &SystemSnapshot) -> Vec<DeviceValue> {
     // Download and upload apart, so the chart can show them on either
     // side of its axis.
     for n in s.networks.iter().flatten() {
+        let label = n.is_virtual.then(|| VIRTUAL_ADAPTER.to_string());
         out.push(DeviceValue {
             kind: DeviceKind::NetworkReceived,
             device: n.name.clone(),
-            label: None,
+            label: label.clone(),
             value: n.received_bytes_per_sec as f32,
         });
         out.push(DeviceValue {
             kind: DeviceKind::NetworkSent,
             device: n.name.clone(),
-            label: None,
+            label,
             value: n.sent_bytes_per_sec as f32,
         });
     }
@@ -2281,25 +2282,54 @@ mod tests {
             processes: Some(Vec::new()),
             paging: None,
             drives: None,
-            networks: Some(vec![crate::NetworkSnapshot {
-                name: "eth0".into(),
-                received_bytes_per_sec: 3000,
-                sent_bytes_per_sec: 200,
-            }]),
+            networks: Some(vec![
+                crate::NetworkSnapshot {
+                    name: "eth0".into(),
+                    is_virtual: false,
+                    received_bytes_per_sec: 3000,
+                    sent_bytes_per_sec: 200,
+                },
+                // The same download on its way to a virtual machine.
+                crate::NetworkSnapshot {
+                    name: "vEthernet".into(),
+                    is_virtual: true,
+                    received_bytes_per_sec: 190,
+                    sent_bytes_per_sec: 2900,
+                },
+            ]),
             gpus: None,
             sensors: None,
             process_disk_all_io: false,
         };
-        let values: Vec<_> = Record::of(&snapshot)
+        let record = Record::of(&snapshot);
+        let total = record.devices.unwrap();
+        assert_eq!(
+            (total.net_received, total.net_sent),
+            (Some(3000), Some(200))
+        );
+        let values: Vec<_> = record
             .device_values
             .into_iter()
-            .map(|d| (d.kind, d.device, d.value))
+            .map(|d| (d.kind, d.device, d.label, d.value))
             .collect();
+        let marked = || Some(VIRTUAL_ADAPTER.to_string());
         assert_eq!(
             values,
             [
-                (DeviceKind::NetworkReceived, "eth0".into(), 3000.0),
-                (DeviceKind::NetworkSent, "eth0".into(), 200.0),
+                (DeviceKind::NetworkReceived, "eth0".into(), None, 3000.0),
+                (DeviceKind::NetworkSent, "eth0".into(), None, 200.0),
+                (
+                    DeviceKind::NetworkReceived,
+                    "vEthernet".into(),
+                    marked(),
+                    190.0
+                ),
+                (
+                    DeviceKind::NetworkSent,
+                    "vEthernet".into(),
+                    marked(),
+                    2900.0
+                ),
             ]
         );
     }

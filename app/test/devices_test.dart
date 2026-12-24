@@ -119,6 +119,27 @@ void main() {
     expect(d.hasTotal, isTrue);
   });
 
+  test('a virtual adapter is shown, but not counted twice', () {
+    // A download by WSL: in through Ethernet, on to WSL through its adapter.
+    final p = NetworkPoint.of(1, [
+      adapter('Ethernet', down: 870, up: 6),
+      adapter('vEthernet (WSL)', down: 5, up: 830, isVirtual: true),
+    ]);
+    expect((p.receivedBytesPerSec, p.sentBytesPerSec), (870, 6));
+    // Then traffic between the computer and WSL only.
+    final d = AdapterDirections.ofPoints([
+      p,
+      NetworkPoint.of(2, [
+        adapter('Ethernet'),
+        adapter('vEthernet (WSL)', up: 400, isVirtual: true),
+      ]),
+    ]);
+    expect([for (final p in d.totalReceived) p.value], [870, 0]);
+    expect([for (final p in d.totalSent) p.value], [6, 0]);
+    expect([for (final p in d.sent[1].points) p.value], [830, 400]);
+    expect(d.hasVirtual, isTrue);
+  });
+
   test('adapter directions fold the quiet adapters alike on both sides', () {
     DeviceSeries s(String key, double v) =>
         DeviceSeries(key, [ChartPoint(1, v)]);

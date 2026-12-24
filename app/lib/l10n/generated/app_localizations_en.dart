@@ -2550,11 +2550,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get networkCombined => 'Together';
 
   @override
+  String get networkPhysicalAdapters => 'Physical adapters';
+
+  @override
+  String get networkVirtualHint =>
+      'Virtual adapters (such as WSL\'s, a virtual machine\'s or a VPN\'s) aren\'t part of the total: their traffic either also passes a physical adapter and would count twice, or stays on this computer.';
+
+  @override
   String get networkSplit => 'Per adapter';
 
   @override
   String get networkSplitHint =>
-      'All adapters in one chart, or one chart each. The faint area behind is the sum of all adapters.';
+      'All adapters in one chart, or one chart each. The faint area behind is the sum of all physical adapters.';
 
   @override
   String get networkSplitOne => 'There is only one adapter to show.';

@@ -157,8 +157,17 @@ DriveSample drive(
   writeBytesPerSec: write,
 );
 
-NetworkSample adapter(String name, {int down = 0, int up = 0}) =>
-    NetworkSample(name: name, receivedBytesPerSec: down, sentBytesPerSec: up);
+NetworkSample adapter(
+  String name, {
+  int down = 0,
+  int up = 0,
+  bool isVirtual = false,
+}) => NetworkSample(
+  name: name,
+  isVirtual: isVirtual,
+  receivedBytesPerSec: down,
+  sentBytesPerSec: up,
+);
 
 PagingSample paging({
   int? pageIn = 0,

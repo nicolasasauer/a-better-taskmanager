@@ -3935,6 +3935,18 @@ abstract class AppLocalizations {
   /// **'Together'**
   String get networkCombined;
 
+  /// Network chart: the sum, where there are virtual adapters (WSL, a VPN) that it leaves out
+  ///
+  /// In en, this message translates to:
+  /// **'Physical adapters'**
+  String get networkPhysicalAdapters;
+
+  /// No description provided for @networkVirtualHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual adapters (such as WSL\'s, a virtual machine\'s or a VPN\'s) aren\'t part of the total: their traffic either also passes a physical adapter and would count twice, or stays on this computer.'**
+  String get networkVirtualHint;
+
   /// No description provided for @networkSplit.
   ///
   /// In en, this message translates to:
@@ -3944,7 +3956,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkSplitHint.
   ///
   /// In en, this message translates to:
-  /// **'All adapters in one chart, or one chart each. The faint area behind is the sum of all adapters.'**
+  /// **'All adapters in one chart, or one chart each. The faint area behind is the sum of all physical adapters.'**
   String get networkSplitHint;
 
   /// No description provided for @networkSplitOne.

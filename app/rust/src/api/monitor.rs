@@ -31,7 +31,7 @@ pub struct SystemSample {
     pub paging: Option<PagingSample>,
     /// Physical drives; present on the same samples as the process list.
     pub drives: Option<Vec<DriveSample>>,
-    /// Physical network adapters; present on the same samples as the
+    /// Network adapters; present on the same samples as the
     /// process list.
     pub networks: Option<Vec<NetworkSample>>,
     /// Graphics adapters; present on the same samples as the process list.
@@ -265,9 +265,12 @@ impl From<DriveSnapshot> for DriveSample {
     }
 }
 
-/// One physical network adapter, as sent to Dart.
+/// One network adapter, as sent to Dart.
 pub struct NetworkSample {
     pub name: String,
+    /// Made of software (WSL, Hyper-V, a VPN): not part of the total, as its
+    /// traffic also passes a physical adapter or stays on the computer.
+    pub is_virtual: bool,
     pub received_bytes_per_sec: i64,
     pub sent_bytes_per_sec: i64,
 }
@@ -276,6 +279,7 @@ impl From<NetworkSnapshot> for NetworkSample {
     fn from(n: NetworkSnapshot) -> Self {
         Self {
             name: n.name,
+            is_virtual: n.is_virtual,
             received_bytes_per_sec: to_i64(n.received_bytes_per_sec),
             sent_bytes_per_sec: to_i64(n.sent_bytes_per_sec),
         }

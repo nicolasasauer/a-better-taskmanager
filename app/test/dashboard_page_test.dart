@@ -1754,6 +1754,39 @@ void main() {
     expect(charts, findsOneWidget);
   });
 
+  testWidgets('a download through WSL counts once', (tester) async {
+    await tester.pumpWidget(shell());
+    stream.add(
+      sample(
+        t: 1000,
+        networks: [
+          adapter('Ethernet', down: 8 << 20, up: 1 << 20),
+          adapter(
+            'vEthernet (WSL)',
+            down: 1 << 20,
+            up: 7 << 20,
+            isVirtual: true,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_inTile('stat-network', '9.0 MB/s'), findsOneWidget);
+    await _open(tester, 'stat-network');
+    final legend = find.descendant(
+      of: find.byKey(const Key('chart-network')),
+      matching: find.byKey(const Key('device-legend')),
+    );
+    Finder inLegend(String text) =>
+        find.descendant(of: legend, matching: find.text(text));
+    // WSL's own line stays; the sum says what it is made of.
+    expect(inLegend('vEthernet (WSL)'), findsOneWidget);
+    expect(inLegend('↓ 1.0 MB/s  ↑ 7.0 MB/s'), findsOneWidget);
+    expect(inLegend('Physical adapters'), findsOneWidget);
+    expect(inLegend('↓ 8.0 MB/s  ↑ 1.0 MB/s'), findsNWidgets(2));
+    expect(find.text('All adapters'), findsNothing);
+  });
+
   testWidgets('shows GPU usage per engine and memory', (tester) async {
     await tester.pumpWidget(shell());
     stream.add(

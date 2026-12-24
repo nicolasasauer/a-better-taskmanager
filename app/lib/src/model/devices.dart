@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 import '../rust/api/monitor.dart';
 import 'monitor_controller.dart';
 
-/// Throughput of all physical network adapters at one point in time.
+/// Throughput of the network adapters at one point in time. The totals count
+/// the physical ones only: what a virtual one (WSL, a VPN) carries also passes
+/// a physical one, or never leaves the computer.
 @immutable
 class NetworkPoint {
   const NetworkPoint(
@@ -24,13 +26,15 @@ class NetworkPoint {
 
   int get totalBytesPerSec => receivedBytesPerSec + sentBytesPerSec;
 
-  static NetworkPoint of(int timestampMs, List<NetworkSample> adapters) =>
-      NetworkPoint(
-        timestampMs,
-        adapters.fold(0, (sum, n) => sum + n.receivedBytesPerSec),
-        adapters.fold(0, (sum, n) => sum + n.sentBytesPerSec),
-        adapters: adapters,
-      );
+  static NetworkPoint of(int timestampMs, List<NetworkSample> adapters) {
+    final physical = adapters.where((n) => !n.isVirtual);
+    return NetworkPoint(
+      timestampMs,
+      physical.fold(0, (sum, n) => sum + n.receivedBytesPerSec),
+      physical.fold(0, (sum, n) => sum + n.sentBytesPerSec),
+      adapters: adapters,
+    );
+  }
 }
 
 /// Active time of the busiest drive at one point in time – the drive that
@@ -165,7 +169,8 @@ class DeviceSeries {
   final List<ChartPoint>? peaks;
 
   /// How the device is shown, where the series says (stored history): a
-  /// drive's model, a GPU's name.
+  /// drive's model, a GPU's name. For a network adapter,
+  /// [virtualAdapterLabel] or `null`.
   final String? label;
 
   /// Identifies the device (its name, or GPU and engine), for its label and
@@ -252,6 +257,10 @@ List<DeviceSeries> foldDevices(List<DeviceSeries> series) {
   ];
 }
 
+/// [DeviceSeries.label] of a virtual network adapter (`VIRTUAL_ADAPTER` in
+/// Rust), whose traffic is not part of the total.
+const virtualAdapterLabel = 'virtual';
+
 /// Download and upload of each adapter: [received] and [sent] hold the
 /// same keys in the same order, so an adapter keeps one colour on both
 /// sides of a mirrored chart.
@@ -262,6 +271,7 @@ class AdapterDirections {
     this.sent, {
     this.totalReceived = const [],
     this.totalSent = const [],
+    this.hasVirtual = false,
   });
 
   static const empty = AdapterDirections([], []);
@@ -269,10 +279,13 @@ class AdapterDirections {
   final List<DeviceSeries> received;
   final List<DeviceSeries> sent;
 
-  /// The sum of all adapters (folded or not) in each direction, sorted by
-  /// time.
+  /// The sum of the physical adapters (folded or not) in each direction,
+  /// sorted by time; see [NetworkPoint] for why virtual ones don't count.
   final List<ChartPoint> totalReceived;
   final List<ChartPoint> totalSent;
+
+  /// Whether some adapters are virtual, so the sum leaves them out.
+  final bool hasVirtual;
 
   /// Whether there are several adapters, so their sum says more than each.
   bool get hasTotal => received.length > 1;
@@ -283,8 +296,10 @@ class AdapterDirections {
   static AdapterDirections ofPoints(List<NetworkPoint> points) {
     final received = <String, List<ChartPoint>>{};
     final sent = <String, List<ChartPoint>>{};
+    final virtual = <String>{};
     for (final p in points) {
       for (final a in p.adapters) {
+        if (a.isVirtual) virtual.add(a.name);
         (received[a.name] ??= []).add(
           ChartPoint(p.timestampMs, a.receivedBytesPerSec.toDouble()),
         );
@@ -294,9 +309,14 @@ class AdapterDirections {
       }
     }
     final keys = received.keys.toList()..sort();
+    DeviceSeries series(String key, List<ChartPoint> points) => DeviceSeries(
+      key,
+      points,
+      label: virtual.contains(key) ? virtualAdapterLabel : null,
+    );
     return fold(
-      [for (final k in keys) DeviceSeries(k, received[k]!)],
-      [for (final k in keys) DeviceSeries(k, sent[k]!)],
+      [for (final k in keys) series(k, received[k]!)],
+      [for (final k in keys) series(k, sent[k]!)],
     );
   }
 
@@ -315,6 +335,7 @@ class AdapterDirections {
     List<ChartPoint> sum(List<DeviceSeries> series) {
       final total = <int, double>{};
       for (final s in series) {
+        if (s.label == virtualAdapterLabel) continue;
         for (final p in s.points) {
           total[p.timestampMs] = (total[p.timestampMs] ?? 0) + p.value;
         }
@@ -325,6 +346,10 @@ class AdapterDirections {
 
     final totalReceived = sum(received);
     final totalSent = sum(sent);
+    final hasVirtual = [
+      ...received,
+      ...sent,
+    ].any((s) => s.label == virtualAdapterLabel);
     DeviceSeries none(String key) => DeviceSeries(key, const []);
     if (keys.length <= maxDeviceLines) {
       return AdapterDirections(
@@ -332,6 +357,7 @@ class AdapterDirections {
         [for (final k in keys) up[k] ?? none(k)],
         totalReceived: totalReceived,
         totalSent: totalSent,
+        hasVirtual: hasVirtual,
       );
     }
     double peakOf(DeviceSeries? s) => s == null
@@ -372,6 +398,7 @@ class AdapterDirections {
       ],
       totalReceived: totalReceived,
       totalSent: totalSent,
+      hasVirtual: hasVirtual,
     );
   }
 }

@@ -2449,8 +2449,13 @@
     "placeholders": { "above": {"type": "String"} }
   },
   "networkCombined": "Together",
+  "networkPhysicalAdapters": "Physical adapters",
+  "@networkPhysicalAdapters": {
+    "description": "Network chart: the sum, where there are virtual adapters (WSL, a VPN) that it leaves out"
+  },
+  "networkVirtualHint": "Virtual adapters (such as WSL's, a virtual machine's or a VPN's) aren't part of the total: their traffic either also passes a physical adapter and would count twice, or stays on this computer.",
   "networkSplit": "Per adapter",
-  "networkSplitHint": "All adapters in one chart, or one chart each. The faint area behind is the sum of all adapters.",
+  "networkSplitHint": "All adapters in one chart, or one chart each. The faint area behind is the sum of all physical adapters.",
   "networkSplitOne": "There is only one adapter to show.",
   "networkPerAdapterTitle": "Network (per adapter)",
   "gpuPerEngineTitle": "GPU usage (per engine)",

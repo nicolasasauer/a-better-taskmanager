@@ -186,7 +186,7 @@ List<ExportSeries> chartExportSeries(
         total(
           'network',
           'bytes_per_sec',
-          'Received + sent rate over all network adapters',
+          'Received + sent rate over all physical network adapters',
           controller.networkChart,
           w?.network,
         ),

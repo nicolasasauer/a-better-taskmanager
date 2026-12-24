@@ -149,13 +149,14 @@ class _OtherSwatch extends StatelessWidget {
 
 /// What the apps received and sent over the span shown, under the network
 /// chart: the apps of the chart (the most first), the other apps together,
-/// and what all adapters carried. Always [rows] app lines high, so the
+/// and what all physical adapters carried. Always [rows] app lines high, so the
 /// card doesn't change height as apps come and go.
 class NetworkTotals extends StatelessWidget {
   const NetworkTotals({
     super.key,
     required this.apps,
     required this.adapters,
+    this.withoutVirtual = false,
     this.highlighted,
     this.onHover,
     this.unavailable,
@@ -165,8 +166,11 @@ class NetworkTotals extends StatelessWidget {
   /// see [trafficOf].
   final List<AppTraffic> apps;
 
-  /// What all adapters received and sent; `null` where unknown.
+  /// What all physical adapters received and sent; `null` where unknown.
   final AppTraffic? adapters;
+
+  /// There are virtual adapters, which [adapters] leaves out.
+  final bool withoutVirtual;
   final String? highlighted;
   final ValueChanged<String?>? onHover;
 
@@ -318,11 +322,16 @@ class NetworkTotals extends StatelessWidget {
         Divider(height: 5, thickness: 1, color: colors.grid),
         if (adapters != null)
           Tooltip(
-            message: l10n.networkTotalsAdaptersHint,
+            message: withoutVirtual
+                ? '${l10n.networkTotalsAdaptersHint}\n\n'
+                      '${l10n.networkVirtualHint}'
+                : l10n.networkTotalsAdaptersHint,
             constraints: const BoxConstraints(maxWidth: 320),
             child: line(
               null,
-              l10n.networkAllAdapters,
+              withoutVirtual
+                  ? l10n.networkPhysicalAdapters
+                  : l10n.networkAllAdapters,
               small?.copyWith(fontWeight: FontWeight.w600),
               adapters,
               key: const Key('network-totals-adapters'),

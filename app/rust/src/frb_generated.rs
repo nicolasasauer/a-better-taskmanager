@@ -4106,10 +4106,12 @@ impl SseDecode for crate::api::monitor::NetworkSample {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_isVirtual = <bool>::sse_decode(deserializer);
         let mut var_receivedBytesPerSec = <i64>::sse_decode(deserializer);
         let mut var_sentBytesPerSec = <i64>::sse_decode(deserializer);
         return crate::api::monitor::NetworkSample {
             name: var_name,
+            is_virtual: var_isVirtual,
             received_bytes_per_sec: var_receivedBytesPerSec,
             sent_bytes_per_sec: var_sentBytesPerSec,
         };
@@ -6612,6 +6614,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::monitor::NetworkSample {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.name.into_into_dart().into_dart(),
+            self.is_virtual.into_into_dart().into_dart(),
             self.received_bytes_per_sec.into_into_dart().into_dart(),
             self.sent_bytes_per_sec.into_into_dart().into_dart(),
         ]
@@ -8920,6 +8923,7 @@ impl SseEncode for crate::api::monitor::NetworkSample {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.name, serializer);
+        <bool>::sse_encode(self.is_virtual, serializer);
         <i64>::sse_encode(self.received_bytes_per_sec, serializer);
         <i64>::sse_encode(self.sent_bytes_per_sec, serializer);
     }

@@ -43,7 +43,7 @@ pub struct SystemSnapshot {
     pub paging: Option<crate::PagingSnapshot>,
     /// Physical drives, present on the same samples as the process list.
     pub drives: Option<Vec<crate::DriveSnapshot>>,
-    /// Physical network adapters, present on the same samples as the
+    /// Network adapters, present on the same samples as the
     /// process list.
     pub networks: Option<Vec<crate::NetworkSnapshot>>,
     /// Graphics adapters, present on the same samples as the process list.

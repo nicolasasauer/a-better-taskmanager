@@ -267,7 +267,7 @@ class MonitorController extends ChangeNotifier {
   PagingPoint? pagingAt(int timestampMs) =>
       nearest(_paging, timestampMs, (p) => p.timestampMs);
 
-  /// Throughput of all physical network adapters, one point per process
+  /// Throughput of the network adapters, one point per process
   /// list.
   List<NetworkPoint> get network => _network;
 

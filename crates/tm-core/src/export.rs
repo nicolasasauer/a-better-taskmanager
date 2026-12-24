@@ -194,11 +194,11 @@ pub const SYSTEM_HISTORY_COLUMNS: &[Column] = &[
     ),
     col(
         "network_avg_bytes_per_sec",
-        "Average received + sent rate over all network adapters",
+        "Average received + sent rate over all physical network adapters",
     ),
     col(
         "network_max_bytes_per_sec",
-        "Highest received + sent rate over all network adapters",
+        "Highest received + sent rate over all physical network adapters",
     ),
     col("gpu_avg_percent", "Average usage of the busiest GPU, 0-100"),
     col("gpu_max_percent", "Highest usage of the busiest GPU, 0-100"),

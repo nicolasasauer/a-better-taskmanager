@@ -3641,12 +3641,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   NetworkSample dco_decode_network_sample(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return NetworkSample(
       name: dco_decode_String(arr[0]),
-      receivedBytesPerSec: dco_decode_i_64(arr[1]),
-      sentBytesPerSec: dco_decode_i_64(arr[2]),
+      isVirtual: dco_decode_bool(arr[1]),
+      receivedBytesPerSec: dco_decode_i_64(arr[2]),
+      sentBytesPerSec: dco_decode_i_64(arr[3]),
     );
   }
 
@@ -5760,10 +5761,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   NetworkSample sse_decode_network_sample(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_name = sse_decode_String(deserializer);
+    var var_isVirtual = sse_decode_bool(deserializer);
     var var_receivedBytesPerSec = sse_decode_i_64(deserializer);
     var var_sentBytesPerSec = sse_decode_i_64(deserializer);
     return NetworkSample(
       name: var_name,
+      isVirtual: var_isVirtual,
       receivedBytesPerSec: var_receivedBytesPerSec,
       sentBytesPerSec: var_sentBytesPerSec,
     );
@@ -8009,6 +8012,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_network_sample(NetworkSample self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.name, serializer);
+    sse_encode_bool(self.isVirtual, serializer);
     sse_encode_i_64(self.receivedBytesPerSec, serializer);
     sse_encode_i_64(self.sentBytesPerSec, serializer);
   }

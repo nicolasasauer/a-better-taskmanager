@@ -2567,11 +2567,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get networkCombined => 'Zusammen';
 
   @override
+  String get networkPhysicalAdapters => 'Physische Adapter';
+
+  @override
+  String get networkVirtualHint =>
+      'Virtuelle Adapter (etwa von WSL, einer virtuellen Maschine oder einem VPN) zählen nicht zur Summe: Ihr Verkehr läuft entweder auch über einen physischen Adapter und würde doppelt zählen, oder er bleibt auf diesem Computer.';
+
+  @override
   String get networkSplit => 'Pro Adapter';
 
   @override
   String get networkSplitHint =>
-      'Alle Adapter in einem Diagramm oder jeder in einem eigenen. Die blasse Fläche dahinter ist die Summe aller Adapter.';
+      'Alle Adapter in einem Diagramm oder jeder in einem eigenen. Die blasse Fläche dahinter ist die Summe aller physischen Adapter.';
 
   @override
   String get networkSplitOne => 'Es gibt nur einen Adapter.';

@@ -253,21 +253,29 @@ class GpuSample {
           sharedTotalBytes == other.sharedTotalBytes;
 }
 
-/// One physical network adapter, as sent to Dart.
+/// One network adapter, as sent to Dart.
 class NetworkSample {
   final String name;
+
+  /// Made of software (WSL, Hyper-V, a VPN): not part of the total, as its
+  /// traffic also passes a physical adapter or stays on the computer.
+  final bool isVirtual;
   final PlatformInt64 receivedBytesPerSec;
   final PlatformInt64 sentBytesPerSec;
 
   const NetworkSample({
     required this.name,
+    required this.isVirtual,
     required this.receivedBytesPerSec,
     required this.sentBytesPerSec,
   });
 
   @override
   int get hashCode =>
-      name.hashCode ^ receivedBytesPerSec.hashCode ^ sentBytesPerSec.hashCode;
+      name.hashCode ^
+      isVirtual.hashCode ^
+      receivedBytesPerSec.hashCode ^
+      sentBytesPerSec.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -275,6 +283,7 @@ class NetworkSample {
       other is NetworkSample &&
           runtimeType == other.runtimeType &&
           name == other.name &&
+          isVirtual == other.isVirtual &&
           receivedBytesPerSec == other.receivedBytesPerSec &&
           sentBytesPerSec == other.sentBytesPerSec;
 }
@@ -469,7 +478,7 @@ class SystemSample {
   /// Physical drives; present on the same samples as the process list.
   final List<DriveSample>? drives;
 
-  /// Physical network adapters; present on the same samples as the
+  /// Network adapters; present on the same samples as the
   /// process list.
   final List<NetworkSample>? networks;
 

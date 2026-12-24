@@ -77,7 +77,7 @@ minute. Averages and peaks are over the samples of the span.
 | `page_out_avg_bytes_per_sec`, `page_out_max_bytes_per_sec` | Memory written to swap / the page file (the "swapping right now" signal) |
 | `disk_active_avg_percent`, `disk_active_max_percent` | Active time of the busiest drive, 0–100 |
 | `disk_avg_bytes_per_sec`, `disk_max_bytes_per_sec` | Read + write over all drives |
-| `network_avg_bytes_per_sec`, `network_max_bytes_per_sec` | Received + sent over all network adapters |
+| `network_avg_bytes_per_sec`, `network_max_bytes_per_sec` | Received + sent over all physical network adapters (traffic through a virtual one, such as WSL's, passes a physical one too) |
 | `gpu_avg_percent`, `gpu_max_percent` | Usage of the busiest GPU, 0–100 |
 
 Values the computer doesn't provide (e.g. paging on some systems, GPU without a supported driver) are empty.

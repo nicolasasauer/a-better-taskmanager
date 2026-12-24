@@ -51,7 +51,7 @@ pub use file_locks::{
 pub use gpu::{GpuEngine, GpuEngineKind, GpuReader, GpuReading, GpuSnapshot};
 pub use history::History;
 pub use history_store::{HistoryRecorder, HistoryStore, Record, Retention};
-pub use network::{NetworkReader, NetworkSnapshot};
+pub use network::{network_total, NetworkReader, NetworkSnapshot};
 pub use paging::{PagingReader, PagingSnapshot};
 pub use process::ProcessSnapshot;
 pub use sensors::{
